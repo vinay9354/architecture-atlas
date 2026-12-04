@@ -1,0 +1,23 @@
+# Gitleaks configuration for Architecture Atlas.
+#
+# Keeps every default rule. The allowlist below names exact fictional values that appear in lab
+# output and that the generic-api-key rule mistakes for secrets because the surrounding field name
+# contains "key" or "token". Each entry matches one specific made-up value, never a pattern that
+# could hide a real credential. Add a new entry only with a comment saying where the value lives.
+
+title = "Architecture Atlas gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fictional lab values that are not secrets"
+regexTarget = "secret"
+regexes = [
+  # Lab 21 (docs/labs/lab-21-tool-calling-agent.md, labs/solutions/lab-21/): idempotency keys of
+  # simulated refund and note requests for fictional order AM-100245.
+  '''^AM-100245-(refund|note)-1$''',
+  # Lab 23 (docs/labs/lab-23-agent-traces-tokens-and-cost.md, labs/solutions/lab-23/): the name of
+  # the lab's approximate token counter, printed in its summary and trace attributes.
+  '''^approx-chars-div-4$''',
+]
