@@ -1,6 +1,6 @@
 ---
 title: Security architecture and cybersecurity
-description: "Security is a property of the whole design, not a layer added at the end. This section covers."
+description: "Security is a property of the whole design, not a layer added at the end: threat modeling, identity, network, application, data, supply chain, operations, compliance."
 ---
 
 # Security architecture and cybersecurity

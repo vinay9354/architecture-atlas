@@ -1,6 +1,6 @@
 ---
 title: System design exercises and the design method
-description: "Reading about architecture is not the same as doing it. This section holds the twelve-step design."
+description: "Reading about architecture is not the same as doing it: the twelve-step design method and graded design exercises with reference solutions and rubrics."
 ---
 
 # System design exercises and the design method

@@ -1,6 +1,6 @@
 ---
 title: AI evaluation, observability, security, safety, and governance
-description: "AI systems need evidence that they work and controls that keep them safe. This section covers."
+description: "AI systems need evidence that they work and controls that keep them safe: evaluation, observability, safety and security testing, and governance frameworks such as the NIST AI RMF."
 ---
 
 # AI evaluation, observability, security, safety, and governance

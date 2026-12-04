@@ -14,15 +14,15 @@ This matrix maps every topic bullet from the master curriculum inventory
 to the page that teaches it, or to the planned destination where it will live.
 The **ID** is stable: use it in issues and pull requests.
 
-**Last updated:** 2026-11-27  
+**Last updated:** 2026-11-29  
 **Domains:** 30 · **Topic entries:** 140
 
 | Status | Count | Meaning |
 |---|---:|---|
 | :material-check-circle: Reviewed | 0 | Technical accuracy, diagrams, references, and exercises checked |
-| :material-circle-slice-5: Draft | 84 | Content exists; needs technical and teaching review |
+| :material-circle-slice-5: Draft | 91 | Content exists; needs technical and teaching review |
 | :material-circle-slice-2: Outline | 5 | Objectives and structure exist; explanation incomplete |
-| :material-circle-outline: Planned | 51 | Identified; destination page not yet written |
+| :material-circle-outline: Planned | 44 | Identified; destination page not yet written |
 | :material-alert-circle-outline: Needs update | 0 | May be stale or a reference changed |
 
 !!! note "How to read the Page column"
@@ -239,24 +239,24 @@ Section: [enterprise-architecture](../enterprise-architecture/index.md) · 4/4 t
 
 ## D19 — AI and machine learning foundations
 
-Section: [ai-ml-foundations](../ai-ml-foundations/index.md) · 0/3 topic entries have a page
+Section: [ai-ml-foundations](../ai-ml-foundations/index.md) · 3/3 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D19-T01 | AI, ML, and learning paradigms | :material-circle-outline: Planned | planned: `ai-ml-foundations/ai-ml-and-learning-paradigms.md` | AI vs ML vs deep learning vs generative AI; narrow/general AI concepts; symbolic AI, rules/expert systems, knowledge representation/graphs, reasoning, search, heuristics, optimization, reinforcement learning, supervised/unsupervised/semi-supervised/self-supervised/transfer/federated learning. |
-| D19-T02 | Classical machine learning | :material-circle-outline: Planned | planned: `ai-ml-foundations/classical-machine-learning.md` | ML: regression, classification, clustering, trees, random forests, gradient boosting, XGBoost, SVM, KNN, Naive Bayes, recommendations, anomaly detection, time series, feature engineering/selection/extraction/normalization, datasets, overfitting/underfitting, bias-variance, cross-validation, hyperparameter tuning, evaluation, interpretability. |
-| D19-T03 | Math for machine learning | :material-circle-outline: Planned | planned: `ai-ml-foundations/math-for-machine-learning.md` | Math: linear algebra, vectors, matrices, tensors, probability, statistics, distributions, mean/median/variance/std dev, correlation/covariance, gradient descent, optimization, loss functions, derivatives/calculus basics, cosine similarity, Euclidean distance, dot product. |
+| D19-T01 | AI, ML, and learning paradigms | :material-circle-slice-5: Draft | [ai-ml-and-learning-paradigms](../ai-ml-foundations/ai-ml-and-learning-paradigms.md) | AI vs ML vs deep learning vs generative AI; narrow/general AI concepts; symbolic AI, rules/expert systems, knowledge representation/graphs, reasoning, search, heuristics, optimization, reinforcement learning, supervised/unsupervised/semi-supervised/self-supervised/transfer/federated learning. |
+| D19-T02 | Classical machine learning | :material-circle-slice-5: Draft | [classical-machine-learning](../ai-ml-foundations/classical-machine-learning.md) | ML: regression, classification, clustering, trees, random forests, gradient boosting, XGBoost, SVM, KNN, Naive Bayes, recommendations, anomaly detection, time series, feature engineering/selection/extraction/normalization, datasets, overfitting/underfitting, bias-variance, cross-validation, hyperparameter tuning, evaluation, interpretability. |
+| D19-T03 | Math for machine learning | :material-circle-slice-5: Draft | [math-for-machine-learning](../ai-ml-foundations/math-for-machine-learning.md) | Math: linear algebra, vectors, matrices, tensors, probability, statistics, distributions, mean/median/variance/std dev, correlation/covariance, gradient descent, optimization, loss functions, derivatives/calculus basics, cosine similarity, Euclidean distance, dot product. |
 
 ## D20 — Deep learning, ML lifecycle, and MLOps
 
-Section: [ai-ml-foundations](../ai-ml-foundations/index.md) · 0/4 topic entries have a page
+Section: [ai-ml-foundations](../ai-ml-foundations/index.md) · 4/4 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D20-T01 | Neural networks and deep learning | :material-circle-outline: Planned | planned: `ai-ml-foundations/neural-networks-and-deep-learning.md` | Neural networks, perceptrons, neurons, weights/biases, activations, forward/backpropagation, gradient descent, optimizers, loss functions, CNNs, RNNs, LSTM, GRU, autoencoders, GANs, VAEs, transformers, attention/self-attention/multi-head attention, positional encoding, encoder-decoder/decoder-only, embeddings, residual connections, layer normalization, Mixture of Experts. |
-| D20-T02 | ML lifecycle | :material-circle-outline: Planned | planned: `ai-ml-foundations/ml-lifecycle.md` | ML lifecycle: problem framing, feasibility, data collection/ingestion/cleaning/preprocessing, feature engineering/stores, training/validation/evaluation, model registration/deployment/serving/monitoring/retraining/versioning/rollback/retirement. |
-| D20-T03 | MLOps | :material-circle-outline: Planned | planned: `ai-ml-foundations/mlops.md` | MLOps: pipelines, feature/model/dataset registries, experiment tracking, versioning, reproducible training, CI/CD for ML, continuous training/monitoring, data/model/concept drift, degradation, quality metrics, explainability, governance, testing, A/B and shadow/canary, champion-challenger. |
-| D20-T04 | ML infrastructure | :material-circle-outline: Planned | planned: `ai-ml-foundations/ml-infrastructure.md` | ML infrastructure: CPU/GPU training, distributed training, data/model parallelism, training clusters, distributed inference, batch/real-time/online/edge inference, model endpoints, autoscaling, security. |
+| D20-T01 | Neural networks and deep learning | :material-circle-slice-5: Draft | [neural-networks-and-deep-learning](../ai-ml-foundations/neural-networks-and-deep-learning.md) | Neural networks, perceptrons, neurons, weights/biases, activations, forward/backpropagation, gradient descent, optimizers, loss functions, CNNs, RNNs, LSTM, GRU, autoencoders, GANs, VAEs, transformers, attention/self-attention/multi-head attention, positional encoding, encoder-decoder/decoder-only, embeddings, residual connections, layer normalization, Mixture of Experts. |
+| D20-T02 | ML lifecycle | :material-circle-slice-5: Draft | [ml-lifecycle](../ai-ml-foundations/ml-lifecycle.md) | ML lifecycle: problem framing, feasibility, data collection/ingestion/cleaning/preprocessing, feature engineering/stores, training/validation/evaluation, model registration/deployment/serving/monitoring/retraining/versioning/rollback/retirement. |
+| D20-T03 | MLOps | :material-circle-slice-5: Draft | [mlops](../ai-ml-foundations/mlops.md) | MLOps: pipelines, feature/model/dataset registries, experiment tracking, versioning, reproducible training, CI/CD for ML, continuous training/monitoring, data/model/concept drift, degradation, quality metrics, explainability, governance, testing, A/B and shadow/canary, champion-challenger. |
+| D20-T04 | ML infrastructure | :material-circle-slice-5: Draft | [ml-infrastructure](../ai-ml-foundations/ml-infrastructure.md) | ML infrastructure: CPU/GPU training, distributed training, data/model parallelism, training clusters, distributed inference, batch/real-time/online/edge inference, model endpoints, autoscaling, security. |
 
 ## D21 — Generative AI, LLMs, prompt engineering, and context engineering
 

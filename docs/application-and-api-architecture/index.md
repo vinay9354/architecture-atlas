@@ -1,6 +1,6 @@
 ---
 title: Application, API, and integration architecture
-description: "Most of the value in an enterprise system flows through its APIs and integrations. This section covers."
+description: "Most of an enterprise system's value flows through its APIs and integrations: web and mobile application shapes, API design, and integration styles."
 ---
 
 # Application, API, and integration architecture

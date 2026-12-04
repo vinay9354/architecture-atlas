@@ -3,7 +3,7 @@
 # status: Planned | Outline | Draft | Reviewed | Needs update
 # destination: canonical page (must exist unless status is Planned).
 version: 1
-last_updated: '2026-11-27'
+last_updated: '2026-11-29'
 description: >-
   Machine-readable curriculum coverage matrix. One topic entry per inventory bullet in MASTER_PROMPT.md
   Section 8. Edit by hand; scripts/build-coverage.py renders it.
@@ -750,7 +750,7 @@ domains:
   topics:
   - id: D19-T01
     title: AI, ML, and learning paradigms
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/ai-ml-and-learning-paradigms.md
     inventory: >-
       AI vs ML vs deep learning vs generative AI; narrow/general AI concepts; symbolic AI, rules/expert
@@ -758,7 +758,7 @@ domains:
       learning, supervised/unsupervised/semi-supervised/self-supervised/transfer/federated learning.
   - id: D19-T02
     title: Classical machine learning
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/classical-machine-learning.md
     inventory: >-
       ML: regression, classification, clustering, trees, random forests, gradient boosting, XGBoost, SVM,
@@ -767,7 +767,7 @@ domains:
       interpretability.
   - id: D19-T03
     title: Math for machine learning
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/math-for-machine-learning.md
     inventory: >-
       Math: linear algebra, vectors, matrices, tensors, probability, statistics, distributions, mean/median/variance/std
@@ -779,7 +779,7 @@ domains:
   topics:
   - id: D20-T01
     title: Neural networks and deep learning
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/neural-networks-and-deep-learning.md
     inventory: >-
       Neural networks, perceptrons, neurons, weights/biases, activations, forward/backpropagation, gradient
@@ -788,14 +788,14 @@ domains:
       embeddings, residual connections, layer normalization, Mixture of Experts.
   - id: D20-T02
     title: ML lifecycle
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/ml-lifecycle.md
     inventory: >-
       ML lifecycle: problem framing, feasibility, data collection/ingestion/cleaning/preprocessing, feature
       engineering/stores, training/validation/evaluation, model registration/deployment/serving/monitoring/retraining/versioning/rollback/retirement.
   - id: D20-T03
     title: MLOps
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/mlops.md
     inventory: >-
       MLOps: pipelines, feature/model/dataset registries, experiment tracking, versioning, reproducible
@@ -803,7 +803,7 @@ domains:
       metrics, explainability, governance, testing, A/B and shadow/canary, champion-challenger.
   - id: D20-T04
     title: ML infrastructure
-    status: Planned
+    status: Draft
     destination: docs/ai-ml-foundations/ml-infrastructure.md
     inventory: >-
       ML infrastructure: CPU/GPU training, distributed training, data/model parallelism, training clusters,

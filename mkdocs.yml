@@ -233,7 +233,15 @@ nav:
           - Monitoring, alerting, and on-call: observability-and-sre/monitoring-alerting-and-on-call.md
           - Incident management and SRE practices: observability-and-sre/incident-management-and-sre-practices.md
   - AI:
-      - AI and ML foundations: ai-ml-foundations/index.md
+      - AI and ML foundations:
+          - ai-ml-foundations/index.md
+          - AI, ML, and learning paradigms: ai-ml-foundations/ai-ml-and-learning-paradigms.md
+          - Math for machine learning: ai-ml-foundations/math-for-machine-learning.md
+          - Classical machine learning: ai-ml-foundations/classical-machine-learning.md
+          - Neural networks and deep learning: ai-ml-foundations/neural-networks-and-deep-learning.md
+          - ML lifecycle: ai-ml-foundations/ml-lifecycle.md
+          - MLOps: ai-ml-foundations/mlops.md
+          - ML infrastructure: ai-ml-foundations/ml-infrastructure.md
       - Generative AI and LLMs: generative-ai-and-llms/index.md
       - RAG and vector search: rag-and-vector-search/index.md
       - Agentic AI, MCP, and A2A: agentic-ai/index.md
@@ -259,6 +267,7 @@ nav:
           - "Exercise: Data lake": system-design-exercises/data-lake.md
           - "Exercise: CDC pipeline": system-design-exercises/cdc-pipeline.md
           - "Exercise: Real-time analytics": system-design-exercises/real-time-analytics.md
+          - "Exercise: Recommendation engine": system-design-exercises/recommendation-engine.md
       - End-to-end case studies:
           - end-to-end-case-studies/index.md
           - "Case study 01: Highly available three-tier web application": end-to-end-case-studies/cs-01-highly-available-three-tier-web-application.md

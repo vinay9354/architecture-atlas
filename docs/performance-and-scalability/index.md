@@ -1,6 +1,6 @@
 ---
 title: Performance engineering and scalability
-description: "Performance is measured, not assumed. This section teaches latency and throughput fundamentals."
+description: "Performance is measured, not assumed: latency and throughput fundamentals, Little's Law, scaling techniques, and capacity estimation."
 ---
 
 # Performance engineering and scalability

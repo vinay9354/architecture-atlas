@@ -1,6 +1,6 @@
 ---
 title: Observability, monitoring, SRE, and production operations
-description: "You cannot operate what you cannot see. This section covers logs, metrics, traces, and profiles;."
+description: "You cannot operate what you cannot see: logs, metrics, and traces; monitoring, alerting, and on-call; incident management and SRE practices."
 ---
 
 # Observability, monitoring, SRE, and production operations

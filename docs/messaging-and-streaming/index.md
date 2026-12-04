@@ -1,6 +1,6 @@
 ---
 title: Messaging, event-driven systems, and streaming
-description: "Queues and event streams decouple producers from consumers in time and in failure. This section."
+description: "Queues and event streams decouple producers from consumers in time and in failure: brokers, event-driven architecture, streaming, and technology choices."
 ---
 
 # Messaging, event-driven systems, and streaming

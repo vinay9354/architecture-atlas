@@ -1,6 +1,6 @@
 ---
 title: Cloud and infrastructure architecture
-description: "Cloud architecture is infrastructure architecture under a different economic model: elasticity,."
+description: "Cloud architecture is infrastructure architecture under a different economic model: service models, landing zones, compute sizing, multi-account strategy, and frameworks."
 ---
 
 # Cloud and infrastructure architecture

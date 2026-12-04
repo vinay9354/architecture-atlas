@@ -1,6 +1,6 @@
 ---
 title: Data engineering, analytics, and big data
-description: "Operational databases answer 'what is the state now?'; analytical platforms answer 'what happened,."
+description: "Operational databases answer what the state is now; analytical platforms answer what happened and why. Modeling, pipelines, lakehouses, engines, and BI."
 ---
 
 # Data engineering, analytics, and big data

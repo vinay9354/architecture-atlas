@@ -1,6 +1,6 @@
 ---
 title: Reference architectures and architecture frameworks
-description: "Frameworks give you a vocabulary and a checklist; reference architectures give you a starting."
+description: "Frameworks give you a vocabulary and a checklist; reference architectures give you a starting point. Well-Architected, adoption frameworks, and how to apply them."
 ---
 
 # Reference architectures and architecture frameworks

@@ -1,6 +1,6 @@
 ---
 title: Computer science and software engineering foundations
-description: "Architecture decisions rest on how computers actually work: how a CPU schedules threads, why a."
+description: "Architecture decisions rest on how computers actually work: operating systems, data structures and algorithms, concurrency, design principles, and testing."
 ---
 
 # Computer science and software engineering foundations

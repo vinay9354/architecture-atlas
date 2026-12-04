@@ -1,6 +1,6 @@
 ---
 title: Networking and hybrid connectivity
-description: "Every distributed system is a network application. Architects who cannot reason about CIDR blocks,."
+description: "Every distributed system is a network application: IP, CIDR, routing, and DNS, protocols, network security and load balancing, and hybrid connectivity."
 ---
 
 # Networking and hybrid connectivity

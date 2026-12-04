@@ -1,6 +1,6 @@
 ---
 title: Generative AI, LLMs, prompt engineering, and context engineering
-description: "Large language models (LLMs) changed what software can do and introduced a new set of architecture."
+description: "Large language models changed what software can do and introduced new architecture decisions: LLM fundamentals, model choice, prompting, and context engineering."
 ---
 
 # Generative AI, LLMs, prompt engineering, and context engineering

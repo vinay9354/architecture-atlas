@@ -1,6 +1,6 @@
 ---
 title: Distributed systems
-description: "Any system that spans more than one machine is a distributed system, and distributed systems fail in."
+description: "Any system that spans more than one machine is a distributed system, and distributed systems fail in partial, surprising ways. Time, consistency, transactions, and resilience."
 ---
 
 # Distributed systems

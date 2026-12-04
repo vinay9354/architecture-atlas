@@ -7,6 +7,23 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-11-29, AI and ML foundations batch (Phase 6)
+
+- Seven topic pages (Draft): AI, ML, and learning paradigms; math for machine learning; classical
+  machine learning (including evaluation basics: baselines, regression and classification metrics,
+  calibration, offline vs online evaluation); neural networks and deep learning (through transformers);
+  ML lifecycle; MLOps; ML infrastructure. Each has a standard-library Python mini-lab whose output was
+  captured from real runs.
+- Exercise (Draft): recommendation engine (D29-T03), now linked from the data platform collection.
+- AtlasMart's running ML example: a delivery-ETA model (gradient-boosted trees on CPU) evaluated against
+  the carrier's promised date, with consistent evaluation, cost, and rollout figures across the pages.
+- Glossary: 51 new terms in an "AI and machine learning" section, 689 terms in total.
+
+### Changed — 2026-11-29
+
+- Section landing pages: 26 front-matter descriptions that were cut off mid-sentence (from the
+  foundation batch) now read as complete sentences.
+
 ### Added — 2026-11-28, data architecture batch (Phase 5)
 
 - Eleven topic pages (Draft): NoSQL databases; advanced database architecture; storage architecture;

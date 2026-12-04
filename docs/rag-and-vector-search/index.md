@@ -1,6 +1,6 @@
 ---
 title: Retrieval-Augmented Generation and vector search
-description: "Retrieval-Augmented Generation (RAG) grounds model answers in your own documents. Done well it is the."
+description: "Retrieval-Augmented Generation grounds model answers in your own documents: ingestion, chunking, embeddings, vector indexes, retrieval, reranking, and evaluation."
 ---
 
 # Retrieval-Augmented Generation and vector search

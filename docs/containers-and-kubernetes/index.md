@@ -1,6 +1,6 @@
 ---
 title: Containers, Kubernetes, and cloud-native architecture
-description: "Containers package software with its dependencies; Kubernetes schedules and heals them at scale. This."
+description: "Containers package software with its dependencies; Kubernetes schedules and heals them at scale. Images, workloads, networking, storage, service mesh, and the ecosystem."
 ---
 
 # Containers, Kubernetes, and cloud-native architecture

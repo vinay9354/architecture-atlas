@@ -100,6 +100,13 @@ exist to make them meaningful.
 - [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md#knowledge-check)
 - [Event streaming and log-based architecture](../messaging-and-streaming/event-streaming-and-log-based-architecture.md#knowledge-check)
 - [Messaging technologies compared](../messaging-and-streaming/messaging-technologies-compared.md#knowledge-check)
+- [AI, ML, and learning paradigms](../ai-ml-foundations/ai-ml-and-learning-paradigms.md#knowledge-check)
+- [Math for machine learning](../ai-ml-foundations/math-for-machine-learning.md#knowledge-check)
+- [Classical machine learning](../ai-ml-foundations/classical-machine-learning.md#knowledge-check)
+- [Neural networks and deep learning](../ai-ml-foundations/neural-networks-and-deep-learning.md#knowledge-check)
+- [ML lifecycle](../ai-ml-foundations/ml-lifecycle.md#knowledge-check)
+- [MLOps](../ai-ml-foundations/mlops.md#knowledge-check)
+- [ML infrastructure](../ai-ml-foundations/ml-infrastructure.md#knowledge-check)
 
 ## Planned
 

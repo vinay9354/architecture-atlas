@@ -50,8 +50,8 @@ topic is listed with its status. Counts come from the
 
 | Domain | Covers | Section | Written |
 |---|---|---|---|
-| D19 AI and machine learning foundations | Paradigms, classical ML, math | [AI and ML foundations](../ai-ml-foundations/index.md) | 0 of 3 |
-| D20 Deep learning, ML lifecycle, and MLOps | Neural networks, transformers, lifecycle, MLOps, ML infrastructure | [AI and ML foundations](../ai-ml-foundations/index.md) | 0 of 4 |
+| D19 AI and machine learning foundations | Paradigms, classical ML, math | [AI and ML foundations](../ai-ml-foundations/index.md) | 3 of 3 (3 Draft) |
+| D20 Deep learning, ML lifecycle, and MLOps | Neural networks, transformers, lifecycle, MLOps, ML infrastructure | [AI and ML foundations](../ai-ml-foundations/index.md) | 4 of 4 (4 Draft) |
 | D21 Generative AI, LLMs, prompt and context engineering | LLM fundamentals, architecture decisions, prompt/context engineering | [Generative AI and LLMs](../generative-ai-and-llms/index.md) | 0 of 4 |
 | D22 Retrieval-Augmented Generation and vector search | RAG, ingestion, embeddings, retrieval, advanced RAG, platform | [RAG and vector search](../rag-and-vector-search/index.md) | 0 of 6 |
 | D23 Agentic AI, multi-agent systems, MCP, and A2A | Agents, components, patterns, memory, tools, protocols, durability | [Agentic AI](../agentic-ai/index.md) | 0 of 7 |
@@ -74,8 +74,8 @@ Beyond the thirty domains, the repository also plans twenty-five
 
 ## Reading the status honestly
 
-As of 2026-11-28, 84 topic entries are written in `Draft` status and 5 in `Outline`, across D01-D18,
-D28, D29, and D30. Alongside them are the Solutions Architect role page, sixteen labs, ten full design
-exercises, eight end-to-end case studies, and one domain quiz. The other 51 topic entries are
+As of 2026-11-29, 91 topic entries are written in `Draft` status and 5 in `Outline`, across D01-D20,
+D28, D29, and D30. Alongside them are the Solutions Architect role page, sixteen labs, eleven full design
+exercises, eight end-to-end case studies, and one domain quiz. The other 44 topic entries are
 `Planned` with a destination path each. Nothing is `Reviewed` yet; the
 [roadmap](https://github.com/vinay9354/architecture-atlas/blob/main/ROADMAP.md) lists what comes next.

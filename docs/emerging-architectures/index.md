@@ -1,6 +1,6 @@
 ---
 title: Advanced and emerging architectures
-description: "This section covers architecture areas that are either advanced or still settling: edge and."
+description: "Architecture areas that are advanced or still settling: edge and distributed cloud, real-time systems, search, blockchain, privacy-preserving computing, and cyber resilience."
 ---
 
 # Advanced and emerging architectures

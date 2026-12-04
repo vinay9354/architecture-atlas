@@ -187,8 +187,13 @@ and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-p
 
 For engineers who need to design AI systems responsibly. Assumes the accelerated path's Stage 1.
 
-1. AI, ML, and learning paradigms → Math for machine learning → Neural networks and transformers
-2. ML lifecycle → MLOps
+1. [AI, ML, and learning paradigms](../ai-ml-foundations/ai-ml-and-learning-paradigms.md) →
+   [Math for machine learning](../ai-ml-foundations/math-for-machine-learning.md) →
+   [Classical machine learning](../ai-ml-foundations/classical-machine-learning.md) (including evaluation) →
+   [Neural networks and deep learning](../ai-ml-foundations/neural-networks-and-deep-learning.md)
+2. [ML lifecycle](../ai-ml-foundations/ml-lifecycle.md) → [MLOps](../ai-ml-foundations/mlops.md) →
+   [ML infrastructure](../ai-ml-foundations/ml-infrastructure.md), then the
+   [recommendation engine](../system-design-exercises/recommendation-engine.md) exercise
 3. LLM fundamentals → LLM architecture decisions → Prompt and context engineering
 4. RAG fundamentals → Ingestion and chunking → Embeddings and vector indexes → Retrieval and reranking → Advanced RAG
 5. Agent fundamentals → Components and runtime → Patterns → Memory → Tools → MCP and A2A → Long-running agents
@@ -196,7 +201,7 @@ For engineers who need to design AI systems responsibly. Assumes the accelerated
 7. AI evaluation → AI observability → AI safety and security → NIST AI RMF and OWASP guidance
 8. Design exercises: enterprise RAG, AI gateway, MCP server platform; case studies 16-25
 
-All AI pages are planned; the sections exist with their topic lists:
+Steps 1-2 are available (Draft); steps 3-8 are planned, and the sections exist with their topic lists:
 [AI and ML foundations](../ai-ml-foundations/index.md),
 [Generative AI and LLMs](../generative-ai-and-llms/index.md),
 [RAG and vector search](../rag-and-vector-search/index.md),

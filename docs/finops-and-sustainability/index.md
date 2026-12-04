@@ -1,6 +1,6 @@
 ---
 title: FinOps, cost architecture, and sustainability
-description: "Cost is an architecture quality attribute. This section covers cloud pricing models and commitment."
+description: "Cost is an architecture quality attribute: cloud pricing and commitment models, allocation, unit economics, FinOps practice, and carbon-aware design."
 ---
 
 # FinOps, cost architecture, and sustainability

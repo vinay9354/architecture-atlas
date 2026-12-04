@@ -2106,6 +2106,161 @@ use the search box for a specific word.
 **Request coalescing**
 :   Merging identical concurrent requests into one backend query whose result is shared.
 
+## AI and machine learning
+
+**Machine learning**
+:   Building software whose behaviour comes from fitting a model to examples instead of hand-written rules.
+
+**Model (ML)**
+:   A function with adjustable parameters that maps inputs to a prediction.
+
+**Feature (ML)**
+:   One input value given to a model.
+
+**Label**
+:   The known correct answer recorded for a training example.
+
+**Inference**
+:   Running a trained model on new inputs to get predictions.
+
+**Supervised learning**
+:   Learning from examples that each come with a correct answer.
+
+**Foundation model**
+:   A large model trained broadly, usually with self-supervision, then adapted to many tasks.
+
+**Knowledge graph**
+:   Facts stored as entities linked by named relations, which software can query and reason over.
+
+**Dot product**
+:   Multiplying two equal-length vectors element by element and adding the results.
+
+**Cosine similarity**
+:   How closely two vectors point the same way, ignoring their lengths.
+
+**Euclidean distance**
+:   The straight-line distance between two points.
+
+**Standard deviation**
+:   The square root of the average squared distance from the mean, in the data's own units.
+
+**Learning rate**
+:   The size of each gradient descent step.
+
+**Loss function**
+:   A formula scoring how wrong predictions are, which training minimizes.
+
+**Mean absolute error (MAE)**
+:   The average of the absolute prediction errors.
+
+**Target leakage**
+:   A feature that carries information not available when the prediction is made, usually because it was recorded after the outcome.
+
+**Overfitting / underfitting**
+:   A model that learns noise in its training data and does worse on new data / one too simple to capture the real pattern.
+
+**Bias-variance trade-off**
+:   Expected error splits into bias, variance, and irreducible noise, so more flexible models lower bias but raise variance.
+
+**Cross-validation**
+:   Repeating training and validation over several splits and averaging the scores, with forward-chaining folds when data is ordered in time.
+
+**Precision / recall**
+:   Of the cases a model flags, the share truly positive / of the truly positive cases, the share the model flags.
+
+**PR-AUC**
+:   The area under the precision-recall curve, more informative than ROC-AUC when positives are rare.
+
+**Calibration**
+:   How closely a model's predicted probabilities match the frequencies actually observed.
+
+**Neural network**
+:   A function made of layers of neurons, each taking a weighted sum of its inputs plus a bias and passing it through a non-linear activation, with weights learned from examples.
+
+**Activation function**
+:   The non-linear function applied after a neuron's weighted sum (such as sigmoid, tanh, or ReLU), which lets stacked layers model curved relationships.
+
+**Backpropagation**
+:   Computing how much each parameter contributed to the loss by applying the chain rule backwards from the output.
+
+**Gradient descent**
+:   Repeatedly moving every parameter a small step against its gradient so the loss decreases.
+
+**Embedding**
+:   A learned vector standing for a discrete item such as a word piece or a product, arranged so similar items get nearby vectors.
+
+**Attention (self-attention)**
+:   A layer in which each position's output is a softmax-weighted average of value vectors, with weights from query-key similarity.
+
+**Transformer**
+:   A neural network architecture built from stacked self-attention and feed-forward blocks with residual connections and layer normalization.
+
+**Mixture of Experts**
+:   A layer with several expert sub-networks and a router that sends each input to only a few of them, so capacity grows faster than computation per input.
+
+**Model registry**
+:   A versioned store of trained models with lineage, evaluation results, approvals, and aliases marking the version in use.
+
+**Data drift**
+:   A change in the distribution of a model's inputs compared with its training data.
+
+**Concept drift**
+:   A change in how inputs relate to the outcome, so the same inputs now lead to different results.
+
+**Continuous training**
+:   Retraining automatically through a pipeline, on a schedule or trigger, instead of by hand.
+
+**Champion / challenger**
+:   The model currently serving production / a candidate compared with it on the same data.
+
+**Model card**
+:   A short document stating a model's intended use, data, performance by relevant groups, and limitations.
+
+**Population stability index (PSI)**
+:   A number summarizing how far a binned distribution has moved from a reference distribution.
+
+**Data parallelism**
+:   Every worker holds the full model and processes a different slice of each batch, with gradients averaged every step.
+
+**Model parallelism**
+:   Splitting one model across devices by layers or within layers.
+
+**Parameter server**
+:   Central servers hold the parameters; workers push gradients and pull updated parameters.
+
+**All-reduce**
+:   Every worker contributes a value and every worker receives the combined result, with no central hub.
+
+**Gang scheduling**
+:   Starting all pods of a multi-worker job together or none of them.
+
+**Model server / endpoint**
+:   A process that loads model artifacts and answers prediction requests / the authenticated address and API in front of it.
+
+**Model extraction**
+:   Approximating a model by querying its prediction API and learning from the answers.
+
+**Collaborative filtering**
+:   Recommending from many users' behaviour patterns rather than item content.
+
+**Candidate generation**
+:   A cheap first stage that narrows a catalogue to a few hundred items to rank.
+
+**Precision@k / recall@k**
+:   The share of the top k that is relevant / the share of all relevant items that appear in the top k.
+
+**Popularity bias**
+:   A recommender's tendency to over-recommend already popular items.
+
+**Feedback loop (recommender)**
+:   Recommendations shape the behaviour later used to train them.
+
+**A/B test**
+:   Randomly splitting users between variants to measure a change's effect.
+
+**Exploration slot**
+:   A list position reserved for items with little data, so they can earn exposure.
+
 ## Diagrams and documentation
 
 **C4 model**

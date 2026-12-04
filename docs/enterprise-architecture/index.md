@@ -1,6 +1,6 @@
 ---
 title: Enterprise architecture, governance, hybrid cloud, and modernization
-description: "Enterprise architecture connects business strategy to technology portfolios across many systems and."
+description: "Enterprise architecture connects business strategy to technology portfolios across many systems and teams: practice, frameworks, modernization, and hybrid cloud."
 ---
 
 # Enterprise architecture, governance, hybrid cloud, and modernization

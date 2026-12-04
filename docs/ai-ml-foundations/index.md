@@ -1,6 +1,6 @@
 ---
 title: AI and machine learning foundations
-description: "Before designing AI systems you need to know what a model is, how it is trained, how it fails, and."
+description: "What a model is, how it is trained and evaluated, how it fails, and the lifecycle, operations, and infrastructure around it."
 ---
 
 # AI and machine learning foundations
@@ -31,14 +31,14 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D19** | **AI and machine learning foundations** | | |
-| D19-T01 | AI, ML, and learning paradigms | :material-circle-outline: Planned | planned: `ai-ml-foundations/ai-ml-and-learning-paradigms.md` |
-| D19-T02 | Classical machine learning | :material-circle-outline: Planned | planned: `ai-ml-foundations/classical-machine-learning.md` |
-| D19-T03 | Math for machine learning | :material-circle-outline: Planned | planned: `ai-ml-foundations/math-for-machine-learning.md` |
+| D19-T01 | AI, ML, and learning paradigms | :material-circle-slice-5: Draft | [ai-ml-and-learning-paradigms](ai-ml-and-learning-paradigms.md) |
+| D19-T02 | Classical machine learning | :material-circle-slice-5: Draft | [classical-machine-learning](classical-machine-learning.md) |
+| D19-T03 | Math for machine learning | :material-circle-slice-5: Draft | [math-for-machine-learning](math-for-machine-learning.md) |
 | **D20** | **Deep learning, ML lifecycle, and MLOps** | | |
-| D20-T01 | Neural networks and deep learning | :material-circle-outline: Planned | planned: `ai-ml-foundations/neural-networks-and-deep-learning.md` |
-| D20-T02 | ML lifecycle | :material-circle-outline: Planned | planned: `ai-ml-foundations/ml-lifecycle.md` |
-| D20-T03 | MLOps | :material-circle-outline: Planned | planned: `ai-ml-foundations/mlops.md` |
-| D20-T04 | ML infrastructure | :material-circle-outline: Planned | planned: `ai-ml-foundations/ml-infrastructure.md` |
+| D20-T01 | Neural networks and deep learning | :material-circle-slice-5: Draft | [neural-networks-and-deep-learning](neural-networks-and-deep-learning.md) |
+| D20-T02 | ML lifecycle | :material-circle-slice-5: Draft | [ml-lifecycle](ml-lifecycle.md) |
+| D20-T03 | MLOps | :material-circle-slice-5: Draft | [mlops](mlops.md) |
+| D20-T04 | ML infrastructure | :material-circle-slice-5: Draft | [ml-infrastructure](ml-infrastructure.md) |
 <!-- coverage:end -->
 
 ## How to continue

@@ -1,6 +1,6 @@
 ---
 title: Software architecture styles and design patterns
-description: "Architecture styles (monolith, modular monolith, microservices, event-driven, serverless, hexagonal,."
+description: "Architecture styles, microservices, and the application and distributed-system patterns that turn requirements into a structure teams can build and change."
 ---
 
 # Software architecture styles and design patterns

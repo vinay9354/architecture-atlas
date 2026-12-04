@@ -43,8 +43,9 @@ three habits more than application designs do:
   company) assumptions. Many data platforms are dominated by one number (events a day, files per
   partition, bytes scanned per query); find it before choosing technology.
 - **Full exercises** have a problem statement, requirements, scale arithmetic, hints, a reference
-  solution, alternatives, failure modes, and a rubric. Three exist: [data lake](data-lake.md),
-  [CDC pipeline](cdc-pipeline.md), and [real-time analytics](real-time-analytics.md). Fraud
+  solution, alternatives, failure modes, and a rubric. Four exist: [data lake](data-lake.md),
+  [CDC pipeline](cdc-pipeline.md), [real-time analytics](real-time-analytics.md), and
+  [recommendation engine](recommendation-engine.md). Fraud
   detection is worked end to end in case study 13. The others are briefs only; items marked with a
   D-identifier are planned and not yet written.
 
@@ -188,10 +189,10 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   and retention reach features and models. (3) Cold start, feedback loops, and evaluation offline
   versus with controlled experiments.
 - **Read first.** [Data lake exercise](data-lake.md); [Warehouses, lakes, lakehouses, and data mesh](../data-engineering-and-analytics/warehouses-lakes-lakehouses-and-data-mesh.md);
-  [Caching architecture](../databases-and-storage/caching-architecture.md); planned: classical machine
-  learning including recommendations (D19-T02), ML lifecycle and feature stores (D20-T02).
-- **Status.** Brief only; full exercise planned for Phase 6 with the AI foundations (D19-T02,
-  D20-T02).
+  [Caching architecture](../databases-and-storage/caching-architecture.md);
+  [Classical machine learning](../ai-ml-foundations/classical-machine-learning.md);
+  [ML lifecycle](../ai-ml-foundations/ml-lifecycle.md).
+- **Status.** Full exercise: [Design a recommendation engine](recommendation-engine.md).
 
 ### Search platform
 
@@ -304,8 +305,8 @@ decided by how data moves and is stored, before any engine is chosen. The AI box
   real-time analytics, log aggregation, ingestion pipeline, CDC pipeline, fraud detection,
   recommendation engine, search platform, big-data processing) has a brief, a stated scale, three
   dominating decisions, reading, and a status. Full exercises exist for the data lake, the CDC
-  pipeline, and real-time analytics; fraud detection points at case study 13; the recommendation
-  engine is planned for Phase 6 (D19-T02, D20-T02); the rest are briefs only.
+  pipeline, real-time analytics, and the recommendation engine; fraud detection points at case study
+  13; the rest are briefs only.
 - Collection pages have no knowledge check and no references table by design; sources live on the
   full exercise pages and the topic pages they link.
 - Phase 5 assumptions used as given: 16,000,000 clickstream events a day, 185/s and 740/s, 1 KB,

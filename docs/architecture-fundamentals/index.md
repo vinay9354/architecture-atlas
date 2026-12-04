@@ -1,6 +1,6 @@
 ---
 title: Architecture fundamentals
-description: "This section is the foundation of the whole repository. It teaches how to think like an architect."
+description: "The foundation of the repository: how to think like an architect, from requirements, stakeholders, and quality attributes to SLOs, trade-offs, ADRs, and diagrams."
 ---
 
 # Architecture fundamentals

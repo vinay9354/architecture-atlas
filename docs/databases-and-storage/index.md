@@ -1,6 +1,6 @@
 ---
 title: Databases, storage, and caching
-description: "Data outlives applications, so storage decisions are the hardest to reverse. This section goes from."
+description: "Data outlives applications, so storage decisions are the hardest to reverse: relational internals, NoSQL, advanced database architecture, storage, and caching."
 ---
 
 # Databases, storage, and caching

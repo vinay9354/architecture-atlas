@@ -100,9 +100,16 @@ Phase 4 is split into two batches because of its size (41 topics, 6 labs, 6 case
 | D29-T03 exercises | Data lake, CDC pipeline, real-time analytics (full); collection with briefs for the rest | Draft / Outline |
 | Labs | 02 cache hit and miss; 06 indexing and query plans; 07 SQL vs NoSQL; 16 event-driven workflow | Draft |
 
-## Phase 6 — AI and ML foundations ⬜
+## Phase 6 — AI and ML foundations ✅ (2026-11-29; human review carried into Phase 9)
 
-D19, D20. Evaluation basics. Exercise: recommendation engine.
+| Area | Pages | Status |
+|---|---|---|
+| D19 AI and ML foundations | AI, ML, and learning paradigms (T01); classical ML with evaluation basics (T02); math for ML (T03) | Draft |
+| D20 deep learning and MLOps | Neural networks and deep learning (T01); ML lifecycle (T02); MLOps (T03); ML infrastructure (T04) | Draft |
+| Exercise | Recommendation engine (D29-T03) | Draft |
+
+No new numbered labs: the roadmap's AI labs (17-25) belong to Phase 7. Each Phase 6 page has an in-page
+standard-library mini-lab instead.
 
 ## Phase 7 — Generative AI and agentic AI ⬜
 
@@ -127,7 +134,7 @@ agent trace viewer), quizzes per domain.
 - Second-person review of every Draft page; promote to `Reviewed` only after that review (carried from Phase 2).
 - Release checklist; enable Pages; announce. No remote changes without maintainer approval.
 
-## Known gaps and technical debt (as of 2026-11-28)
+## Known gaps and technical debt (as of 2026-11-29)
 
 - Mermaid syntax is only type-checked by the validator; rendering was verified manually in a browser
   for every page written so far. CI does not render diagrams.
@@ -195,3 +202,8 @@ agent trace viewer), quizzes per domain.
 - Earlier pages cite a 13-month event-store retention (relational page) that predates the 180-day rule
   on the data security page; a note now points to the later decision, but the original example text is
   unchanged.
+- Phase 6 items for a reviewer: Google's Vertex AI pages now redirect to pages titled "Gemini Enterprise
+  Agent Platform" and the recommender docs to "AI Commerce Search in Gemini Enterprise for Customer
+  Experience"; both pages use the new names and mention the old ones; recheck if Google renames again.
+  TorchServe's README shows a "Limited Maintenance" notice. The ML lifecycle and ML infrastructure pages
+  give slightly different ETA cost totals (1,718 vs 1,671 CU) for a stated reason (batch slot headroom).

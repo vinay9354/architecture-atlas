@@ -1,6 +1,6 @@
 ---
 title: High availability, reliability, resilience, and disaster recovery
-description: "Availability is engineered, not hoped for. This section covers redundancy and fault domains,."
+description: "Availability is engineered, not hoped for: redundancy and fault domains, reliability engineering, disaster recovery, and failure containment."
 ---
 
 # High availability, reliability, resilience, and disaster recovery

@@ -26,10 +26,11 @@ Primarily engineers with working cloud and DevOps experience who want to grow in
 architecture roles. Written to stay readable for motivated beginners, with advanced (Level 3) sections
 marked for experienced engineers.
 
-## Status (2026-11-28)
+## Status (2026-11-29)
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
-and enterprise architecture (Phase 4, batches 4A and 4B), and data architecture (Phase 5) written:
+and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), and AI and ML
+foundations (Phase 6) written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
@@ -61,6 +62,9 @@ and enterprise architecture (Phase 4, batches 4A and 4B), and data architecture 
   formats, OLTP vs OLAP and BI (D07), event-driven architecture, event streaming, and messaging
   technologies compared (D08), case studies 12 (lakehouse) and 13 (real-time fraud detection), the
   data lake, CDC pipeline, and real-time analytics exercises, and Labs 02, 06, 07, and 16.
+- Phase 6, all **Draft**: AI, ML, and learning paradigms; math for machine learning; classical
+  machine learning with evaluation basics (D19); neural networks and deep learning, the ML lifecycle,
+  MLOps, and ML infrastructure (D20); and the recommendation engine exercise.
 - Six Architecture Decision Records for the repository itself.
 
 Everything else is `Planned`. See [`ROADMAP.md`](ROADMAP.md) and the

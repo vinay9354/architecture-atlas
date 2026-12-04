@@ -1,6 +1,6 @@
 ---
 title: DevOps, DevSecOps, CI/CD, IaC, and platform engineering
-description: "Delivery architecture decides how fast and how safely change reaches production. This section covers."
+description: "Delivery architecture decides how fast and how safely change reaches production: source control, CI/CD, Infrastructure as Code, DevSecOps, and platform engineering."
 ---
 
 # DevOps, DevSecOps, CI/CD, IaC, and platform engineering

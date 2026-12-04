@@ -1,6 +1,6 @@
 ---
 title: Industry-specific solution architectures
-description: "Industries share building blocks but differ in what is hard. E-commerce lives with flash-sale."
+description: "Industries share building blocks but differ in what is hard: e-commerce, finance, healthcare, media, IoT, logistics, enterprise applications, and more."
 ---
 
 # Industry-specific solution architectures
