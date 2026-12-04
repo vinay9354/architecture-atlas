@@ -22,3 +22,7 @@ for the testing strategy.
 | `test_lab14.py` | Lab 14 network segmentation: flat versus segmented flows, the stateless ACL return-traffic trap, CIDR versus group references |
 | `test_lab15.py` | Lab 15 infrastructure module: static file checks always; `fmt`, `validate`, and `test` when Terraform or OpenTofu is installed |
 | `test_lab16.py` | Lab 16 event-driven workflow: outbox survives relay crashes, idempotent consumers absorb duplicates, compensation on payment failure, dual write loses events |
+| `test_lab17.py` | Lab 17 basic RAG: known questions retrieve the right document in the top 3, citations point at real chunks, off-topic questions get "I don't know" |
+| `test_lab18.py` | Lab 18 retrieval: BM25, a character n-gram vector stand-in, and reciprocal rank fusion; hybrid recall@5 at least each single method, BM25 wins on exact codes |
+| `test_lab19.py` | Lab 19 chunking: chunk counts and overlap, heading-aware chunks never cross a heading, the answer stays intact under heading-aware chunking |
+| `test_lab20.py` | Lab 20 access filters: no-filter leak shown, pre-filtering never returns restricted content or citations, forged citations rejected, stale labels caught at query time |

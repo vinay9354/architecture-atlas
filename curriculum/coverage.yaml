@@ -3,7 +3,7 @@
 # status: Planned | Outline | Draft | Reviewed | Needs update
 # destination: canonical page (must exist unless status is Planned).
 version: 1
-last_updated: '2026-11-29'
+last_updated: '2026-12-04'
 description: >-
   Machine-readable curriculum coverage matrix. One topic entry per inventory bullet in MASTER_PROMPT.md
   Section 8. Edit by hand; scripts/build-coverage.py renders it.
@@ -814,7 +814,7 @@ domains:
   topics:
   - id: D21-T01
     title: LLM fundamentals
-    status: Planned
+    status: Draft
     destination: docs/generative-ai-and-llms/llm-fundamentals.md
     inventory: >-
       LLMs, foundation/pretrained/open-weight/proprietary models, tokenization, tokens, vocabulary, context
@@ -823,7 +823,7 @@ domains:
       hallucinations, temperature, top-K/top-P, inference, reasoning, multimodality.
   - id: D21-T02
     title: LLM architecture decisions
-    status: Planned
+    status: Draft
     destination: docs/generative-ai-and-llms/llm-architecture-decisions.md
     inventory: >-
       LLM architecture decisions: managed APIs vs self-hosted, open vs proprietary, large vs small models,
@@ -832,7 +832,7 @@ domains:
       latency/accuracy trade-offs.
   - id: D21-T03
     title: Prompt and context engineering
-    status: Planned
+    status: Draft
     destination: docs/generative-ai-and-llms/prompt-and-context-engineering.md
     inventory: >-
       Prompt/context engineering: system/developer/user prompts, zero/one/few-shot, chain-of-thought concepts,
@@ -841,7 +841,7 @@ domains:
       calling, validation, testing.
   - id: D21-T04
     title: Prompt engineering vs context engineering
-    status: Planned
+    status: Draft
     destination: docs/generative-ai-and-llms/prompt-and-context-engineering.md
     inventory: >-
       Clearly distinguish prompt engineering (instruction design) from context engineering (selecting,
@@ -852,14 +852,14 @@ domains:
   topics:
   - id: D22-T01
     title: RAG fundamentals
-    status: Planned
+    status: Draft
     destination: docs/rag-and-vector-search/rag-fundamentals.md
     inventory: >-
       RAG purpose, architecture, ingestion/query workflows, RAG vs fine-tuning vs long context vs traditional
       search.
   - id: D22-T02
     title: Document ingestion and chunking
-    status: Planned
+    status: Draft
     destination: docs/rag-and-vector-search/document-ingestion-and-chunking.md
     inventory: >-
       Document ingestion/parsing: PDF, DOCX, HTML, web, OCR, structured extraction, normalization, metadata,
@@ -867,7 +867,7 @@ domains:
       indexing, versioning, lifecycle, deletion/reindexing.
   - id: D22-T03
     title: Embeddings and vector indexes
-    status: Planned
+    status: Draft
     destination: docs/rag-and-vector-search/embeddings-and-vector-indexes.md
     inventory: >-
       Embeddings: models, dimensions, dense/sparse, similarity, cosine/Euclidean/dot product, vector indexes,
@@ -875,14 +875,14 @@ domains:
       and security.
   - id: D22-T04
     title: Retrieval, hybrid search, and reranking
-    status: Planned
+    status: Draft
     destination: docs/rag-and-vector-search/retrieval-hybrid-search-and-reranking.md
     inventory: >-
       Retrieval: semantic, keyword/lexical, BM25, hybrid, vector, metadata filtering, query rewriting/expansion/multi-query/contextual
       retrieval, reranking/cross-encoder, RRF, thresholds, top-K, context compression, evaluation.
   - id: D22-T05
     title: Advanced RAG patterns
-    status: Planned
+    status: Draft
     destination: docs/rag-and-vector-search/advanced-rag-patterns.md
     inventory: >-
       Advanced RAG: naive/advanced/modular/agentic RAG, GraphRAG, knowledge graphs, multi-hop, query decomposition,
@@ -890,7 +890,7 @@ domains:
       RAG, caching, evaluation, observability, security.
   - id: D22-T06
     title: RAG platform components
-    status: Planned
+    status: Draft
     destination: docs/rag-and-vector-search/rag-platform-components.md
     inventory: >-
       RAG platform components: document store, vector store, metadata store, embedding model, ingestion

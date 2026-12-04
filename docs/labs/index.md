@@ -37,10 +37,10 @@ code lives under `labs/` in the repository and solutions under `labs/solutions/`
 | 14 | [Demonstrate network segmentation with containers or a local lab](lab-14-network-segmentation.md) | Local, free | Draft |
 | 15 | [Create an infrastructure module and run static checks](lab-15-infrastructure-module-and-static-checks.md) | Local, free (Terraform or OpenTofu) | Draft |
 | 16 | [Build a simple event-driven workflow](lab-16-event-driven-workflow.md) | Local, free | Draft |
-| 17 | Implement a basic RAG pipeline using local documents and a local or optional embedding/model endpoint | Local, free | Planned |
-| 18 | Compare keyword, vector, and hybrid retrieval on a small dataset | Local, free | Planned |
-| 19 | Visualize chunking and embedding similarity | Local, free | Planned |
-| 20 | Add source citations and access filters to a RAG demo | Local, free | Planned |
+| 17 | [Implement a basic RAG pipeline using local documents and a local or optional embedding/model endpoint](lab-17-basic-rag-pipeline.md) | Local, free | Draft |
+| 18 | [Compare keyword, vector, and hybrid retrieval on a small dataset](lab-18-keyword-vector-and-hybrid-retrieval.md) | Local, free | Draft |
+| 19 | [Visualize chunking and embedding similarity](lab-19-chunking-and-similarity.md) | Local, free | Draft |
+| 20 | [Add source citations and access filters to a RAG demo](lab-20-citations-and-access-filters.md) | Local, free | Draft |
 | 21 | Create a tool-calling agent with read-only, simulated tools | Local, free | Planned |
 | 22 | Add human approval before an agent performs a simulated write action | Local, free | Planned |
 | 23 | Record agent traces, token use, latency, and estimated cost | Local, free | Planned |

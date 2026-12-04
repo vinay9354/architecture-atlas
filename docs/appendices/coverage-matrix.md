@@ -14,15 +14,15 @@ This matrix maps every topic bullet from the master curriculum inventory
 to the page that teaches it, or to the planned destination where it will live.
 The **ID** is stable: use it in issues and pull requests.
 
-**Last updated:** 2026-11-29  
+**Last updated:** 2026-12-04  
 **Domains:** 30 · **Topic entries:** 140
 
 | Status | Count | Meaning |
 |---|---:|---|
 | :material-check-circle: Reviewed | 0 | Technical accuracy, diagrams, references, and exercises checked |
-| :material-circle-slice-5: Draft | 91 | Content exists; needs technical and teaching review |
+| :material-circle-slice-5: Draft | 101 | Content exists; needs technical and teaching review |
 | :material-circle-slice-2: Outline | 5 | Objectives and structure exist; explanation incomplete |
-| :material-circle-outline: Planned | 44 | Identified; destination page not yet written |
+| :material-circle-outline: Planned | 34 | Identified; destination page not yet written |
 | :material-alert-circle-outline: Needs update | 0 | May be stale or a reference changed |
 
 !!! note "How to read the Page column"
@@ -260,27 +260,27 @@ Section: [ai-ml-foundations](../ai-ml-foundations/index.md) · 4/4 topic entries
 
 ## D21 — Generative AI, LLMs, prompt engineering, and context engineering
 
-Section: [generative-ai-and-llms](../generative-ai-and-llms/index.md) · 0/4 topic entries have a page
+Section: [generative-ai-and-llms](../generative-ai-and-llms/index.md) · 4/4 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D21-T01 | LLM fundamentals | :material-circle-outline: Planned | planned: `generative-ai-and-llms/llm-fundamentals.md` | LLMs, foundation/pretrained/open-weight/proprietary models, tokenization, tokens, vocabulary, context limits/windows, embeddings, semantic similarity, transformer/attention, next-token prediction, autoregressive generation, pretraining, instruction tuning, SFT, alignment, RLHF, DPO, quantization, distillation, hallucinations, temperature, top-K/top-P, inference, reasoning, multimodality. |
-| D21-T02 | LLM architecture decisions | :material-circle-outline: Planned | planned: `generative-ai-and-llms/llm-architecture-decisions.md` | LLM architecture decisions: managed APIs vs self-hosted, open vs proprietary, large vs small models, model selection/benchmarking/routing/fallback/cascading/gateway/access control, multi-model/provider, deployment location/private endpoints, version lifecycle, licensing, residency, restrictions, cost/token, latency/accuracy trade-offs. |
-| D21-T03 | Prompt and context engineering | :material-circle-outline: Planned | planned: `generative-ai-and-llms/prompt-and-context-engineering.md` | Prompt/context engineering: system/developer/user prompts, zero/one/few-shot, chain-of-thought concepts, structured/role prompts, templates/versioning/optimization/chaining/compression/caching, context selection/prioritization/truncation/retrieval, constrained structured output/JSON schema, function/tool calling, validation, testing. |
-| D21-T04 | Prompt engineering vs context engineering | :material-circle-outline: Planned | planned: `generative-ai-and-llms/prompt-and-context-engineering.md` | Clearly distinguish prompt engineering (instruction design) from context engineering (selecting, structuring, managing, and providing the information the model needs). |
+| D21-T01 | LLM fundamentals | :material-circle-slice-5: Draft | [llm-fundamentals](../generative-ai-and-llms/llm-fundamentals.md) | LLMs, foundation/pretrained/open-weight/proprietary models, tokenization, tokens, vocabulary, context limits/windows, embeddings, semantic similarity, transformer/attention, next-token prediction, autoregressive generation, pretraining, instruction tuning, SFT, alignment, RLHF, DPO, quantization, distillation, hallucinations, temperature, top-K/top-P, inference, reasoning, multimodality. |
+| D21-T02 | LLM architecture decisions | :material-circle-slice-5: Draft | [llm-architecture-decisions](../generative-ai-and-llms/llm-architecture-decisions.md) | LLM architecture decisions: managed APIs vs self-hosted, open vs proprietary, large vs small models, model selection/benchmarking/routing/fallback/cascading/gateway/access control, multi-model/provider, deployment location/private endpoints, version lifecycle, licensing, residency, restrictions, cost/token, latency/accuracy trade-offs. |
+| D21-T03 | Prompt and context engineering | :material-circle-slice-5: Draft | [prompt-and-context-engineering](../generative-ai-and-llms/prompt-and-context-engineering.md) | Prompt/context engineering: system/developer/user prompts, zero/one/few-shot, chain-of-thought concepts, structured/role prompts, templates/versioning/optimization/chaining/compression/caching, context selection/prioritization/truncation/retrieval, constrained structured output/JSON schema, function/tool calling, validation, testing. |
+| D21-T04 | Prompt engineering vs context engineering | :material-circle-slice-5: Draft | [prompt-and-context-engineering](../generative-ai-and-llms/prompt-and-context-engineering.md) | Clearly distinguish prompt engineering (instruction design) from context engineering (selecting, structuring, managing, and providing the information the model needs). |
 
 ## D22 — Retrieval-Augmented Generation and vector search
 
-Section: [rag-and-vector-search](../rag-and-vector-search/index.md) · 0/6 topic entries have a page
+Section: [rag-and-vector-search](../rag-and-vector-search/index.md) · 6/6 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D22-T01 | RAG fundamentals | :material-circle-outline: Planned | planned: `rag-and-vector-search/rag-fundamentals.md` | RAG purpose, architecture, ingestion/query workflows, RAG vs fine-tuning vs long context vs traditional search. |
-| D22-T02 | Document ingestion and chunking | :material-circle-outline: Planned | planned: `rag-and-vector-search/document-ingestion-and-chunking.md` | Document ingestion/parsing: PDF, DOCX, HTML, web, OCR, structured extraction, normalization, metadata, classification, chunking (fixed, semantic, recursive, parent-child, overlap), deduplication, incremental indexing, versioning, lifecycle, deletion/reindexing. |
-| D22-T03 | Embeddings and vector indexes | :material-circle-outline: Planned | planned: `rag-and-vector-search/embeddings-and-vector-indexes.md` | Embeddings: models, dimensions, dense/sparse, similarity, cosine/Euclidean/dot product, vector indexes, ANN, HNSW, IVF, product quantization, vector DB, metadata filters, partitioning, replication, scale and security. |
-| D22-T04 | Retrieval, hybrid search, and reranking | :material-circle-outline: Planned | planned: `rag-and-vector-search/retrieval-hybrid-search-and-reranking.md` | Retrieval: semantic, keyword/lexical, BM25, hybrid, vector, metadata filtering, query rewriting/expansion/multi-query/contextual retrieval, reranking/cross-encoder, RRF, thresholds, top-K, context compression, evaluation. |
-| D22-T05 | Advanced RAG patterns | :material-circle-outline: Planned | planned: `rag-and-vector-search/advanced-rag-patterns.md` | Advanced RAG: naive/advanced/modular/agentic RAG, GraphRAG, knowledge graphs, multi-hop, query decomposition, multi-document reasoning, SQL/structured-data RAG, multimodal image/audio/video RAG, enterprise/multi-tenant/access-controlled/real-time/distributed RAG, caching, evaluation, observability, security. |
-| D22-T06 | RAG platform components | :material-circle-outline: Planned | planned: `rag-and-vector-search/rag-platform-components.md` | RAG platform components: document store, vector store, metadata store, embedding model, ingestion orchestration, retrieval service, API, LLM, authorization, hybrid networking, CI/CD, monitoring. |
+| D22-T01 | RAG fundamentals | :material-circle-slice-5: Draft | [rag-fundamentals](../rag-and-vector-search/rag-fundamentals.md) | RAG purpose, architecture, ingestion/query workflows, RAG vs fine-tuning vs long context vs traditional search. |
+| D22-T02 | Document ingestion and chunking | :material-circle-slice-5: Draft | [document-ingestion-and-chunking](../rag-and-vector-search/document-ingestion-and-chunking.md) | Document ingestion/parsing: PDF, DOCX, HTML, web, OCR, structured extraction, normalization, metadata, classification, chunking (fixed, semantic, recursive, parent-child, overlap), deduplication, incremental indexing, versioning, lifecycle, deletion/reindexing. |
+| D22-T03 | Embeddings and vector indexes | :material-circle-slice-5: Draft | [embeddings-and-vector-indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md) | Embeddings: models, dimensions, dense/sparse, similarity, cosine/Euclidean/dot product, vector indexes, ANN, HNSW, IVF, product quantization, vector DB, metadata filters, partitioning, replication, scale and security. |
+| D22-T04 | Retrieval, hybrid search, and reranking | :material-circle-slice-5: Draft | [retrieval-hybrid-search-and-reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md) | Retrieval: semantic, keyword/lexical, BM25, hybrid, vector, metadata filtering, query rewriting/expansion/multi-query/contextual retrieval, reranking/cross-encoder, RRF, thresholds, top-K, context compression, evaluation. |
+| D22-T05 | Advanced RAG patterns | :material-circle-slice-5: Draft | [advanced-rag-patterns](../rag-and-vector-search/advanced-rag-patterns.md) | Advanced RAG: naive/advanced/modular/agentic RAG, GraphRAG, knowledge graphs, multi-hop, query decomposition, multi-document reasoning, SQL/structured-data RAG, multimodal image/audio/video RAG, enterprise/multi-tenant/access-controlled/real-time/distributed RAG, caching, evaluation, observability, security. |
+| D22-T06 | RAG platform components | :material-circle-slice-5: Draft | [rag-platform-components](../rag-and-vector-search/rag-platform-components.md) | RAG platform components: document store, vector store, metadata store, embedding model, ingestion orchestration, retrieval service, API, LLM, authorization, hybrid networking, CI/CD, monitoring. |
 
 ## D23 — Agentic AI, multi-agent systems, MCP, and A2A
 

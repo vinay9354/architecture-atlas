@@ -107,6 +107,15 @@ exist to make them meaningful.
 - [ML lifecycle](../ai-ml-foundations/ml-lifecycle.md#knowledge-check)
 - [MLOps](../ai-ml-foundations/mlops.md#knowledge-check)
 - [ML infrastructure](../ai-ml-foundations/ml-infrastructure.md#knowledge-check)
+- [LLM fundamentals](../generative-ai-and-llms/llm-fundamentals.md#knowledge-check)
+- [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md#knowledge-check)
+- [Prompt and context engineering](../generative-ai-and-llms/prompt-and-context-engineering.md#knowledge-check)
+- [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md#knowledge-check)
+- [Document ingestion and chunking](../rag-and-vector-search/document-ingestion-and-chunking.md#knowledge-check)
+- [Embeddings and vector indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md#knowledge-check)
+- [Retrieval, hybrid search, and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md#knowledge-check)
+- [Advanced RAG patterns](../rag-and-vector-search/advanced-rag-patterns.md#knowledge-check)
+- [RAG platform components](../rag-and-vector-search/rag-platform-components.md#knowledge-check)
 
 ## Planned
 

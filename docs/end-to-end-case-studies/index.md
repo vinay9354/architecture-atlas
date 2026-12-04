@@ -33,7 +33,7 @@ and the twelve-step [design method](../system-design-exercises/index.md).
 | 13 | [Real-time fraud detection pipeline](cs-13-real-time-fraud-detection-pipeline.md) | Core | Draft |
 | 14 | Enterprise API platform with authentication, quotas, and developer onboarding | Core | Planned |
 | 15 | [Zero-trust application architecture](cs-15-zero-trust-application-architecture.md) | Core | Draft |
-| 16 | Enterprise document RAG assistant with document-level access control | AI | Planned |
+| 16 | [Enterprise document RAG assistant with document-level access control](cs-16-enterprise-document-rag-with-access-control.md) | AI | Draft |
 | 17 | Customer-support assistant with human handoff and auditable actions | AI | Planned |
 | 18 | Multi-model AI gateway with routing, fallback, quotas, and cost controls | AI | Planned |
 | 19 | Secure MCP server exposing read-only enterprise tools | AI | Planned |
@@ -44,6 +44,6 @@ and the twelve-step [design method](../system-design-exercises/index.md).
 | 24 | Multimodal knowledge assistant using text, documents, and images | AI | Planned |
 | 25 | Production AI platform with governance, security, tenant isolation, and audit trails | AI | Planned |
 
-Case studies 01, 08, 09, 10, 11, 12, 13, and 15 are written (Draft, awaiting review). The rest are scheduled in the
+Case studies 01, 08, 09, 10, 11, 12, 13, 15, and 16 are written (Draft, awaiting review). The rest are scheduled in the
 [roadmap](https://github.com/vinay9354/architecture-atlas/blob/main/ROADMAP.md) after the concept
 pages they depend on: each case study links to the topic pages it applies.

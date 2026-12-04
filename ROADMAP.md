@@ -111,11 +111,26 @@ Phase 4 is split into two batches because of its size (41 topics, 6 labs, 6 case
 No new numbered labs: the roadmap's AI labs (17-25) belong to Phase 7. Each Phase 6 page has an in-page
 standard-library mini-lab instead.
 
-## Phase 7 — Generative AI and agentic AI ⬜
+## Phase 7 — Generative AI and agentic AI 🔄 (batch 7A written 2026-12-04)
 
-D21, D22, D23, D24, D25, D27-T07. Labs 17-25. Case studies 16-25. Exercises: enterprise RAG, AI
-gateway, MCP server platform, GPU inference. Protocol pages (MCP, A2A) must record the specification
-version and date checked.
+Split into three batches because of its size.
+
+**Batch 7A — generative AI and RAG** (written, Draft)
+
+| Area | Pages | Status |
+|---|---|---|
+| D21 generative AI and LLMs | LLM fundamentals (T01); LLM architecture decisions (T02); prompt and context engineering (T03, T04) | Draft |
+| D22 RAG and vector search | Fundamentals (T01); ingestion and chunking (T02); embeddings and vector indexes (T03); retrieval and reranking (T04); advanced patterns (T05); platform components (T06) | Draft |
+| Case study | 16 enterprise document RAG with access control | Draft |
+| Exercise | Enterprise RAG (D29-T05) | Draft |
+| Labs | 17 basic RAG; 18 keyword vs vector vs hybrid; 19 chunking and similarity; 20 citations and access filters | Draft |
+
+**Batch 7B — agentic AI** ⬜ D23 (agent fundamentals, components and runtime, patterns, memory, tools and
+actions, MCP and A2A, long-running agents). Labs 21-23. Case studies 17, 19, 20, 21. Exercise: MCP server
+platform. Protocol pages (MCP, A2A) must record the specification version and date checked.
+
+**Batch 7C — AI platform, evaluation, and safety** ⬜ D24, D25, D27-T07. Labs 24-25. Case studies 18,
+22-25. Exercises: AI gateway, GPU inference; the D29-T05 AI platform exercise collection.
 
 ## Phase 8 — Case studies and design studio ⬜
 
@@ -134,7 +149,7 @@ agent trace viewer), quizzes per domain.
 - Second-person review of every Draft page; promote to `Reviewed` only after that review (carried from Phase 2).
 - Release checklist; enable Pages; announce. No remote changes without maintainer approval.
 
-## Known gaps and technical debt (as of 2026-11-29)
+## Known gaps and technical debt (as of 2026-12-04)
 
 - Mermaid syntax is only type-checked by the validator; rendering was verified manually in a browser
   for every page written so far. CI does not render diagrams.
@@ -207,3 +222,7 @@ agent trace viewer), quizzes per domain.
   Experience"; both pages use the new names and mention the old ones; recheck if Google renames again.
   TorchServe's README shows a "Limited Maintenance" notice. The ML lifecycle and ML infrastructure pages
   give slightly different ETA cost totals (1,718 vs 1,671 CU) for a stated reason (batch slot headroom).
+- Batch 7A: no lab calls a real model; embedding and LLM steps use labelled local stand-ins (TF-IDF,
+  hashed character n-grams, extractive answers), and the optional real-endpoint appendices were not run.
+  GenAI product names and the OWASP LLM Top 10 change often: re-check them at each review (see the
+  Changed entries for 2026-12-04 in the changelog).

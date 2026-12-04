@@ -242,8 +242,19 @@ nav:
           - ML lifecycle: ai-ml-foundations/ml-lifecycle.md
           - MLOps: ai-ml-foundations/mlops.md
           - ML infrastructure: ai-ml-foundations/ml-infrastructure.md
-      - Generative AI and LLMs: generative-ai-and-llms/index.md
-      - RAG and vector search: rag-and-vector-search/index.md
+      - Generative AI and LLMs:
+          - generative-ai-and-llms/index.md
+          - LLM fundamentals: generative-ai-and-llms/llm-fundamentals.md
+          - LLM architecture decisions: generative-ai-and-llms/llm-architecture-decisions.md
+          - Prompt and context engineering: generative-ai-and-llms/prompt-and-context-engineering.md
+      - RAG and vector search:
+          - rag-and-vector-search/index.md
+          - RAG fundamentals: rag-and-vector-search/rag-fundamentals.md
+          - Document ingestion and chunking: rag-and-vector-search/document-ingestion-and-chunking.md
+          - Embeddings and vector indexes: rag-and-vector-search/embeddings-and-vector-indexes.md
+          - Retrieval, hybrid search, and reranking: rag-and-vector-search/retrieval-hybrid-search-and-reranking.md
+          - Advanced RAG patterns: rag-and-vector-search/advanced-rag-patterns.md
+          - RAG platform components: rag-and-vector-search/rag-platform-components.md
       - Agentic AI, MCP, and A2A: agentic-ai/index.md
       - AI infrastructure and LLMOps: ai-infrastructure-and-llmops/index.md
       - AI evaluation, security, and governance: ai-security-and-governance/index.md
@@ -268,6 +279,7 @@ nav:
           - "Exercise: CDC pipeline": system-design-exercises/cdc-pipeline.md
           - "Exercise: Real-time analytics": system-design-exercises/real-time-analytics.md
           - "Exercise: Recommendation engine": system-design-exercises/recommendation-engine.md
+          - "Exercise: Enterprise RAG": system-design-exercises/enterprise-rag.md
       - End-to-end case studies:
           - end-to-end-case-studies/index.md
           - "Case study 01: Highly available three-tier web application": end-to-end-case-studies/cs-01-highly-available-three-tier-web-application.md
@@ -278,6 +290,7 @@ nav:
           - "Case study 12: Data lakehouse with batch and streaming ingestion": end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md
           - "Case study 13: Real-time fraud detection pipeline": end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md
           - "Case study 15: Zero-trust application architecture": end-to-end-case-studies/cs-15-zero-trust-application-architecture.md
+          - "Case study 16: Enterprise document RAG with access control": end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md
       - Labs:
           - labs/index.md
           - "Lab 01: Latency and throughput": labs/lab-01-latency-and-throughput.md
@@ -296,6 +309,10 @@ nav:
           - "Lab 14: Network segmentation": labs/lab-14-network-segmentation.md
           - "Lab 15: Infrastructure module and static checks": labs/lab-15-infrastructure-module-and-static-checks.md
           - "Lab 16: Event-driven workflow": labs/lab-16-event-driven-workflow.md
+          - "Lab 17: Basic RAG pipeline": labs/lab-17-basic-rag-pipeline.md
+          - "Lab 18: Keyword, vector, and hybrid retrieval": labs/lab-18-keyword-vector-and-hybrid-retrieval.md
+          - "Lab 19: Chunking and similarity": labs/lab-19-chunking-and-similarity.md
+          - "Lab 20: Citations and access filters": labs/lab-20-citations-and-access-filters.md
       - Quizzes:
           - quizzes/index.md
           - "Quiz: Architecture fundamentals (D01)": quizzes/d01-architecture-fundamentals.md

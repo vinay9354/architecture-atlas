@@ -30,10 +30,10 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D21** | **Generative AI, LLMs, prompt engineering, and context engineering** | | |
-| D21-T01 | LLM fundamentals | :material-circle-outline: Planned | planned: `generative-ai-and-llms/llm-fundamentals.md` |
-| D21-T02 | LLM architecture decisions | :material-circle-outline: Planned | planned: `generative-ai-and-llms/llm-architecture-decisions.md` |
-| D21-T03 | Prompt and context engineering | :material-circle-outline: Planned | planned: `generative-ai-and-llms/prompt-and-context-engineering.md` |
-| D21-T04 | Prompt engineering vs context engineering | :material-circle-outline: Planned | planned: `generative-ai-and-llms/prompt-and-context-engineering.md` |
+| D21-T01 | LLM fundamentals | :material-circle-slice-5: Draft | [llm-fundamentals](llm-fundamentals.md) |
+| D21-T02 | LLM architecture decisions | :material-circle-slice-5: Draft | [llm-architecture-decisions](llm-architecture-decisions.md) |
+| D21-T03 | Prompt and context engineering | :material-circle-slice-5: Draft | [prompt-and-context-engineering](prompt-and-context-engineering.md) |
+| D21-T04 | Prompt engineering vs context engineering | :material-circle-slice-5: Draft | [prompt-and-context-engineering](prompt-and-context-engineering.md) |
 <!-- coverage:end -->
 
 ## How to continue

@@ -7,6 +7,28 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-04, generative AI and RAG batch (Phase 7A)
+
+- Nine topic pages (Draft) covering ten curriculum entries: LLM fundamentals; LLM architecture
+  decisions; prompt and context engineering (D21-T03 and D21-T04); RAG fundamentals; document ingestion
+  and chunking; embeddings and vector indexes; retrieval, hybrid search, and reranking; advanced RAG
+  patterns; RAG platform components.
+- Case study 16 (Draft): enterprise document RAG with access control (Thornquist Legal, a fictional law
+  firm with ethical walls). Exercise (Draft): enterprise RAG for AtlasMart's whole workforce.
+- Labs 17 (basic RAG pipeline), 18 (keyword, vector, and hybrid retrieval), 19 (chunking and
+  similarity), and 20 (citations and access filters). All run locally with clearly labelled stand-ins
+  for embedding models and LLMs; optional real-endpoint appendices are not executed.
+- AtlasMart's running GenAI example: a support knowledge assistant for 400 agents with consistent
+  corpus, chunk, token, and illustrative cost figures across pages.
+- Glossary: 63 new terms in a "Generative AI and RAG" section, 752 terms in total.
+
+### Changed — 2026-12-04
+
+- OWASP Top 10 for LLM Applications references follow the 2026 edition (published October 2026,
+  current on genai.owasp.org on the date checked); its numbering differs from the 2025 edition.
+- Product names verified on provider docs: Microsoft Foundry (formerly Azure AI Foundry), Foundry IQ
+  (Azure AI Search), Google's Gemini Enterprise Agent Platform (formerly Vertex AI).
+
 ### Added — 2026-11-29, AI and ML foundations batch (Phase 6)
 
 - Seven topic pages (Draft): AI, ML, and learning paradigms; math for machine learning; classical

@@ -194,14 +194,23 @@ For engineers who need to design AI systems responsibly. Assumes the accelerated
 2. [ML lifecycle](../ai-ml-foundations/ml-lifecycle.md) → [MLOps](../ai-ml-foundations/mlops.md) →
    [ML infrastructure](../ai-ml-foundations/ml-infrastructure.md), then the
    [recommendation engine](../system-design-exercises/recommendation-engine.md) exercise
-3. LLM fundamentals → LLM architecture decisions → Prompt and context engineering
-4. RAG fundamentals → Ingestion and chunking → Embeddings and vector indexes → Retrieval and reranking → Advanced RAG
+3. [LLM fundamentals](../generative-ai-and-llms/llm-fundamentals.md) →
+   [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md) →
+   [Prompt and context engineering](../generative-ai-and-llms/prompt-and-context-engineering.md)
+4. [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md) (with [Lab 17](../labs/lab-17-basic-rag-pipeline.md)) →
+   [Ingestion and chunking](../rag-and-vector-search/document-ingestion-and-chunking.md) (with [Lab 19](../labs/lab-19-chunking-and-similarity.md)) →
+   [Embeddings and vector indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md) →
+   [Retrieval and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md) (with [Lab 18](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md)) →
+   [Advanced RAG](../rag-and-vector-search/advanced-rag-patterns.md) →
+   [RAG platform components](../rag-and-vector-search/rag-platform-components.md) (with [Lab 20](../labs/lab-20-citations-and-access-filters.md))
 5. Agent fundamentals → Components and runtime → Patterns → Memory → Tools → MCP and A2A → Long-running agents
 6. GPU infrastructure → Model serving and inference → AI platform and LLMOps
 7. AI evaluation → AI observability → AI safety and security → NIST AI RMF and OWASP guidance
-8. Design exercises: enterprise RAG, AI gateway, MCP server platform; case studies 16-25
+8. Design exercises: [enterprise RAG](../system-design-exercises/enterprise-rag.md) (available), AI gateway, MCP server
+   platform; case studies [16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md) (available) to 25
 
-Steps 1-2 are available (Draft); steps 3-8 are planned, and the sections exist with their topic lists:
+Steps 1-4 are available (Draft) with the enterprise RAG exercise and case study 16; steps 5-7 are planned, and
+the sections exist with their topic lists:
 [AI and ML foundations](../ai-ml-foundations/index.md),
 [Generative AI and LLMs](../generative-ai-and-llms/index.md),
 [RAG and vector search](../rag-and-vector-search/index.md),

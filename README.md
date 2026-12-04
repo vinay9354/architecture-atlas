@@ -26,11 +26,11 @@ Primarily engineers with working cloud and DevOps experience who want to grow in
 architecture roles. Written to stay readable for motivated beginners, with advanced (Level 3) sections
 marked for experienced engineers.
 
-## Status (2026-11-29)
+## Status (2026-12-04)
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
-and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), and AI and ML
-foundations (Phase 6) written:
+and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), AI and ML
+foundations (Phase 6), and generative AI and RAG (Phase 7, batch 7A) written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
@@ -65,6 +65,10 @@ foundations (Phase 6) written:
 - Phase 6, all **Draft**: AI, ML, and learning paradigms; math for machine learning; classical
   machine learning with evaluation basics (D19); neural networks and deep learning, the ML lifecycle,
   MLOps, and ML infrastructure (D20); and the recommendation engine exercise.
+- Phase 7A, all **Draft**: LLM fundamentals, LLM architecture decisions, and prompt and context
+  engineering (D21); RAG fundamentals, ingestion and chunking, embeddings and vector indexes,
+  retrieval and reranking, advanced RAG patterns, and RAG platform components (D22); case study 16
+  (document RAG with access control), the enterprise RAG exercise, and Labs 17-20.
 - Six Architecture Decision Records for the repository itself.
 
 Everything else is `Planned`. See [`ROADMAP.md`](ROADMAP.md) and the

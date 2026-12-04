@@ -31,12 +31,12 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D22** | **Retrieval-Augmented Generation and vector search** | | |
-| D22-T01 | RAG fundamentals | :material-circle-outline: Planned | planned: `rag-and-vector-search/rag-fundamentals.md` |
-| D22-T02 | Document ingestion and chunking | :material-circle-outline: Planned | planned: `rag-and-vector-search/document-ingestion-and-chunking.md` |
-| D22-T03 | Embeddings and vector indexes | :material-circle-outline: Planned | planned: `rag-and-vector-search/embeddings-and-vector-indexes.md` |
-| D22-T04 | Retrieval, hybrid search, and reranking | :material-circle-outline: Planned | planned: `rag-and-vector-search/retrieval-hybrid-search-and-reranking.md` |
-| D22-T05 | Advanced RAG patterns | :material-circle-outline: Planned | planned: `rag-and-vector-search/advanced-rag-patterns.md` |
-| D22-T06 | RAG platform components | :material-circle-outline: Planned | planned: `rag-and-vector-search/rag-platform-components.md` |
+| D22-T01 | RAG fundamentals | :material-circle-slice-5: Draft | [rag-fundamentals](rag-fundamentals.md) |
+| D22-T02 | Document ingestion and chunking | :material-circle-slice-5: Draft | [document-ingestion-and-chunking](document-ingestion-and-chunking.md) |
+| D22-T03 | Embeddings and vector indexes | :material-circle-slice-5: Draft | [embeddings-and-vector-indexes](embeddings-and-vector-indexes.md) |
+| D22-T04 | Retrieval, hybrid search, and reranking | :material-circle-slice-5: Draft | [retrieval-hybrid-search-and-reranking](retrieval-hybrid-search-and-reranking.md) |
+| D22-T05 | Advanced RAG patterns | :material-circle-slice-5: Draft | [advanced-rag-patterns](advanced-rag-patterns.md) |
+| D22-T06 | RAG platform components | :material-circle-slice-5: Draft | [rag-platform-components](rag-platform-components.md) |
 <!-- coverage:end -->
 
 ## How to continue

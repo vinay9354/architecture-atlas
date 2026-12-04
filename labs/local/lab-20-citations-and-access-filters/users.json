@@ -1,0 +1,5 @@
+{
+  "ana": {"role": "support agent, returns team", "groups": ["all-support", "team-returns"]},
+  "ben": {"role": "support agent, carriers team", "groups": ["all-support", "team-carriers"]},
+  "sam": {"role": "support supervisor", "groups": ["all-support", "supervisors"]}
+}
