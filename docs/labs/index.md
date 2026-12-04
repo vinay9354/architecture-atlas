@@ -41,9 +41,9 @@ code lives under `labs/` in the repository and solutions under `labs/solutions/`
 | 18 | [Compare keyword, vector, and hybrid retrieval on a small dataset](lab-18-keyword-vector-and-hybrid-retrieval.md) | Local, free | Draft |
 | 19 | [Visualize chunking and embedding similarity](lab-19-chunking-and-similarity.md) | Local, free | Draft |
 | 20 | [Add source citations and access filters to a RAG demo](lab-20-citations-and-access-filters.md) | Local, free | Draft |
-| 21 | Create a tool-calling agent with read-only, simulated tools | Local, free | Planned |
-| 22 | Add human approval before an agent performs a simulated write action | Local, free | Planned |
-| 23 | Record agent traces, token use, latency, and estimated cost | Local, free | Planned |
+| 21 | [Create a tool-calling agent with read-only, simulated tools](lab-21-tool-calling-agent.md) | Local, free | Draft |
+| 22 | [Add human approval before an agent performs a simulated write action](lab-22-human-approval-for-agent-actions.md) | Local, free | Draft |
+| 23 | [Record agent traces, token use, latency, and estimated cost](lab-23-agent-traces-tokens-and-cost.md) | Local, free | Draft |
 | 24 | Test prompt injection and demonstrate layered defenses in a safe toy application | Local, free | Planned |
 | 25 | Compare model outputs using a small, versioned evaluation dataset | Local, free | Planned |
 

@@ -3,7 +3,7 @@
 # status: Planned | Outline | Draft | Reviewed | Needs update
 # destination: canonical page (must exist unless status is Planned).
 version: 1
-last_updated: '2026-12-04'
+last_updated: '2026-12-05'
 description: >-
   Machine-readable curriculum coverage matrix. One topic entry per inventory bullet in MASTER_PROMPT.md
   Section 8. Edit by hand; scripts/build-coverage.py renders it.
@@ -901,7 +901,7 @@ domains:
   topics:
   - id: D23-T01
     title: Agent fundamentals
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/agent-fundamentals.md
     inventory: >-
       Agents vs assistants vs chatbots, agentic vs traditional GenAI, autonomous/semi-autonomous, goal/task-oriented
@@ -909,7 +909,7 @@ domains:
       runtime, orchestration, governance, monitoring, lifecycle.
   - id: D23-T02
     title: Agent components and runtime
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/agent-components-and-runtime.md
     inventory: >-
       Agent components: UI, API gateway, orchestrator, runtime, model gateway/provider, planning/reasoning,
@@ -917,7 +917,7 @@ domains:
       engine, scheduler, event system, approvals, audit logs, observability, safety/policy enforcement.
   - id: D23-T03
     title: Agent and multi-agent patterns
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/agent-and-multi-agent-patterns.md
     inventory: >-
       Patterns: single/multi-agent, ReAct, Plan-and-Execute, reflection/self-correction, router, sequential/parallel,
@@ -926,7 +926,7 @@ domains:
       agent.
   - id: D23-T04
     title: Agent memory
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/agent-memory.md
     inventory: >-
       Memory: working, short-term, long-term, episodic, semantic, procedural, conversation history, persistent,
@@ -934,14 +934,14 @@ domains:
       poisoning protection.
   - id: D23-T05
     title: Tools and actions
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/tools-and-actions.md
     inventory: >-
       Tools/actions: functions, APIs, databases, filesystems, browsers, code/shell execution, cloud/enterprise
       tools, discovery/selection/schemas/validation/auth/sandbox/isolation/timeouts/retries/output validation/auditing/approvals/idempotency/compensation.
   - id: D23-T06
     title: MCP and A2A protocols
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/mcp-and-a2a-protocols.md
     inventory: >-
       Protocols: Model Context Protocol (MCP), hosts, clients, servers, tools, resources, prompts, transports,
@@ -950,7 +950,7 @@ domains:
       current specifications.
   - id: D23-T07
     title: Advanced and long-running agents
-    status: Planned
+    status: Draft
     destination: docs/agentic-ai/advanced-and-long-running-agents.md
     inventory: >-
       Advanced agents: distributed, persistent, long-running, stateful/stateless, durable execution, checkpoint/resume,

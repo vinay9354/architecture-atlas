@@ -1,0 +1,7 @@
+[
+  {"id": "T1", "session": "sess-0001", "text": "Where is order AM-1001? The customer says it is late."},
+  {"id": "T2", "session": "sess-0002", "text": "Can order AM-1002 be refunded? The customer reports a damaged blender jug."},
+  {"id": "T3", "session": "sess-0003", "text": "The parcel for order AM-1003 has not moved for days. Is it lost and what should I do?"},
+  {"id": "T4", "session": "sess-0004", "text": "Can a customer return opened over-ear headphones?"},
+  {"id": "T5", "session": "sess-0005", "text": "List every returns rule that could possibly apply to order AM-1005 and quote each one."}
+]

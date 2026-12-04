@@ -111,7 +111,7 @@ Phase 4 is split into two batches because of its size (41 topics, 6 labs, 6 case
 No new numbered labs: the roadmap's AI labs (17-25) belong to Phase 7. Each Phase 6 page has an in-page
 standard-library mini-lab instead.
 
-## Phase 7 — Generative AI and agentic AI 🔄 (batch 7A written 2026-12-04)
+## Phase 7 — Generative AI and agentic AI 🔄 (batch 7A written 2026-12-04, batch 7B 2026-12-05)
 
 Split into three batches because of its size.
 
@@ -125,9 +125,14 @@ Split into three batches because of its size.
 | Exercise | Enterprise RAG (D29-T05) | Draft |
 | Labs | 17 basic RAG; 18 keyword vs vector vs hybrid; 19 chunking and similarity; 20 citations and access filters | Draft |
 
-**Batch 7B — agentic AI** ⬜ D23 (agent fundamentals, components and runtime, patterns, memory, tools and
-actions, MCP and A2A, long-running agents). Labs 21-23. Case studies 17, 19, 20, 21. Exercise: MCP server
-platform. Protocol pages (MCP, A2A) must record the specification version and date checked.
+**Batch 7B — agentic AI** (written, Draft)
+
+| Area | Pages | Status |
+|---|---|---|
+| D23 agentic AI, MCP, and A2A | Agent fundamentals (T01); components and runtime (T02); agent and multi-agent patterns (T03); memory (T04); tools and actions (T05); MCP and A2A protocols (T06, MCP revision 2026-07-28 and A2A 1.0.0, checked 2026-12-04); advanced and long-running agents (T07) | Draft |
+| Case studies | 17 support assistant with human handoff; 19 secure MCP server; 20 cloud operations agent; 21 multi-agent research workflow | Draft |
+| Exercise | MCP server platform (D29-T05) | Draft |
+| Labs | 21 tool-calling agent; 22 human approval for agent actions; 23 agent traces, tokens, and cost | Draft |
 
 **Batch 7C — AI platform, evaluation, and safety** ⬜ D24, D25, D27-T07. Labs 24-25. Case studies 18,
 22-25. Exercises: AI gateway, GPU inference; the D29-T05 AI platform exercise collection.

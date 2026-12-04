@@ -1,0 +1,13 @@
+{
+  "AM-1001": [
+    {"at": "2026-11-25T16:05Z", "event": "picked up by carrier"},
+    {"at": "2026-11-26T03:40Z", "event": "arrived at regional hub"},
+    {"at": "2026-11-27T09:12Z", "event": "delayed at regional hub: capacity"},
+    {"at": "2026-12-03T07:55Z", "event": "out for delivery"}
+  ],
+  "AM-1003": [
+    {"at": "2026-11-21T15:30Z", "event": "picked up by carrier"},
+    {"at": "2026-11-22T02:10Z", "event": "arrived at sorting centre"},
+    {"at": "2026-11-24T11:45Z", "event": "in transit to delivery depot"}
+  ]
+}

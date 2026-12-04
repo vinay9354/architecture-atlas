@@ -26,3 +26,6 @@ for the testing strategy.
 | `test_lab18.py` | Lab 18 retrieval: BM25, a character n-gram vector stand-in, and reciprocal rank fusion; hybrid recall@5 at least each single method, BM25 wins on exact codes |
 | `test_lab19.py` | Lab 19 chunking: chunk counts and overlap, heading-aware chunks never cross a heading, the answer stays intact under heading-aware chunking |
 | `test_lab20.py` | Lab 20 access filters: no-filter leak shown, pre-filtering never returns restricted content or citations, forged citations rejected, stale labels caught at query time |
+| `test_lab21.py` | Lab 21 tool-calling agent: unregistered write tools never run, planted instructions in tool results cause no extra calls, loop detection and call limits stop runaway planners, bad arguments and slow tools are refused |
+| `test_lab22.py` | Lab 22 approval gate: unapproved, rejected, or expired writes never reach the store, supervisor threshold needs a second approver, changed arguments void approval, retries create one refund, audit-chain tampering detected |
+| `test_lab23.py` | Lab 23 agent traces: every span has a parent except the root, task tokens and cost equal the sum of its model calls, only the over-budget task is flagged, enforcement stops it within budget, traces never land in the repository |

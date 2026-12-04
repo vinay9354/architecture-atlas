@@ -255,7 +255,15 @@ nav:
           - Retrieval, hybrid search, and reranking: rag-and-vector-search/retrieval-hybrid-search-and-reranking.md
           - Advanced RAG patterns: rag-and-vector-search/advanced-rag-patterns.md
           - RAG platform components: rag-and-vector-search/rag-platform-components.md
-      - Agentic AI, MCP, and A2A: agentic-ai/index.md
+      - Agentic AI, MCP, and A2A:
+          - agentic-ai/index.md
+          - Agent fundamentals: agentic-ai/agent-fundamentals.md
+          - Agent components and runtime: agentic-ai/agent-components-and-runtime.md
+          - Agent and multi-agent patterns: agentic-ai/agent-and-multi-agent-patterns.md
+          - Agent memory: agentic-ai/agent-memory.md
+          - Tools and actions: agentic-ai/tools-and-actions.md
+          - MCP and A2A protocols: agentic-ai/mcp-and-a2a-protocols.md
+          - Advanced and long-running agents: agentic-ai/advanced-and-long-running-agents.md
       - AI infrastructure and LLMOps: ai-infrastructure-and-llmops/index.md
       - AI evaluation, security, and governance: ai-security-and-governance/index.md
   - Practice:
@@ -280,6 +288,7 @@ nav:
           - "Exercise: Real-time analytics": system-design-exercises/real-time-analytics.md
           - "Exercise: Recommendation engine": system-design-exercises/recommendation-engine.md
           - "Exercise: Enterprise RAG": system-design-exercises/enterprise-rag.md
+          - "Exercise: MCP server platform": system-design-exercises/mcp-server-platform.md
       - End-to-end case studies:
           - end-to-end-case-studies/index.md
           - "Case study 01: Highly available three-tier web application": end-to-end-case-studies/cs-01-highly-available-three-tier-web-application.md
@@ -291,6 +300,10 @@ nav:
           - "Case study 13: Real-time fraud detection pipeline": end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md
           - "Case study 15: Zero-trust application architecture": end-to-end-case-studies/cs-15-zero-trust-application-architecture.md
           - "Case study 16: Enterprise document RAG with access control": end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md
+          - "Case study 17: Customer-support assistant with human handoff": end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md
+          - "Case study 19: Secure MCP server for enterprise tools": end-to-end-case-studies/cs-19-secure-mcp-server-for-enterprise-tools.md
+          - "Case study 20: Cloud operations agent with least privilege": end-to-end-case-studies/cs-20-cloud-operations-agent-with-least-privilege.md
+          - "Case study 21: Multi-agent research workflow": end-to-end-case-studies/cs-21-multi-agent-research-workflow.md
       - Labs:
           - labs/index.md
           - "Lab 01: Latency and throughput": labs/lab-01-latency-and-throughput.md
@@ -313,6 +326,9 @@ nav:
           - "Lab 18: Keyword, vector, and hybrid retrieval": labs/lab-18-keyword-vector-and-hybrid-retrieval.md
           - "Lab 19: Chunking and similarity": labs/lab-19-chunking-and-similarity.md
           - "Lab 20: Citations and access filters": labs/lab-20-citations-and-access-filters.md
+          - "Lab 21: Tool-calling agent": labs/lab-21-tool-calling-agent.md
+          - "Lab 22: Human approval for agent actions": labs/lab-22-human-approval-for-agent-actions.md
+          - "Lab 23: Agent traces, tokens, and cost": labs/lab-23-agent-traces-tokens-and-cost.md
       - Quizzes:
           - quizzes/index.md
           - "Quiz: Architecture fundamentals (D01)": quizzes/d01-architecture-fundamentals.md

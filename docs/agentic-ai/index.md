@@ -32,13 +32,13 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D23** | **Agentic AI, multi-agent systems, MCP, and A2A** | | |
-| D23-T01 | Agent fundamentals | :material-circle-outline: Planned | planned: `agentic-ai/agent-fundamentals.md` |
-| D23-T02 | Agent components and runtime | :material-circle-outline: Planned | planned: `agentic-ai/agent-components-and-runtime.md` |
-| D23-T03 | Agent and multi-agent patterns | :material-circle-outline: Planned | planned: `agentic-ai/agent-and-multi-agent-patterns.md` |
-| D23-T04 | Agent memory | :material-circle-outline: Planned | planned: `agentic-ai/agent-memory.md` |
-| D23-T05 | Tools and actions | :material-circle-outline: Planned | planned: `agentic-ai/tools-and-actions.md` |
-| D23-T06 | MCP and A2A protocols | :material-circle-outline: Planned | planned: `agentic-ai/mcp-and-a2a-protocols.md` |
-| D23-T07 | Advanced and long-running agents | :material-circle-outline: Planned | planned: `agentic-ai/advanced-and-long-running-agents.md` |
+| D23-T01 | Agent fundamentals | :material-circle-slice-5: Draft | [agent-fundamentals](agent-fundamentals.md) |
+| D23-T02 | Agent components and runtime | :material-circle-slice-5: Draft | [agent-components-and-runtime](agent-components-and-runtime.md) |
+| D23-T03 | Agent and multi-agent patterns | :material-circle-slice-5: Draft | [agent-and-multi-agent-patterns](agent-and-multi-agent-patterns.md) |
+| D23-T04 | Agent memory | :material-circle-slice-5: Draft | [agent-memory](agent-memory.md) |
+| D23-T05 | Tools and actions | :material-circle-slice-5: Draft | [tools-and-actions](tools-and-actions.md) |
+| D23-T06 | MCP and A2A protocols | :material-circle-slice-5: Draft | [mcp-and-a2a-protocols](mcp-and-a2a-protocols.md) |
+| D23-T07 | Advanced and long-running agents | :material-circle-slice-5: Draft | [advanced-and-long-running-agents](advanced-and-long-running-agents.md) |
 <!-- coverage:end -->
 
 ## How to continue

@@ -26,11 +26,11 @@ Primarily engineers with working cloud and DevOps experience who want to grow in
 architecture roles. Written to stay readable for motivated beginners, with advanced (Level 3) sections
 marked for experienced engineers.
 
-## Status (2026-12-04)
+## Status (2026-12-05)
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
 and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), AI and ML
-foundations (Phase 6), and generative AI and RAG (Phase 7, batch 7A) written:
+foundations (Phase 6), and generative AI, RAG, and agentic AI (Phase 7, batches 7A and 7B) written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
@@ -69,6 +69,11 @@ foundations (Phase 6), and generative AI and RAG (Phase 7, batch 7A) written:
   engineering (D21); RAG fundamentals, ingestion and chunking, embeddings and vector indexes,
   retrieval and reranking, advanced RAG patterns, and RAG platform components (D22); case study 16
   (document RAG with access control), the enterprise RAG exercise, and Labs 17-20.
+- Phase 7B, all **Draft**: agent fundamentals, components and runtime, agent and multi-agent patterns,
+  memory, tools and actions, MCP and A2A protocols (checked against MCP revision 2026-07-28 and A2A
+  1.0.0), and advanced and long-running agents (D23); case studies 17 (support assistant with human
+  handoff), 19 (secure MCP server), 20 (cloud operations agent), and 21 (multi-agent research), the MCP
+  server platform exercise, and Labs 21-23.
 - Six Architecture Decision Records for the repository itself.
 
 Everything else is `Planned`. See [`ROADMAP.md`](ROADMAP.md) and the

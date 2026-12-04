@@ -203,13 +203,25 @@ For engineers who need to design AI systems responsibly. Assumes the accelerated
    [Retrieval and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md) (with [Lab 18](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md)) →
    [Advanced RAG](../rag-and-vector-search/advanced-rag-patterns.md) →
    [RAG platform components](../rag-and-vector-search/rag-platform-components.md) (with [Lab 20](../labs/lab-20-citations-and-access-filters.md))
-5. Agent fundamentals → Components and runtime → Patterns → Memory → Tools → MCP and A2A → Long-running agents
+5. [Agent fundamentals](../agentic-ai/agent-fundamentals.md) →
+   [Components and runtime](../agentic-ai/agent-components-and-runtime.md) →
+   [Patterns](../agentic-ai/agent-and-multi-agent-patterns.md) →
+   [Memory](../agentic-ai/agent-memory.md) (with [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md)) →
+   [Tools and actions](../agentic-ai/tools-and-actions.md) (with [Lab 21](../labs/lab-21-tool-calling-agent.md) and [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md)) →
+   [MCP and A2A](../agentic-ai/mcp-and-a2a-protocols.md) →
+   [Long-running agents](../agentic-ai/advanced-and-long-running-agents.md)
 6. GPU infrastructure → Model serving and inference → AI platform and LLMOps
 7. AI evaluation → AI observability → AI safety and security → NIST AI RMF and OWASP guidance
-8. Design exercises: [enterprise RAG](../system-design-exercises/enterprise-rag.md) (available), AI gateway, MCP server
-   platform; case studies [16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md) (available) to 25
+8. Design exercises: [enterprise RAG](../system-design-exercises/enterprise-rag.md) and
+   [MCP server platform](../system-design-exercises/mcp-server-platform.md) (available), AI gateway (planned); case studies
+   [16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md),
+   [17](../end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md),
+   [19](../end-to-end-case-studies/cs-19-secure-mcp-server-for-enterprise-tools.md),
+   [20](../end-to-end-case-studies/cs-20-cloud-operations-agent-with-least-privilege.md), and
+   [21](../end-to-end-case-studies/cs-21-multi-agent-research-workflow.md) (available); 18 and 22-25 planned
 
-Steps 1-4 are available (Draft) with the enterprise RAG exercise and case study 16; steps 5-7 are planned, and
+Steps 1-5 are available (Draft) with the enterprise RAG and MCP server platform exercises and case studies 16,
+17, and 19-21; steps 6-7 are planned, and
 the sections exist with their topic lists:
 [AI and ML foundations](../ai-ml-foundations/index.md),
 [Generative AI and LLMs](../generative-ai-and-llms/index.md),

@@ -34,11 +34,11 @@ and the twelve-step [design method](../system-design-exercises/index.md).
 | 14 | Enterprise API platform with authentication, quotas, and developer onboarding | Core | Planned |
 | 15 | [Zero-trust application architecture](cs-15-zero-trust-application-architecture.md) | Core | Draft |
 | 16 | [Enterprise document RAG assistant with document-level access control](cs-16-enterprise-document-rag-with-access-control.md) | AI | Draft |
-| 17 | Customer-support assistant with human handoff and auditable actions | AI | Planned |
+| 17 | [Customer-support assistant with human handoff and auditable actions](cs-17-customer-support-assistant-with-human-handoff.md) | AI | Draft |
 | 18 | Multi-model AI gateway with routing, fallback, quotas, and cost controls | AI | Planned |
-| 19 | Secure MCP server exposing read-only enterprise tools | AI | Planned |
-| 20 | Agent that performs approved cloud operations with least privilege and rollback | AI | Planned |
-| 21 | Multi-agent research/workflow system with bounded autonomy | AI | Planned |
+| 19 | [Secure MCP server exposing read-only enterprise tools](cs-19-secure-mcp-server-for-enterprise-tools.md) | AI | Draft |
+| 20 | [Agent that performs approved cloud operations with least privilege and rollback](cs-20-cloud-operations-agent-with-least-privilege.md) | AI | Draft |
+| 21 | [Multi-agent research/workflow system with bounded autonomy](cs-21-multi-agent-research-workflow.md) | AI | Draft |
 | 22 | Model-serving platform on Kubernetes with GPU scheduling and autoscaling | AI | Planned |
 | 23 | LLM evaluation and observability platform | AI | Planned |
 | 24 | Multimodal knowledge assistant using text, documents, and images | AI | Planned |

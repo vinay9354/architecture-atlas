@@ -7,6 +7,25 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-05, agentic AI, MCP, and A2A batch (Phase 7B)
+
+- Seven topic pages (Draft): agent fundamentals; agent components and runtime; agent and multi-agent
+  patterns; agent memory; tools and actions; MCP and A2A protocols; advanced and long-running agents.
+  Each has a standard-library mini-lab whose output was captured from real runs.
+- MCP descriptions follow specification revision 2026-07-28 (stateless requests, `server/discover`,
+  Streamable HTTP headers, OAuth resource-server authorization with resource indicators and no token
+  passthrough); A2A descriptions follow specification 1.0.0. Both checked 2026-12-04.
+- Case studies (Draft): 17 customer-support assistant with human handoff (Lumora Mobile), 19 secure MCP
+  server for read-only enterprise tools (Brennick Engineering), 20 cloud operations agent with least
+  privilege and rollback (Nimbusreach Analytics), 21 multi-agent research workflow with bounded
+  autonomy (Sablewood Research); all fictional companies. Exercise (Draft): MCP server platform.
+- Labs 21 (tool-calling agent with read-only simulated tools), 22 (human approval before a simulated
+  write), and 23 (agent traces, token use, latency, and estimated cost). All use a scripted stand-in for
+  the LLM and simulated tools; nothing touches a network or real system.
+- AtlasMart's running agent example: the support agent assistant (3,000 tasks a day, six tools behind a
+  tool gateway, approvals for writes with a 150.00 supervisor threshold, per-task limits).
+- Glossary: 56 new terms in an "Agentic AI, MCP, and A2A" section, 808 terms in total.
+
 ### Added — 2026-12-04, generative AI and RAG batch (Phase 7A)
 
 - Nine topic pages (Draft) covering ten curriculum entries: LLM fundamentals; LLM architecture

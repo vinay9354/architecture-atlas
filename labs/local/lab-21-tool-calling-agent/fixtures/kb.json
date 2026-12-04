@@ -1,0 +1,17 @@
+{
+  "note": "Fictional AtlasMart support articles for Lab 21 (a tiny stand-in for the Phase 7A retriever).",
+  "articles": [
+    {"id": "kb-returns-01", "title": "Returns window",
+     "text": "Customers can return most items within 30 days of delivery for a full refund. The 30-day window starts on the delivery date shown in tracking."},
+    {"id": "kb-refunds-02", "title": "Refund approval rules",
+     "text": "The assistant may only propose a refund. A refund request is submitted after the support agent approves it, and a refund above the supervisor threshold of 150.00 also needs a supervisor approval."},
+    {"id": "kb-carriers-03", "title": "Late parcels and carrier claims",
+     "text": "If a parcel is more than five working days past its estimated delivery date, the support agent may open a carrier claim once it is approved."},
+    {"id": "kb-damaged-04", "title": "Damaged items",
+     "text": "Ask the customer for a photo of the damage. A damaged item can be refunded or replaced without being sent back."},
+    {"id": "kb-tracking-05", "title": "Reading tracking events",
+     "text": "Tracking events come from the carrier. The estimated delivery date can move when a parcel misses a connection at a hub."},
+    {"id": "kb-electronics-06", "title": "Opened electronics",
+     "text": "Opened electronics can be returned within the 30-day window if all parts are included. In-ear headphones are excluded once the hygiene seal is broken."}
+  ]
+}

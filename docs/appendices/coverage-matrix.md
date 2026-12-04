@@ -14,15 +14,15 @@ This matrix maps every topic bullet from the master curriculum inventory
 to the page that teaches it, or to the planned destination where it will live.
 The **ID** is stable: use it in issues and pull requests.
 
-**Last updated:** 2026-12-04  
+**Last updated:** 2026-12-05  
 **Domains:** 30 · **Topic entries:** 140
 
 | Status | Count | Meaning |
 |---|---:|---|
 | :material-check-circle: Reviewed | 0 | Technical accuracy, diagrams, references, and exercises checked |
-| :material-circle-slice-5: Draft | 101 | Content exists; needs technical and teaching review |
+| :material-circle-slice-5: Draft | 108 | Content exists; needs technical and teaching review |
 | :material-circle-slice-2: Outline | 5 | Objectives and structure exist; explanation incomplete |
-| :material-circle-outline: Planned | 34 | Identified; destination page not yet written |
+| :material-circle-outline: Planned | 27 | Identified; destination page not yet written |
 | :material-alert-circle-outline: Needs update | 0 | May be stale or a reference changed |
 
 !!! note "How to read the Page column"
@@ -284,17 +284,17 @@ Section: [rag-and-vector-search](../rag-and-vector-search/index.md) · 6/6 topic
 
 ## D23 — Agentic AI, multi-agent systems, MCP, and A2A
 
-Section: [agentic-ai](../agentic-ai/index.md) · 0/7 topic entries have a page
+Section: [agentic-ai](../agentic-ai/index.md) · 7/7 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D23-T01 | Agent fundamentals | :material-circle-outline: Planned | planned: `agentic-ai/agent-fundamentals.md` | Agents vs assistants vs chatbots, agentic vs traditional GenAI, autonomous/semi-autonomous, goal/task-oriented agents, reasoning, planning, execution, observation, feedback loops, state/context/memory, tools, runtime, orchestration, governance, monitoring, lifecycle. |
-| D23-T02 | Agent components and runtime | :material-circle-outline: Planned | planned: `agentic-ai/agent-components-and-runtime.md` | Agent components: UI, API gateway, orchestrator, runtime, model gateway/provider, planning/reasoning, tool registry/execution/authorization, knowledge retrieval, memory stores, session state, workflow engine, scheduler, event system, approvals, audit logs, observability, safety/policy enforcement. |
-| D23-T03 | Agent and multi-agent patterns | :material-circle-outline: Planned | planned: `agentic-ai/agent-and-multi-agent-patterns.md` | Patterns: single/multi-agent, ReAct, Plan-and-Execute, reflection/self-correction, router, sequential/parallel, coordinator-worker, supervisor-worker, hierarchical, generator-critic, review-critique, human-in/on-the-loop, swarm, delegation, debate, handoff, collaboration, specialization, deterministic workflow vs autonomous agent. |
-| D23-T04 | Agent memory | :material-circle-outline: Planned | planned: `agentic-ai/agent-memory.md` | Memory: working, short-term, long-term, episodic, semantic, procedural, conversation history, persistent, summarization, retrieval, consolidation, expiration, isolation, user-specific/shared, authorization, poisoning protection. |
-| D23-T05 | Tools and actions | :material-circle-outline: Planned | planned: `agentic-ai/tools-and-actions.md` | Tools/actions: functions, APIs, databases, filesystems, browsers, code/shell execution, cloud/enterprise tools, discovery/selection/schemas/validation/auth/sandbox/isolation/timeouts/retries/output validation/auditing/approvals/idempotency/compensation. |
-| D23-T06 | MCP and A2A protocols | :material-circle-outline: Planned | planned: `agentic-ai/mcp-and-a2a-protocols.md` | Protocols: Model Context Protocol (MCP), hosts, clients, servers, tools, resources, prompts, transports, auth, discovery, security, deployment; Agent-to-Agent (A2A), discovery, identity, capabilities, delegation, messaging, interoperability, human-agent interaction. Verify protocol details against current specifications. |
-| D23-T07 | Advanced and long-running agents | :material-circle-outline: Planned | planned: `agentic-ai/advanced-and-long-running-agents.md` | Advanced agents: distributed, persistent, long-running, stateful/stateless, durable execution, checkpoint/resume, scheduling, concurrency, isolation, multi-tenancy, identity/permissions, lifecycle policies, cost limits, termination, loop detection, execution limits. |
+| D23-T01 | Agent fundamentals | :material-circle-slice-5: Draft | [agent-fundamentals](../agentic-ai/agent-fundamentals.md) | Agents vs assistants vs chatbots, agentic vs traditional GenAI, autonomous/semi-autonomous, goal/task-oriented agents, reasoning, planning, execution, observation, feedback loops, state/context/memory, tools, runtime, orchestration, governance, monitoring, lifecycle. |
+| D23-T02 | Agent components and runtime | :material-circle-slice-5: Draft | [agent-components-and-runtime](../agentic-ai/agent-components-and-runtime.md) | Agent components: UI, API gateway, orchestrator, runtime, model gateway/provider, planning/reasoning, tool registry/execution/authorization, knowledge retrieval, memory stores, session state, workflow engine, scheduler, event system, approvals, audit logs, observability, safety/policy enforcement. |
+| D23-T03 | Agent and multi-agent patterns | :material-circle-slice-5: Draft | [agent-and-multi-agent-patterns](../agentic-ai/agent-and-multi-agent-patterns.md) | Patterns: single/multi-agent, ReAct, Plan-and-Execute, reflection/self-correction, router, sequential/parallel, coordinator-worker, supervisor-worker, hierarchical, generator-critic, review-critique, human-in/on-the-loop, swarm, delegation, debate, handoff, collaboration, specialization, deterministic workflow vs autonomous agent. |
+| D23-T04 | Agent memory | :material-circle-slice-5: Draft | [agent-memory](../agentic-ai/agent-memory.md) | Memory: working, short-term, long-term, episodic, semantic, procedural, conversation history, persistent, summarization, retrieval, consolidation, expiration, isolation, user-specific/shared, authorization, poisoning protection. |
+| D23-T05 | Tools and actions | :material-circle-slice-5: Draft | [tools-and-actions](../agentic-ai/tools-and-actions.md) | Tools/actions: functions, APIs, databases, filesystems, browsers, code/shell execution, cloud/enterprise tools, discovery/selection/schemas/validation/auth/sandbox/isolation/timeouts/retries/output validation/auditing/approvals/idempotency/compensation. |
+| D23-T06 | MCP and A2A protocols | :material-circle-slice-5: Draft | [mcp-and-a2a-protocols](../agentic-ai/mcp-and-a2a-protocols.md) | Protocols: Model Context Protocol (MCP), hosts, clients, servers, tools, resources, prompts, transports, auth, discovery, security, deployment; Agent-to-Agent (A2A), discovery, identity, capabilities, delegation, messaging, interoperability, human-agent interaction. Verify protocol details against current specifications. |
+| D23-T07 | Advanced and long-running agents | :material-circle-slice-5: Draft | [advanced-and-long-running-agents](../agentic-ai/advanced-and-long-running-agents.md) | Advanced agents: distributed, persistent, long-running, stateful/stateless, durable execution, checkpoint/resume, scheduling, concurrency, isolation, multi-tenancy, identity/permissions, lifecycle policies, cost limits, termination, loop detection, execution limits. |
 
 ## D24 — AI infrastructure, model serving, and LLMOps/GenAIOps
 

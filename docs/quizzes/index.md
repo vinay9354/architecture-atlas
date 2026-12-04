@@ -116,6 +116,13 @@ exist to make them meaningful.
 - [Retrieval, hybrid search, and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md#knowledge-check)
 - [Advanced RAG patterns](../rag-and-vector-search/advanced-rag-patterns.md#knowledge-check)
 - [RAG platform components](../rag-and-vector-search/rag-platform-components.md#knowledge-check)
+- [Agent fundamentals](../agentic-ai/agent-fundamentals.md#knowledge-check)
+- [Agent components and runtime](../agentic-ai/agent-components-and-runtime.md#knowledge-check)
+- [Agent and multi-agent patterns](../agentic-ai/agent-and-multi-agent-patterns.md#knowledge-check)
+- [Agent memory](../agentic-ai/agent-memory.md#knowledge-check)
+- [Tools and actions](../agentic-ai/tools-and-actions.md#knowledge-check)
+- [MCP and A2A protocols](../agentic-ai/mcp-and-a2a-protocols.md#knowledge-check)
+- [Advanced and long-running agents](../agentic-ai/advanced-and-long-running-agents.md#knowledge-check)
 
 ## Planned
 

@@ -1,0 +1,26 @@
+{
+  "note": "Fictional AtlasMart orders for Lab 21. Customer fields arrive already masked, as the OMS returns them to the support agent assistant.",
+  "orders": [
+    {"order_id": "AM-100231", "status": "shipped", "placed_at": "2026-11-16", "delivered_at": null,
+     "carrier": "Kestrel Express", "customer": "C-****42 (masked)", "refunded": false,
+     "lines": [{"sku": "SKU-4471", "name": "USB-C charger", "qty": 1, "price": 24.50},
+               {"sku": "SKU-2210", "name": "Phone case", "qty": 2, "price": 20.00}],
+     "total": 64.50},
+    {"order_id": "AM-100245", "status": "delivered", "placed_at": "2026-11-02", "delivered_at": "2026-11-06",
+     "carrier": "Ridgeway Post", "customer": "C-****17 (masked)", "refunded": false,
+     "lines": [{"sku": "SKU-7302", "name": "Countertop blender", "qty": 1, "price": 89.90}],
+     "total": 89.90},
+    {"order_id": "AM-100318", "status": "shipped", "placed_at": "2026-11-15", "delivered_at": null,
+     "carrier": "Harbourline Freight", "customer": "C-****08 (masked)", "refunded": false,
+     "lines": [{"sku": "SKU-5120", "name": "Desk lamp", "qty": 1, "price": 129.00}],
+     "total": 129.00},
+    {"order_id": "AM-100402", "status": "delivered", "placed_at": "2026-11-05", "delivered_at": "2026-11-10",
+     "carrier": "Kestrel Express", "customer": "C-****91 (masked)", "refunded": false,
+     "lines": [{"sku": "SKU-8830", "name": "Noise-cancelling headphones", "qty": 1, "price": 239.00}],
+     "total": 239.00},
+    {"order_id": "AM-100777", "status": "delivered", "placed_at": "2026-10-28", "delivered_at": "2026-11-01",
+     "carrier": "Ridgeway Post", "customer": "C-****55 (masked)", "refunded": false,
+     "lines": [{"sku": "SKU-9014", "name": "Espresso machine", "qty": 1, "price": 349.00}],
+     "total": 349.00}
+  ]
+}

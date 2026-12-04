@@ -1,0 +1,7 @@
+{
+  "note": "Fictional refund policy for Lab 21. as_of fixes 'today' so every run gives the same answer.",
+  "as_of": "2026-11-20",
+  "return_window_days": 30,
+  "supervisor_threshold": 150.00,
+  "currency": "store currency (fictional)"
+}

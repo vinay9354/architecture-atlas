@@ -1,0 +1,4 @@
+{
+  "AM-1002": {"eligible": true, "reason": "delivered 2026-11-13, within 30 days; damaged-on-arrival claim window 14 days has passed, standard return applies", "max_amount": "108.50"},
+  "AM-1005": {"eligible": false, "reason": "delivered 2026-11-03, more than 30 days ago; warranty route only", "max_amount": "0.00"}
+}
