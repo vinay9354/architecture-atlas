@@ -161,7 +161,7 @@ resilience, operations, and cost, recording trade-offs as you go.
 - **Brief.** Design AtlasMart's product search engine: customers type a query and get relevant,
   in-stock products in a fraction of a second, with filters and typo tolerance. Price and stock changes
   must appear in results within a minute. (A web-scale crawler and search engine is a stretch variant.)
-- **Scale to assume.** 1,000,000 products; 400,000 DAU × 6 searches = 2,400,000 queries per day ≈ 28 per
+- **Scale to assume.** 50,000 products (150,000 SKUs); 400,000 DAU × 6 searches = 2,400,000 queries per day ≈ 28 per
   second on average, × 5 daily peak × 3 sale-day factor ≈ 420 per second; 50,000 product updates per day
   (assumptions, using the capacity page's peak factors).
 - **Decisions that dominate.** (1) Index build and update path: full rebuilds plus near-real-time updates
@@ -204,8 +204,8 @@ resilience, operations, and cost, recording trade-offs as you go.
 - **Read first.** [Transport and application protocols](../networking/transport-and-application-protocols.md);
   [Caching architecture](../databases-and-storage/caching-architecture.md);
   [Performance fundamentals and Little's Law](../performance-and-scalability/performance-fundamentals-and-littles-law.md);
-  planned: media and streaming industry architecture (D26-T04), network security, load balancing, and
-  traffic flow (D09-T03).
+  [Media and streaming architecture](../industry-architectures/media-and-streaming.md);
+  [Network security, load balancing, and traffic flow](../networking/network-security-load-balancing-and-traffic-flow.md).
 - **Status.** Brief only, full exercise planned.
 
 ### Real-time messaging
@@ -309,7 +309,7 @@ domains are planned, so read the linked foundation pages first.
   (2 GB maximum); about 4 transactional notifications per order and 2,000,000-recipient campaigns sent in an
   hour; 2% of DAU starting a support chat, 20 messages per conversation, 300 agents, 10,000 connected
   customers; a social feed with 5 opens per DAU, 50,000 posts per day, 200 average and 500,000 maximum
-  followers; 1,000,000 products, 6 searches per DAU, 50,000 product updates per day; 200,000 images per day
+  followers; 50,000 products (150,000 SKUs), 6 searches per DAU, 50,000 product updates per day; 200,000 images per day
   at 3 MB, 5 renditions, 40,000,000 views per day, 95% CDN hit rate; 50,000 on-demand videos and 100,000 live
   viewers at 3 Mbit/s; 100,000 connected clients and a 10-per-second stock counter. Email figures are
   exercise assumptions for a fictional provider.

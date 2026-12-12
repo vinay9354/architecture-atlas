@@ -2,6 +2,7 @@
 # because external sites fail for reasons unrelated to this repository (rate limits, bot blocking).
 # Classify each failure (broken / redirected / temporarily unavailable / auth-gated / blocked)
 # before changing a link. Never replace a link with a search result.
+# Action versions last verified: 2026-12-12 (all on the Node 24 runtime).
 name: Link check
 
 on:
@@ -17,7 +18,7 @@ jobs:
   lychee:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check links
         id: lychee
@@ -28,7 +29,7 @@ jobs:
 
       - name: Open or update an issue when links fail
         if: steps.lychee.outputs.exit_code != 0
-        uses: peter-evans/create-issue-from-file@v5
+        uses: peter-evans/create-issue-from-file@v6
         with:
           title: "Link check report"
           content-filepath: ./lychee/out.md

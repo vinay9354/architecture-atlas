@@ -30,8 +30,9 @@ marked for experienced engineers.
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
 and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), AI and ML
-foundations (Phase 6), and generative AI, RAG, agentic AI, and AI platforms, evaluation, and safety
-(Phase 7, batches 7A, 7B, and 7C) written:
+foundations (Phase 6), generative AI, RAG, agentic AI, and AI platforms, evaluation, and safety
+(Phase 7, batches 7A, 7B, and 7C), and industry architectures with the core case studies (Phase 8,
+batch 8A) written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
@@ -82,6 +83,11 @@ foundations (Phase 6), and generative AI, RAG, agentic AI, and AI platforms, eva
   (LLM evaluation and observability), 24 (multimodal knowledge assistant), and 25 (production AI
   platform with governance); the AI gateway and GPU inference cluster exercises, the AI platform
   exercises collection (Outline), and Labs 24-25.
+- Phase 8A, all **Draft**: industry architectures for e-commerce, banking and finance, healthcare, media
+  and streaming, IoT and industrial, logistics and supply chain, enterprise applications, and other
+  industries (D26); case studies 02 (monolith modernization), 03 (multi-tenant SaaS), 04 (flash-sale
+  e-commerce), 05 (payment and order saga), 06 (real-time notifications), 07 (centralized logging and
+  security monitoring), and 14 (enterprise API platform). All 25 case studies are now written.
 - Six Architecture Decision Records for the repository itself.
 
 Everything else is `Planned`. See [`ROADMAP.md`](ROADMAP.md) and the

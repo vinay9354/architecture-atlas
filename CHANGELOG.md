@@ -7,6 +7,34 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-12, industry architectures and core case studies (Phase 8A)
+
+- Eight topic pages (Draft) for D26: e-commerce, banking and finance, healthcare, media and
+  streaming, IoT and industrial, logistics and supply chain, enterprise applications, and other
+  industries. Each has a reference architecture, a worked example, and a standard-library mini-lab
+  whose output was captured from a real run.
+- Seven case studies (Draft): 02 monolith to modular monolith and microservices (Dunmarrow Travel), 03
+  multi-tenant SaaS with tenant isolation (Tessaline Software), 04 e-commerce with flash-sale traffic
+  (Brisklow Outfitters), 05 payment and order saga with idempotency (Vellacourt Market), 06 real-time
+  notification and event platform (Cindral Delivery), 07 centralized logging and security monitoring
+  (Wexmoor Utilities), and 14 enterprise API platform (Stellbrook Bank). All 25 case studies are now
+  written.
+- Standards and versions checked on 2026-12-12 and recorded in each page's review notes, among them
+  FAPI 2.0 Security Profile (Final), RFC 9745 and RFC 8594, MQTT 5.0, OPC UA 1.05, OCSF 1.10, the
+  OpenTelemetry logs data model, HLS (RFC 8216 and its draft second edition), WebRTC 1.0, and PCI DSS
+  v4.0.1.
+- New glossary terms for industry architectures, and links from earlier pages that had listed these
+  pages as planned.
+
+### Changed — 2026-12-12
+
+- GitHub Actions moved to releases that run on Node 24, ahead of the Node 20 removal: checkout v7,
+  setup-python v7, setup-node v7 (Node 24 for markdownlint), upload-artifact v7, gitleaks-action v3,
+  configure-pages v6, upload-pages-artifact v5, deploy-pages v5, and create-issue-from-file v6.
+- AtlasMart consistency: the Phase 6 ETA example's "4 fulfilment origins" are now 4 origin hubs (the
+  one distribution centre plus three carrier injection hubs), and the product search brief uses the
+  50,000-product catalogue used elsewhere.
+
 ### Added — 2026-12-12, AI platform, evaluation, and safety batch (Phase 7C)
 
 - Nine topic pages (Draft): GPU infrastructure and distributed training; model serving and inference;

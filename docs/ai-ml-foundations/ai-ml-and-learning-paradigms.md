@@ -314,7 +314,8 @@ likely time window, from carrier, origin and destination region, service level, 
 history. Today customers see the **carrier's promised date**, which is the baseline to beat.
 
 **Can experts state the logic?** Partly: planners know weekend depots and peak backlogs. Assume 4
-fulfilment origins and 10 destination regions (assumption). Then 12 carriers × 4 origins × 10
+origin hubs (the distribution centre and the three carrier hubs its parcels are injected at) and 10
+destination regions (assumption). Then 12 carriers × 4 origins × 10
 destinations × 3 service levels × 7 days = 10,080 combinations before any scan history, and scan
 history (an exception scan, a long gap since the last one) changes the answer within each.
 
@@ -641,8 +642,8 @@ simpler baseline: for AtlasMart's ETA, the carrier's promise and then a lookup t
   learning. General AI is a concept only, with no capability claims or timelines, by design.
 - "Boosted trees first for tabular data" is framed as a starting point and a bar for neural networks
   to clear, not a benchmark claim. The lab's MAE values come from invented data with a fixed seed.
-- New AtlasMart assumptions: 4 fulfilment origins and 10 destination regions (10,080 combinations,
-  ≈2,170 rows each on average); a trailing 28-day median and a 30-minute scan-silence rule for
+- New AtlasMart assumptions: 4 origin hubs (the one distribution centre plus three carrier
+  injection hubs) and 10 destination regions (10,080 combinations, ≈2,170 rows each on average); a trailing 28-day median and a 30-minute scan-silence rule for
   carrier alerts; ETA guardrails "not before today, not more than 21 days out"; 2,000 agent-labelled
   tickets (illustrative). Phase 6 ETA, recommendation, team, and no-GPU assumptions used as given.
 - Expert systems, chaining, A\* admissibility, and the three kinds of reasoning are textbook material

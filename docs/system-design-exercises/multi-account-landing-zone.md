@@ -505,7 +505,9 @@ to Suspended (all access denied by SCP), and close it after the retention period
   — a regulated enterprise version of the same problem.
 - [Cloud and enterprise platform exercises](cloud-and-enterprise-platform-exercises.md) — the
   collection this exercise belongs to.
-- **Planned:** multi-tenant SaaS case study (case study 03); FinOps (D17); platform engineering (D16).
+- **Next:** [Case study 03: multi-tenant SaaS](../end-to-end-case-studies/cs-03-multi-tenant-saas-platform-with-tenant-isolation.md);
+  [FinOps and sustainability](../finops-and-sustainability/index.md);
+  [Platform engineering](../devops-and-platform-engineering/platform-engineering.md).
 
 ## References
 

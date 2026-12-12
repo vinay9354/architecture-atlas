@@ -1,5 +1,5 @@
 # Validates content and builds the documentation site on every push and pull request.
-# Action versions last verified: 2026-11-15 (setup-terraform v4.0.1 added 2026-11-21).
+# Action versions last verified: 2026-12-12 (all on the Node 24 runtime; setup-terraform v4.0.1 added 2026-11-21).
 # Checkout depth changed 2026-11-20 for gitleaks.
 name: Docs build and validation
 
@@ -20,12 +20,12 @@ jobs:
   validate-and-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # gitleaks scans the pushed commit range, so it needs history, not a shallow clone.
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -52,20 +52,20 @@ jobs:
       - name: Build site (strict - warnings fail the build)
         run: mkdocs build --strict
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Markdown lint
         run: npx --yes markdownlint-cli2@0.17.2
 
       - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload built site as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: site
           path: site/

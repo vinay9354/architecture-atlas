@@ -1,6 +1,6 @@
 # Deploys the built site to GitHub Pages from the main branch.
 # One-time setup by the repository owner: Settings -> Pages -> Source: "GitHub Actions".
-# Action versions last verified: 2026-11-15.
+# Action versions last verified: 2026-12-12 (all on the Node 24 runtime).
 name: Deploy to GitHub Pages
 
 on:
@@ -21,16 +21,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -r requirements.txt
       - run: python scripts/validate-content.py
       - run: mkdocs build --strict
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -42,4 +42,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

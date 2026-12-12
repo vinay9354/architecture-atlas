@@ -150,7 +150,8 @@ habits more than application designs do:
 - **Read first.** [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md);
   [Identity and access management](../security-architecture/identity-and-access-management.md);
   [Data security and privacy](../security-architecture/data-security-and-privacy.md);
-  [Rate limiter exercise](rate-limiter.md); planned: case study 03 (multi-tenant SaaS).
+  [Rate limiter exercise](rate-limiter.md);
+  [Case study 03: multi-tenant SaaS](../end-to-end-case-studies/cs-03-multi-tenant-saas-platform-with-tenant-isolation.md).
 - **Status.** Brief only, full exercise planned.
 
 ### Enterprise identity
@@ -230,7 +231,7 @@ habits more than application designs do:
 - **Read first.** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md);
   [Lab 04: idempotency](../labs/lab-04-idempotency-and-duplicates.md);
   [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md);
-  planned: case study 05 (payment and order workflow).
+  [Case study 05: payment and order workflow](../end-to-end-case-studies/cs-05-payment-and-order-saga-with-idempotency.md).
 - **Status.** Brief only, full exercise planned.
 
 ### Secure CI/CD

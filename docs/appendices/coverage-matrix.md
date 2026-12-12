@@ -20,9 +20,9 @@ The **ID** is stable: use it in issues and pull requests.
 | Status | Count | Meaning |
 |---|---:|---|
 | :material-check-circle: Reviewed | 0 | Technical accuracy, diagrams, references, and exercises checked |
-| :material-circle-slice-5: Draft | 117 | Content exists; needs technical and teaching review |
+| :material-circle-slice-5: Draft | 125 | Content exists; needs technical and teaching review |
 | :material-circle-slice-2: Outline | 6 | Objectives and structure exist; explanation incomplete |
-| :material-circle-outline: Planned | 17 | Identified; destination page not yet written |
+| :material-circle-outline: Planned | 9 | Identified; destination page not yet written |
 | :material-alert-circle-outline: Needs update | 0 | May be stale or a reference changed |
 
 !!! note "How to read the Page column"
@@ -320,18 +320,18 @@ Section: [ai-security-and-governance](../ai-security-and-governance/index.md) ·
 
 ## D26 — Industry-specific solution architecture
 
-Section: [industry-architectures](../industry-architectures/index.md) · 0/8 topic entries have a page
+Section: [industry-architectures](../industry-architectures/index.md) · 8/8 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D26-T01 | E-commerce | :material-circle-outline: Planned | planned: `industry-architectures/e-commerce.md` | E-commerce: catalog, search, cart, orders, inventory, payments, checkout, pricing, recommendations, customers, notifications, distributed orders, flash sales, high traffic. |
-| D26-T02 | Banking and finance | :material-circle-outline: Planned | planned: `industry-architectures/banking-and-finance.md` | Banking/finance: core banking, payment processing, gateways, transactions, ledger, double-entry accounting, fraud, risk, trading, market data, real-time processing, reconciliation, integrations, audit, financial security, compliance, HA. |
-| D26-T03 | Healthcare | :material-circle-outline: Planned | planned: `industry-architectures/healthcare.md` | Healthcare: EHR/EMR, integration, imaging, DICOM, HL7, FHIR, patient privacy, analytics, medical AI, clinical decision support, interoperability, compliance. |
-| D26-T04 | Media and streaming | :material-circle-outline: Planned | planned: `industry-architectures/media-and-streaming.md` | Media: video/audio streaming, transcoding, CDN, live, VOD, media storage, DRM, recommendation, real-time communication, global distribution. |
-| D26-T05 | IoT and industrial | :material-circle-outline: Planned | planned: `industry-architectures/iot-and-industrial.md` | IoT/industrial: device provisioning/identity/auth/management, MQTT, messaging, telemetry, edge, sensors, real-time analytics, digital twins, IIoT, predictive maintenance, industrial control, OT/IT, security. |
-| D26-T06 | Logistics and supply chain | :material-circle-outline: Planned | planned: `industry-architectures/logistics-and-supply-chain.md` | Logistics: warehouse/transport systems, fleet/GPS tracking, real-time location, route optimization, inventory, supply-chain event processing, demand forecasts, analytics. |
-| D26-T07 | Enterprise applications | :material-circle-outline: Planned | planned: `industry-architectures/enterprise-applications.md` | Enterprise: ERP, CRM, HRMS, document management, enterprise search, workflow/BPM, integration, identity, synchronization, SaaS, enterprise assistants. |
-| D26-T08 | Other industries | :material-circle-outline: Planned | planned: `industry-architectures/other-industries.md` | Also telecom, education, gaming, social media, travel/booking, insurance, government, smart cities, energy/utilities, geospatial, scientific/research computing, cybersecurity platforms. |
+| D26-T01 | E-commerce | :material-circle-slice-5: Draft | [e-commerce](../industry-architectures/e-commerce.md) | E-commerce: catalog, search, cart, orders, inventory, payments, checkout, pricing, recommendations, customers, notifications, distributed orders, flash sales, high traffic. |
+| D26-T02 | Banking and finance | :material-circle-slice-5: Draft | [banking-and-finance](../industry-architectures/banking-and-finance.md) | Banking/finance: core banking, payment processing, gateways, transactions, ledger, double-entry accounting, fraud, risk, trading, market data, real-time processing, reconciliation, integrations, audit, financial security, compliance, HA. |
+| D26-T03 | Healthcare | :material-circle-slice-5: Draft | [healthcare](../industry-architectures/healthcare.md) | Healthcare: EHR/EMR, integration, imaging, DICOM, HL7, FHIR, patient privacy, analytics, medical AI, clinical decision support, interoperability, compliance. |
+| D26-T04 | Media and streaming | :material-circle-slice-5: Draft | [media-and-streaming](../industry-architectures/media-and-streaming.md) | Media: video/audio streaming, transcoding, CDN, live, VOD, media storage, DRM, recommendation, real-time communication, global distribution. |
+| D26-T05 | IoT and industrial | :material-circle-slice-5: Draft | [iot-and-industrial](../industry-architectures/iot-and-industrial.md) | IoT/industrial: device provisioning/identity/auth/management, MQTT, messaging, telemetry, edge, sensors, real-time analytics, digital twins, IIoT, predictive maintenance, industrial control, OT/IT, security. |
+| D26-T06 | Logistics and supply chain | :material-circle-slice-5: Draft | [logistics-and-supply-chain](../industry-architectures/logistics-and-supply-chain.md) | Logistics: warehouse/transport systems, fleet/GPS tracking, real-time location, route optimization, inventory, supply-chain event processing, demand forecasts, analytics. |
+| D26-T07 | Enterprise applications | :material-circle-slice-5: Draft | [enterprise-applications](../industry-architectures/enterprise-applications.md) | Enterprise: ERP, CRM, HRMS, document management, enterprise search, workflow/BPM, integration, identity, synchronization, SaaS, enterprise assistants. |
+| D26-T08 | Other industries | :material-circle-slice-5: Draft | [other-industries](../industry-architectures/other-industries.md) | Also telecom, education, gaming, social media, travel/booking, insurance, government, smart cities, energy/utilities, geospatial, scientific/research computing, cybersecurity platforms. |
 
 ## D27 — Advanced and emerging architecture
 

@@ -176,8 +176,19 @@ and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-p
   [10](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md),
   [11](../end-to-end-case-studies/cs-11-enterprise-kubernetes-platform-with-gitops.md), and
   [15](../end-to-end-case-studies/cs-15-zero-trust-application-architecture.md), and the
-  [multi-region disaster recovery](../system-design-exercises/multi-region-disaster-recovery.md) exercise;
-  02 and 03 are planned
+  [multi-region disaster recovery](../system-design-exercises/multi-region-disaster-recovery.md) exercise
+- Application platforms: case studies
+  [02](../end-to-end-case-studies/cs-02-monolith-to-modular-monolith-and-microservices.md) (modernizing a
+  monolith), [03](../end-to-end-case-studies/cs-03-multi-tenant-saas-platform-with-tenant-isolation.md)
+  (multi-tenant SaaS), [04](../end-to-end-case-studies/cs-04-e-commerce-with-flash-sale-traffic.md)
+  (flash sales), [05](../end-to-end-case-studies/cs-05-payment-and-order-saga-with-idempotency.md)
+  (payment saga), [06](../end-to-end-case-studies/cs-06-real-time-notification-and-event-platform.md)
+  (notifications), [07](../end-to-end-case-studies/cs-07-centralized-logging-and-security-monitoring.md)
+  (logging and security monitoring), and [14](../end-to-end-case-studies/cs-14-enterprise-api-platform.md)
+  (API platform)
+- Industry context: the [industry architectures](../industry-architectures/index.md) pages show how
+  the same building blocks change under e-commerce, banking, healthcare, media, IoT, logistics, and
+  enterprise constraints
 - Data: case studies [12](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md)
   and [13](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md), and the
   [data lake](../system-design-exercises/data-lake.md), [CDC pipeline](../system-design-exercises/cdc-pipeline.md),

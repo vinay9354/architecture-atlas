@@ -716,7 +716,7 @@ evaluation logic beside it anyway.
 
 - **Before:** [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md); [LLM fundamentals](../generative-ai-and-llms/llm-fundamentals.md); [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md); [Caching architecture](../databases-and-storage/caching-architecture.md); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md).
 - **Alongside:** [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md); [AI evaluation](../ai-security-and-governance/ai-evaluation.md); [AI observability](../ai-security-and-governance/ai-observability.md); [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md); [Exercise: design an AI gateway](../system-design-exercises/ai-gateway.md); [Rate limiter exercise](../system-design-exercises/rate-limiter.md); [Case study 19: secure MCP server](cs-19-secure-mcp-server-for-enterprise-tools.md); [Case study 25: production AI platform with governance](cs-25-production-ai-platform-with-governance.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Planned:** Enterprise API platform with authentication, quotas, and developer onboarding (case study 14).
+- **Next:** [Case study 14: enterprise API platform with authentication, quotas, and developer onboarding](cs-14-enterprise-api-platform.md).
 
 ## References
 

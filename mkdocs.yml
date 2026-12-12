@@ -277,7 +277,16 @@ nav:
           - AI safety and security: ai-security-and-governance/ai-safety-and-security.md
           - NIST AI RMF and OWASP GenAI guidance: ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md
   - Practice:
-      - Industry architectures: industry-architectures/index.md
+      - Industry architectures:
+          - industry-architectures/index.md
+          - E-commerce: industry-architectures/e-commerce.md
+          - Banking and finance: industry-architectures/banking-and-finance.md
+          - Healthcare: industry-architectures/healthcare.md
+          - Media and streaming: industry-architectures/media-and-streaming.md
+          - IoT and industrial: industry-architectures/iot-and-industrial.md
+          - Logistics and supply chain: industry-architectures/logistics-and-supply-chain.md
+          - Enterprise applications: industry-architectures/enterprise-applications.md
+          - Other industries: industry-architectures/other-industries.md
       - Emerging architectures:
           - emerging-architectures/index.md
           - Advanced AI architectures: emerging-architectures/advanced-ai-architectures.md
@@ -307,12 +316,19 @@ nav:
       - End-to-end case studies:
           - end-to-end-case-studies/index.md
           - "Case study 01: Highly available three-tier web application": end-to-end-case-studies/cs-01-highly-available-three-tier-web-application.md
+          - "Case study 02: Monolith to modular monolith and microservices": end-to-end-case-studies/cs-02-monolith-to-modular-monolith-and-microservices.md
+          - "Case study 03: Multi-tenant SaaS platform with tenant isolation": end-to-end-case-studies/cs-03-multi-tenant-saas-platform-with-tenant-isolation.md
+          - "Case study 04: E-commerce with flash-sale traffic": end-to-end-case-studies/cs-04-e-commerce-with-flash-sale-traffic.md
+          - "Case study 05: Payment and order saga with idempotency": end-to-end-case-studies/cs-05-payment-and-order-saga-with-idempotency.md
+          - "Case study 06: Real-time notification and event platform": end-to-end-case-studies/cs-06-real-time-notification-and-event-platform.md
+          - "Case study 07: Centralized logging and security monitoring": end-to-end-case-studies/cs-07-centralized-logging-and-security-monitoring.md
           - "Case study 08: Multi-account landing zone and hub-and-spoke network": end-to-end-case-studies/cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md
           - "Case study 09: Hybrid migration with private connectivity": end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md
           - "Case study 10: Multi-region disaster recovery": end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md
           - "Case study 11: Enterprise Kubernetes platform with GitOps": end-to-end-case-studies/cs-11-enterprise-kubernetes-platform-with-gitops.md
           - "Case study 12: Data lakehouse with batch and streaming ingestion": end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md
           - "Case study 13: Real-time fraud detection pipeline": end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md
+          - "Case study 14: Enterprise API platform": end-to-end-case-studies/cs-14-enterprise-api-platform.md
           - "Case study 15: Zero-trust application architecture": end-to-end-case-studies/cs-15-zero-trust-application-architecture.md
           - "Case study 16: Enterprise document RAG with access control": end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md
           - "Case study 17: Customer-support assistant with human handoff": end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md

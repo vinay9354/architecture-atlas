@@ -29,14 +29,14 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D26** | **Industry-specific solution architecture** | | |
-| D26-T01 | E-commerce | :material-circle-outline: Planned | planned: `industry-architectures/e-commerce.md` |
-| D26-T02 | Banking and finance | :material-circle-outline: Planned | planned: `industry-architectures/banking-and-finance.md` |
-| D26-T03 | Healthcare | :material-circle-outline: Planned | planned: `industry-architectures/healthcare.md` |
-| D26-T04 | Media and streaming | :material-circle-outline: Planned | planned: `industry-architectures/media-and-streaming.md` |
-| D26-T05 | IoT and industrial | :material-circle-outline: Planned | planned: `industry-architectures/iot-and-industrial.md` |
-| D26-T06 | Logistics and supply chain | :material-circle-outline: Planned | planned: `industry-architectures/logistics-and-supply-chain.md` |
-| D26-T07 | Enterprise applications | :material-circle-outline: Planned | planned: `industry-architectures/enterprise-applications.md` |
-| D26-T08 | Other industries | :material-circle-outline: Planned | planned: `industry-architectures/other-industries.md` |
+| D26-T01 | E-commerce | :material-circle-slice-5: Draft | [e-commerce](e-commerce.md) |
+| D26-T02 | Banking and finance | :material-circle-slice-5: Draft | [banking-and-finance](banking-and-finance.md) |
+| D26-T03 | Healthcare | :material-circle-slice-5: Draft | [healthcare](healthcare.md) |
+| D26-T04 | Media and streaming | :material-circle-slice-5: Draft | [media-and-streaming](media-and-streaming.md) |
+| D26-T05 | IoT and industrial | :material-circle-slice-5: Draft | [iot-and-industrial](iot-and-industrial.md) |
+| D26-T06 | Logistics and supply chain | :material-circle-slice-5: Draft | [logistics-and-supply-chain](logistics-and-supply-chain.md) |
+| D26-T07 | Enterprise applications | :material-circle-slice-5: Draft | [enterprise-applications](enterprise-applications.md) |
+| D26-T08 | Other industries | :material-circle-slice-5: Draft | [other-industries](other-industries.md) |
 <!-- coverage:end -->
 
 ## How to continue

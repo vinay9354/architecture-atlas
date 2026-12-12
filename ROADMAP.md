@@ -146,12 +146,28 @@ Split into three batches because of its size.
 | Exercise collection | AI platform exercises (D29-T05) | Outline |
 | Labs | 24 prompt injection defenses; 25 versioned evaluation dataset | Draft |
 
-## Phase 8 — Case studies and design studio ⬜
+## Phase 8 — Case studies and design studio 🟡 (batch 8A written 2026-12-12)
 
 Remaining case studies (02-07, 14), D26 industry architectures, D27 emerging architectures, D29/D30
 exercise library and design method page, interactive visualizations where they add understanding
 (latency budget calculator, cache hit/miss explorer, consistency timeline, RAG pipeline explorer,
-agent trace viewer), quizzes per domain.
+agent trace viewer), quizzes per domain. Split into three batches because of its size.
+
+**Batch 8A — industry architectures and core case studies** (written, Draft)
+
+| Area | Pages | Status |
+|---|---|---|
+| D26 industry-specific solution architecture | E-commerce (T01); banking and finance (T02); healthcare (T03); media and streaming (T04); IoT and industrial (T05); logistics and supply chain (T06); enterprise applications (T07); other industries (T08) | Draft |
+| Case studies | 02 monolith to modular monolith and microservices; 03 multi-tenant SaaS with tenant isolation; 04 e-commerce with flash-sale traffic; 05 payment and order saga with idempotency; 06 real-time notification and event platform; 07 centralized logging and security monitoring; 14 enterprise API platform | Draft |
+
+**Batch 8B — emerging architectures and design studio** (next): D27-T01 to T06 (edge and distributed
+cloud, real-time systems, search architecture, blockchain and Web3, privacy-preserving computing,
+cyber resilience); the five D29 exercise collections from Outline to Draft; the D30 AI system design
+decisions page; and three topics still Planned from earlier phases (D01-T09 diagram tools, D05-T01
+application architecture for web, mobile, and SaaS, D14-T02 scaling and optimization techniques).
+
+**Batch 8C — interactive visualizations and quizzes** (after 8B): the five visualizations listed
+above and a knowledge quiz per domain.
 
 ## Phase 9 — Quality and public release readiness ⬜
 

@@ -718,7 +718,7 @@ regulator requires per-unit separation; virtual control planes per tenant are a 
 
 - **Before:** [Kubernetes architecture and workloads](../containers-and-kubernetes/kubernetes-architecture-and-workloads.md); [Cloud-native ecosystem tools](../containers-and-kubernetes/cloud-native-ecosystem-tools.md); [Infrastructure and supply chain security](../security-architecture/infrastructure-and-supply-chain-security.md); [Platform engineering](../devops-and-platform-engineering/platform-engineering.md).
 - **Alongside:** [Kubernetes networking, storage, and service mesh](../containers-and-kubernetes/kubernetes-networking-storage-and-service-mesh.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md); [DevSecOps and secure delivery](../devops-and-platform-engineering/devsecops-and-secure-delivery.md); [CI/CD pipeline design](../devops-and-platform-engineering/ci-cd-pipeline-design-and-deployment-strategies.md); [Infrastructure as Code](../devops-and-platform-engineering/infrastructure-as-code.md); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md); [Incident management](../observability-and-sre/incident-management-and-sre-practices.md); [Lab 13](../labs/lab-13-gitops-reconciliation.md); [Case study 08](cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md).
-- **Planned:** healthcare industry architecture (D26-T03); data engineering for analytics (D07).
+- **Next:** [Healthcare architecture](../industry-architectures/healthcare.md); [Data engineering and analytics](../data-engineering-and-analytics/index.md).
 
 ## References
 

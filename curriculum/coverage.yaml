@@ -1038,14 +1038,14 @@ domains:
   topics:
   - id: D26-T01
     title: E-commerce
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/e-commerce.md
     inventory: >-
       E-commerce: catalog, search, cart, orders, inventory, payments, checkout, pricing, recommendations,
       customers, notifications, distributed orders, flash sales, high traffic.
   - id: D26-T02
     title: Banking and finance
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/banking-and-finance.md
     inventory: >-
       Banking/finance: core banking, payment processing, gateways, transactions, ledger, double-entry
@@ -1053,21 +1053,21 @@ domains:
       audit, financial security, compliance, HA.
   - id: D26-T03
     title: Healthcare
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/healthcare.md
     inventory: >-
       Healthcare: EHR/EMR, integration, imaging, DICOM, HL7, FHIR, patient privacy, analytics, medical
       AI, clinical decision support, interoperability, compliance.
   - id: D26-T04
     title: Media and streaming
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/media-and-streaming.md
     inventory: >-
       Media: video/audio streaming, transcoding, CDN, live, VOD, media storage, DRM, recommendation, real-time
       communication, global distribution.
   - id: D26-T05
     title: IoT and industrial
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/iot-and-industrial.md
     inventory: >-
       IoT/industrial: device provisioning/identity/auth/management, MQTT, messaging, telemetry, edge,
@@ -1075,21 +1075,21 @@ domains:
       security.
   - id: D26-T06
     title: Logistics and supply chain
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/logistics-and-supply-chain.md
     inventory: >-
       Logistics: warehouse/transport systems, fleet/GPS tracking, real-time location, route optimization,
       inventory, supply-chain event processing, demand forecasts, analytics.
   - id: D26-T07
     title: Enterprise applications
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/enterprise-applications.md
     inventory: >-
       Enterprise: ERP, CRM, HRMS, document management, enterprise search, workflow/BPM, integration, identity,
       synchronization, SaaS, enterprise assistants.
   - id: D26-T08
     title: Other industries
-    status: Planned
+    status: Draft
     destination: docs/industry-architectures/other-industries.md
     inventory: >-
       Also telecom, education, gaming, social media, travel/booking, insurance, government, smart cities,

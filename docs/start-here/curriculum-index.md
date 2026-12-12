@@ -62,7 +62,7 @@ topic is listed with its status. Counts come from the
 
 | Domain | Covers | Section | Written |
 |---|---|---|---|
-| D26 Industry-specific solution architecture | E-commerce, finance, healthcare, media, IoT, logistics, enterprise, others | [Industry architectures](../industry-architectures/index.md) | 0 of 8 |
+| D26 Industry-specific solution architecture | E-commerce, finance, healthcare, media, IoT, logistics, enterprise, others | [Industry architectures](../industry-architectures/index.md) | 8 of 8 (8 Draft) |
 | D27 Advanced and emerging architecture | Edge, real-time, search, blockchain, privacy-preserving, cyber resilience, advanced AI | [Emerging architectures](../emerging-architectures/index.md) | 1 of 7 (1 Draft) |
 | D28 Architecture frameworks and reference models | Well-Architected, adoption frameworks, TOGAF/Zachman/C4/DDD/NIST/OWASP/FinOps/SRE/CNCF | [Reference architectures and frameworks](../reference-architectures/index.md) | 4 of 4 (4 Draft) |
 | D29 Architecture problem-solving exercises | Graded design exercises from URL shortener to AI platforms | [System design exercises](../system-design-exercises/index.md) | 5 of 5 (5 Outline) |
@@ -74,8 +74,8 @@ Beyond the thirty domains, the repository also plans twenty-five
 
 ## Reading the status honestly
 
-As of 2026-12-12, 117 topic entries are written in `Draft` status and 6 in `Outline`, across D01-D25,
+As of 2026-12-12, 125 topic entries are written in `Draft` status and 6 in `Outline`, across D01-D26,
 D27 (one topic), D28, D29, and D30. Alongside them are the Solutions Architect role page, twenty-five labs,
-fifteen full design exercises, eighteen end-to-end case studies, and one domain quiz. The other 17 topic entries are
+fifteen full design exercises, all twenty-five end-to-end case studies, and one domain quiz. The other 9 topic entries are
 `Planned` with a destination path each. Nothing is `Reviewed` yet; the
 [roadmap](https://github.com/vinay9354/architecture-atlas/blob/main/ROADMAP.md) lists what comes next.

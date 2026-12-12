@@ -10,9 +10,9 @@ hide:
 **A free, open-source, visual-first guide to thinking like a Solutions Architect.**
 Concepts first, vendors second; diagrams on every substantial page; trade-offs instead of dogma.
 
-!!! info "Project status: AI platform, evaluation, and safety added (December 2026)"
-    The structure, curriculum index, and tooling are complete. **One hundred and fifteen topic pages, twenty-five
-    labs, fifteen design exercises, eighteen end-to-end case studies, and one domain quiz are written (Draft).**
+!!! info "Project status: industry architectures and core case studies added (December 2026)"
+    The structure, curriculum index, and tooling are complete. **One hundred and twenty-three topic pages, twenty-five
+    labs, fifteen design exercises, twenty-five end-to-end case studies, and one domain quiz are written (Draft).**
     The remaining topics are indexed with planned destinations in the
     [coverage matrix](appendices/coverage-matrix.md). Pages carry an honest status; nothing here is
     marked "Reviewed" until a second person has checked it.

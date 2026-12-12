@@ -623,7 +623,8 @@ months of freshness budget; lag-based autoscaling alone would have cut that by a
   [Platform engineering](../devops-and-platform-engineering/platform-engineering.md) — catalogs and
   golden paths; [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md)
   — the Event Queue behind this incident.
-- **Planned:** event-driven architecture (D08-T02); logistics and supply chain architecture (D26-T06).
+- **Next:** [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md);
+  [Logistics and supply chain architecture](../industry-architectures/logistics-and-supply-chain.md).
 
 ## References
 
