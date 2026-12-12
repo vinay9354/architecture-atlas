@@ -264,11 +264,23 @@ nav:
           - Tools and actions: agentic-ai/tools-and-actions.md
           - MCP and A2A protocols: agentic-ai/mcp-and-a2a-protocols.md
           - Advanced and long-running agents: agentic-ai/advanced-and-long-running-agents.md
-      - AI infrastructure and LLMOps: ai-infrastructure-and-llmops/index.md
-      - AI evaluation, security, and governance: ai-security-and-governance/index.md
+      - AI infrastructure and LLMOps:
+          - ai-infrastructure-and-llmops/index.md
+          - GPU infrastructure and distributed training: ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md
+          - Model serving and inference: ai-infrastructure-and-llmops/model-serving-and-inference.md
+          - Serving technologies compared: ai-infrastructure-and-llmops/serving-technologies-compared.md
+          - AI platform and LLMOps: ai-infrastructure-and-llmops/ai-platform-and-llmops.md
+      - AI evaluation, security, and governance:
+          - ai-security-and-governance/index.md
+          - AI evaluation: ai-security-and-governance/ai-evaluation.md
+          - AI observability: ai-security-and-governance/ai-observability.md
+          - AI safety and security: ai-security-and-governance/ai-safety-and-security.md
+          - NIST AI RMF and OWASP GenAI guidance: ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md
   - Practice:
       - Industry architectures: industry-architectures/index.md
-      - Emerging architectures: emerging-architectures/index.md
+      - Emerging architectures:
+          - emerging-architectures/index.md
+          - Advanced AI architectures: emerging-architectures/advanced-ai-architectures.md
       - System design exercises:
           - system-design-exercises/index.md
           - The architecture design method: system-design-exercises/design-method.md
@@ -276,6 +288,7 @@ nav:
           - Infrastructure component exercises: system-design-exercises/infrastructure-component-exercises.md
           - Data platform exercises: system-design-exercises/data-platform-exercises.md
           - Cloud and enterprise platform exercises: system-design-exercises/cloud-and-enterprise-platform-exercises.md
+          - AI platform exercises: system-design-exercises/ai-platform-exercises.md
           - "Exercise: URL shortener": system-design-exercises/url-shortener.md
           - "Exercise: Rate limiter": system-design-exercises/rate-limiter.md
           - "Exercise: Distributed cache": system-design-exercises/distributed-cache.md
@@ -289,6 +302,8 @@ nav:
           - "Exercise: Recommendation engine": system-design-exercises/recommendation-engine.md
           - "Exercise: Enterprise RAG": system-design-exercises/enterprise-rag.md
           - "Exercise: MCP server platform": system-design-exercises/mcp-server-platform.md
+          - "Exercise: AI gateway": system-design-exercises/ai-gateway.md
+          - "Exercise: GPU inference cluster": system-design-exercises/gpu-inference-cluster.md
       - End-to-end case studies:
           - end-to-end-case-studies/index.md
           - "Case study 01: Highly available three-tier web application": end-to-end-case-studies/cs-01-highly-available-three-tier-web-application.md
@@ -301,9 +316,14 @@ nav:
           - "Case study 15: Zero-trust application architecture": end-to-end-case-studies/cs-15-zero-trust-application-architecture.md
           - "Case study 16: Enterprise document RAG with access control": end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md
           - "Case study 17: Customer-support assistant with human handoff": end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md
+          - "Case study 18: Multi-model AI gateway": end-to-end-case-studies/cs-18-multi-model-ai-gateway.md
           - "Case study 19: Secure MCP server for enterprise tools": end-to-end-case-studies/cs-19-secure-mcp-server-for-enterprise-tools.md
           - "Case study 20: Cloud operations agent with least privilege": end-to-end-case-studies/cs-20-cloud-operations-agent-with-least-privilege.md
           - "Case study 21: Multi-agent research workflow": end-to-end-case-studies/cs-21-multi-agent-research-workflow.md
+          - "Case study 22: Model-serving platform on Kubernetes": end-to-end-case-studies/cs-22-model-serving-platform-on-kubernetes.md
+          - "Case study 23: LLM evaluation and observability platform": end-to-end-case-studies/cs-23-llm-evaluation-and-observability-platform.md
+          - "Case study 24: Multimodal knowledge assistant": end-to-end-case-studies/cs-24-multimodal-knowledge-assistant.md
+          - "Case study 25: Production AI platform with governance": end-to-end-case-studies/cs-25-production-ai-platform-with-governance.md
       - Labs:
           - labs/index.md
           - "Lab 01: Latency and throughput": labs/lab-01-latency-and-throughput.md
@@ -329,6 +349,8 @@ nav:
           - "Lab 21: Tool-calling agent": labs/lab-21-tool-calling-agent.md
           - "Lab 22: Human approval for agent actions": labs/lab-22-human-approval-for-agent-actions.md
           - "Lab 23: Agent traces, tokens, and cost": labs/lab-23-agent-traces-tokens-and-cost.md
+          - "Lab 24: Prompt injection defenses": labs/lab-24-prompt-injection-defenses.md
+          - "Lab 25: Versioned evaluation dataset": labs/lab-25-versioned-evaluation-dataset.md
       - Quizzes:
           - quizzes/index.md
           - "Quiz: Architecture fundamentals (D01)": quizzes/d01-architecture-fundamentals.md

@@ -30,10 +30,10 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D24** | **AI infrastructure, model serving, and LLMOps/GenAIOps** | | |
-| D24-T01 | GPU infrastructure and distributed training | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md` |
-| D24-T02 | Model serving and inference | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/model-serving-and-inference.md` |
-| D24-T03 | Serving technologies compared | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/serving-technologies-compared.md` |
-| D24-T04 | AI platform and LLMOps | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/ai-platform-and-llmops.md` |
+| D24-T01 | GPU infrastructure and distributed training | :material-circle-slice-5: Draft | [gpu-infrastructure-and-distributed-training](gpu-infrastructure-and-distributed-training.md) |
+| D24-T02 | Model serving and inference | :material-circle-slice-5: Draft | [model-serving-and-inference](model-serving-and-inference.md) |
+| D24-T03 | Serving technologies compared | :material-circle-slice-5: Draft | [serving-technologies-compared](serving-technologies-compared.md) |
+| D24-T04 | AI platform and LLMOps | :material-circle-slice-5: Draft | [ai-platform-and-llmops](ai-platform-and-llmops.md) |
 <!-- coverage:end -->
 
 ## How to continue

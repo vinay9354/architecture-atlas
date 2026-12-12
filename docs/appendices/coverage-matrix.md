@@ -14,15 +14,15 @@ This matrix maps every topic bullet from the master curriculum inventory
 to the page that teaches it, or to the planned destination where it will live.
 The **ID** is stable: use it in issues and pull requests.
 
-**Last updated:** 2026-12-05  
+**Last updated:** 2026-12-12  
 **Domains:** 30 · **Topic entries:** 140
 
 | Status | Count | Meaning |
 |---|---:|---|
 | :material-check-circle: Reviewed | 0 | Technical accuracy, diagrams, references, and exercises checked |
-| :material-circle-slice-5: Draft | 108 | Content exists; needs technical and teaching review |
-| :material-circle-slice-2: Outline | 5 | Objectives and structure exist; explanation incomplete |
-| :material-circle-outline: Planned | 27 | Identified; destination page not yet written |
+| :material-circle-slice-5: Draft | 117 | Content exists; needs technical and teaching review |
+| :material-circle-slice-2: Outline | 6 | Objectives and structure exist; explanation incomplete |
+| :material-circle-outline: Planned | 17 | Identified; destination page not yet written |
 | :material-alert-circle-outline: Needs update | 0 | May be stale or a reference changed |
 
 !!! note "How to read the Page column"
@@ -298,25 +298,25 @@ Section: [agentic-ai](../agentic-ai/index.md) · 7/7 topic entries have a page
 
 ## D24 — AI infrastructure, model serving, and LLMOps/GenAIOps
 
-Section: [ai-infrastructure-and-llmops](../ai-infrastructure-and-llmops/index.md) · 0/4 topic entries have a page
+Section: [ai-infrastructure-and-llmops](../ai-infrastructure-and-llmops/index.md) · 4/4 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D24-T01 | GPU infrastructure and distributed training | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md` | CPU/GPU architecture, GPU memory/compute/clusters, CUDA fundamentals, scheduling, partitioning, multi-GPU, high-speed interconnects, distributed training, model/tensor/pipeline/data parallelism, model sharding, checkpoint storage/distribution, utilization. |
-| D24-T02 | Model serving and inference | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/model-serving-and-inference.md` | Serving: model serving, real-time/batch/streaming/serverless/dedicated inference, endpoints, model servers, routing, request/dynamic/continuous batching, concurrency, token streaming, KV cache, prefix caching, quantized inference, optimization, GPU autoscaling, replicas, warm-up/cold starts, distributed inference, load balancing, failover/fallback, rate limits/quotas. |
-| D24-T03 | Serving technologies compared | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/serving-technologies-compared.md` | Technologies to recognize and compare: NVIDIA Triton, vLLM, Hugging Face, Ray, TensorRT-LLM, KServe, Seldon, BentoML, MLflow, Kubeflow, NVIDIA GPU Operator/NeMo, PyTorch, TensorFlow. |
-| D24-T04 | AI platform and LLMOps | :material-circle-outline: Planned | planned: `ai-infrastructure-and-llmops/ai-platform-and-llmops.md` | AI platform: model/dataset registries, model gateway, embedding service, vector platform, prompt management, agent runtime/registry, model observability, experiment tracking, AI CI/CD, MLOps, LLMOps, GenAIOps, workload isolation, multi-tenancy, self-hosting. |
+| D24-T01 | GPU infrastructure and distributed training | :material-circle-slice-5: Draft | [gpu-infrastructure-and-distributed-training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md) | CPU/GPU architecture, GPU memory/compute/clusters, CUDA fundamentals, scheduling, partitioning, multi-GPU, high-speed interconnects, distributed training, model/tensor/pipeline/data parallelism, model sharding, checkpoint storage/distribution, utilization. |
+| D24-T02 | Model serving and inference | :material-circle-slice-5: Draft | [model-serving-and-inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md) | Serving: model serving, real-time/batch/streaming/serverless/dedicated inference, endpoints, model servers, routing, request/dynamic/continuous batching, concurrency, token streaming, KV cache, prefix caching, quantized inference, optimization, GPU autoscaling, replicas, warm-up/cold starts, distributed inference, load balancing, failover/fallback, rate limits/quotas. |
+| D24-T03 | Serving technologies compared | :material-circle-slice-5: Draft | [serving-technologies-compared](../ai-infrastructure-and-llmops/serving-technologies-compared.md) | Technologies to recognize and compare: NVIDIA Triton, vLLM, Hugging Face, Ray, TensorRT-LLM, KServe, Seldon, BentoML, MLflow, Kubeflow, NVIDIA GPU Operator/NeMo, PyTorch, TensorFlow. |
+| D24-T04 | AI platform and LLMOps | :material-circle-slice-5: Draft | [ai-platform-and-llmops](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md) | AI platform: model/dataset registries, model gateway, embedding service, vector platform, prompt management, agent runtime/registry, model observability, experiment tracking, AI CI/CD, MLOps, LLMOps, GenAIOps, workload isolation, multi-tenancy, self-hosting. |
 
 ## D25 — AI evaluation, observability, security, safety, and governance
 
-Section: [ai-security-and-governance](../ai-security-and-governance/index.md) · 0/4 topic entries have a page
+Section: [ai-security-and-governance](../ai-security-and-governance/index.md) · 4/4 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D25-T01 | AI evaluation | :material-circle-outline: Planned | planned: `ai-security-and-governance/ai-evaluation.md` | Evaluation: offline/online/human/automated, golden/benchmark datasets, comparison, regression, accuracy/precision/recall/F1/ROC-AUC, perplexity, BLEU/ROUGE, semantic similarity, groundedness, faithfulness, relevance, citation accuracy, hallucination measurement, retrieval precision/recall, RAG evaluation, agent success, tool invocation/selection accuracy, multi-step completion, approval rate. |
-| D25-T02 | AI observability | :material-circle-outline: Planned | planned: `ai-security-and-governance/ai-observability.md` | Observability: token usage, prompt/response tracking, model latency, time-to-first-token, tokens/second, errors, context utilization, cost, retrieval traces, agent execution/tool/workflow traces, failure and loop analysis, quality/user feedback dashboards. |
-| D25-T03 | AI safety and security | :material-circle-outline: Planned | planned: `ai-security-and-governance/ai-safety-and-security.md` | AI safety/security: responsible AI, risk/governance, model access/isolation, data/training privacy, leakage, sensitive disclosure, prompt/indirect injection, jailbreak, prompt leakage, poisoning, extraction/theft, adversarial attacks, membership inference, model inversion, insecure output, excessive agency, tool abuse, plugin weaknesses, vector/embedding attacks, RAG poisoning, privilege escalation, identity security, sandboxing, supply-chain/provenance/licensing, risk assessment, auditability, human oversight, fairness, bias, explainability, transparency, accountability, incident response, policy enforcement, compliance. |
-| D25-T04 | NIST AI RMF and OWASP GenAI guidance | :material-circle-outline: Planned | planned: `ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md` | Study current NIST AI RMF and relevant OWASP LLM/GenAI guidance. Do not freeze a version-sensitive list without recording the specification/version/date checked. |
+| D25-T01 | AI evaluation | :material-circle-slice-5: Draft | [ai-evaluation](../ai-security-and-governance/ai-evaluation.md) | Evaluation: offline/online/human/automated, golden/benchmark datasets, comparison, regression, accuracy/precision/recall/F1/ROC-AUC, perplexity, BLEU/ROUGE, semantic similarity, groundedness, faithfulness, relevance, citation accuracy, hallucination measurement, retrieval precision/recall, RAG evaluation, agent success, tool invocation/selection accuracy, multi-step completion, approval rate. |
+| D25-T02 | AI observability | :material-circle-slice-5: Draft | [ai-observability](../ai-security-and-governance/ai-observability.md) | Observability: token usage, prompt/response tracking, model latency, time-to-first-token, tokens/second, errors, context utilization, cost, retrieval traces, agent execution/tool/workflow traces, failure and loop analysis, quality/user feedback dashboards. |
+| D25-T03 | AI safety and security | :material-circle-slice-5: Draft | [ai-safety-and-security](../ai-security-and-governance/ai-safety-and-security.md) | AI safety/security: responsible AI, risk/governance, model access/isolation, data/training privacy, leakage, sensitive disclosure, prompt/indirect injection, jailbreak, prompt leakage, poisoning, extraction/theft, adversarial attacks, membership inference, model inversion, insecure output, excessive agency, tool abuse, plugin weaknesses, vector/embedding attacks, RAG poisoning, privilege escalation, identity security, sandboxing, supply-chain/provenance/licensing, risk assessment, auditability, human oversight, fairness, bias, explainability, transparency, accountability, incident response, policy enforcement, compliance. |
+| D25-T04 | NIST AI RMF and OWASP GenAI guidance | :material-circle-slice-5: Draft | [nist-ai-rmf-and-owasp-genai-guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md) | Study current NIST AI RMF and relevant OWASP LLM/GenAI guidance. Do not freeze a version-sensitive list without recording the specification/version/date checked. |
 
 ## D26 — Industry-specific solution architecture
 
@@ -335,7 +335,7 @@ Section: [industry-architectures](../industry-architectures/index.md) · 0/8 top
 
 ## D27 — Advanced and emerging architecture
 
-Section: [emerging-architectures](../emerging-architectures/index.md) · 0/7 topic entries have a page
+Section: [emerging-architectures](../emerging-architectures/index.md) · 1/7 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
@@ -345,7 +345,7 @@ Section: [emerging-architectures](../emerging-architectures/index.md) · 0/7 top
 | D27-T04 | Blockchain and Web3 | :material-circle-outline: Planned | planned: `emerging-architectures/blockchain-and-web3.md` | Blockchain/Web3: distributed ledgers, public/private chains, consensus, Proof of Work/Stake, smart contracts, DApps, wallets, identity, security, enterprise integration. |
 | D27-T05 | Privacy-preserving computing | :material-circle-outline: Planned | planned: `emerging-architectures/privacy-preserving-computing.md` | Privacy-preserving computing: confidential computing, TEEs, HSMs, enclaves, homomorphic encryption, secure multiparty computation, differential privacy, federated learning, data clean rooms. |
 | D27-T06 | Cyber resilience | :material-circle-outline: Planned | planned: `emerging-architectures/cyber-resilience.md` | Cyber resilience: deception, honeypots/honeynets, threat hunting, adversary simulation, purple teaming, attack surface management, continuous control validation, identity threat detection, supply-chain risk, ransomware-resilient design. |
-| D27-T07 | Advanced AI architectures | :material-circle-outline: Planned | planned: `emerging-architectures/advanced-ai-architectures.md` | Advanced AI: reasoning models, SLMs, MoE, long context, continual learning, test-time compute, multi-agent collaboration, autonomous software engineering, AI-native apps/operations, AI-powered infrastructure, self-healing systems, AI security operations, AI observability, human-agent collaboration, agent identity/trust/ecosystems/governance. |
+| D27-T07 | Advanced AI architectures | :material-circle-slice-5: Draft | [advanced-ai-architectures](../emerging-architectures/advanced-ai-architectures.md) | Advanced AI: reasoning models, SLMs, MoE, long context, continual learning, test-time compute, multi-agent collaboration, autonomous software engineering, AI-native apps/operations, AI-powered infrastructure, self-healing systems, AI security operations, AI observability, human-agent collaboration, agent identity/trust/ecosystems/governance. |
 
 ## D28 — Architecture frameworks and reference models
 
@@ -360,7 +360,7 @@ Section: [reference-architectures](../reference-architectures/index.md) · 4/4 t
 
 ## D29 — Architecture problem-solving exercises
 
-Section: [system-design-exercises](../system-design-exercises/index.md) · 4/5 topic entries have a page
+Section: [system-design-exercises](../system-design-exercises/index.md) · 5/5 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
@@ -368,7 +368,7 @@ Section: [system-design-exercises](../system-design-exercises/index.md) · 4/5 t
 | D29-T02 | Infrastructure component exercises | :material-circle-slice-2: Outline | [infrastructure-component-exercises](../system-design-exercises/infrastructure-component-exercises.md) | Distributed cache, distributed lock service, rate limiter, configuration service, service discovery, job scheduler, event bus, task queue, API gateway, multi-region application. |
 | D29-T03 | Data platform exercises | :material-circle-slice-2: Outline | [data-platform-exercises](../system-design-exercises/data-platform-exercises.md) | Data lake, data warehouse, real-time analytics, log aggregation, ingestion pipeline, CDC pipeline, fraud detection, recommendation engine, search platform, big-data processing. |
 | D29-T04 | Cloud and enterprise platform exercises | :material-circle-slice-2: Outline | [cloud-and-enterprise-platform-exercises](../system-design-exercises/cloud-and-enterprise-platform-exercises.md) | AWS multi-account landing zone, centralized cross-account logging, multi-region DR, hybrid cloud network, secure enterprise Kubernetes, multi-tenant SaaS, enterprise identity, secrets platform, cloud migration, monitoring platform, payment platform, secure CI/CD, zero-trust enterprise. |
-| D29-T05 | AI platform exercises | :material-circle-outline: Planned | planned: `system-design-exercises/ai-platform-exercises.md` | Enterprise RAG, ChatGPT-like app, document intelligence, knowledge assistant, multimodal RAG, multi-agent research, customer support agent, coding assistant, AI DevOps engineer, autonomous cloud operations agent, MCP server platform, AI gateway, LLM evaluation platform, model hosting, distributed GPU inference, multi-model AI, secure enterprise agent platform, AI observability. |
+| D29-T05 | AI platform exercises | :material-circle-slice-2: Outline | [ai-platform-exercises](../system-design-exercises/ai-platform-exercises.md) | Enterprise RAG, ChatGPT-like app, document intelligence, knowledge assistant, multimodal RAG, multi-agent research, customer support agent, coding assistant, AI DevOps engineer, autonomous cloud operations agent, MCP server platform, AI gateway, LLM evaluation platform, model hosting, distributed GPU inference, multi-model AI, secure enterprise agent platform, AI observability. |
 
 ## D30 — Architecture design method
 

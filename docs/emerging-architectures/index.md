@@ -36,7 +36,7 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | D27-T04 | Blockchain and Web3 | :material-circle-outline: Planned | planned: `emerging-architectures/blockchain-and-web3.md` |
 | D27-T05 | Privacy-preserving computing | :material-circle-outline: Planned | planned: `emerging-architectures/privacy-preserving-computing.md` |
 | D27-T06 | Cyber resilience | :material-circle-outline: Planned | planned: `emerging-architectures/cyber-resilience.md` |
-| D27-T07 | Advanced AI architectures | :material-circle-outline: Planned | planned: `emerging-architectures/advanced-ai-architectures.md` |
+| D27-T07 | Advanced AI architectures | :material-circle-slice-5: Draft | [advanced-ai-architectures](advanced-ai-architectures.md) |
 <!-- coverage:end -->
 
 ## How to continue

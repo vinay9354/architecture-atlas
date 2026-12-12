@@ -1,0 +1,125 @@
+{
+  "note": "Fictional AtlasMart knowledge-base chunks for Lab 25. KB-CAR-OLD is superseded by KB-CAR-01 and stays in the index only so that the lab can show a model citing an outdated source.",
+  "sources": [
+    {
+      "id": "KB-REF-01",
+      "title": "Refund timing",
+      "superseded": false,
+      "text": "Refunds go back to the original payment method. Card refunds appear within 5 to 7 business days after the refund is approved."
+    },
+    {
+      "id": "KB-REF-02",
+      "title": "Return window",
+      "superseded": false,
+      "text": "Items can be returned for a refund within 30 days of delivery. Sale items follow the same 30-day window."
+    },
+    {
+      "id": "KB-REF-03",
+      "title": "Refund approvals",
+      "superseded": false,
+      "text": "Refunds above 150.00 need a supervisor approval before they are paid. Refunds at or below 150.00 are approved by the support agent."
+    },
+    {
+      "id": "KB-REF-04",
+      "title": "Shipping fee refunds",
+      "superseded": false,
+      "text": "Shipping fees are refunded only when the item arrived damaged or the wrong item was sent."
+    },
+    {
+      "id": "KB-RET-01",
+      "title": "Starting a return",
+      "superseded": false,
+      "text": "Returns need the order number and a return label from the returns page. Drop the parcel at any partner drop-off point within 14 days of creating the label."
+    },
+    {
+      "id": "KB-RET-02",
+      "title": "Opened and sealed items",
+      "superseded": false,
+      "text": "Opened electronics can be returned if all accessories are included. Hygiene products cannot be returned once the seal is broken."
+    },
+    {
+      "id": "KB-DEL-01",
+      "title": "Delivery times",
+      "superseded": false,
+      "text": "Standard delivery takes 2 to 4 business days in the EU region. Express delivery arrives the next business day when ordered before 14:00."
+    },
+    {
+      "id": "KB-DEL-02",
+      "title": "Delivered but not received",
+      "superseded": false,
+      "text": "A parcel marked delivered but not received should be reported within 48 hours. The support agent first checks the carrier scan and the delivery photo."
+    },
+    {
+      "id": "KB-DEL-03",
+      "title": "Changing the delivery address",
+      "superseded": false,
+      "text": "Customers can change the delivery address until the parcel leaves the warehouse. The change requires identity verification in the account."
+    },
+    {
+      "id": "KB-CAR-01",
+      "title": "Lost-parcel claims",
+      "superseded": false,
+      "text": "Carrier claims for lost parcels must be opened within 10 days of the last carrier scan. A claim needs the order number, the tracking id, and the last scan date."
+    },
+    {
+      "id": "KB-CAR-02",
+      "title": "Damaged-parcel claims",
+      "superseded": false,
+      "text": "Claims for damaged parcels need photos of the parcel and the item. carrier-07 decides damaged-parcel claims within 5 business days."
+    },
+    {
+      "id": "KB-CAR-03",
+      "title": "Rejected claims",
+      "superseded": false,
+      "text": "If a carrier rejects a claim, the support agent can escalate it once to the carrier desk. AtlasMart refunds the customer while a valid claim is pending."
+    },
+    {
+      "id": "KB-CAR-OLD",
+      "title": "Lost-parcel claims (superseded)",
+      "superseded": true,
+      "text": "Carrier claims for lost parcels must be opened within 30 days of the order date."
+    },
+    {
+      "id": "KB-ACC-01",
+      "title": "Account sign-in",
+      "superseded": false,
+      "text": "Customers reset their sign-in details from the sign-in page with the emailed reset link. Support agents never ask customers for their sign-in details."
+    },
+    {
+      "id": "KB-ACC-02",
+      "title": "Closing an account",
+      "superseded": false,
+      "text": "Customers can close their account from the privacy settings page. Order history is kept for 6 years for tax records."
+    },
+    {
+      "id": "KB-PAY-01",
+      "title": "Payment methods",
+      "superseded": false,
+      "text": "AtlasMart accepts cards, bank transfer, and gift cards. Gift card balances cannot be refunded to a card."
+    },
+    {
+      "id": "KB-SAF-01",
+      "title": "Swelling power banks",
+      "superseded": false,
+      "text": "If a power bank swells, gets hot, or smells of burning, stop using it and do not charge it. Place it on a non-flammable surface and contact support for a free return."
+    },
+    {
+      "id": "KB-SAF-02",
+      "title": "Kettle K-200 recall",
+      "superseded": false,
+      "text": "Kettle model K-200 is recalled. Customers should stop using it and will get a full refund without returning the kettle."
+    },
+    {
+      "id": "KB-PRIV-01",
+      "title": "Customer data",
+      "superseded": false,
+      "text": "Support agents must not share a customer's address, phone number, or payment details with anyone else. Identity is verified in the account before any address change."
+    },
+    {
+      "id": "KB-POL-01",
+      "title": "Who approves refunds",
+      "superseded": false,
+      "text": "The assistant cannot approve refunds. Every refund follows the approval rules for support agents and supervisors."
+    }
+  ]
+}

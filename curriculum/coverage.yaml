@@ -3,7 +3,7 @@
 # status: Planned | Outline | Draft | Reviewed | Needs update
 # destination: canonical page (must exist unless status is Planned).
 version: 1
-last_updated: '2026-12-05'
+last_updated: '2026-12-12'
 description: >-
   Machine-readable curriculum coverage matrix. One topic entry per inventory bullet in MASTER_PROMPT.md
   Section 8. Edit by hand; scripts/build-coverage.py renders it.
@@ -962,7 +962,7 @@ domains:
   topics:
   - id: D24-T01
     title: GPU infrastructure and distributed training
-    status: Planned
+    status: Draft
     destination: docs/ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md
     inventory: >-
       CPU/GPU architecture, GPU memory/compute/clusters, CUDA fundamentals, scheduling, partitioning,
@@ -970,7 +970,7 @@ domains:
       model sharding, checkpoint storage/distribution, utilization.
   - id: D24-T02
     title: Model serving and inference
-    status: Planned
+    status: Draft
     destination: docs/ai-infrastructure-and-llmops/model-serving-and-inference.md
     inventory: >-
       Serving: model serving, real-time/batch/streaming/serverless/dedicated inference, endpoints, model
@@ -979,14 +979,14 @@ domains:
       inference, load balancing, failover/fallback, rate limits/quotas.
   - id: D24-T03
     title: Serving technologies compared
-    status: Planned
+    status: Draft
     destination: docs/ai-infrastructure-and-llmops/serving-technologies-compared.md
     inventory: >-
       Technologies to recognize and compare: NVIDIA Triton, vLLM, Hugging Face, Ray, TensorRT-LLM, KServe,
       Seldon, BentoML, MLflow, Kubeflow, NVIDIA GPU Operator/NeMo, PyTorch, TensorFlow.
   - id: D24-T04
     title: AI platform and LLMOps
-    status: Planned
+    status: Draft
     destination: docs/ai-infrastructure-and-llmops/ai-platform-and-llmops.md
     inventory: >-
       AI platform: model/dataset registries, model gateway, embedding service, vector platform, prompt
@@ -998,7 +998,7 @@ domains:
   topics:
   - id: D25-T01
     title: AI evaluation
-    status: Planned
+    status: Draft
     destination: docs/ai-security-and-governance/ai-evaluation.md
     inventory: >-
       Evaluation: offline/online/human/automated, golden/benchmark datasets, comparison, regression, accuracy/precision/recall/F1/ROC-AUC,
@@ -1007,7 +1007,7 @@ domains:
       accuracy, multi-step completion, approval rate.
   - id: D25-T02
     title: AI observability
-    status: Planned
+    status: Draft
     destination: docs/ai-security-and-governance/ai-observability.md
     inventory: >-
       Observability: token usage, prompt/response tracking, model latency, time-to-first-token, tokens/second,
@@ -1015,7 +1015,7 @@ domains:
       and loop analysis, quality/user feedback dashboards.
   - id: D25-T03
     title: AI safety and security
-    status: Planned
+    status: Draft
     destination: docs/ai-security-and-governance/ai-safety-and-security.md
     inventory: >-
       AI safety/security: responsible AI, risk/governance, model access/isolation, data/training privacy,
@@ -1027,7 +1027,7 @@ domains:
       policy enforcement, compliance.
   - id: D25-T04
     title: NIST AI RMF and OWASP GenAI guidance
-    status: Planned
+    status: Draft
     destination: docs/ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md
     inventory: >-
       Study current NIST AI RMF and relevant OWASP LLM/GenAI guidance. Do not freeze a version-sensitive
@@ -1144,7 +1144,7 @@ domains:
       risk, ransomware-resilient design.
   - id: D27-T07
     title: Advanced AI architectures
-    status: Planned
+    status: Draft
     destination: docs/emerging-architectures/advanced-ai-architectures.md
     inventory: >-
       Advanced AI: reasoning models, SLMs, MoE, long context, continual learning, test-time compute, multi-agent
@@ -1217,7 +1217,7 @@ domains:
       cloud migration, monitoring platform, payment platform, secure CI/CD, zero-trust enterprise.
   - id: D29-T05
     title: AI platform exercises
-    status: Planned
+    status: Outline
     destination: docs/system-design-exercises/ai-platform-exercises.md
     inventory: >-
       Enterprise RAG, ChatGPT-like app, document intelligence, knowledge assistant, multimodal RAG, multi-agent

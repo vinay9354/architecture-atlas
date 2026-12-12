@@ -26,11 +26,12 @@ Primarily engineers with working cloud and DevOps experience who want to grow in
 architecture roles. Written to stay readable for motivated beginners, with advanced (Level 3) sections
 marked for experienced engineers.
 
-## Status (2026-12-05)
+## Status (2026-12-12)
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
 and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), AI and ML
-foundations (Phase 6), and generative AI, RAG, and agentic AI (Phase 7, batches 7A and 7B) written:
+foundations (Phase 6), and generative AI, RAG, agentic AI, and AI platforms, evaluation, and safety
+(Phase 7, batches 7A, 7B, and 7C) written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
@@ -74,6 +75,13 @@ foundations (Phase 6), and generative AI, RAG, and agentic AI (Phase 7, batches 
   1.0.0), and advanced and long-running agents (D23); case studies 17 (support assistant with human
   handoff), 19 (secure MCP server), 20 (cloud operations agent), and 21 (multi-agent research), the MCP
   server platform exercise, and Labs 21-23.
+- Phase 7C, all **Draft** unless noted: GPU infrastructure and distributed training, model serving and
+  inference, serving technologies compared, and AI platform and LLMOps (D24); AI evaluation, AI
+  observability, AI safety and security, and NIST AI RMF and OWASP GenAI guidance (D25); advanced AI
+  architectures (D27); case studies 18 (multi-model AI gateway), 22 (model serving on Kubernetes), 23
+  (LLM evaluation and observability), 24 (multimodal knowledge assistant), and 25 (production AI
+  platform with governance); the AI gateway and GPU inference cluster exercises, the AI platform
+  exercises collection (Outline), and Labs 24-25.
 - Six Architecture Decision Records for the repository itself.
 
 Everything else is `Planned`. See [`ROADMAP.md`](ROADMAP.md) and the

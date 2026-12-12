@@ -111,7 +111,7 @@ Phase 4 is split into two batches because of its size (41 topics, 6 labs, 6 case
 No new numbered labs: the roadmap's AI labs (17-25) belong to Phase 7. Each Phase 6 page has an in-page
 standard-library mini-lab instead.
 
-## Phase 7 — Generative AI and agentic AI 🔄 (batch 7A written 2026-12-04, batch 7B 2026-12-05)
+## Phase 7 — Generative AI and agentic AI ✅ (batch 7A written 2026-12-04, 7B 2026-12-05, 7C 2026-12-12)
 
 Split into three batches because of its size.
 
@@ -134,8 +134,17 @@ Split into three batches because of its size.
 | Exercise | MCP server platform (D29-T05) | Draft |
 | Labs | 21 tool-calling agent; 22 human approval for agent actions; 23 agent traces, tokens, and cost | Draft |
 
-**Batch 7C — AI platform, evaluation, and safety** ⬜ D24, D25, D27-T07. Labs 24-25. Case studies 18,
-22-25. Exercises: AI gateway, GPU inference; the D29-T05 AI platform exercise collection.
+**Batch 7C — AI platform, evaluation, and safety** (written, Draft)
+
+| Area | Pages | Status |
+|---|---|---|
+| D24 AI infrastructure and LLMOps | GPU infrastructure and distributed training (T01); model serving and inference (T02); serving technologies compared (T03); AI platform and LLMOps (T04) | Draft |
+| D25 AI evaluation, observability, security, and governance | AI evaluation (T01); AI observability (T02); AI safety and security (T03); NIST AI RMF and OWASP GenAI guidance (T04, AI RMF 1.0 with the SI RMF 2.0 draft of 2026-12-09 noted, OWASP LLM Top 10 2026) | Draft |
+| D27 advanced and emerging architecture | Advanced AI architectures (T07) | Draft |
+| Case studies | 18 multi-model AI gateway; 22 model serving on Kubernetes; 23 LLM evaluation and observability; 24 multimodal knowledge assistant; 25 production AI platform with governance | Draft |
+| Exercises | AI gateway; GPU inference cluster (D29-T05) | Draft |
+| Exercise collection | AI platform exercises (D29-T05) | Outline |
+| Labs | 24 prompt injection defenses; 25 versioned evaluation dataset | Draft |
 
 ## Phase 8 — Case studies and design studio ⬜
 

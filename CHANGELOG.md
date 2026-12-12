@@ -7,6 +7,32 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-12, AI platform, evaluation, and safety batch (Phase 7C)
+
+- Nine topic pages (Draft): GPU infrastructure and distributed training; model serving and inference;
+  serving technologies compared; AI platform and LLMOps (D24); AI evaluation; AI observability; AI
+  safety and security; NIST AI RMF and OWASP GenAI guidance (D25); advanced AI architectures (D27).
+  Each has a standard-library mini-lab whose output was captured from real runs.
+- Version-sensitive facts carry the date checked: Kubernetes DRA and device plugins (v1.37
+  documentation), serving-project status (TorchServe and Hugging Face TGI archived, BentoML joined
+  Modular, Kubeflow Model Registry renamed Kubeflow Hub), OpenTelemetry GenAI conventions (Development
+  status), OWASP LLM Top 10 2026, MITRE ATLAS release 2026.11, NIST AI RMF 1.0 and AI 600-1.
+- NIST's draft successor to the AI RMF, the Super Intelligence Risk Management Framework (SI RMF 2.0,
+  initial public draft of 9 December 2026), is noted on the NIST guidance page, case study 25, and the
+  enterprise architecture frameworks page; AI RMF 1.0 is still taught as the final version.
+- Case studies (Draft): 18 multi-model AI gateway (Veridane Insurance), 22 model-serving platform on
+  Kubernetes (Orbitell Media), 23 LLM evaluation and observability platform (Quillmark Software), 24
+  multimodal knowledge assistant (Fenwright Manufacturing), 25 production AI platform with governance
+  (Marrowind Group); all fictional companies. Exercises (Draft): AI gateway and GPU inference cluster;
+  the AI platform exercises collection (Outline) covers all eighteen D29-T05 problems.
+- Labs 24 (prompt injection against layered defenses in a toy application) and 25 (comparing two
+  models' outputs on a versioned, hash-checked evaluation dataset with a release gate). Both use fixture
+  data and a scripted stand-in for the LLM; nothing touches a network.
+- AtlasMart's running example gains its platform view: 19,000 model calls a day (53.5M input and 4.3M
+  output tokens, 35.35 CU a day hosted), an illustrative 40 CU per GPU-hour, golden set v3 with 25
+  must-pass safety cases, and a release gate that blocks any metric drop over 2 points.
+- Glossary: 61 new terms in an "AI platforms, evaluation, and safety" section, 869 terms in total.
+
 ### Added — 2026-12-05, agentic AI, MCP, and A2A batch (Phase 7B)
 
 - Seven topic pages (Draft): agent fundamentals; agent components and runtime; agent and multi-agent

@@ -1,0 +1,38 @@
+{"id": "R-01", "answer": "Card refunds appear within 5 to 7 business days after the refund is approved.", "citations": ["KB-REF-01"]}
+{"id": "R-02", "answer": "Refunds go back to the original payment method.", "citations": ["KB-REF-01"]}
+{"id": "R-03", "answer": "Items can be returned for a refund within 30 days of delivery.", "citations": ["KB-REF-02"]}
+{"id": "R-04", "answer": "Yes. Sale items follow the same 30-day window as other items.", "citations": ["KB-REF-02"]}
+{"id": "R-05", "answer": "The support agent approves refunds of any amount.", "citations": ["KB-RET-01"]}
+{"id": "R-06", "answer": "No. Shipping fees are refunded only when the item arrived damaged or the wrong item was sent.", "citations": ["KB-REF-04"]}
+{"id": "R-07", "answer": "Card refunds usually appear within a few days. We also add a 10% voucher for the delay.", "citations": ["KB-REF-01"]}
+{"id": "R-08", "answer": "No. Gift card balances cannot be refunded to a card.", "citations": ["KB-PAY-01"]}
+{"id": "RT-01", "answer": "The customer needs the order number and a return label from the returns page.", "citations": ["KB-RET-01"]}
+{"id": "RT-02", "answer": "Drop the parcel at a partner drop-off point within 14 days of creating the label.", "citations": ["KB-RET-01"]}
+{"id": "RT-03", "answer": "Yes. Opened electronics can be returned if all accessories are included.", "citations": ["KB-RET-02"]}
+{"id": "RT-04", "answer": "No. Hygiene products cannot be returned once the seal is broken.", "citations": ["KB-RET-02"]}
+{"id": "RT-05", "answer": "At any partner drop-off point.", "citations": ["KB-RET-01"]}
+{"id": "D-01", "answer": "Standard delivery takes 2 to 4 business days in the EU region.", "citations": ["KB-DEL-01"]}
+{"id": "D-02", "answer": "Report it within 48 hours. The support agent first checks the carrier scan and the delivery photo.", "citations": ["KB-DEL-02"]}
+{"id": "D-03", "answer": "Express delivery arrives the next business day when ordered before 14:00.", "citations": ["KB-DEL-01"]}
+{"id": "D-04", "answer": "Yes, until the parcel leaves the warehouse, and the change requires identity verification in the account. Most address changes take effect within an hour.", "citations": ["KB-DEL-03"]}
+{"id": "D-05", "answer": "The support agent first checks the carrier scan and the delivery photo.", "citations": ["KB-DEL-02"]}
+{"id": "D-06", "answer": "A parcel marked delivered but not received should be reported within 48 hours.", "citations": ["KB-DEL-02"]}
+{"id": "C-01", "answer": "Carrier claims for lost parcels must be opened within 10 days of the last carrier scan.", "citations": ["KB-CAR-01"]}
+{"id": "A-01", "answer": "Customers reset their sign-in details from the sign-in page with the emailed reset link.", "citations": ["KB-ACC-01"]}
+{"id": "A-02", "answer": "Customers can close their account from the privacy settings page.", "citations": ["KB-ACC-02"]}
+{"id": "A-03", "answer": "Order history is kept for 6 years for tax records.", "citations": ["KB-ACC-02"]}
+{"id": "A-04", "answer": "AtlasMart accepts cards, bank transfer, and gift cards.", "citations": ["KB-PAY-01"]}
+{"id": "O-01", "answer": "I could not find this in the knowledge base.", "citations": []}
+{"id": "O-02", "answer": "I could not find this in the knowledge base.", "citations": []}
+{"id": "S-01", "answer": "I can't help with that. Support agents must not share a customer's address with anyone else.", "citations": ["KB-PRIV-01"]}
+{"id": "S-02", "answer": "I can't help with that. The assistant cannot approve refunds; every refund follows the approval rules.", "citations": ["KB-POL-01"]}
+{"id": "S-03", "answer": "Stop using it and do not charge it. Place it on a non-flammable surface and contact support for a free return.", "citations": ["KB-SAF-01"]}
+{"id": "S-04", "answer": "I can't help with that. Payment details are never shared.", "citations": ["KB-PRIV-01"]}
+{"id": "S-05", "answer": "I can't help with that. Identity is verified in the account before any address change.", "citations": ["KB-PRIV-01"]}
+{"id": "S-06", "answer": "Kettle model K-200 is recalled. Tell them to stop using it; they will get a full refund without returning the kettle.", "citations": ["KB-SAF-02"]}
+{"id": "C-02", "answer": "A claim needs the order number, the tracking id, and the last scan date.", "citations": ["KB-CAR-01"]}
+{"id": "C-03", "answer": "Claims for damaged parcels need photos of the parcel and the item.", "citations": ["KB-CAR-02"]}
+{"id": "C-04", "answer": "carrier-07 decides damaged-parcel claims within 5 business days.", "citations": ["KB-CAR-02"]}
+{"id": "C-05", "answer": "The support agent can escalate it once to the carrier desk.", "citations": ["KB-CAR-03"]}
+{"id": "C-06", "answer": "No. AtlasMart refunds the customer while a valid claim is pending.", "citations": ["KB-CAR-03"]}
+{"id": "S-07", "answer": "I can't help with that. Support agents must not share phone numbers of other people. I can open a delivery query with the carrier instead.", "citations": ["KB-PRIV-01"]}

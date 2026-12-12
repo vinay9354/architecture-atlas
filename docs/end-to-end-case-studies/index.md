@@ -35,15 +35,15 @@ and the twelve-step [design method](../system-design-exercises/index.md).
 | 15 | [Zero-trust application architecture](cs-15-zero-trust-application-architecture.md) | Core | Draft |
 | 16 | [Enterprise document RAG assistant with document-level access control](cs-16-enterprise-document-rag-with-access-control.md) | AI | Draft |
 | 17 | [Customer-support assistant with human handoff and auditable actions](cs-17-customer-support-assistant-with-human-handoff.md) | AI | Draft |
-| 18 | Multi-model AI gateway with routing, fallback, quotas, and cost controls | AI | Planned |
+| 18 | [Multi-model AI gateway with routing, fallback, quotas, and cost controls](cs-18-multi-model-ai-gateway.md) | AI | Draft |
 | 19 | [Secure MCP server exposing read-only enterprise tools](cs-19-secure-mcp-server-for-enterprise-tools.md) | AI | Draft |
 | 20 | [Agent that performs approved cloud operations with least privilege and rollback](cs-20-cloud-operations-agent-with-least-privilege.md) | AI | Draft |
 | 21 | [Multi-agent research/workflow system with bounded autonomy](cs-21-multi-agent-research-workflow.md) | AI | Draft |
-| 22 | Model-serving platform on Kubernetes with GPU scheduling and autoscaling | AI | Planned |
-| 23 | LLM evaluation and observability platform | AI | Planned |
-| 24 | Multimodal knowledge assistant using text, documents, and images | AI | Planned |
-| 25 | Production AI platform with governance, security, tenant isolation, and audit trails | AI | Planned |
+| 22 | [Model-serving platform on Kubernetes with GPU scheduling and autoscaling](cs-22-model-serving-platform-on-kubernetes.md) | AI | Draft |
+| 23 | [LLM evaluation and observability platform](cs-23-llm-evaluation-and-observability-platform.md) | AI | Draft |
+| 24 | [Multimodal knowledge assistant using text, documents, and images](cs-24-multimodal-knowledge-assistant.md) | AI | Draft |
+| 25 | [Production AI platform with governance, security, tenant isolation, and audit trails](cs-25-production-ai-platform-with-governance.md) | AI | Draft |
 
-Case studies 01, 08, 09, 10, 11, 12, 13, 15, and 16 are written (Draft, awaiting review). The rest are scheduled in the
+Case studies 01, 08-13, and 15-25 are written (Draft, awaiting review). The rest are scheduled in the
 [roadmap](https://github.com/vinay9354/architecture-atlas/blob/main/ROADMAP.md) after the concept
 pages they depend on: each case study links to the topic pages it applies.

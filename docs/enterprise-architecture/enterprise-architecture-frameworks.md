@@ -175,7 +175,7 @@ Versions and dates below were checked on the owners' sites on 2026-11-27 (refere
 | Domain-Driven Design (DDD) | Eric Evans (2004 book); community | Aligning software models and boundaries with the business domain | Bounded contexts give principled service boundaries | Strategic part is hard to learn; tactical patterns are over-applied |
 | Twelve-Factor App | Community; manifesto from 2011, open source since November 2024 | Principles for building portable, scalable web services | Short, testable checklist | Predates containers and Kubernetes; silent on data and security design |
 | NIST CSF | NIST; CSF 2.0 (CSWP 29, February 2024) | Organizing cybersecurity outcomes: Govern, Identify, Protect, Detect, Respond, Recover | Outcome-based, sector-neutral, free; profiles show current vs target | Not a control catalogue; needs mapping to concrete controls |
-| NIST AI RMF | NIST; AI RMF 1.0 (January 2023), under revision | Managing risks of AI systems: Govern, Map, Measure, Manage | Lifecycle view of AI risk; Generative AI Profile (NIST AI 600-1) | Voluntary and broad; requires local interpretation |
+| NIST AI RMF | NIST; AI RMF 1.0 (January 2023); draft 2.0 out for comment (December 2026) | Managing risks of AI systems: Govern, Map, Measure, Manage | Lifecycle view of AI risk; Generative AI Profile (NIST AI 600-1) | Voluntary and broad; requires local interpretation |
 | OWASP | OWASP Foundation; community projects (Top 10:2025, API Security Top 10:2023, ASVS) | Application security awareness, verification requirements, and tools | Free, practical, developer-facing | A collection of projects, not one framework; Top 10 is an awareness list, not a standard |
 | FinOps Framework | FinOps Foundation; living framework | Managing technology cost and value collaboratively | Principles, personas, phases, domains, and capabilities in one model | Organizational change, not a tool; needs engineering buy-in |
 | SRE | Google (books); community practice | Running reliable services with SLOs, error budgets, and limits on toil | Turns reliability into measurable, negotiable targets | Needs telemetry and organizational backing for error-budget policy |
@@ -315,7 +315,9 @@ starting list of domains; its planning steps are a plain-language alternative to
   a target **profile** and plan the gap. Detail on the
   [compliance page](../security-architecture/compliance-and-regulatory-frameworks.md).
 - **NIST AI RMF 1.0.** Four functions (Govern, Map, Measure, Manage) across the AI lifecycle, with a
-  Playbook and a Generative AI Profile; NIST states it is being revised.
+  Playbook and a Generative AI Profile. NIST published a draft successor for comment on 9 December
+  2026, renamed the Super Intelligence Risk Management Framework (SI RMF 2.0); 1.0 remains final
+  until it is adopted.
 - **OWASP.** A foundation hosting many community projects; for architects the Top 10, the API
   Security Top 10, and the Application Security Verification Standard (ASVS) matter most
   ([application security](../security-architecture/application-security.md)).
@@ -642,7 +644,8 @@ stated trigger for revisiting.
   `archimate-forum/archimate-overview` page still says 3.1 and is stale, which matters because the
   C4 page links it); ITIL (Version 5) (PeopleCert news dated 12 February 2026); COBIT 7 (ISACA
   press release dated 19 November 2026; five domains and forty objectives are from ISACA's COBIT
-  page, domain names not verified and not printed); AI RMF 1.0 (26 January 2023, under revision).
+  page, domain names not verified and not printed); AI RMF 1.0 (26 January 2023; SI RMF 2.0 draft of 9 December 2026 noted on
+  2026-12-12).
 - `pubs.opengroup.org` now redirects to an Open Group sign-in page, so TOGAF chapter pages could not
   be read. The ADM phase names in Figure 2 were checked against the ADM table of contents as
   indexed by a web search of opengroup.org; a reviewer with an Open Group account should confirm.

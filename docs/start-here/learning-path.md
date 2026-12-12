@@ -210,19 +210,33 @@ For engineers who need to design AI systems responsibly. Assumes the accelerated
    [Tools and actions](../agentic-ai/tools-and-actions.md) (with [Lab 21](../labs/lab-21-tool-calling-agent.md) and [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md)) →
    [MCP and A2A](../agentic-ai/mcp-and-a2a-protocols.md) →
    [Long-running agents](../agentic-ai/advanced-and-long-running-agents.md)
-6. GPU infrastructure → Model serving and inference → AI platform and LLMOps
-7. AI evaluation → AI observability → AI safety and security → NIST AI RMF and OWASP guidance
+6. [GPU infrastructure and distributed training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md) →
+   [Model serving and inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md) →
+   [Serving technologies compared](../ai-infrastructure-and-llmops/serving-technologies-compared.md) →
+   [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md)
+7. [AI evaluation](../ai-security-and-governance/ai-evaluation.md) (with [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md)) →
+   [AI observability](../ai-security-and-governance/ai-observability.md) →
+   [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md) (with [Lab 24](../labs/lab-24-prompt-injection-defenses.md)) →
+   [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md) →
+   [Advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md)
 8. Design exercises: [enterprise RAG](../system-design-exercises/enterprise-rag.md) and
-   [MCP server platform](../system-design-exercises/mcp-server-platform.md) (available), AI gateway (planned); case studies
+   [MCP server platform](../system-design-exercises/mcp-server-platform.md),
+   [AI gateway](../system-design-exercises/ai-gateway.md), and
+   [GPU inference cluster](../system-design-exercises/gpu-inference-cluster.md), with the
+   [AI platform exercises](../system-design-exercises/ai-platform-exercises.md) collection; case studies
    [16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md),
    [17](../end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md),
+   [18](../end-to-end-case-studies/cs-18-multi-model-ai-gateway.md),
    [19](../end-to-end-case-studies/cs-19-secure-mcp-server-for-enterprise-tools.md),
-   [20](../end-to-end-case-studies/cs-20-cloud-operations-agent-with-least-privilege.md), and
-   [21](../end-to-end-case-studies/cs-21-multi-agent-research-workflow.md) (available); 18 and 22-25 planned
+   [20](../end-to-end-case-studies/cs-20-cloud-operations-agent-with-least-privilege.md),
+   [21](../end-to-end-case-studies/cs-21-multi-agent-research-workflow.md),
+   [22](../end-to-end-case-studies/cs-22-model-serving-platform-on-kubernetes.md),
+   [23](../end-to-end-case-studies/cs-23-llm-evaluation-and-observability-platform.md),
+   [24](../end-to-end-case-studies/cs-24-multimodal-knowledge-assistant.md), and
+   [25](../end-to-end-case-studies/cs-25-production-ai-platform-with-governance.md)
 
-Steps 1-5 are available (Draft) with the enterprise RAG and MCP server platform exercises and case studies 16,
-17, and 19-21; steps 6-7 are planned, and
-the sections exist with their topic lists:
+All eight steps are available (Draft); the AI platform exercises collection is an Outline. The
+sections, with their topic lists:
 [AI and ML foundations](../ai-ml-foundations/index.md),
 [Generative AI and LLMs](../generative-ai-and-llms/index.md),
 [RAG and vector search](../rag-and-vector-search/index.md),

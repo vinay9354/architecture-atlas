@@ -123,6 +123,15 @@ exist to make them meaningful.
 - [Tools and actions](../agentic-ai/tools-and-actions.md#knowledge-check)
 - [MCP and A2A protocols](../agentic-ai/mcp-and-a2a-protocols.md#knowledge-check)
 - [Advanced and long-running agents](../agentic-ai/advanced-and-long-running-agents.md#knowledge-check)
+- [GPU infrastructure and distributed training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md#knowledge-check)
+- [Model serving and inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md#knowledge-check)
+- [Serving technologies compared](../ai-infrastructure-and-llmops/serving-technologies-compared.md#knowledge-check)
+- [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md#knowledge-check)
+- [AI evaluation](../ai-security-and-governance/ai-evaluation.md#knowledge-check)
+- [AI observability](../ai-security-and-governance/ai-observability.md#knowledge-check)
+- [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md#knowledge-check)
+- [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md#knowledge-check)
+- [Advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md#knowledge-check)
 
 ## Planned
 

@@ -44,8 +44,8 @@ code lives under `labs/` in the repository and solutions under `labs/solutions/`
 | 21 | [Create a tool-calling agent with read-only, simulated tools](lab-21-tool-calling-agent.md) | Local, free | Draft |
 | 22 | [Add human approval before an agent performs a simulated write action](lab-22-human-approval-for-agent-actions.md) | Local, free | Draft |
 | 23 | [Record agent traces, token use, latency, and estimated cost](lab-23-agent-traces-tokens-and-cost.md) | Local, free | Draft |
-| 24 | Test prompt injection and demonstrate layered defenses in a safe toy application | Local, free | Planned |
-| 25 | Compare model outputs using a small, versioned evaluation dataset | Local, free | Planned |
+| 24 | [Test prompt injection and demonstrate layered defenses in a safe toy application](lab-24-prompt-injection-defenses.md) | Local, free | Draft |
+| 25 | [Compare model outputs using a small, versioned evaluation dataset](lab-25-versioned-evaluation-dataset.md) | Local, free | Draft |
 
 ## Mini-exercises already available
 

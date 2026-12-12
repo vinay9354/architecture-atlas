@@ -30,10 +30,10 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D25** | **AI evaluation, observability, security, safety, and governance** | | |
-| D25-T01 | AI evaluation | :material-circle-outline: Planned | planned: `ai-security-and-governance/ai-evaluation.md` |
-| D25-T02 | AI observability | :material-circle-outline: Planned | planned: `ai-security-and-governance/ai-observability.md` |
-| D25-T03 | AI safety and security | :material-circle-outline: Planned | planned: `ai-security-and-governance/ai-safety-and-security.md` |
-| D25-T04 | NIST AI RMF and OWASP GenAI guidance | :material-circle-outline: Planned | planned: `ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md` |
+| D25-T01 | AI evaluation | :material-circle-slice-5: Draft | [ai-evaluation](ai-evaluation.md) |
+| D25-T02 | AI observability | :material-circle-slice-5: Draft | [ai-observability](ai-observability.md) |
+| D25-T03 | AI safety and security | :material-circle-slice-5: Draft | [ai-safety-and-security](ai-safety-and-security.md) |
+| D25-T04 | NIST AI RMF and OWASP GenAI guidance | :material-circle-slice-5: Draft | [nist-ai-rmf-and-owasp-genai-guidance](nist-ai-rmf-and-owasp-genai-guidance.md) |
 <!-- coverage:end -->
 
 ## How to continue
