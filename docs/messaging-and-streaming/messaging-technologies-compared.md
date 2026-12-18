@@ -551,8 +551,10 @@ each workload gets its native model and the Kafka protocol keeps the data platfo
   — brokers as integration middleware; [Trade-offs, principles, ADRs, and governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md)
   — the ADR format; [Hybrid and multi-cloud architecture](../enterprise-architecture/hybrid-and-multi-cloud-architecture.md)
   — portability and exit plans.
-- **Planned:** case studies 12 (lakehouse ingestion) and 13 (real-time fraud detection) in this
-  phase's second wave apply these choices.
+- **Next:** [case study 12](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md)
+  (lakehouse ingestion) and
+  [case study 13](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md) (real-time
+  fraud detection) apply these choices.
 
 ## References
 

@@ -615,8 +615,8 @@ autonomous teams and a delivery platform, choose a modular monolith.
   [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md);
   [Integration architecture](../application-and-api-architecture/integration-architecture.md);
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../architecture-fundamentals/slas-slos-slis-error-budgets-and-recovery-objectives.md)
-- **Planned:** legacy modernization and migration, including strangler extraction (D18-T03);
-  e-commerce industry architecture (D26-T01).
+- **Next:** [legacy modernization and migration, including strangler extraction](../enterprise-architecture/legacy-modernization-and-migration.md);
+  [e-commerce industry architecture](../industry-architectures/e-commerce.md).
 
 ## References
 

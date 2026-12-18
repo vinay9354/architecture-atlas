@@ -613,7 +613,8 @@ stages from commit to pod has one control, and four attack classes are each stop
   [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md);
   [Cloud-native ecosystem tools](../containers-and-kubernetes/cloud-native-ecosystem-tools.md);
   [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md).
-- **Planned:** DevSecOps and secure CI/CD pipelines (D16); GitOps (Lab 13, batch 4B).
+- **Next:** [DevSecOps and secure CI/CD pipelines](../devops-and-platform-engineering/index.md);
+  [GitOps (Lab 13)](../labs/lab-13-gitops-reconciliation.md).
 
 ## References
 

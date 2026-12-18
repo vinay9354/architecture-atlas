@@ -663,8 +663,10 @@ into labelled stale answers for about 95% of customers, inside NFR-3.
   [Transactions, sagas, and delivery guarantees](transactions-sagas-and-delivery-guarantees.md);
   [Scaling, partitioning, and replication](scaling-partitioning-and-replication.md);
   [Lab 03](../labs/lab-03-queue-retries-and-dead-letter.md); the [rate limiter exercise](../system-design-exercises/rate-limiter.md).
-- **Planned:** advanced resilience and failure containment (D13-T04); reliability engineering
-  (D13-T02); observability fundamentals (D15-T01); service mesh traffic policies (D11-T03).
+- **Next:** [advanced resilience and failure containment](../reliability-and-disaster-recovery/advanced-resilience-and-failure-containment.md);
+  [reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md);
+  [service mesh traffic policies](../containers-and-kubernetes/kubernetes-networking-storage-and-service-mesh.md).
 
 ## References
 

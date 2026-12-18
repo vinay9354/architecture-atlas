@@ -653,7 +653,7 @@ deletion must reach.
   [Big data processing engines and table formats](big-data-processing-engines-and-table-formats.md)
   — snapshots that make publication gates cheap;
   [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md).
-- **Planned:** data governance for AI training data and feature stores (D19-D25, Phases 6-7).
+- **Next:** [data governance for AI training data and feature stores](../ai-ml-foundations/mlops.md).
 
 ## References
 

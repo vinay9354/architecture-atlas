@@ -411,8 +411,9 @@ Vague adjectives and solutions disguised as requirements are the two mistakes to
   of attributes and how to resolve conflicts between them.
 - **Then:** [Capacity estimation](../performance-and-scalability/capacity-estimation.md) — turning
   scale requirements into numbers.
-- **Adjacent (planned):** stakeholders and success metrics (D01-T02); constraints, assumptions, and
-  scope (D01-T03); SLAs, SLOs, SLIs, and error budgets (D01-T06).
+- **Adjacent:** [stakeholders and success metrics](stakeholders-business-capabilities-and-success-metrics.md);
+  [constraints, assumptions, and scope](constraints-assumptions-dependencies-risks-and-scope.md);
+  [SLAs, SLOs, SLIs, and error budgets](slas-slos-slis-error-budgets-and-recovery-objectives.md).
 
 ## References
 
@@ -428,7 +429,8 @@ Vague adjectives and solutions disguised as requirements are the two mistakes to
 ## Review notes
 
 - Canonical page for D01-T01. User stories, use cases, and acceptance criteria are introduced here
-  and will be deepened in the planned D01-T02 page.
+  and are deepened in the
+  [D01-T02 page](stakeholders-business-capabilities-and-success-metrics.md).
 - Omitted "Implementation walkthrough": requirements have no runnable implementation; the lab
   substitutes.
 - Reviewer: verify the ISO standard edition numbers and URLs; ISO renumbers editions periodically.

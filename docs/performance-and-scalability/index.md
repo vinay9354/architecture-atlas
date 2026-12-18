@@ -30,7 +30,7 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 |---|---|---|---|
 | **D14** | **Performance engineering and scalability** | | |
 | D14-T01 | Performance fundamentals and Little's Law | :material-circle-slice-5: Draft | [performance-fundamentals-and-littles-law](performance-fundamentals-and-littles-law.md) |
-| D14-T02 | Scaling and optimization techniques | :material-circle-outline: Planned | planned: `performance-and-scalability/scaling-and-optimization-techniques.md` |
+| D14-T02 | Scaling and optimization techniques | :material-circle-slice-5: Draft | [scaling-and-optimization-techniques](scaling-and-optimization-techniques.md) |
 | D14-T03 | Capacity planning and load testing | :material-circle-slice-5: Draft | [capacity-estimation](capacity-estimation.md) |
 <!-- coverage:end -->
 
@@ -38,5 +38,5 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 
 - Follow the [learning paths](../start-here/learning-path.md) for a recommended order.
 - Look up unfamiliar terms in the [glossary](../start-here/glossary.md).
-- Want to write one of the planned pages? See the
+- Want to improve a page or suggest a topic? See the
   [contribution guide](https://github.com/vinay9354/architecture-atlas/blob/main/CONTRIBUTING.md).

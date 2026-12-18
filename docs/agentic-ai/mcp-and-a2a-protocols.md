@@ -506,7 +506,7 @@ read-only enterprise MCP server.
 - Writes are approved against a record the server or gateway checks, not only a host dialog (OWASP
   LLM03); audit user, client, server, tool, decision, and an argument hash
   ([Threat modeling](../security-architecture/security-principles-and-threat-modeling.md)). Deep AI
-  security is planned for D25.
+  security is in [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 
 ## Performance, reliability, and cost
 
@@ -684,7 +684,8 @@ independent agent appears.
   [MCP server platform exercise](../system-design-exercises/mcp-server-platform.md);
   [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md) (webhooks and
   at-least-once delivery)
-- **Planned:** AI gateways and LLMOps (D24); AI security, evaluation, and governance (D25).
+- **Next:** [AI gateways and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI security, evaluation, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

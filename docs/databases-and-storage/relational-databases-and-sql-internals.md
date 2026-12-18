@@ -332,8 +332,8 @@ the database within its limits.
 region, hash by ID) inside one database. Queries that include the partition key touch one partition;
 old partitions can be dropped in one operation, which is how the 13-month retention in the example
 is cheap. Partitioning is not sharding: all partitions live on the same server. Sharding across
-servers is covered on the advanced database architecture page (D06-T03, planned)
-(planned, D06-T03).
+servers is covered on the
+[advanced database architecture page](advanced-database-architecture.md).
 
 **Replication** streams the write-ahead log from the primary to one or more replicas:
 
@@ -705,8 +705,10 @@ expand-migrate-contract.
   the idempotent consumer that writes to it; [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   — zone placement and failover arithmetic; [Distributed systems fundamentals](../distributed-systems/distributed-systems-fundamentals-time-and-coordination.md)
   — split brain and fencing.
-- **Planned:** NoSQL databases (D06-T02); advanced database architecture: sharding, CDC, global
-  databases (D06-T03); storage architecture (D06-T04); backup and disaster recovery (D13).
+- **Next:** [NoSQL databases](nosql-databases.md);
+  [advanced database architecture: sharding, CDC, global databases](advanced-database-architecture.md);
+  [storage architecture](storage-architecture.md);
+  [backup and disaster recovery](../reliability-and-disaster-recovery/index.md).
 
 ## References
 

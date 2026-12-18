@@ -617,9 +617,11 @@ carriers, and treats its HPA maximum as zone-loss capacity.
   [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   (static stability); [Architecture styles](../software-architecture/architecture-styles.md)
   (hexagonal adapters at lock-in seams).
-- **Planned:** hybrid connectivity (D09-T04, being written as
-  [Hybrid connectivity and VPNs](../networking/hybrid-connectivity-and-vpns.md)); FinOps and cost
-  allocation (D17); disaster recovery (D13-T03); Well-Architected and adoption frameworks (D28).
+- **Next:** [Hybrid connectivity and VPNs](../networking/hybrid-connectivity-and-vpns.md);
+  [FinOps and cost allocation](../finops-and-sustainability/index.md);
+  [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [Well-Architected](well-architected-frameworks.md) and
+  [adoption frameworks](cloud-adoption-frameworks.md).
 
 ## References
 

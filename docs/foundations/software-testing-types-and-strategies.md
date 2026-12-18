@@ -545,9 +545,10 @@ proves.
   — the contract being tested; [Programming paradigms and concurrency](programming-paradigms-and-concurrency.md)
   — the race a chaos experiment verifies; [SLAs, SLOs, SLIs, and error budgets](../architecture-fundamentals/slas-slos-slis-error-budgets-and-recovery-objectives.md)
   — budgets for risky experiments.
-- **Planned:** [Microservices architecture](../software-architecture/microservices-architecture.md)
-  (D03-T02, testing across services); [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md)
-  (D04-T04, what chaos experiments exercise).
+- **Next:** [Microservices architecture](../software-architecture/microservices-architecture.md)
+  (testing across services);
+  [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md)
+  (what chaos experiments exercise).
 
 ## References
 

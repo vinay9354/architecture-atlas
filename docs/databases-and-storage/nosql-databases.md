@@ -610,7 +610,7 @@ span rows, or the data fits one primary, relational is still the better answer.
   [Data modeling, metadata, and data governance](../data-engineering-and-analytics/data-modeling-metadata-and-data-governance.md);
   [Event streaming and log-based architecture](../messaging-and-streaming/event-streaming-and-log-based-architecture.md)
   — change streams that feed read models.
-- **Planned:** AI data architecture, including vector stores (D19-D25, Phases 6-7).
+- **Next:** [AI data architecture, including vector stores](../rag-and-vector-search/embeddings-and-vector-indexes.md).
 
 ## References
 

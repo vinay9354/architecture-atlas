@@ -635,7 +635,7 @@ a seven-step recovery that ends in reconciliation.
   [Cloud building blocks and landing zones](../cloud-architecture/cloud-building-blocks-and-landing-zones.md)
   — the hub dependency; [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md);
   [Case study 10: multi-region disaster recovery](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md).
-- **Planned:** advanced database architecture and replication strategies (D06-T03).
+- **Next:** [advanced database architecture and replication strategies](../databases-and-storage/advanced-database-architecture.md).
 
 ## References
 

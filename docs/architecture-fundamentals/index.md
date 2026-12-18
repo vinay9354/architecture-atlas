@@ -41,12 +41,12 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | D01-T06 | SLAs, SLOs, SLIs, error budgets, and recovery objectives | :material-circle-slice-5: Draft | [slas-slos-slis-error-budgets-and-recovery-objectives](slas-slos-slis-error-budgets-and-recovery-objectives.md) |
 | D01-T07 | Trade-offs, principles, ADRs, and architecture governance | :material-circle-slice-5: Draft | [trade-offs-principles-adrs-and-architecture-governance](trade-offs-principles-adrs-and-architecture-governance.md) |
 | D01-T08 | Architecture diagrams, C4, UML, and design documents | :material-circle-slice-5: Draft | [c4-model](c4-model.md) |
-| D01-T09 | Diagram tools | :material-circle-outline: Planned | planned: `architecture-fundamentals/diagram-tools.md` |
+| D01-T09 | Diagram tools | :material-circle-slice-5: Draft | [diagram-tools](diagram-tools.md) |
 <!-- coverage:end -->
 
 ## How to continue
 
 - Follow the [learning paths](../start-here/learning-path.md) for a recommended order.
 - Look up unfamiliar terms in the [glossary](../start-here/glossary.md).
-- Want to write one of the planned pages? See the
+- Want to improve a page or suggest a topic? See the
   [contribution guide](https://github.com/vinay9354/architecture-atlas/blob/main/CONTRIBUTING.md).

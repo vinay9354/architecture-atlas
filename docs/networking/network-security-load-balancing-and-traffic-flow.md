@@ -667,8 +667,10 @@ location but not the need for segmentation.
   Zero Trust in depth); [Cloud building blocks and landing zones](../cloud-architecture/cloud-building-blocks-and-landing-zones.md);
   [Kubernetes networking, storage, and service mesh](../containers-and-kubernetes/kubernetes-networking-storage-and-service-mesh.md);
   [High availability design](../reliability-and-disaster-recovery/high-availability-design.md).
-- **Planned:** reliability engineering (D13-T02) and disaster recovery (D13-T03) for multi-region
-  traffic steering; observability and SRE (D15) for flow-log analysis.
+- **Next:** [reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md)
+  and [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md) for
+  multi-region traffic steering; [observability and SRE](../observability-and-sre/index.md) for
+  flow-log analysis.
 
 ## References
 

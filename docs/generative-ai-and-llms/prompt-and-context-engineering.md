@@ -641,9 +641,9 @@ injection is defended by architecture, not wording.
   [Document ingestion and chunking](../rag-and-vector-search/document-ingestion-and-chunking.md);
   [Identity and access management](../security-architecture/identity-and-access-management.md);
   [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Planned:** agentic AI, tool calling, memory, and MCP (D23); AI infrastructure and LLMOps,
-  including prompt registries and gateways (D24); AI evaluation, safety, and security, including
-  prompt injection defences and red-teaming (D25).
+- **Next:** [agentic AI, tool calling, memory, and MCP](../agentic-ai/index.md);
+  [AI infrastructure and LLMOps, including prompt registries and gateways](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, safety, and security, including prompt injection defences and red-teaming](../ai-security-and-governance/index.md).
 
 ## References
 

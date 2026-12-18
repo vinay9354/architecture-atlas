@@ -499,9 +499,10 @@ trade-off matrix makes the choice visible, an ADR records it, and fitness functi
 - **Before:** [Functional vs non-functional requirements](functional-vs-non-functional-requirements.md)
 - **Next:** [The C4 model](c4-model.md) to communicate the design;
   [Capacity estimation](../performance-and-scalability/capacity-estimation.md) to size it.
-- **Deeper (planned):** SLAs, SLOs, SLIs, and error budgets (D01-T06); trade-offs, principles, ADRs,
-  and governance (D01-T07); consistency models, CAP, and PACELC (D04-T02); high availability design
-  (D13-T01).
+- **Deeper:** [SLAs, SLOs, SLIs, and error budgets](slas-slos-slis-error-budgets-and-recovery-objectives.md);
+  [trade-offs, principles, ADRs, and governance](trade-offs-principles-adrs-and-architecture-governance.md);
+  [consistency models, CAP, and PACELC](../distributed-systems/consistency-models-cap-and-pacelc.md);
+  [high availability design](../reliability-and-disaster-recovery/high-availability-design.md).
 
 ## References
 
@@ -516,7 +517,8 @@ trade-off matrix makes the choice visible, an ADR records it, and fitness functi
 
 ## Review notes
 
-- Canonical page for D01-T05. SLO/error-budget detail is deferred to the planned D01-T06 page;
+- Canonical page for D01-T05. SLO/error-budget detail is deferred to the
+  [D01-T06 page](slas-slos-slis-error-budgets-and-recovery-objectives.md);
   availability arithmetic is introduced here because it is needed to reason about trade-offs.
 - The ISO 25010:2023 characteristic names (interaction capability, flexibility, safety) should be
   re-verified by a reviewer with access to the standard text.

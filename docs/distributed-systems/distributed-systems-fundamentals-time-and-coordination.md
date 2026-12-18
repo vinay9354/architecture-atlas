@@ -529,9 +529,10 @@ the scheduler, and a majority side that keeps working during a zone partition.
   — failover and zone placement; [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md)
   — ordering and redelivery in practice; [Integration architecture](../application-and-api-architecture/integration-architecture.md)
   — reconciliation as the answer to partial failure across organizations.
-- **Planned:** consistency models, CAP, and PACELC (D04-T02); transactions, sagas, and delivery
-  guarantees (D04-T03); resilience mechanics such as timeouts, retries, and backpressure (D04-T04);
-  scaling, partitioning, and replication (D04-T05).
+- **Next:** [consistency models, CAP, and PACELC](consistency-models-cap-and-pacelc.md);
+  [transactions, sagas, and delivery guarantees](transactions-sagas-and-delivery-guarantees.md);
+  [resilience mechanics such as timeouts, retries, and backpressure](resilience-mechanics-timeouts-retries-and-backpressure.md);
+  [scaling, partitioning, and replication](scaling-partitioning-and-replication.md).
 
 ## References
 

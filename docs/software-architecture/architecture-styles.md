@@ -616,8 +616,8 @@ sensitivity in the ADR.
   [Distributed system patterns](distributed-system-patterns.md);
   [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md);
   [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
-- **Planned:** legacy modernization and migration (D18-T03); e-commerce industry architecture
-  (D26-T01).
+- **Next:** [legacy modernization and migration](../enterprise-architecture/legacy-modernization-and-migration.md);
+  [e-commerce industry architecture](../industry-architectures/e-commerce.md).
 
 ## References
 

@@ -630,7 +630,7 @@ cooperating sinks; duplicates in the input and side effects in user code remain 
   [Distributed systems fundamentals](../distributed-systems/distributed-systems-fundamentals-time-and-coordination.md)
   — clocks and why event time is uncertain. Applied in the
   [real-time analytics exercise](../system-design-exercises/real-time-analytics.md).
-- **Planned:** distributed training data and feature pipelines for machine learning (D20-T02).
+- **Next:** [distributed training data and feature pipelines for machine learning](../ai-ml-foundations/ml-lifecycle.md).
 
 ## References
 

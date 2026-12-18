@@ -592,7 +592,7 @@ credentials keep a 29-account pipeline free of stored keys.
   — the burn-rate alerts behind the gates; [Cloud-native ecosystem tools](../containers-and-kubernetes/cloud-native-ecosystem-tools.md);
   [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md);
   [Lab 13: GitOps reconciliation](../labs/lab-13-gitops-reconciliation.md).
-- **Planned:** event-driven architecture, for canarying consumers (D08-T02).
+- **Next:** [event-driven architecture, for canarying consumers](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

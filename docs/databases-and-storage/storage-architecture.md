@@ -614,7 +614,7 @@ dominated by database headroom and a year of logs, and every dataset carries a r
   [Warehouses, lakes, lakehouses, and data mesh](../data-engineering-and-analytics/warehouses-lakes-lakehouses-and-data-mesh.md);
   [Big data processing engines and table formats](../data-engineering-and-analytics/big-data-processing-engines-and-table-formats.md);
   [Advanced database architecture](advanced-database-architecture.md).
-- **Planned:** none beyond this batch; AI data and vector storage belong to D19-D25.
+- **Next:** [AI data and vector storage](../rag-and-vector-search/embeddings-and-vector-indexes.md).
 
 ## References
 

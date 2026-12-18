@@ -658,7 +658,8 @@ sparse, delayed, and partly unavailable for opted-out tenants, and Draft assist 
 
 - **Before:** [AI evaluation](../ai-security-and-governance/ai-evaluation.md); [AI observability](../ai-security-and-governance/ai-observability.md); [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md); [MLOps](../ai-ml-foundations/mlops.md).
 - **Alongside:** [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md); [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md); [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md); [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md); [Case study 16: enterprise document RAG](cs-16-enterprise-document-rag-with-access-control.md); [Case study 18: multi-model AI gateway](cs-18-multi-model-ai-gateway.md); [Case study 25: production AI platform with governance](cs-25-production-ai-platform-with-governance.md); [CI/CD pipeline design](../devops-and-platform-engineering/ci-cd-pipeline-design-and-deployment-strategies.md).
-- **Planned:** NIST AI RMF and OWASP GenAI guidance (D25-T04); AI platform exercises, including the LLM evaluation platform (D29-T05).
+- **Next:** [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md);
+  [AI platform exercises, including the LLM evaluation platform](../system-design-exercises/ai-platform-exercises.md).
 
 ## References
 
@@ -688,4 +689,4 @@ sparse, delayed, and partly unavailable for opted-out tenants, and Draft assist 
   2-year evidence retention) or arithmetic: recheck 962 CU, 16.48 CU per full run, 27.5 + 1.1 +
   12.75 = 41.3 CU a day (4.3%), 3.3M spans, 2.6 GB content a day, 888 CU infrastructure.
 - No product is named. Batch-page links (D25-T01, D25-T03, D24-T04, Lab 25, case studies 18 and 25)
-  depend on parallel writers.
+  resolve; the content validator checks them.

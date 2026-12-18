@@ -551,8 +551,8 @@ because multi-region DR meets its targets and no reason in the decision guide ho
   [Enterprise architecture practice](enterprise-architecture-practice.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md) (data
   transfer as a cost line); [Case study 09: hybrid migration with private connectivity](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md).
-- **Planned:** data platforms and analytics placement (D07); event-driven integration across sites
-  (D08-T02).
+- **Next:** [data platforms and analytics placement](../data-engineering-and-analytics/index.md);
+  [event-driven integration across sites](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

@@ -615,7 +615,9 @@ stated trigger for revisiting.
   [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md);
   [Microservices architecture](../software-architecture/microservices-architecture.md);
   [Legacy modernization and migration](legacy-modernization-and-migration.md)
-- **Planned:** AI governance and agent frameworks (D19-D25); data governance (D06-T04).
+- **Next:** [AI governance](../ai-security-and-governance/index.md) and
+  [agent frameworks](../agentic-ai/agent-components-and-runtime.md);
+  [data governance](../databases-and-storage/storage-architecture.md).
 
 ## References
 

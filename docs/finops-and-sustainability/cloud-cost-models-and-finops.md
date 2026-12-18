@@ -304,7 +304,8 @@ period`, with the scope and volume chosen to match:
 
 For AI inference, self-hosted cost is `accelerator-hours × rate ÷ inferences` (device utilization is
 everything); model-API cost is `input tokens × input rate + output tokens × output rate` per request
-(prompt length, output length, and caching are everything). Model serving is D24-T02 (planned).
+(prompt length, output length, and caching are everything). Model serving is in
+[Model serving and inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md).
 
 ### TCO, ROI, and break-even
 
@@ -625,7 +626,8 @@ orders, with the external notification charge as a major driver.
   [Platform engineering](../devops-and-platform-engineering/platform-engineering.md);
   [Infrastructure as code](../devops-and-platform-engineering/infrastructure-as-code.md);
   [Well-Architected frameworks](../cloud-architecture/well-architected-frameworks.md)
-- **Planned:** storage architecture and tiers (D06-T04); model serving and inference cost (D24-T02).
+- **Next:** [storage architecture and tiers](../databases-and-storage/storage-architecture.md);
+  [model serving and inference cost](../ai-infrastructure-and-llmops/model-serving-and-inference.md).
 
 ## References
 
@@ -645,7 +647,7 @@ orders, with the external notification charge as a major driver.
   tagging and allocation with split rules, showback versus chargeback, unit economics, the FinOps
   Framework. Only defined or brief: storage and database optimization (table rows), idle detection
   (table), budgets and forecasts, anomaly detection (one example), cost per AI inference (formula only;
-  D24-T02 planned), TCO (definition, no worked TCO), governance (one paragraph).
+  depth in D24-T02), TCO (definition, no worked TCO), governance (one paragraph).
 - No price, discount percentage, or quota is quoted. `c / r` = 0.6 is explicitly illustrative.
 - FinOps Framework names (six principles, three phases, four domains and their capabilities, six core
   personas and allied personas, "crawl, walk, run", last update April 2026) were read on finops.org on

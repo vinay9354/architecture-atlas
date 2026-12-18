@@ -717,7 +717,9 @@ specification says stdio servers take credentials from the environment rather th
 
 - **Before:** [Identity and access management](../security-architecture/identity-and-access-management.md); [Application security](../security-architecture/application-security.md); [Security principles and threat modeling](../security-architecture/security-principles-and-threat-modeling.md); [API design](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md).
 - **Alongside:** [MCP and A2A protocols](../agentic-ai/mcp-and-a2a-protocols.md); [Tools and actions](../agentic-ai/tools-and-actions.md); [Agent components and runtime](../agentic-ai/agent-components-and-runtime.md); [Lab 21: tool-calling agent](../labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../system-design-exercises/mcp-server-platform.md); [Case study 20: cloud operations agent](cs-20-cloud-operations-agent-with-least-privilege.md); [Case study 16: enterprise document RAG with access control](cs-16-enterprise-document-rag-with-access-control.md); [Case study 15: zero-trust application architecture](cs-15-zero-trust-application-architecture.md); [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md); [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md).
-- **Planned:** AI platform and gateways (D24); AI observability (D25-T02); AI safety and security (D25-T03).
+- **Next:** [AI platform and gateways](../ai-infrastructure-and-llmops/index.md);
+  [AI observability](../ai-security-and-governance/ai-observability.md);
+  [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 
 ## References
 
@@ -744,5 +746,4 @@ specification says stdio servers take credentials from the environment rather th
   untrusted unless the server is trusted. Recheck if a newer revision appears.
 - Numbers are Brennick assumptions (B-1 to B-11 or inline) or arithmetic: recheck 21,000 calls a
   day, 3.5 calls/s, 25,200 downstream requests, 4,200 exchanges, 763 CU model-side, 13,870 CU.
-- No product is named; IdP capabilities (C-1) are assumptions. Batch-page links depend on parallel
-  writers.
+- No product is named; IdP capabilities (C-1) are assumptions. Batch-page links resolve; the content validator checks them.

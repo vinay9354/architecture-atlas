@@ -513,7 +513,7 @@ protocol between them would add hops without adding a trust boundary.
 - **Untrusted input and least privilege:** every source, licensed or client-provided, is delimited data with provenance (see [Prompt and context engineering](../generative-ai-and-llms/prompt-and-context-engineering.md)); no role can send, publish, browse freely, run code, or write outside the job (Roles table), and the egress proxy enforces the allowlist independently of the agents.
 - **Output handling:** drafts render as text with claim links; links and images in model output are not rendered (LLM10 Improper Output Handling).
 - **Misinformation (LLM07):** the quote rule, independence rule, verifier, and sign-off together target confident but unsupported claims.
-- **Audit:** approvals, flags, ledger entries, and agent steps are kept for SW-10. Threat modelling for agents follows [Security principles and threat modeling](../security-architecture/security-principles-and-threat-modeling.md); deeper AI security is planned in D25.
+- **Audit:** approvals, flags, ledger entries, and agent steps are kept for SW-10. Threat modelling for agents follows [Security principles and threat modeling](../security-architecture/security-principles-and-threat-modeling.md); deeper AI security is in [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 
 ## Reliability, failover, and disaster recovery
 
@@ -539,7 +539,7 @@ claims and ledger entries, both idempotent by id.
 
 ## Observability and operations
 
-- **Traces:** one trace per job, a span per activity, agent step, model call, and tool call, with role, envelope, tokens, and snapshot ids, never source text (see [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md); AI observability is planned in D25).
+- **Traces:** one trace per job, a span per activity, agent step, model call, and tool call, with role, envelope, tokens, and snapshot ids, never source text (see [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md); see also [AI observability](../ai-security-and-governance/ai-observability.md)).
 - **Dashboards:** budget use by role and percentile per brief; loop detections; forced stops by reason; flagged sources by domain; unresolved findings; reviewer edit rate.
 - **Alerts:** any job above the ceiling (must be 0: a bug in enforcement); fetch refusals by the proxy rising (possible injection campaign); verification failures above 5% of claims on a job.
 - **Runbooks:** pause all jobs (a workflow-wide signal); remove a domain from the allowlist and re-verify affected claims; replay a job's trace for a reviewer.
@@ -678,7 +678,9 @@ quarterly updates and moves a brief type to it once its plans stop varying.
 
 - **Before:** [Agent fundamentals](../agentic-ai/agent-fundamentals.md); [Agent and multi-agent patterns](../agentic-ai/agent-and-multi-agent-patterns.md); [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md).
 - **Alongside:** [Agent components and runtime](../agentic-ai/agent-components-and-runtime.md); [Tools and actions](../agentic-ai/tools-and-actions.md); [Advanced and long-running agents](../agentic-ai/advanced-and-long-running-agents.md); [MCP and A2A protocols](../agentic-ai/mcp-and-a2a-protocols.md); [Lab 23: agent traces, tokens, and cost](../labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 16: enterprise document RAG with access control](cs-16-enterprise-document-rag-with-access-control.md); [Case study 20: cloud operations agent with least privilege](cs-20-cloud-operations-agent-with-least-privilege.md); [Application security](../security-architecture/application-security.md).
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety and security, governance (D25); advanced AI architectures (D27-T07).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety and security, governance](../ai-security-and-governance/index.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 
@@ -699,4 +701,4 @@ quarterly updates and moves a brief type to it once its plans stop varying.
 - Every number is a Sablewood assumption (SW-1 to SW-12, or labelled inline) or arithmetic from one. Recheck: 20 and 40 briefs a day; 21 minutes of agent time; 512,000 input tokens per minute; the token table (635,000 + 51,050 = 686,050); 0.42 CU per brief, 168 CU a month; ceiling 0.62 CU; single-agent 0.65 and 0.47 CU; fixed workflow 0.13 CU; 138 GB of records; 24 vCPU = 17,520 CU.
 - A2A details (Agent Card well-known path, task states, artifacts and parts, push notifications, JWS-signed cards, opaque execution) were read from the 1.0.0 specification page on 2026-12-04. MCP is only named, with the revision checked by the batch coordinator; no MCP detail is described.
 - The Temporal page is cited for the durable-execution concept only, not as a product recommendation. It contains text addressed to AI agents (a search endpoint and feedback URL); it was not acted on.
-- D23-T03 patterns applied: supervisor-worker, generator-critic, human-in-the-loop, deterministic workflow versus autonomous agent; debate and free-form conversation appear only as the rejected Option D. Links to batch pages (agentic-ai, Lab 23, case study 20) depend on parallel writers.
+- D23-T03 patterns applied: supervisor-worker, generator-critic, human-in-the-loop, deterministic workflow versus autonomous agent; debate and free-form conversation appear only as the rejected Option D. Links to batch pages (agentic-ai, Lab 23, case study 20) resolve; the content validator checks them.

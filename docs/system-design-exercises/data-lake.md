@@ -542,7 +542,7 @@ its share of the SQL pool (see [Cloud cost models and FinOps](../finops-and-sust
    from a replicated event log enough, or must table snapshots be replicated, and what RPO does
    analytics actually need?
 4. **Recommendation features.** Data scientists want per-customer features from Silver for the
-   recommendation engine planned in Phase 6 (D19-T02, D20-T02). How do pseudonyms, erasure, and
+   [recommendation engine](recommendation-engine.md) (D19-T02, D20-T02). How do pseudonyms, erasure, and
    feature freshness carry over?
 5. **Crypto-shredding.** Encrypt each customer's Silver rows under a per-customer key so erasure is
    one key deletion. What does 2,000,000 keys cost in operations, and what breaks for joins and
@@ -566,8 +566,8 @@ its share of the SQL pool (see [Cloud cost models and FinOps](../finops-and-sust
   and [Data platform exercises](data-platform-exercises.md) — the neighbouring exercises.
 - [Case study 12: data lakehouse with batch and streaming ingestion](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md)
   — the same pattern for a different company.
-- **Planned:** classical machine learning including recommendations (D19-T02); ML lifecycle and
-  feature stores (D20-T02).
+- **Next:** [classical machine learning including recommendations](../ai-ml-foundations/classical-machine-learning.md);
+  [ML lifecycle and feature stores](../ai-ml-foundations/ml-lifecycle.md).
 
 ## References
 

@@ -384,8 +384,8 @@ A **container** is a group of ordinary Linux processes that the kernel isolates 
 a kernel vulnerability can cross container boundaries in a way it cannot cross a VM boundary. For an
 architect sizing a container, the important facts are on this page: CPU limits are quotas that
 throttle, memory limits end in an OOM kill, and the page cache is charged to the container that
-caused it. Images, registries, and orchestration are covered in the planned containers and images
-topic (D11-T01).
+caused it. Images, registries, and orchestration are covered in
+[Containers and images](../containers-and-kubernetes/containers-and-images.md).
 
 ### Hardware acceleration
 
@@ -395,7 +395,7 @@ Some work runs far better on specialized hardware than on general cores:
 |---|---|---|
 | SIMD instructions in the CPU | Vector math, checksums, compression, parsing | Free if libraries use them; one reason library versions affect throughput |
 | Crypto instructions (for example AES instructions) | TLS encryption, disk encryption | Makes encryption in transit and at rest cheap enough to be the default |
-| GPUs | Parallel numeric work: model training and inference, video | Separate capacity planning (memory per device, batch size); planned in GPU infrastructure (D24-T01) |
+| GPUs | Parallel numeric work: model training and inference, video | Separate capacity planning (memory per device, batch size); see [GPU infrastructure](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md) |
 | Other AI accelerators and FPGAs | Model training and inference; custom pipelines such as packet processing | Provider-specific or specialist; portability and skills are the trade-off |
 | Smart network interfaces and offload cards | Network virtualization, storage, encryption offload | Mostly invisible; explains why cloud VMs get near-native I/O |
 
@@ -615,9 +615,11 @@ Linux tools confirms that in minutes.
   — threads, locks, and async in code; [Relational databases and SQL internals](../databases-and-storage/relational-databases-and-sql-internals.md)
   — B-tree pages and commits; [Caching architecture](../databases-and-storage/caching-architecture.md);
   [Lab 01: latency and throughput](../labs/lab-01-latency-and-throughput.md)
-- **Planned:** storage architecture (D06-T04); compute options and sizing (D10-T03); containers and
-  images (D11-T01); observability fundamentals (D15-T01); GPU infrastructure and distributed training
-  (D24-T01).
+- **Next:** [storage architecture](../databases-and-storage/storage-architecture.md);
+  [compute options and sizing](../cloud-architecture/compute-options-and-sizing.md);
+  [containers and images](../containers-and-kubernetes/containers-and-images.md);
+  [observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md);
+  [GPU infrastructure and distributed training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md).
 
 ## References
 

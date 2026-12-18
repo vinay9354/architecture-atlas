@@ -687,8 +687,9 @@ contractors in the HRMS, and 160 accounts a week found outside the automated lea
   [Case study 14](../end-to-end-case-studies/cs-14-enterprise-api-platform.md);
   [Case study 16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md);
   [Case study 19](../end-to-end-case-studies/cs-19-secure-mcp-server-for-enterprise-tools.md)
-- **Planned:** search architecture (D27-T03); application architecture for web, mobile, and SaaS
-  (D05-T01); privacy-preserving computing (D27-T05).
+- **Next:** [search architecture](../emerging-architectures/search-architecture.md);
+  [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md);
+  [privacy-preserving computing](../emerging-architectures/privacy-preserving-computing.md).
 
 ## References
 

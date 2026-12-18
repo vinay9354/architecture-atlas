@@ -575,9 +575,10 @@ the critical path are architecture work, not operations work.
   — request counts for the budget; [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   — the redundancy that buys the nines; [Performance fundamentals and Little's Law](../performance-and-scalability/performance-fundamentals-and-littles-law.md)
   — percentiles and tail latency behind latency SLIs.
-- **Planned:** reliability engineering and SLO management in practice (D13-T02); disaster recovery
-  strategies (D13-T03); monitoring, alerting, and on-call (D15-T02); incident management and SRE
-  practices (D15-T03).
+- **Next:** [reliability engineering and SLO management in practice](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [disaster recovery strategies](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md);
+  [incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md).
 
 ## References
 
@@ -596,8 +597,8 @@ the critical path are architecture work, not operations work.
 
 - Canonical page for D01-T06. All inventory items are defined; "capacity planning" and "performance
   benchmarks" are covered only as inputs to SLOs and point to the capacity page; "recovery
-  strategies" beyond standby, failover, and point-in-time recovery belong to the planned disaster
-  recovery page (D13-T03).
+  strategies" beyond standby, failover, and point-in-time recovery belong to the
+  [disaster recovery page](../reliability-and-disaster-recovery/disaster-recovery-strategies.md) (D13-T03).
 - The dependency SLO figures (99.9% identity, 99.95% managed database) and the MTBF/MTTR figures are
   assumptions for a fictional company and are labelled as such; no vendor SLA value is quoted.
 - The month arithmetic uses an average month of 43,830 minutes for consistency with the quality

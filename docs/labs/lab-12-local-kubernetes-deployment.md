@@ -362,7 +362,7 @@ docker image rm tracking-stub:0.1.0   # optional
 - The stub keeps no state and returns fixed JSON; AtlasMart's real Tracking API reads the Status
   Cache and the Tracking Event Store, which are managed services outside the cluster.
 - There is no ingress, TLS, autoscaling, or GitOps here. Delivering the same manifests through a Git
-  repository and a GitOps controller is Lab 13 (planned for batch 4B).
+  repository and a GitOps controller is [Lab 13](lab-13-gitops-reconciliation.md).
 - Resource requests and limits are lab assumptions sized for a laptop, not measurements.
 
 ## References

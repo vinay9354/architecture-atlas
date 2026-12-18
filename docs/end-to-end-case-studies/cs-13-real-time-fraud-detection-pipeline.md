@@ -744,4 +744,4 @@ model, so cross-network signal is added while policy, explanation, and fallback 
   PCI DSS text stays at scope principles; "connected-to" status and truncated values are left to
   the assessor, automated-decision and retention rules to counsel (C-2).
 - "Chargeback" here is the card dispute, not the glossary's FinOps term. ML content is at
-  definition depth (D20, D24, D25 planned). Links to batch pages depend on parallel writers.
+  definition depth (depth is in D20, D24, and D25). Links to batch pages resolve; the content validator checks them.

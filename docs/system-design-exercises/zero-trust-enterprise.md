@@ -473,7 +473,7 @@ change, so check each provider's current documentation.
   today.
 - [Cloud and enterprise platform exercises](cloud-and-enterprise-platform-exercises.md) — the D29-T04
   collection this exercise belongs to.
-- **Planned:** enterprise architecture and modernization (D18).
+- **Next:** [enterprise architecture and modernization](../enterprise-architecture/index.md).
 
 ## References
 

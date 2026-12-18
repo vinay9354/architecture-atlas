@@ -656,8 +656,9 @@ distributions, sharing the ETA model's skeleton.
   (reservations); [ML lifecycle](../ai-ml-foundations/ml-lifecycle.md) (ETA model);
   [IoT and industrial](iot-and-industrial.md); [Case study 15](../end-to-end-case-studies/cs-15-zero-trust-application-architecture.md)
   (zero trust)
-- **Planned:** edge and distributed cloud (D27-T01); real-time systems (D27-T02); search architecture
-  for geospatial and catalogue search (D27-T03).
+- **Next:** [edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md);
+  [real-time systems](../emerging-architectures/real-time-systems.md);
+  [search architecture for geospatial and catalogue search](../emerging-architectures/search-architecture.md).
 
 ## References
 

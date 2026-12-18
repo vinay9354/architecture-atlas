@@ -659,8 +659,6 @@ At AtlasMart's roughly two concurrent sequences at peak, the hosted API stays th
   [AI gateway exercise](../system-design-exercises/ai-gateway.md);
   [AI observability](../ai-security-and-governance/ai-observability.md) (TTFT, ITL, and tokens in traces);
   [AI evaluation](../ai-security-and-governance/ai-evaluation.md) (gating quantized and fallback models).
-- **Planned:** none outside this batch; the related D24 and D25 pages above are being written alongside
-  this one.
 
 ## References
 

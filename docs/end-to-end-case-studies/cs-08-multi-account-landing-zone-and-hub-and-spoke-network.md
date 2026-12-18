@@ -715,9 +715,12 @@ exception.
   [Security operations](../security-architecture/security-operations.md);
   [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md);
   [Exercise: multi-account landing zone](../system-design-exercises/multi-account-landing-zone.md)
-- **Planned:** case study 09, hybrid migration with private connectivity; disaster recovery
-  (D13-T03); IaC and platform engineering (D16); FinOps (D17); Well-Architected and adoption
-  frameworks (D28).
+- **Next:** [case study 09, hybrid migration with private connectivity](cs-09-hybrid-migration-with-private-connectivity.md);
+  [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [IaC and platform engineering](../devops-and-platform-engineering/index.md);
+  [FinOps](../finops-and-sustainability/index.md);
+  [Well-Architected](../cloud-architecture/well-architected-frameworks.md) and
+  [adoption frameworks](../cloud-architecture/cloud-adoption-frameworks.md).
 
 ## References
 

@@ -714,8 +714,8 @@ would need two writers on one stock ledger.
   [Scaling, partitioning, and replication](../distributed-systems/scaling-partitioning-and-replication.md);
   [Cloud and enterprise platform exercises](../system-design-exercises/cloud-and-enterprise-platform-exercises.md)
   (hybrid network and cloud migration briefs).
-- **Planned:** CDC and low-downtime database migration in depth (D06-T03); event-driven integration
-  across sites (D08-T02).
+- **Next:** [CDC and low-downtime database migration in depth](../databases-and-storage/advanced-database-architecture.md);
+  [event-driven integration across sites](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

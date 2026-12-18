@@ -667,7 +667,8 @@ default for the eight modules that stay. It would have won for Dunmarrow as a wh
 
 - **Before:** [Architecture styles](../software-architecture/architecture-styles.md); [Microservices architecture](../software-architecture/microservices-architecture.md); [Distributed system patterns](../software-architecture/distributed-system-patterns.md); [Legacy modernization and migration](../enterprise-architecture/legacy-modernization-and-migration.md).
 - **Alongside:** [Advanced database architecture](../databases-and-storage/advanced-database-architecture.md#transaction-logs-and-change-data-capture); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md); [DevOps lifecycle and source control](../devops-and-platform-engineering/devops-lifecycle-and-source-control.md); [Platform engineering](../devops-and-platform-engineering/platform-engineering.md); [Exercise: CDC pipeline](../system-design-exercises/cdc-pipeline.md); [Trade-offs, principles, ADRs, and governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md); [Case study 05: payment and order saga with idempotency](cs-05-payment-and-order-saga-with-idempotency.md); [Case study 03: multi-tenant SaaS with tenant isolation](cs-03-multi-tenant-saas-platform-with-tenant-isolation.md); [Case study 09: hybrid migration](cs-09-hybrid-migration-with-private-connectivity.md).
-- **Planned:** application architecture for web, mobile, and SaaS (D05-T01); scaling and optimization techniques (D14-T02).
+- **Next:** [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md).
 
 ## References
 
@@ -701,4 +702,4 @@ default for the eight modules that stay. It would have won for Dunmarrow as a wh
 - Covered in depth: staging and exit criteria, change coupling, schema ownership in one database,
   extraction criteria, data-ownership migration with dual-run. Defined only: event storming, DDD
   context mapping, hosted payment fields. Payment saga details are left to case study 05.
-- Links to case study 03 and 05 depend on parallel writers in batch 8A.
+- Links to case study 03 and 05 resolve; the content validator checks them.

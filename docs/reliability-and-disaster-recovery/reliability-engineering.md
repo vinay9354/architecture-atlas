@@ -637,7 +637,7 @@ and two silent failures ahead of adding replicas, and turned them into a game-da
   [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md);
   [Software testing types and strategies](../foundations/software-testing-types-and-strategies.md);
   [Distributed system patterns](../software-architecture/distributed-system-patterns.md).
-- **Planned:** advanced database architecture and replication strategies (D06-T03).
+- **Next:** [advanced database architecture and replication strategies](../databases-and-storage/advanced-database-architecture.md).
 
 ## References
 

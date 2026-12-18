@@ -534,8 +534,9 @@ overshoot for a few seconds is harmless, and regions stay independent.
 - [Lab 05: reproduce a race condition and fix it](../labs/lab-05-race-condition.md) — the lost
   update of Figure 2 in runnable form.
 - [URL shortener exercise](url-shortener.md) — uses this limiter for creation and `404` responses.
-- **Planned:** infrastructure component exercises collection (D29-T02); API gateway and service
-  mesh patterns (D03); security architecture (D12).
+- **Next:** [infrastructure component exercises collection](infrastructure-component-exercises.md);
+  [API gateway and service mesh patterns](../software-architecture/index.md);
+  [security architecture](../security-architecture/index.md).
 
 ## References
 
@@ -550,7 +551,8 @@ overshoot for a few seconds is harmless, and regions stay independent.
 
 ## Review notes
 
-- Exercise page under D29-T02 (the collection page is planned). Limits of 10/s burst 20 per customer
+- Exercise page under D29-T02 (collection page:
+  [infrastructure component exercises](infrastructure-component-exercises.md)). Limits of 10/s burst 20 per customer
   and 50/s per agent come from the API design page; new assumptions are labelled S2-S8, plus the
   agent burst of 100, the 20 ms store timeout, the 1/s local reschedule allowance, and the
   20-per-minute `404` bucket.

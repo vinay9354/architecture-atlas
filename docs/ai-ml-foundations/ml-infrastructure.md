@@ -158,8 +158,8 @@ The practical rule:
 GPUs also bring operational weight: capacity is scarce and often reserved ahead, memory per device
 caps model size, and drivers and framework versions form a compatibility matrix (see
 [Compute options and sizing](../cloud-architecture/compute-options-and-sizing.md)). GPU
-architecture, memory, partitioning, and serving depth belong to AI infrastructure and LLMOps
-(D24, planned); this page stops at the decision of whether you need one.
+architecture, memory, partitioning, and serving depth belong to
+[AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md); this page stops at the decision of whether you need one.
 
 ### Distributed training: data parallelism and model parallelism
 
@@ -499,7 +499,8 @@ queueing, registry, serving operator); model teams own their jobs and endpoints.
 ## Security considerations
 
 Model security is defined here at architecture depth; AI-specific attacks, evaluation, and
-governance are covered in AI evaluation, observability, security, and governance (D25, planned).
+governance are covered in
+[AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 - **Artifact integrity.** A model artifact is code-adjacent: Python's `pickle` documentation warns
   that unpickling untrusted data can execute arbitrary code, and many model formats are pickle-based.
@@ -669,8 +670,8 @@ AtlasMart's ETA model needs about 1,671 CU a month on CPUs, mostly the online re
   — synchronous scoring with a feature store; the
   [recommendation engine exercise](../system-design-exercises/recommendation-engine.md) — batch
   precomputation versus online scoring.
-- **Planned:** AI infrastructure, model serving, and LLMOps, including GPU architecture, GPU
-  serving, and model sharding (D24); AI evaluation, observability, security, and governance (D25).
+- **Next:** [AI infrastructure, model serving, and LLMOps, including GPU architecture, GPU serving, and model sharding](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

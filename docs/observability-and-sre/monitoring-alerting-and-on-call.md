@@ -613,8 +613,8 @@ to about 0.8 for a rotation of six.
   — what happens after the page; [Reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md)
   — SLO management in practice; [Security operations](../security-architecture/security-operations.md)
   — alerting for security incidents; [Lab 11: tracing and structured logging](../labs/lab-11-tracing-and-structured-logging.md).
-- **Planned:** AI observability (D25-T02); application architecture for web, mobile, and SaaS,
-  where RUM findings feed front-end design (D05-T01).
+- **Next:** [AI observability](../ai-security-and-governance/ai-observability.md);
+  [application architecture for web, mobile, and SaaS, where RUM findings feed front-end design](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md).
 
 ## References
 

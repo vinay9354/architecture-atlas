@@ -441,9 +441,11 @@ with owners is the governance tool that keeps the whole thing understandable.
 - **Alongside:** [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md)
   — the transport for broker-mediated integration; [Distributed systems fundamentals](../distributed-systems/distributed-systems-fundamentals-time-and-coordination.md)
   — why partial failure makes reconciliation necessary.
-- **Planned:** event-driven architecture, event sourcing, and the transactional outbox in depth
-  (D08-T02); transactions, sagas, and delivery guarantees (D04-T03); enterprise architecture and
-  modernization, including strangler-fig migration (D28, D10); identity and access management (D11).
+- **Next:** [event-driven architecture, event sourcing, and the transactional outbox in depth](../messaging-and-streaming/event-driven-architecture.md);
+  [transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md);
+  [enterprise architecture](../enterprise-architecture/enterprise-architecture-frameworks.md) and
+  [modernization, including strangler-fig migration](../enterprise-architecture/legacy-modernization-and-migration.md);
+  [identity and access management](../security-architecture/identity-and-access-management.md).
 
 ## References
 

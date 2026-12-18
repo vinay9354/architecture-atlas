@@ -3,9 +3,9 @@ title: Data platform exercises
 description: "Ten design exercises for data platforms: data lake, warehouse, real-time analytics, log aggregation, ingestion, CDC, fraud detection, recommendations, search, and big-data processing."
 domain: "Architecture problem-solving exercises"
 level: Mixed
-status: Outline
-estimated_time: "20 minutes"
-last_verified: 2026-11-27
+status: Draft
+estimated_time: "40 minutes"
+last_verified: 2026-12-17
 coverage_ids:
   - D29-T03
 tags:
@@ -25,8 +25,9 @@ tags:
 > housekeeping, and the hard part is that data outlives every system that produced it.
 
 !!! abstract "Page facts"
-    **Level:** Mixed (each brief is Level 2; the full exercises are Level 3) · **Status:** Outline ·
-    **Time:** 20 minutes to read; 60-90 minutes per full exercise · **Last verified:** 2026-11-27
+    **Level:** Mixed (each brief is Level 2; the full exercises are Level 3) · **Status:** Draft ·
+    **Time:** 40 minutes to read; 30-45 minutes per guided exercise; 60-90 minutes per full exercise ·
+    **Last verified:** 2026-12-17
 
 ## How to use these exercises
 
@@ -45,9 +46,11 @@ three habits more than application designs do:
 - **Full exercises** have a problem statement, requirements, scale arithmetic, hints, a reference
   solution, alternatives, failure modes, and a rubric. Four exist: [data lake](data-lake.md),
   [CDC pipeline](cdc-pipeline.md), [real-time analytics](real-time-analytics.md), and
-  [recommendation engine](recommendation-engine.md). Fraud
-  detection is worked end to end in case study 13. The others are briefs only; items marked with a
-  D-identifier are planned and not yet written.
+  [recommendation engine](recommendation-engine.md).
+- **Guided exercises** are the other six. After the decisions that dominate, each adds worked
+  numbers, a strong answer, common mistakes, and a self-check; attempt the design before reading
+  them, then grade yourself with the [rubric](#how-to-grade-your-answer). Fraud detection is also
+  worked end to end in case study 13, and product search in the search architecture page.
 
 The briefs share AtlasMart's Phase 5 data-platform assumptions: 400,000 daily active users × 40
 clickstream events = 16,000,000 events a day (16,000,000 ÷ 86,400 ≈ 185 per second, 4× peak ≈ 740
@@ -87,11 +90,41 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   are conformed across finance, merchandising, and logistics. (2) Slowly changing dimensions: which
   product and customer attributes keep history, and how. (3) Gold tables in the lakehouse versus a
   separate managed warehouse, and where metric definitions live.
+- **Worked numbers.** A day loads 180,000 rows × 100 B = 18 MB of compressed facts; a year is
+  65.7 million × 100 B ≈ 6.6 GB, which is what a full-year query scans. Daily partitions would give
+  365 × 7 = 2,555 partitions of 18 MB; monthly ones give 12 × 7 = 84 of about 65.7 million ÷ 12 ×
+  100 B ≈ 548 MB. At 46 GB the engine is not the hard part; the definitions are.
+- **A strong answer.**
+    - **Grain:** one fact row per order line, plus a returns fact at return-line grain that points at
+      the original order line, so margin nets returns without rewriting sales rows.
+    - **Conformed dimensions:** date, product, customer (pseudonymous key only), and carrier, shared
+      by finance, merchandising, and logistics, each with a named owner.
+    - **History:** product category and brand as type 2 (a row per change with valid-from and
+      valid-to), so last year's sales stay in last year's category; customer attributes as type 1
+      apart from a coarse region, because personal history costs privacy and adds little analysis.
+    - **Where it lives:** Gold tables in the lakehouse, because 46 GB does not justify a second copy;
+      a separate managed warehouse only if BI concurrency demands it, written down as a revisit
+      trigger. Metric definitions ("net revenue" = gross − discounts − returns) live in one
+      version-controlled semantic layer that every dashboard reads.
+    - **Most often forgotten:** late facts. A return arrives weeks after its sale, so a closed
+      month's margin moves; decide whether reports restate the month or book the return when it
+      arrives, and snapshot each closed month for finance.
+- **Common mistakes.**
+    - Grain at the order instead of the order line, which loses product margin and forces allocation
+      rules later.
+    - Names, emails, or addresses in the customer dimension "for convenience", which copies personal
+      data into every BI extract.
+    - Each dashboard computing its own revenue, so finance and merchandising disagree at once.
+- **Self-check.**
+    1. A return for a March order arrives in April: what does March's margin show before and after,
+       and who decided that?
+    2. A customer is erased: which warehouse rows, snapshots, and extracts change, and how do you
+       prove it?
 - **Read first.** [OLTP vs OLAP, dimensional modeling, and BI](../data-engineering-and-analytics/oltp-vs-olap-dimensional-modeling-and-bi.md);
   [Data modeling, metadata, and data governance](../data-engineering-and-analytics/data-modeling-metadata-and-data-governance.md);
   [Warehouses, lakes, lakehouses, and data mesh](../data-engineering-and-analytics/warehouses-lakes-lakehouses-and-data-mesh.md);
   [Data lake exercise](data-lake.md) (the Gold layer this warehouse builds on).
-- **Status.** Brief only, full exercise planned.
+- **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Real-time analytics
 
@@ -121,11 +154,46 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   decided by design rather than by accident. (2) Full-text indexing versus indexing only labels and
   scanning content, a choice that sets most of the cost. (3) Personal data in logs, and retention per
   log class.
+- **Worked numbers.** 400 pods × 20 lines/s = 8,000 lines a second. One pod stuck in a retry loop
+  at 1,000 lines/s (assumption) adds 1,000 × 300 B = 0.3 MB/s, 0.3 ÷ 2.4 = 12.5% of the whole
+  cluster, which is why per-source limits belong in the design. A 30-minute store outage leaves
+  2.4 MB/s × 1,800 s ≈ 4.3 GB to buffer. A full-text index at an assumed 1:1 index-to-data ratio
+  (assumption) doubles the 2.9 TB hot tier to about 5.8 TB; label-only indexing stays near 2.9 TB.
+- **A strong answer.**
+    - **At the source:** JSON lines on stdout with a shared schema (time, service, level, trace and
+      span ids, message, a few named fields); DEBUG off in production, switchable per service for a
+      bounded time; healthy-request lines sampled.
+    - **Collection:** a node-level agent adds Kubernetes metadata as labels, drops fields outside an
+      allowlist, rate-limits each pod, and buffers to local disk, so a store outage delays logs
+      instead of losing them.
+    - **Store:** index labels (service, namespace, level, trace id) and scan compressed content for
+      text; full-text indexing only if measured incident queries need it, because it sets most of the
+      cost. The trace id in every line links a log search to the trace and back.
+    - **Personal data and retention:** no request bodies or delivery addresses, customer ids
+      pseudonymized; DEBUG kept briefly, application logs 14 days hot and 90 days archived, and
+      security audit logs routed to the separate, immutable
+      [centralized logging](cloud-and-enterprise-platform-exercises.md#centralized-cross-account-logging)
+      platform instead.
+    - **Most often forgotten:** monitoring the pipeline itself: dropped-line counters per agent,
+      buffer fill, ingestion lag, and an alert when a service stops sending logs at all.
+- **Common mistakes.**
+    - Free-text messages that only regular expressions can search, so every incident starts with
+      parsing.
+    - Audit logs in the same store engineers can delete from.
+    - No quota per team, so one noisy service sets everyone's bill.
+- **Self-check.**
+    1. The store is down for 30 minutes mid-incident: which lines are lost, and where do the other
+       4.3 GB wait?
+    2. Which field lets an engineer find every line of one customer's failed checkout without logging
+       the customer's name?
 - **Read first.** [Observability fundamentals: logs, metrics, and traces](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md);
   [Monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md);
   [Lab 11: tracing and structured logging](../labs/lab-11-tracing-and-structured-logging.md);
-  [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Status.** Brief only, full exercise planned.
+  [Data security and privacy](../security-architecture/data-security-and-privacy.md);
+  [Case study 07](../end-to-end-case-studies/cs-07-centralized-logging-and-security-monitoring.md).
+- **Status.** Guided exercise (this page). A buffered, tiered logging pipeline is worked end to end
+  for a different company in
+  [Case study 07: centralized logging and security monitoring](../end-to-end-case-studies/cs-07-centralized-logging-and-security-monitoring.md).
 
 ### Ingestion pipeline
 
@@ -138,11 +206,37 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
 - **Decisions that dominate.** (1) The landing contract: schema, validation, quarantine, and who is
   told when a file fails. (2) Idempotent loads: file checksums, partition overwrite, and what a re-run
   of last Tuesday does. (3) Orchestration: dependencies between feeds, late files, and backfills.
+- **Worked numbers.** 6 GB a day averages 6,000 MB ÷ 86,400 s ≈ 0.07 MB/s, and even arriving within
+  one hour it is 6,000 ÷ 3,600 ≈ 1.7 MB/s: volume is not the problem, correctness is. Quarantine runs
+  at 6 × 365 = 2,190 supplier files a year, too many for an engineer ticket each, and there are 12 ×
+  365 = 4,380 carrier invoice files a year to account for. A 30-day backfill re-reads 30 × 6 GB =
+  180 GB, which must overwrite, never append.
+- **A strong answer.**
+    - **A landing contract per feed:** versioned schema, naming rule, checksum, and an owner on each
+      side; files land unchanged in an immutable raw zone keyed by source, business date, and
+      checksum, then are validated.
+    - **Quarantine per file, not per run:** a bad file moves aside with its validation report and the
+      supplier is told automatically; good files continue. A stated row-reject threshold decides
+      between loading with rejected rows and quarantining the whole file.
+    - **Idempotent loads:** a load ledger keyed by source + business date + checksum; each load
+      overwrites its (supplier, business date) partition, so re-running last Tuesday replaces it and
+      a duplicate file is a no-op.
+    - **Orchestration:** file-arrival sensors, per-feed dependencies, and a backfill command over a
+      date range, as in the [job scheduler exercise](job-scheduler.md).
+    - **Most often forgotten:** absence alerts. A feed that never arrives raises no error, so every
+      feed needs an expected-by time and an alert when it passes.
+- **Common mistakes.**
+    - Appending on load, so any re-run doubles the rows.
+    - One bad supplier file failing the whole nightly run.
+    - Taking the business date from the arrival time instead of the file's content or naming rule.
+- **Self-check.**
+    1. Supplier 17 resends a corrected Tuesday file on Thursday: what does each layer hold afterwards?
+    2. How does carrier finance learn that one of the 12 invoice files did not arrive?
 - **Read first.** [Batch, streaming, ETL/ELT, and pipelines](../data-engineering-and-analytics/batch-streaming-etl-elt-and-pipelines.md);
   [Data modeling, metadata, and data governance](../data-engineering-and-analytics/data-modeling-metadata-and-data-governance.md);
   [Storage architecture](../databases-and-storage/storage-architecture.md);
   [Job scheduler exercise](job-scheduler.md).
-- **Status.** Brief only, full exercise planned.
+- **Status.** Guided exercise (this page); full write-up not planned.
 
 ### CDC pipeline
 
@@ -171,10 +265,40 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   whether to fail open or closed when the scorer is slow. (2) Features over sliding windows (payments
   per card in the last hour): stream-processor state or an online feature store. (3) The feedback
   loop: delayed labels, rule and model changes, and who approves them.
+- **Worked numbers (from case study 13).** 4,000,000 authorizations a day ÷ 86,400 ≈ 46/s; the busiest
+  hour is 9% × 4,000,000 ÷ 3,600 = 100/s; the seasonal peak 3 × 100 = 300/s; design capacity 2 × 300 =
+  600/s. Each score reads 5 keys in one batched read, so 5 × 600 = 3,000 feature reads/s at design
+  capacity, inside a 150 ms caller deadline whose step p99s sum to 70 ms.
+- **A strong answer.**
+    - **Synchronous scoring with a deadline:** the authorization service calls the scorer with the
+      150 ms deadline and applies a written fallback per merchant tier when no answer comes, instead
+      of one global fail-open or fail-closed rule.
+    - **Streaming features:** a stream processor keeps windowed aggregates per card, merchant, and
+      device in an in-memory online store; the scorer reads them in one batched call and never
+      queries the payments database.
+    - **Decision records:** every score stores its feature values, model and rule versions, and
+      reasons, so a dispute or audit months later can replay it. The scorer sees card tokens, never
+      card numbers.
+    - **Feedback loop:** chargebacks and confirmed-fraud labels join decision records weeks later;
+      models retrain only on matured labels; rule and model changes run in shadow mode first and need
+      a named approver.
+    - **Most often forgotten:** analyst capacity. The review band must fit what people can work; case
+      study 13 sizes 800 review cases a day for about 8 analysts.
+- **Common mistakes.**
+    - Velocity features computed by querying the transactional database at request time, competing
+      with authorization writes at 600/s.
+    - Training on labels that have not matured, so recent fraud looks like good traffic.
+    - No written fallback, so a slow scorer becomes either an outage or an open door.
+- **Self-check.**
+    1. The feature store's reads slow to 300 ms: what do authorizations experience in the first
+       minute, and in the second?
+    2. What evidence shows why one payment was declined six months ago?
 - **Read first.** [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md);
   [Event streaming and log-based architecture](../messaging-and-streaming/event-streaming-and-log-based-architecture.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md).
-- **Status.** Brief only, full exercise planned; worked end to end in
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md);
+  [Banking and finance](../industry-architectures/banking-and-finance.md#fraud-and-financial-crime-controls)
+  (fraud and financial-crime controls).
+- **Status.** Guided exercise (this page). Worked end to end in
   [Case study 13: real-time fraud detection pipeline](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md).
 
 ### Recommendation engine
@@ -199,18 +323,57 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
 - **Brief.** Product search for AtlasMart: typo tolerance, facets (brand, size, price), ranking that
   merchandising can tune, and prices and stock levels in results that are never more than a minute
   stale.
-- **Scale to assume.** 50,000 products × 10 KB per search document = 500 MB of source documents;
-  400,000 DAU × 5 searches = 2,000,000 searches a day ≈ 23 per second, × 4 ≈ 93 at peak; 50,000
-  products × 20 price or stock changes a day = 1,000,000 updates ≈ 12 per second (assumptions).
+- **Scale to assume.** 50,000 products × 8 KB per search document = 400 MB of source documents;
+  400,000 DAU × 6 searches = 2,400,000 searches a day ≈ 28 per second, × 4 ≈ 111 at an ordinary
+  peak; 180,000 stock changes from order lines (60,000 × 3) plus 10,000 catalogue and price updates
+  ≈ 190,000 updates a day ≈ 2.2 per second (figures shared with the e-commerce page).
 - **Decisions that dominate.** (1) A dedicated search engine with an inverted index versus the
   database's full-text search. (2) The index update path (events or CDC from the catalogue and
   inventory) and full reindexing without downtime. (3) Who owns relevance, and how a ranking change is
   measured before it ships.
+- **Worked numbers.** 400 MB of source documents fits in one node's memory, so index size does not
+  drive the design; freshness and relevance do. 190,000 updates ÷ 86,400 ≈ 2.2/s, × 4 ≈ 9/s at
+  peak, each a small price or stock change; if the index holds only an in-stock flag, the search
+  architecture page's 5% transition rate cuts the stock share to about 9,000 a day. With that page's
+  assumption that one node serves 150 queries/s at 70% CPU, this brief's 111/s ordinary peak is
+  111 ÷ 150 ≈ 0.74 of a node, so replicas here buy availability; the sale-day peak of 420/s is what
+  forces more nodes.
+- **A strong answer.**
+    - **Engine:** a dedicated search engine with an inverted index, language analyzers, fuzzy
+      matching for typos, and facet aggregations; the catalogue database stays the source of truth.
+      Database full-text search lacks tunable ranking and fast facets for this query mix.
+    - **Two update paths:** catalogue text changes flow as events or CDC and are batched into the
+      index within seconds; price and stock either use cheap partial updates or are filtered in the
+      index (in stock, yes or no) and shown from the pricing and inventory services at render time,
+      which keeps results inside the one-minute staleness limit.
+    - **Reindexing:** build a new index beside the live one, replay updates from the event-log
+      offset at which the build started, then switch a read alias atomically; keep the old index for
+      rollback.
+    - **Relevance ownership:** merchandising owns boosts and synonyms through reviewed configuration;
+      each change is scored offline against a judged query set, then A/B tested on click-through and
+      conversion before rollout.
+    - **Most often forgotten:** monitoring zero-result and low-click queries, which is where missing
+      synonyms, spelling variants, and absent products show up.
+- **Common mistakes.**
+    - `LIKE '%term%'` queries on the catalogue database, which cannot use an ordinary index and give
+      no ranking.
+    - Updating the index inside the catalogue's write transaction, so a slow index slows every edit.
+    - Reindexing in place, so shoppers see a half-built index for hours.
+- **Self-check.**
+    1. A price changes at 12:00:00: list every hop until search results show it, with a time for
+       each, and check the total against one minute.
+    2. Merchandising boosts a brand for a weekend: how is the change reviewed, measured, and
+       reverted?
 - **Read first.** [NoSQL databases](../databases-and-storage/nosql-databases.md) (search stores);
   [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md);
-  [Caching architecture](../databases-and-storage/caching-architecture.md); planned: retrieval,
-  hybrid search, and reranking (D22-T04).
-- **Status.** Brief only, full exercise planned.
+  [Caching architecture](../databases-and-storage/caching-architecture.md);
+  [Search architecture](../emerging-architectures/search-architecture.md);
+  [Retrieval, hybrid search, and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md);
+  [E-commerce architecture](../industry-architectures/e-commerce.md) (search versus the catalogue
+  store).
+- **Status.** Guided exercise (this page); full write-up not planned. The
+  [search architecture](../emerging-architectures/search-architecture.md) page works AtlasMart
+  product search end to end with sale-day numbers.
 
 ### Big-data processing
 
@@ -225,11 +388,54 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   lands on one task. (2) Cluster size, preemptible capacity, and checkpointing so a lost node does not
   restart the whole job. (3) Idempotent partition overwrites and the cutover of downstream Gold
   tables so dashboards never mix old and new definitions.
+- **Worked numbers.** One month of input is 6,320 GB ÷ 13 ≈ 486 GB, so 486 ÷ 2 ≈ 243 vCPU-hours,
+  about 243 ÷ 64 ≈ 3.8 hours on 64 vCPU: small enough to run a month at a time away from the nightly
+  window and checkpoint at month boundaries. Skew: one bot session of 5,000,000 events (assumption)
+  is 5,000,000 × 1 KB = 5 GB on one task, 5 ÷ 2 = 2.5 vCPU-hours on a single core while the rest of
+  its stage finishes in minutes.
+- **A strong answer.**
+    - **New tables, not overwrites:** write `sessions_v2` and versioned Gold tables beside the
+      current ones, so v1 keeps serving dashboards until cutover and the two can be compared.
+    - **Partition the backfill:** one month at a time with idempotent partition overwrites, so a
+      failed month reruns alone and a lost node costs one task, not the job.
+    - **Handle skew explicitly:** filter or cap known bot traffic before sessionization, and salt
+      the heaviest user keys so no single task carries gigabytes.
+    - **Isolate capacity:** a separate cluster or queue at lower priority, preemptible workers for
+      stateless stages, so the 07:00 builds keep their capacity. The CU total is the same at 12 or
+      49 hours, so the deadline, not the price, picks the cluster size.
+    - **Cut over together:** use lineage to list every Gold table that depends on sessions, validate
+      v2 against v1, then switch them all in one step (views or table pointers), showing the
+      definition version on dashboards.
+    - **Most often forgotten:** telling people. Session counts change on the switch date; annotate
+      dashboards and keep v1 queryable for a comparison period.
+- **Common mistakes.**
+    - One 3,160 vCPU-hour job that restarts from zero when it fails at hour 40.
+    - Overwriting sessions in place, so for days some dashboards use the old definition and some the
+      new.
+    - Sizing by the average partition and ignoring the one huge bot key.
+- **Self-check.**
+    1. The job fails in month 9: what reruns, and what do dashboards show meanwhile?
+    2. How do you show analytics that v2 differs from v1 only because of the 20-minute rule?
 - **Read first.** [Big data processing engines and table formats](../data-engineering-and-analytics/big-data-processing-engines-and-table-formats.md);
   [Batch, streaming, ETL/ELT, and pipelines](../data-engineering-and-analytics/batch-streaming-etl-elt-and-pipelines.md);
   [Scaling, partitioning, and replication](../distributed-systems/scaling-partitioning-and-replication.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md).
-- **Status.** Brief only, full exercise planned.
+- **Status.** Guided exercise (this page); full write-up not planned.
+
+## How to grade your answer
+
+Score your design on each dimension, for guided and full exercises alike. "Strong" on every row is
+rare; aim to know which rows are weak and why.
+
+| Dimension | Weak | Adequate | Strong |
+|---|---|---|---|
+| Requirements and numbers | Starts from tools; no arithmetic | Restates the brief's scale and derives rates and storage | Finds the one number that dominates (bytes, files, bad files, scanned bytes, skew) and lets it drive the choices |
+| Data model | Tables named; grain and keys unstated | Grain, keys, and partitioning stated | Grain, keys, partitioning, history handling, and an owner, meaning, and end date per dataset |
+| Scaling | "The cluster autoscales" | Sizes the main stage for the peak | Sizes for peak and skew, separates backfills from daily work, and names the first bottleneck |
+| Failure handling | Retries everything | Idempotent re-runs and an alert when a job fails | Idempotent re-runs, quarantine, absence alerts, buffering, and a stated behaviour for each upstream outage |
+| Security and privacy | Not mentioned | Access control on the stores | Pseudonymization at entry, field allowlists, retention per class, and an erasure path through every layer and snapshot |
+| Cost | Not mentioned | A monthly total | Cost per driver (storage, index, scan, compute hours) and the lever that changes each |
+| Trade-offs | One option presented as the answer | Names the rejected alternative | Names the rejected alternative, why it lost, and the measurement that would reverse the choice |
 
 ## How the exercises map to the curriculum
 
@@ -283,8 +489,9 @@ flowchart LR
 
 How to read it: data engineering (D07) receives arrows from half the exercises and messaging and
 streaming (D08) from four, which is the point of this group: most data platform problems are
-decided by how data moves and is stored, before any engine is chosen. The AI box is planned content
-(Phases 6 and 7).
+decided by how data moves and is stored, before any engine is chosen. The AI box points at the
+[AI and ML foundations](../ai-ml-foundations/index.md) pages, where fraud and recommendation models
+are trained and evaluated.
 
 | Exercise | Main domains | Secondary domains |
 |---|---|---|
@@ -294,19 +501,25 @@ decided by how data moves and is stored, before any engine is chosen. The AI box
 | Log aggregation | D15 Observability | D17 FinOps (index cost), D12 Security (personal data in logs) |
 | Ingestion pipeline | D07 Data engineering | D06 Storage, D13 Reliability (re-runs) |
 | CDC pipeline | D06 Databases, D08 Messaging and streaming | D04 Distributed systems (ordering), D18 Migration |
-| Fraud detection | D08 Messaging and streaming, D19-D20 AI and ML (planned) | D12 Security, D04 Distributed systems |
-| Recommendation engine | D19-D20 AI and ML (planned), D07 Data engineering | D06 Caching, D12 Privacy |
-| Search platform | D06 Databases, D08 Messaging and streaming | D14 Performance |
+| Fraud detection | D08 Messaging and streaming, D19-D20 AI and ML | D12 Security, D04 Distributed systems, D26 Industry (banking) |
+| Recommendation engine | D19-D20 AI and ML, D07 Data engineering | D06 Caching, D12 Privacy |
+| Search platform | D06 Databases, D08 Messaging and streaming | D14 Performance, D27 Emerging (search architecture) |
 | Big-data processing | D07 Data engineering, D04 Distributed systems | D17 FinOps |
 
 ## Review notes
 
-- Canonical page for D29-T03, status Outline: every inventory item (data lake, data warehouse,
-  real-time analytics, log aggregation, ingestion pipeline, CDC pipeline, fraud detection,
-  recommendation engine, search platform, big-data processing) has a brief, a stated scale, three
-  dominating decisions, reading, and a status. Full exercises exist for the data lake, the CDC
-  pipeline, real-time analytics, and the recommendation engine; fraud detection points at case study
-  13; the rest are briefs only.
+- Canonical page for D29-T03, status Draft (moved from Outline on 2026-12-17): every inventory item
+  (data lake, data warehouse, real-time analytics, log aggregation, ingestion pipeline, CDC pipeline,
+  fraud detection, recommendation engine, search platform, big-data processing) has a brief, a
+  stated scale, three dominating decisions, reading, and a status. Full exercises exist for the data
+  lake, the CDC pipeline, real-time analytics, and the recommendation engine. The other six are
+  guided exercises on this page.
+- Draft changes: worked numbers, a strong answer, common mistakes, and a self-check added to the
+  six guided exercises; a grading rubric added; status lines changed from "planned" to guided or
+  linked (case study 13 for fraud, case study 07 for log aggregation, the search architecture page
+  for search, the banking page for fraud controls); "planned" reading replaced with the retrieval and
+  search pages; the AI domains in the mapping are no longer marked planned. Every brief and every
+  number from the Outline is unchanged.
 - Collection pages have no knowledge check and no references table by design; sources live on the
   full exercise pages and the topic pages they link.
 - Phase 5 assumptions used as given: 16,000,000 clickstream events a day, 185/s and 740/s, 1 KB,
@@ -316,11 +529,21 @@ decided by how data moves and is stored, before any engine is chosen. The AI box
 - New assumptions introduced in the briefs: 7-year history and 100 B per fact row (warehouse); 400
   pods × 20 lines/s × 300 B with 14 days hot and 90 days archived (log aggregation); 300 suppliers ×
   20 MB, 12 carrier invoice files, 2% malformed (ingestion); 10 recommendation requests per DAU,
-  top-20 lists, 8 B ids (recommendations); 10 KB search documents, 5 searches per DAU, 20 price or
-  stock changes per product a day (search); a 30 to 20 minute session change and 64- and 256-vCPU
+  top-20 lists, 8 B ids (recommendations); a 30 to 20 minute session change and 64- and 256-vCPU
   clusters (big-data processing). Reviewer: recheck 207 GB a day (2.4 MB/s × 86,400), 2.9 TB and
-  18.6 TB, 460 million rows and 46 GB, 46/s and 185/s, 320 MB, 23/s and 93/s, 12/s, 3,160 vCPU-hours,
+  18.6 TB, 460 million rows and 46 GB, 46/s and 185/s, 320 MB, 3,160 vCPU-hours,
   49 h and 12.3 h.
+- New assumptions in the Draft additions: a 1,000 lines/s runaway pod and a 1:1 full-text
+  index-to-data ratio (log aggregation); a 5,000,000-event bot session (big-data processing).
+  Everything else in the worked numbers is arithmetic on the briefs, case study 13's H-1 to H-11, or
+  the search architecture page's 150 queries/s per node and 420/s sale-day peak. Reviewer: recheck
+  18 MB, 6.6 GB, 2,555 and 84 partitions, 548 MB; 8,000 lines/s, 12.5%, 4.3 GB, 5.8 TB; 0.07 and
+  1.7 MB/s, 2,190 and 4,380 files, 180 GB; 486 GB, 243 vCPU-hours, 3.8 h, 5 GB, 2.5 vCPU-hours;
+  400 MB, 28/s and 111/s, 190,000 updates, 2.2/s and 9/s, 0.74 of a node.
+- The search brief now uses the figures shared with the e-commerce page and the application search
+  brief (8 KB documents, 6 searches per DAU, 10,000 catalogue and price updates on an ordinary day,
+  stock changes from 180,000 order lines); its Outline figures (10 KB, 5 searches, 20 changes per
+  product a day) were replaced on 2026-12-17 so all three pages agree.
 - The CDC and real-time analytics scale lines defer to their full exercises (written in parallel) to
   avoid contradicting them; check they quote the same base volumes. The fraud brief defers to case
   study 13 for Halvane Pay's figures for the same reason.

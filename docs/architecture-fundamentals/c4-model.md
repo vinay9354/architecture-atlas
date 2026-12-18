@@ -566,9 +566,10 @@ legend, and lives as code in the repository so it stays true.
 - **Alongside:** [Quality attributes and trade-offs](quality-attributes-and-trade-offs.md) — the
   decisions the diagrams make visible.
 - **Next:** [Capacity estimation](../performance-and-scalability/capacity-estimation.md) — the
-  numbers to annotate on the arrows.
-- **Planned:** diagram tools (D01-T09); trade-offs, principles, ADRs, and governance (D01-T07);
-  architecture styles (D03-T01); security principles and threat modeling (D12-T01).
+  numbers to annotate on the arrows; [diagram tools](diagram-tools.md);
+  [trade-offs, principles, ADRs, and governance](trade-offs-principles-adrs-and-architecture-governance.md);
+  [architecture styles](../software-architecture/architecture-styles.md);
+  [security principles and threat modeling](../security-architecture/security-principles-and-threat-modeling.md).
 
 ## References
 
@@ -584,7 +585,8 @@ legend, and lives as code in the repository so it stays true.
 ## Review notes
 
 - Canonical page for D01-T08. UML, DFD, and other diagram types from the inventory are mentioned by
-  contrast; a dedicated comparison belongs with the planned D01-T09 diagram tools page.
+  contrast; a dedicated comparison is on the [diagram tools](diagram-tools.md)
+  page (D01-T09).
 - Diagrams use Mermaid `flowchart` styled as C4 rather than Mermaid's experimental C4 syntax
   (see ADR-0003). Reviewer: re-check C4 notation guidance against c4model.com in case the
   recommended shapes or terminology changed.

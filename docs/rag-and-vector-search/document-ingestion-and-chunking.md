@@ -458,7 +458,8 @@ How the stores and services fit together is on [RAG platform components](rag-pla
 - **Ingested text is untrusted input.** A web page or ticket can contain text written to steer the
   model ("ignore previous instructions and..."). Ingestion should record the source's trust level as
   metadata and must not strip provenance, so later layers can treat low-trust chunks as data, not
-  instructions. Defences against prompt injection are D25 (planned).
+  instructions. Defences against prompt injection are in
+  [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 - **Personal data minimization.** Exclude or pseudonymize personal data before it is chunked;
   embeddings of personal data are still personal data, and Morris et al. recovered many short texts
   exactly from the embeddings of the models they studied.
@@ -567,8 +568,9 @@ index, caches, logs, and backups. For AtlasMart's 6,000 documents, about 34,000 
   [Lab 20: source citations and access filters](../labs/lab-20-citations-and-access-filters.md);
   [Case study 16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md);
   [Batch, streaming, ETL/ELT, and pipelines](../data-engineering-and-analytics/batch-streaming-etl-elt-and-pipelines.md).
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety, security,
-  and governance (D25), including prompt injection through ingested content.
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, security, and governance](../ai-security-and-governance/index.md),
+  including prompt injection through ingested content.
 
 ## References
 

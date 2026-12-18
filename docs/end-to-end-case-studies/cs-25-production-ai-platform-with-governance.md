@@ -706,7 +706,7 @@ capabilities (managed model hosting is used inside Option D).
 
 - **Before:** [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md); [Identity and access management](../security-architecture/identity-and-access-management.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md); [Platform engineering](../devops-and-platform-engineering/platform-engineering.md).
 - **Alongside:** [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md); [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md); [AI evaluation](../ai-security-and-governance/ai-evaluation.md); [AI observability](../ai-security-and-governance/ai-observability.md); [Case study 18: multi-model AI gateway](cs-18-multi-model-ai-gateway.md); [Case study 16: enterprise document RAG with access control](cs-16-enterprise-document-rag-with-access-control.md); [Case study 19: secure MCP server](cs-19-secure-mcp-server-for-enterprise-tools.md); [Case study 11: enterprise Kubernetes platform](cs-11-enterprise-kubernetes-platform-with-gitops.md); [Security operations](../security-architecture/security-operations.md).
-- **Planned:** advanced AI architectures, agent identity and governance (D27-T07).
+- **Next:** [advanced AI architectures, agent identity and governance](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 
@@ -739,5 +739,4 @@ capabilities (managed model hosting is used inside Option D).
   per Option A stack). Recheck: 300,000 calls, 10 calls/s, 780M / 104M tokens, 598 CU a day, 17,940
   and 90,520 CU a month, allocations summing to about 108,460 (rounding), 357 CU evaluation, 1.35
   GB audit a day.
-- No products or providers named. Links to batch pages (D24-T02, D24-T04, D25 pages, case study 18) depend on
-  parallel writers.
+- No products or providers named. Links to batch pages (D24-T02, D24-T04, D25 pages, case study 18) resolve; the content validator checks them.

@@ -303,7 +303,7 @@ How to read it: the batch chain is the system of record for metrics; the streami
 |---|---|---|---|
 | Descriptive | What happened? | On-time rate by carrier last week | A star schema and certified metrics |
 | Diagnostic | Why did it happen? | Region R07's on-time rate fell: drill down by carrier, weekday, and scan gaps | Fine-grained facts and conformed dimensions to drill along |
-| Predictive | What is likely to happen? | Probability that a shipment in transit will be late, from carrier, region, and time since last scan | Clean history at event grain and a model (AI domains, planned) |
+| Predictive | What is likely to happen? | Probability that a shipment in transit will be late, from carrier, region, and time since last scan | Clean history at event grain and a model ([classical machine learning](../ai-ml-foundations/classical-machine-learning.md)) |
 | Prescriptive | What should we do? | Recommend next week's carrier allocation per region under capacity limits | Predictions plus an optimization model and a human who approves |
 
 Each kind builds on the one before: a prediction trained on data whose "late" definition is
@@ -663,7 +663,7 @@ from descriptive to prescriptive. AtlasMart's fact holds 480,000 rows a day, abo
   — the nightly load and CDC; [Big data processing engines and table formats](big-data-processing-engines-and-table-formats.md)
   — columnar formats and partitioning; [Event streaming and log-based architecture](../messaging-and-streaming/event-streaming-and-log-based-architecture.md)
   — the real-time path; [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Planned:** predictive and prescriptive analytics with machine learning (D19-D25, Phases 6-7).
+- **Next:** [predictive and prescriptive analytics with machine learning](../ai-ml-foundations/classical-machine-learning.md).
 
 ## References
 

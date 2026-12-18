@@ -745,5 +745,4 @@ evaluation logic beside it anyway.
 - No provider or model is named except Azure API Management as a documented example in the
   alternatives; Providers A, B, and C are fictional profiles. OpenTelemetry GenAI attribute names
   were checked in the semantic-conventions-genai repository on 2026-12-05 (Development status).
-- Links to batch 7C pages (D24-T04, D25-T01 to T03, case study 25, the AI gateway exercise) depend
-  on parallel writers.
+- Links to batch 7C pages (D24-T04, D25-T01 to T03, case study 25, the AI gateway exercise) resolve; the content validator checks them.

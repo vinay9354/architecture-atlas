@@ -614,9 +614,8 @@ check in the database fixes it without holding anything during a pause.
   — leases and fencing tokens; [Software design principles and clean code](software-design-principles-and-clean-code.md)
   — immutability and pure functions; [Performance fundamentals and Little's Law](../performance-and-scalability/performance-fundamentals-and-littles-law.md)
   — concurrency as requests in flight.
-- **Planned:** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md)
-  (D04-T03); [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md)
-  (D04-T04).
+- **Next:** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md);
+  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md).
 
 ## References
 

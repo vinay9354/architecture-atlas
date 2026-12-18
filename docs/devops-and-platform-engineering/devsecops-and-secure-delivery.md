@@ -528,7 +528,6 @@ long-lived key that could reach all 29 accounts.
   [Containers and images](../containers-and-kubernetes/containers-and-images.md);
   [Lab 13: GitOps reconciliation](../labs/lab-13-gitops-reconciliation.md);
   [Exercise briefs: secure CI/CD](../system-design-exercises/cloud-and-enterprise-platform-exercises.md#secure-cicd)
-- **Planned:** none beyond this batch.
 
 ## References
 

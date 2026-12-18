@@ -666,8 +666,8 @@ preventive and a detective control, and posture management checks that they stay
   [Application security](application-security.md); [Data security and privacy](data-security-and-privacy.md);
   [Lab 14: network segmentation](../labs/lab-14-network-segmentation.md);
   [Zero-trust enterprise exercise](../system-design-exercises/zero-trust-enterprise.md).
-- **Planned:** reliability engineering and the availability side of fail-closed decisions (D13-T02);
-  DevSecOps and threat modeling in the delivery pipeline (D16).
+- **Next:** [reliability engineering and the availability side of fail-closed decisions](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [DevSecOps and threat modeling in the delivery pipeline](../devops-and-platform-engineering/index.md).
 
 ## References
 

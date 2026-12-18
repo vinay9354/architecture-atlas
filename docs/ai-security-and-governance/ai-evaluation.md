@@ -625,8 +625,8 @@ same dataset hash, and read small differences with paired intervals and per-case
   [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md);
   [Case study 23](../end-to-end-case-studies/cs-23-llm-evaluation-and-observability-platform.md);
   [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md)
-- **Planned:** industry-specific evaluation requirements (D26); evaluation in advanced and emerging
-  AI architectures (D27).
+- **Next:** [industry-specific evaluation requirements](../industry-architectures/index.md);
+  [evaluation in advanced and emerging AI architectures](../emerging-architectures/index.md).
 
 ## References
 

@@ -33,7 +33,7 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D05** | **Application, API, and integration architecture** | | |
-| D05-T01 | Application architecture for web, mobile, and SaaS | :material-circle-outline: Planned | planned: `application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md` |
+| D05-T01 | Application architecture for web, mobile, and SaaS | :material-circle-slice-5: Draft | [application-architecture-for-web-mobile-and-saas](application-architecture-for-web-mobile-and-saas.md) |
 | D05-T02 | API design: REST, GraphQL, gRPC, and async APIs | :material-circle-slice-5: Draft | [api-design-rest-graphql-grpc-and-async-apis](api-design-rest-graphql-grpc-and-async-apis.md) |
 | D05-T03 | Integration architecture | :material-circle-slice-5: Draft | [integration-architecture](integration-architecture.md) |
 <!-- coverage:end -->
@@ -42,5 +42,5 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 
 - Follow the [learning paths](../start-here/learning-path.md) for a recommended order.
 - Look up unfamiliar terms in the [glossary](../start-here/glossary.md).
-- Want to write one of the planned pages? See the
+- Want to improve a page or suggest a topic? See the
   [contribution guide](https://github.com/vinay9354/architecture-atlas/blob/main/CONTRIBUTING.md).

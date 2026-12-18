@@ -615,7 +615,7 @@ record the version of every document you map to.
   [Enterprise architecture frameworks](../enterprise-architecture/enterprise-architecture-frameworks.md);
   [Case study 25: production AI platform with governance](../end-to-end-case-studies/cs-25-production-ai-platform-with-governance.md);
   [Advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md)
-- **Planned:** industry-specific AI compliance in healthcare and finance (D26).
+- **Next:** [industry-specific AI compliance in healthcare and finance](../industry-architectures/index.md).
 
 ## References
 

@@ -216,7 +216,7 @@ The design questions are **freshness** (price and stock within a minute), **rele
 plus business signals, measured with click and conversion data), and **sizing** (by queries per
 second far more than by data). Hybrid keyword and semantic retrieval works as on the
 [retrieval page](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md); search
-architecture in general is the planned D27-T03 page.
+architecture in general is on the [search architecture page](../emerging-architectures/search-architecture.md).
 
 ### Cart
 
@@ -678,7 +678,9 @@ that take orders.
 
 - **Before:** [Microservices architecture](../software-architecture/microservices-architecture.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models-cap-and-pacelc.md); [Caching architecture](../databases-and-storage/caching-architecture.md)
 - **Alongside:** [Case study 04: flash-sale traffic](../end-to-end-case-studies/cs-04-e-commerce-with-flash-sale-traffic.md); [Case study 05: payment and order saga](../end-to-end-case-studies/cs-05-payment-and-order-saga-with-idempotency.md); [Case study 06: notification platform](../end-to-end-case-studies/cs-06-real-time-notification-and-event-platform.md); [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md); [Recommendation engine exercise](../system-design-exercises/recommendation-engine.md); [Retrieval, hybrid search, and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md); [Capacity estimation](../performance-and-scalability/capacity-estimation.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md); [Logistics and supply chain](logistics-and-supply-chain.md); [Banking and finance](banking-and-finance.md)
-- **Planned:** search architecture (D27-T03); application architecture for web, mobile, and SaaS (D05-T01); scaling and optimization techniques (D14-T02).
+- **Next:** [search architecture](../emerging-architectures/search-architecture.md);
+  [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md).
 
 ## References
 
@@ -714,4 +716,4 @@ that take orders.
   Directive 98/6/EC confirmed on EUR-Lex as inserted by Directive (EU) 2019/2161; PSD3/PSR final texts
   agreed in April 2026 per secondary sources, Official Journal publication not confirmed, so the page
   says only "agreed in 2026". External links returned HTTP 200. Lab run with `.venv/bin/python`
-  (Python 3.14.7). Links to batch-8A pages depend on parallel writers.
+  (Python 3.14.7). Links to batch-8A pages resolve; the content validator checks them.

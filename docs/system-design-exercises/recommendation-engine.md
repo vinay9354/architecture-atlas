@@ -496,7 +496,8 @@ No GPU is in the base design; optional GPU training for embeddings would add its
    critical path?
 2. **Embeddings and a GPU.** Replace co-view neighbours with item embeddings trained weekly on a GPU
    node pool (optional). What do queueing, scale-to-zero, and evaluation look like, and when does
-   an approximate nearest-neighbour index pay off (vector search is planned for D22)?
+   an approximate nearest-neighbour index pay off (see
+   [embeddings and vector indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md))?
 3. **Email recommendations.** Send a weekly "picked for you" email. How do opt-out, sensitive
    categories, and stale stock change when the list is read days later?
 4. **Sale-day surge.** Traffic triples and stock changes ten times faster. Which component saturates
@@ -522,8 +523,8 @@ No GPU is in the base design; optional GPU training for embeddings would add its
   pseudonymization and keyed hashing.
 - [Multi-region DR exercise](multi-region-disaster-recovery.md) — degraded mode for
   recommendations.
-- **Planned:** retrieval, vector search, and approximate nearest neighbours (D22); AI evaluation,
-  observability, security, and governance (D25).
+- **Next:** [retrieval, vector search, and approximate nearest neighbours](../rag-and-vector-search/index.md);
+  [AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

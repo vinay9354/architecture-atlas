@@ -683,7 +683,8 @@ and limit machinery.
 
 - **Before:** [E-commerce architecture](../industry-architectures/e-commerce.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models-cap-and-pacelc.md); [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md); [Caching architecture](../databases-and-storage/caching-architecture.md).
 - **Alongside:** [Case study 10: multi-region disaster recovery](cs-10-multi-region-disaster-recovery.md) (a two-region waiting room); [Case study 05: payment and order saga](cs-05-payment-and-order-saga-with-idempotency.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md); [Network security, load balancing, and traffic flow](../networking/network-security-load-balancing-and-traffic-flow.md); [Exercise: design a rate limiter](../system-design-exercises/rate-limiter.md); [Exercise: design a distributed cache](../system-design-exercises/distributed-cache.md); [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md); [Lab 05: race condition](../labs/lab-05-race-condition.md); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md).
-- **Planned:** scaling and optimization techniques (D14-T02); edge and distributed cloud (D27-T01).
+- **Next:** [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md);
+  [edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md).
 
 ## References
 

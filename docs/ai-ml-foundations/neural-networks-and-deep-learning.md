@@ -624,9 +624,10 @@ explainability, and CPU cost; deep learning enters where the input is images and
   embeddings; [Compute options and sizing](../cloud-architecture/compute-options-and-sizing.md) —
   GPUs; [Case study 13](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md) — a
   tree model in a real-time path, feature stores, and training/serving skew.
-- **Planned:** LLM fundamentals, tokenization, and next-token generation (D21); embeddings in
-  retrieval and vector search (D22); GPU serving, quantization, and MoE serving (D24); AI security
-  and evaluation (D25).
+- **Next:** [LLM fundamentals, tokenization, and next-token generation](../generative-ai-and-llms/index.md);
+  [embeddings in retrieval and vector search](../rag-and-vector-search/index.md);
+  [GPU serving, quantization, and MoE serving](../ai-infrastructure-and-llmops/index.md);
+  [AI security and evaluation](../ai-security-and-governance/index.md).
 
 ## References
 

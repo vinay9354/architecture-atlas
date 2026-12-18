@@ -465,9 +465,12 @@ careful estimate is discovering the system is smaller than feared.
   [Quality attributes and trade-offs](../architecture-fundamentals/quality-attributes-and-trade-offs.md)
 - **Alongside:** [The C4 model](../architecture-fundamentals/c4-model.md) — annotate the arrows with
   these numbers.
-- **Planned:** performance fundamentals and Little's Law in depth (D14-T01); scaling and optimization
-  techniques (D14-T02); caching architecture (D06-T05); message queues and brokers (D08-T01); high
-  availability design (D13-T01); cloud cost models and FinOps (D17-T01).
+- **Next:** [performance fundamentals and Little's Law in depth](performance-fundamentals-and-littles-law.md);
+  [scaling and optimization techniques](scaling-and-optimization-techniques.md);
+  [caching architecture](../databases-and-storage/caching-architecture.md);
+  [message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md);
+  [high availability design](../reliability-and-disaster-recovery/high-availability-design.md);
+  [cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md).
 
 ## References
 

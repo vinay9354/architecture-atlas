@@ -14,15 +14,15 @@ This matrix maps every topic bullet from the master curriculum inventory
 to the page that teaches it, or to the planned destination where it will live.
 The **ID** is stable: use it in issues and pull requests.
 
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-17  
 **Domains:** 30 · **Topic entries:** 140
 
 | Status | Count | Meaning |
 |---|---:|---|
 | :material-check-circle: Reviewed | 0 | Technical accuracy, diagrams, references, and exercises checked |
-| :material-circle-slice-5: Draft | 125 | Content exists; needs technical and teaching review |
-| :material-circle-slice-2: Outline | 6 | Objectives and structure exist; explanation incomplete |
-| :material-circle-outline: Planned | 9 | Identified; destination page not yet written |
+| :material-circle-slice-5: Draft | 140 | Content exists; needs technical and teaching review |
+| :material-circle-slice-2: Outline | 0 | Objectives and structure exist; explanation incomplete |
+| :material-circle-outline: Planned | 0 | Identified; destination page not yet written |
 | :material-alert-circle-outline: Needs update | 0 | May be stale or a reference changed |
 
 !!! note "How to read the Page column"
@@ -31,7 +31,7 @@ The **ID** is stable: use it in issues and pull requests.
 
 ## D01 — Architecture thinking, requirements, and design fundamentals
 
-Section: [architecture-fundamentals](../architecture-fundamentals/index.md) · 8/9 topic entries have a page
+Section: [architecture-fundamentals](../architecture-fundamentals/index.md) · 9/9 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ Section: [architecture-fundamentals](../architecture-fundamentals/index.md) · 8
 | D01-T06 | SLAs, SLOs, SLIs, error budgets, and recovery objectives | :material-circle-slice-5: Draft | [slas-slos-slis-error-budgets-and-recovery-objectives](../architecture-fundamentals/slas-slos-slis-error-budgets-and-recovery-objectives.md) | SLA, SLO, SLI, error budgets, availability percentages, MTTR, MTTD, MTBF, RTO, RPO, recovery strategies, capacity planning, performance benchmarks, service dependencies and criticality, risk-based design. |
 | D01-T07 | Trade-offs, principles, ADRs, and architecture governance | :material-circle-slice-5: Draft | [trade-offs-principles-adrs-and-architecture-governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md) | Architectural trade-offs, principles, Architecture Decision Records (ADR), architecture review boards, technical debt, fitness functions, design reviews, threat modeling, risk assessment, technology selection, vendor evaluation, technology lifecycle and end-of-life planning. |
 | D01-T08 | Architecture diagrams, C4, UML, and design documents | :material-circle-slice-5: Draft | [c4-model](../architecture-fundamentals/c4-model.md) | Context diagrams, C4 Context/Container/Component/Code, UML, sequence, class, component, deployment, activity, state machine, ERD, DFD, network, infrastructure, application, integration, security, data, AI/ML, DR diagrams, HLD, LLD, runbooks, design specifications. |
-| D01-T09 | Diagram tools | :material-circle-outline: Planned | planned: `architecture-fundamentals/diagram-tools.md` | Diagram tools: Draw.io, Lucidchart, Mermaid, PlantUML, Structurizr, ArchiMate. |
+| D01-T09 | Diagram tools | :material-circle-slice-5: Draft | [diagram-tools](../architecture-fundamentals/diagram-tools.md) | Diagram tools: Draw.io, Lucidchart, Mermaid, PlantUML, Structurizr, ArchiMate. |
 
 ## D02 — Computer science and software engineering foundations
 
@@ -82,11 +82,11 @@ Section: [distributed-systems](../distributed-systems/index.md) · 5/5 topic ent
 
 ## D05 — Application, API, and integration architecture
 
-Section: [application-and-api-architecture](../application-and-api-architecture/index.md) · 2/3 topic entries have a page
+Section: [application-and-api-architecture](../application-and-api-architecture/index.md) · 3/3 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D05-T01 | Application architecture for web, mobile, and SaaS | :material-circle-outline: Planned | planned: `application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md` | Frontend, backend, full-stack, web, mobile, SPA, SSR, CSR, SSG, PWA, state management, sessions, application configuration, background jobs, schedulers/cron, file upload/download, long-running workflows, multi-tenant applications, SaaS, real-time applications. |
+| D05-T01 | Application architecture for web, mobile, and SaaS | :material-circle-slice-5: Draft | [application-architecture-for-web-mobile-and-saas](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md) | Frontend, backend, full-stack, web, mobile, SPA, SSR, CSR, SSG, PWA, state management, sessions, application configuration, background jobs, schedulers/cron, file upload/download, long-running workflows, multi-tenant applications, SaaS, real-time applications. |
 | D05-T02 | API design: REST, GraphQL, gRPC, and async APIs | :material-circle-slice-5: Draft | [api-design-rest-graphql-grpc-and-async-apis](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md) | REST, GraphQL, gRPC, SOAP, WebSockets, Server-Sent Events, webhooks, asynchronous APIs, OpenAPI, API contracts, versioning, backward compatibility, deprecation, validation, response design, pagination, filtering, sorting, idempotency keys, authentication, authorization, rate limiting, throttling, quotas, caching, monetization, lifecycle management, documentation, testing, observability. |
 | D05-T03 | Integration architecture | :material-circle-slice-5: Draft | [integration-architecture](../application-and-api-architecture/integration-architecture.md) | Point-to-point integration, ESB, message broker, event-driven, file-based, database integration, API-led connectivity, middleware, iPaaS, legacy integration, third-party SaaS integration, identity federation, synchronization, master data integration, ERP/CRM, EDI, event schema management, integration error handling, replay and reconciliation. |
 
@@ -187,12 +187,12 @@ Section: [reliability-and-disaster-recovery](../reliability-and-disaster-recover
 
 ## D14 — Performance engineering and scalability
 
-Section: [performance-and-scalability](../performance-and-scalability/index.md) · 2/3 topic entries have a page
+Section: [performance-and-scalability](../performance-and-scalability/index.md) · 3/3 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
 | D14-T01 | Performance fundamentals and Little's Law | :material-circle-slice-5: Draft | [performance-fundamentals-and-littles-law](../performance-and-scalability/performance-fundamentals-and-littles-law.md) | Latency, throughput, concurrency, RPS, TPS, response time, queue depth, resource utilization, CPU/memory, IOPS, network throughput, database/application performance, tail latency, P50/P90/P95/P99, Little's Law, bottleneck analysis, capacity modeling, performance baselines. |
-| D14-T02 | Scaling and optimization techniques | :material-circle-outline: Planned | planned: `performance-and-scalability/scaling-and-optimization-techniques.md` | Horizontal/vertical scaling, load balancing, caching, CDN, indexing, query optimization, connection pooling, async work, batching, compression, pagination, lazy loading, connection reuse, pooling, partitioning, sharding, replicas, static content, network, garbage collection and memory optimization, CPU profiling. |
+| D14-T02 | Scaling and optimization techniques | :material-circle-slice-5: Draft | [scaling-and-optimization-techniques](../performance-and-scalability/scaling-and-optimization-techniques.md) | Horizontal/vertical scaling, load balancing, caching, CDN, indexing, query optimization, connection pooling, async work, batching, compression, pagination, lazy loading, connection reuse, pooling, partitioning, sharding, replicas, static content, network, garbage collection and memory optimization, CPU profiling. |
 | D14-T03 | Capacity planning and load testing | :material-circle-slice-5: Draft | [capacity-estimation](../performance-and-scalability/capacity-estimation.md) | Workload characterization, traffic forecasts, concurrency/peak estimates, storage growth, database/network capacity, compute sizing, autoscaling, load/stress/spike/soak tests, benchmarks, regression analysis. |
 
 ## D15 — Observability, monitoring, SRE, and production operations
@@ -335,16 +335,16 @@ Section: [industry-architectures](../industry-architectures/index.md) · 8/8 top
 
 ## D27 — Advanced and emerging architecture
 
-Section: [emerging-architectures](../emerging-architectures/index.md) · 1/7 topic entries have a page
+Section: [emerging-architectures](../emerging-architectures/index.md) · 7/7 topic entries have a page
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D27-T01 | Edge and distributed cloud | :material-circle-outline: Planned | planned: `emerging-architectures/edge-and-distributed-cloud.md` | Edge/fog/distributed cloud, cloud-to-edge orchestration, edge networking/caching/AI/security, offline-first, synchronization, intermittent connectivity, device lifecycle. |
-| D27-T02 | Real-time systems | :material-circle-outline: Planned | planned: `emerging-architectures/real-time-systems.md` | Real-time systems: hard/soft real-time, messaging, collaboration, events, WebSockets, streaming, low latency, high-frequency processing, in-memory, decision engines. |
-| D27-T03 | Search architecture | :material-circle-outline: Planned | planned: `emerging-architectures/search-architecture.md` | Search: full-text, inverted indexes, indexing, relevance, query parsing, faceted/autocomplete/fuzzy search, ranking, distributed search/clusters, semantic/vector/hybrid, enterprise search, knowledge retrieval. |
-| D27-T04 | Blockchain and Web3 | :material-circle-outline: Planned | planned: `emerging-architectures/blockchain-and-web3.md` | Blockchain/Web3: distributed ledgers, public/private chains, consensus, Proof of Work/Stake, smart contracts, DApps, wallets, identity, security, enterprise integration. |
-| D27-T05 | Privacy-preserving computing | :material-circle-outline: Planned | planned: `emerging-architectures/privacy-preserving-computing.md` | Privacy-preserving computing: confidential computing, TEEs, HSMs, enclaves, homomorphic encryption, secure multiparty computation, differential privacy, federated learning, data clean rooms. |
-| D27-T06 | Cyber resilience | :material-circle-outline: Planned | planned: `emerging-architectures/cyber-resilience.md` | Cyber resilience: deception, honeypots/honeynets, threat hunting, adversary simulation, purple teaming, attack surface management, continuous control validation, identity threat detection, supply-chain risk, ransomware-resilient design. |
+| D27-T01 | Edge and distributed cloud | :material-circle-slice-5: Draft | [edge-and-distributed-cloud](../emerging-architectures/edge-and-distributed-cloud.md) | Edge/fog/distributed cloud, cloud-to-edge orchestration, edge networking/caching/AI/security, offline-first, synchronization, intermittent connectivity, device lifecycle. |
+| D27-T02 | Real-time systems | :material-circle-slice-5: Draft | [real-time-systems](../emerging-architectures/real-time-systems.md) | Real-time systems: hard/soft real-time, messaging, collaboration, events, WebSockets, streaming, low latency, high-frequency processing, in-memory, decision engines. |
+| D27-T03 | Search architecture | :material-circle-slice-5: Draft | [search-architecture](../emerging-architectures/search-architecture.md) | Search: full-text, inverted indexes, indexing, relevance, query parsing, faceted/autocomplete/fuzzy search, ranking, distributed search/clusters, semantic/vector/hybrid, enterprise search, knowledge retrieval. |
+| D27-T04 | Blockchain and Web3 | :material-circle-slice-5: Draft | [blockchain-and-web3](../emerging-architectures/blockchain-and-web3.md) | Blockchain/Web3: distributed ledgers, public/private chains, consensus, Proof of Work/Stake, smart contracts, DApps, wallets, identity, security, enterprise integration. |
+| D27-T05 | Privacy-preserving computing | :material-circle-slice-5: Draft | [privacy-preserving-computing](../emerging-architectures/privacy-preserving-computing.md) | Privacy-preserving computing: confidential computing, TEEs, HSMs, enclaves, homomorphic encryption, secure multiparty computation, differential privacy, federated learning, data clean rooms. |
+| D27-T06 | Cyber resilience | :material-circle-slice-5: Draft | [cyber-resilience](../emerging-architectures/cyber-resilience.md) | Cyber resilience: deception, honeypots/honeynets, threat hunting, adversary simulation, purple teaming, attack surface management, continuous control validation, identity threat detection, supply-chain risk, ransomware-resilient design. |
 | D27-T07 | Advanced AI architectures | :material-circle-slice-5: Draft | [advanced-ai-architectures](../emerging-architectures/advanced-ai-architectures.md) | Advanced AI: reasoning models, SLMs, MoE, long context, continual learning, test-time compute, multi-agent collaboration, autonomous software engineering, AI-native apps/operations, AI-powered infrastructure, self-healing systems, AI security operations, AI observability, human-agent collaboration, agent identity/trust/ecosystems/governance. |
 
 ## D28 — Architecture frameworks and reference models
@@ -364,11 +364,11 @@ Section: [system-design-exercises](../system-design-exercises/index.md) · 5/5 t
 
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
-| D29-T01 | Application design exercises | :material-circle-slice-2: Outline | [application-design-exercises](../system-design-exercises/application-design-exercises.md) | URL shortener, file sharing, notification service, chat, email, social feed, search engine, image hosting, video streaming, real-time messaging. |
-| D29-T02 | Infrastructure component exercises | :material-circle-slice-2: Outline | [infrastructure-component-exercises](../system-design-exercises/infrastructure-component-exercises.md) | Distributed cache, distributed lock service, rate limiter, configuration service, service discovery, job scheduler, event bus, task queue, API gateway, multi-region application. |
-| D29-T03 | Data platform exercises | :material-circle-slice-2: Outline | [data-platform-exercises](../system-design-exercises/data-platform-exercises.md) | Data lake, data warehouse, real-time analytics, log aggregation, ingestion pipeline, CDC pipeline, fraud detection, recommendation engine, search platform, big-data processing. |
-| D29-T04 | Cloud and enterprise platform exercises | :material-circle-slice-2: Outline | [cloud-and-enterprise-platform-exercises](../system-design-exercises/cloud-and-enterprise-platform-exercises.md) | AWS multi-account landing zone, centralized cross-account logging, multi-region DR, hybrid cloud network, secure enterprise Kubernetes, multi-tenant SaaS, enterprise identity, secrets platform, cloud migration, monitoring platform, payment platform, secure CI/CD, zero-trust enterprise. |
-| D29-T05 | AI platform exercises | :material-circle-slice-2: Outline | [ai-platform-exercises](../system-design-exercises/ai-platform-exercises.md) | Enterprise RAG, ChatGPT-like app, document intelligence, knowledge assistant, multimodal RAG, multi-agent research, customer support agent, coding assistant, AI DevOps engineer, autonomous cloud operations agent, MCP server platform, AI gateway, LLM evaluation platform, model hosting, distributed GPU inference, multi-model AI, secure enterprise agent platform, AI observability. |
+| D29-T01 | Application design exercises | :material-circle-slice-5: Draft | [application-design-exercises](../system-design-exercises/application-design-exercises.md) | URL shortener, file sharing, notification service, chat, email, social feed, search engine, image hosting, video streaming, real-time messaging. |
+| D29-T02 | Infrastructure component exercises | :material-circle-slice-5: Draft | [infrastructure-component-exercises](../system-design-exercises/infrastructure-component-exercises.md) | Distributed cache, distributed lock service, rate limiter, configuration service, service discovery, job scheduler, event bus, task queue, API gateway, multi-region application. |
+| D29-T03 | Data platform exercises | :material-circle-slice-5: Draft | [data-platform-exercises](../system-design-exercises/data-platform-exercises.md) | Data lake, data warehouse, real-time analytics, log aggregation, ingestion pipeline, CDC pipeline, fraud detection, recommendation engine, search platform, big-data processing. |
+| D29-T04 | Cloud and enterprise platform exercises | :material-circle-slice-5: Draft | [cloud-and-enterprise-platform-exercises](../system-design-exercises/cloud-and-enterprise-platform-exercises.md) | AWS multi-account landing zone, centralized cross-account logging, multi-region DR, hybrid cloud network, secure enterprise Kubernetes, multi-tenant SaaS, enterprise identity, secrets platform, cloud migration, monitoring platform, payment platform, secure CI/CD, zero-trust enterprise. |
+| D29-T05 | AI platform exercises | :material-circle-slice-5: Draft | [ai-platform-exercises](../system-design-exercises/ai-platform-exercises.md) | Enterprise RAG, ChatGPT-like app, document intelligence, knowledge assistant, multimodal RAG, multi-agent research, customer support agent, coding assistant, AI DevOps engineer, autonomous cloud operations agent, MCP server platform, AI gateway, LLM evaluation platform, model hosting, distributed GPU inference, multi-model AI, secure enterprise agent platform, AI observability. |
 
 ## D30 — Architecture design method
 
@@ -377,4 +377,4 @@ Section: [system-design-exercises](../system-design-exercises/index.md) · 2/2 t
 | ID | Topic | Status | Page | Inventory (from the master curriculum) |
 |---|---|---|---|---|
 | D30-T01 | Architecture design method | :material-circle-slice-5: Draft | [design-method](../system-design-exercises/design-method.md) | Design method sequence: (1) Understand the business problem, users, stakeholders, and outcome. → (2) Gather functional requirements, NFRs, assumptions, constraints, and risks. → (3) Estimate users, requests/second, concurrency, storage, bandwidth, growth, and peak load. → (4) Define system boundaries, domains, services, and responsibilities. → (5) Design APIs, events, protocols, and integration contracts. → (6) Design data models, databases, storage, replication, indexes, and caching. → (7) Select the architecture style and explain why. → (8) Design compute, network, cloud services, regions, and deployment. → (9) Define identity, authorization, encryption, secrets, and trust boundaries. → (10) Design scaling, resilience, failover, DR, and performance. → (11) Design CI/CD, IaC, observability, support, and operations. → (12) Estimate costs, document trade-offs, validate assumptions, and record ADRs. |
-| D30-T02 | AI system design decisions | :material-circle-slice-2: Outline | [design-method](../system-design-exercises/design-method.md) | For AI systems, additionally decide on model selection, managed vs self-hosted, RAG vs fine-tuning, retrieval/data permissions, agent autonomy and approvals, tool permissions, evaluation, safety/guardrails, inference capacity, model fallback, and AI cost controls. |
+| D30-T02 | AI system design decisions | :material-circle-slice-5: Draft | [design-method](../system-design-exercises/design-method.md) | For AI systems, additionally decide on model selection, managed vs self-hosted, RAG vs fine-tuning, retrieval/data permissions, agent autonomy and approvals, tool permissions, evaluation, safety/guardrails, inference capacity, model fallback, and AI cost controls. |

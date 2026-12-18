@@ -485,7 +485,8 @@ prices change the ratio: recompute with the
 - [Identity and access management](../security-architecture/identity-and-access-management.md) —
   OAuth, JWT validation, and token exchange; [Enterprise RAG exercise](enterprise-rag.md) — the
   employee assistant that becomes one of this platform's clients.
-- **Planned:** AI gateways and LLMOps (D24); AI security, evaluation, and governance (D25).
+- **Next:** [AI gateways and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI security, evaluation, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

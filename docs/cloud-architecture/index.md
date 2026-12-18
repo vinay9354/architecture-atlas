@@ -42,5 +42,5 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 
 - Follow the [learning paths](../start-here/learning-path.md) for a recommended order.
 - Look up unfamiliar terms in the [glossary](../start-here/glossary.md).
-- Want to write one of the planned pages? See the
+- Want to improve a page or suggest a topic? See the
   [contribution guide](https://github.com/vinay9354/architecture-atlas/blob/main/CONTRIBUTING.md).

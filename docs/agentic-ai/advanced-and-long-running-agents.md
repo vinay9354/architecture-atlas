@@ -677,8 +677,9 @@ durable counters, bounded loops, and escalation on every failure path keep them 
   [Case study 21](../end-to-end-case-studies/cs-21-multi-agent-research-workflow.md);
   [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md);
   [Identity and access management](../security-architecture/identity-and-access-management.md)
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety, and
-  security (D25); advanced AI architectures (D27-T07).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, and security](../ai-security-and-governance/index.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 

@@ -614,8 +614,8 @@ customers, read-your-writes for agents, and linearizable per-SKU decrements for 
   — consistency across services rather than replicas; [Scaling, partitioning, and replication](scaling-partitioning-and-replication.md)
   — leader-follower and multi-region replication; [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   — synchronous standbys and failover; [Lab 09](../labs/lab-09-replication-lag.md).
-- **Planned:** NoSQL databases and their tunable consistency (D06-T02); event-driven architecture
-  and event sourcing (D08-T02).
+- **Next:** [NoSQL databases and their tunable consistency](../databases-and-storage/nosql-databases.md);
+  [event-driven architecture and event sourcing](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

@@ -533,8 +533,8 @@ for zone loss with 12 nodes; sampled LRU with per-namespace quotas.
   [High availability design](../reliability-and-disaster-recovery/high-availability-design.md);
   [Rate limiter exercise](rate-limiter.md); [Job scheduler exercise](job-scheduler.md);
   [Infrastructure component exercises](infrastructure-component-exercises.md).
-- **Planned:** NoSQL databases, including in-memory stores (D06-T02); observability fundamentals
-  (D15-T01).
+- **Next:** [NoSQL databases, including in-memory stores](../databases-and-storage/nosql-databases.md);
+  [observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md).
 
 ## References
 

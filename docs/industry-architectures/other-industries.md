@@ -195,8 +195,8 @@ items go to a ledger, not to client claims.*
 - **Apply:** [Caching architecture](../databases-and-storage/caching-architecture.md);
   [Rate limiter exercise](../system-design-exercises/rate-limiter.md);
   [Kubernetes architecture and workloads](../containers-and-kubernetes/kubernetes-architecture-and-workloads.md);
-  the ledger discussion in [banking and finance](banking-and-finance.md); real-time systems (planned,
-  D27-T02).
+  the ledger discussion in [banking and finance](banking-and-finance.md);
+  [real-time systems](../emerging-architectures/real-time-systems.md).
 
 ### Social media
 
@@ -678,8 +678,10 @@ truth, clock, and cost of holding.
 - **Alongside:** the other industry pages linked under "What it is";
   [case study 10](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md) (seat ledger,
   fenced failover); [Lab 05](../labs/lab-05-race-condition.md) (race conditions)
-- **Planned:** real-time systems (D27-T02); search architecture (D27-T03); privacy-preserving
-  computing (D27-T05); cyber resilience for critical infrastructure (D27-T06).
+- **Next:** [real-time systems](../emerging-architectures/real-time-systems.md);
+  [search architecture](../emerging-architectures/search-architecture.md);
+  [privacy-preserving computing](../emerging-architectures/privacy-preserving-computing.md);
+  [cyber resilience for critical infrastructure](../emerging-architectures/cyber-resilience.md).
 
 ## References
 

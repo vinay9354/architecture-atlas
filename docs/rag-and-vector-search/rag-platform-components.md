@@ -171,7 +171,7 @@ per-application quotas and budgets, routes to an allowed regional endpoint (EU o
 logs token counts and latency without storing prompts by default, and can fail over between allowed
 deployments. Generation, query embedding, ingestion embedding, and figure descriptions all pass
 through it, so a residency or cost policy is enforced in one place. Gateway and serving depth belong
-to AI infrastructure and LLMOps (D24, planned).
+to [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md).
 
 ### Ingestion orchestration
 
@@ -297,8 +297,8 @@ step but not the evaluation gate.
 
 Prompts live in the repository with version ids logged on every answer, so a quality change can be
 traced to a commit. The golden set has questions per route and per access label, including "must not
-retrieve" checks such as an agent asking about supervisor-only procedures. Evaluation methods are D25
-(planned).
+retrieve" checks such as an agent asking about supervisor-only procedures. Evaluation methods are in
+[AI evaluation](../ai-security-and-governance/ai-evaluation.md).
 
 ### Monitoring
 
@@ -311,7 +311,8 @@ retrieve" checks such as an agent asking about supervisor-only procedures. Evalu
 | Safety signals | Blocked prompts, filter-denied retrievals, citations failing the label re-check | Early warning of leaks or attacks |
 
 Traces carry chunk ids, labels, route, and token counts, not chunk text or personal data. Deep AI
-observability (token-level metrics, evaluation dashboards) is D25 (planned).
+observability (token-level metrics, evaluation dashboards) is in
+[AI observability](../ai-security-and-governance/ai-observability.md).
 
 ### Provider equivalents
 
@@ -446,7 +447,8 @@ to all 3,500 employees and contractors.
 
 The OWASP Top 10 for LLM Applications (2026 edition at check time) names sensitive information
 disclosure (LLM02:2026) and vector and embedding weaknesses (LLM09:2026), both of which this
-platform's design addresses; deep AI security is D25 (planned).
+platform's design addresses; deep AI security is in
+[AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 
 - **Least privilege per component:** ingestion writes the index, retrieval reads it, the API reads
   neither directly; only the gateway reaches the provider; each uses workload identity.
@@ -600,8 +602,9 @@ illustrative rates, mostly replica floors.
   [CI/CD pipeline design and deployment strategies](../devops-and-platform-engineering/ci-cd-pipeline-design-and-deployment-strategies.md);
   [Data security and privacy](../security-architecture/data-security-and-privacy.md);
   [ML infrastructure](../ai-ml-foundations/ml-infrastructure.md).
-- **Planned:** agent components and tool authorization (D23); AI infrastructure, model gateway,
-  embedding service, and LLMOps (D24); AI evaluation, observability, security, and governance (D25).
+- **Next:** [agent components and tool authorization](../agentic-ai/index.md);
+  [AI infrastructure, model gateway, embedding service, and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

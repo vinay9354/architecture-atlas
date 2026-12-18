@@ -524,8 +524,10 @@ lifecycle are part of the design, not afterthoughts.
   style among several; [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md)
   — the asynchronous side of the webhook example; [Caching architecture](../databases-and-storage/caching-architecture.md)
   — the Status Cache and HTTP caching together.
-- **Planned:** application architecture for web, mobile, and SaaS (D05-T01); API security and OAuth
-  in depth (D11); API gateway and service mesh patterns (D03); event-driven architecture (D08-T02).
+- **Next:** [application architecture for web, mobile, and SaaS](application-architecture-for-web-mobile-and-saas.md);
+  [API security and OAuth in depth](../security-architecture/identity-and-access-management.md);
+  [API gateway and service mesh patterns](../software-architecture/index.md);
+  [event-driven architecture](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

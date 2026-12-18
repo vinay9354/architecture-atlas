@@ -679,7 +679,7 @@ settlement account, liquidity, unknown outcomes, and reconciling against the old
   [Case study 10](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md); [E-commerce](e-commerce.md);
   [Legacy modernization and migration](../enterprise-architecture/legacy-modernization-and-migration.md);
   [Lab 04](../labs/lab-04-idempotency-and-duplicates.md); [Lab 05](../labs/lab-05-race-condition.md)
-- **Planned:** real-time systems (D27-T02), blockchain and Web3 (D27-T04), cyber resilience (D27-T06).
+- **Next:** [real-time systems (D27-T02), blockchain and Web3 (D27-T04), cyber resilience](../emerging-architectures/cyber-resilience.md).
 
 ## References
 

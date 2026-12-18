@@ -674,9 +674,11 @@ counsel in writing.
   — posture management and policy as code;
   [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md)
   — organization policies for region pinning; [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md).
-- **Planned:** disaster recovery strategies and residency-constrained recovery (D13-T03); DevSecOps
-  compliance gates and policy as code (D16); enterprise architecture governance (D18); cloud
-  adoption and Well-Architected frameworks (D28).
+- **Next:** [disaster recovery strategies and residency-constrained recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [DevSecOps compliance gates and policy as code](../devops-and-platform-engineering/index.md);
+  [enterprise architecture governance](../enterprise-architecture/index.md);
+  [cloud adoption](../cloud-architecture/cloud-adoption-frameworks.md) and
+  [Well-Architected frameworks](../cloud-architecture/well-architected-frameworks.md).
 
 ## References
 

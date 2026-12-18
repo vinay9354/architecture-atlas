@@ -681,9 +681,9 @@ and a shipment-ID key with 64 fixed partitions is the plan if 50× growth ever a
   — failover and multi-region; [Caching architecture](../databases-and-storage/caching-architecture.md)
   — hot keys and cache topology; the [distributed cache exercise](../system-design-exercises/distributed-cache.md);
   [Lab 08](../labs/lab-08-sharding-and-consistent-hashing.md); [Lab 09](../labs/lab-09-replication-lag.md).
-- **Planned:** advanced database architecture, including distributed SQL, change data capture, and
-  low-downtime migration (D06-T03); scaling and optimization techniques (D14-T02); advanced
-  resilience and failure containment (D13-T04).
+- **Next:** [advanced database architecture, including distributed SQL, change data capture, and low-downtime migration](../databases-and-storage/advanced-database-architecture.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md);
+  [advanced resilience and failure containment](../reliability-and-disaster-recovery/advanced-resilience-and-failure-containment.md).
 
 ## References
 

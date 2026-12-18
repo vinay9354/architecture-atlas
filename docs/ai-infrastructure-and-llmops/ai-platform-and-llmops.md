@@ -644,8 +644,8 @@ result as a product with golden paths, service levels, and showback.
   [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md);
   [Exercise: AI gateway](../system-design-exercises/ai-gateway.md);
   [Case study 25](../end-to-end-case-studies/cs-25-production-ai-platform-with-governance.md)
-- **Planned:** NIST AI RMF and OWASP GenAI guidance mapped to platform controls (D25-T04);
-  advanced AI architectures (D27-T07).
+- **Next:** [NIST AI RMF and OWASP GenAI guidance mapped to platform controls](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 
@@ -687,4 +687,4 @@ result as a product with golden paths, service levels, and showback.
   evaluation, 3.72 per gate run, about 149 CU a month, 1,920 CU a day for two GPUs, factor about
   54, 179 output tokens/s at peak. The mini-lab was run on 2026-12-11.
 - Links to batch pages (D24-T01 to T03, D25 pages, Lab 25, case studies 18, 23, 25, AI gateway and
-  GPU exercises) depend on parallel writers.
+  GPU exercises) resolve; the content validator checks them.

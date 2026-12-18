@@ -549,7 +549,7 @@ plus change-feed replay restore in hours, so a rebuild is the last resort.
   phrase; probe accounts on the wrong side ask for it every 5 minutes; any appearance is a Sev-1 page.
   The same probes measure the **revocation SLI** (NFR-2) after each wall event.
 - **Retrieval traces:** per request, the stages, chunk ids, scores, and partition fan-out, never chunk
-  text (traces are copies too); see the planned AI observability topic (D25-T02).
+  text (traces are copies too); see [AI observability](../ai-security-and-governance/ai-observability.md).
 - **Quality dashboards:** citation coverage, validator rejections by reason (a rise in "not retrieved
   for this request" can mean injection attempts or a model change), "nothing found" rate.
 - **Token usage** per practice group for showback (see
@@ -717,7 +717,12 @@ matter files, and give both the same identity, audit, and evaluation requirement
 
 - **Before:** [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md); [Identity and access management](../security-architecture/identity-and-access-management.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md); [Lab 20: Add source citations and access filters to a RAG demo](../labs/lab-20-citations-and-access-filters.md).
 - **Alongside:** [Document ingestion and chunking](../rag-and-vector-search/document-ingestion-and-chunking.md); [Embeddings and vector indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md); [Retrieval, hybrid search, and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md); [Advanced RAG patterns](../rag-and-vector-search/advanced-rag-patterns.md); [RAG platform components](../rag-and-vector-search/rag-platform-components.md); [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md); [Prompt and context engineering](../generative-ai-and-llms/prompt-and-context-engineering.md); [Exercise: enterprise RAG](../system-design-exercises/enterprise-rag.md); [Case study 15: zero-trust application architecture](cs-15-zero-trust-application-architecture.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md).
-- **Planned:** agentic AI and tool security (D23); AI platform and LLMOps (D24-T04); AI evaluation (D25-T01); AI observability (D25-T02); AI safety and security (D25-T03); advanced AI architectures (D27-T07).
+- **Next:** [agentic AI and tool security](../agentic-ai/index.md);
+  [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md);
+  [AI evaluation](../ai-security-and-governance/ai-evaluation.md);
+  [AI observability](../ai-security-and-governance/ai-observability.md);
+  [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 
@@ -746,4 +751,4 @@ matter files, and give both the same identity, audit, and evaluation requirement
 - The OWASP Top 10 for LLM Applications 2026 edition was current on genai.owasp.org on 2026-12-04;
   it numbers vector and embedding weaknesses LLM09:2026 (LLM08 in the 2025 edition).
 - The Microsoft Learn page is now titled "Security Filter Pattern - Foundry IQ (Azure AI Search)"; its
-  URL keeps the older "security trimming" name. Links to batch pages depend on parallel writers.
+  URL keeps the older "security trimming" name. Links to batch pages resolve; the content validator checks them.

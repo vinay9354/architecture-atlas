@@ -627,8 +627,8 @@ production write access.
   — the 29 accounts this page grants access to;
   [Infrastructure and supply-chain security](infrastructure-and-supply-chain-security.md) — CIEM and
   pipeline identity; [Lab 10](../labs/lab-10-rest-api-auth-and-validation.md).
-- **Planned:** DevSecOps and platform engineering, including pipeline federation (D16); the security
-  pillar of well-architected frameworks (D28).
+- **Next:** [DevSecOps and platform engineering, including pipeline federation](../devops-and-platform-engineering/index.md);
+  [the security pillar of well-architected frameworks](../cloud-architecture/well-architected-frameworks.md).
 
 ## References
 

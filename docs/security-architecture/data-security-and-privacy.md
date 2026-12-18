@@ -603,7 +603,7 @@ backups gone 35 days later.
   data access; [Infrastructure and supply-chain security](infrastructure-and-supply-chain-security.md);
   [Network security architecture](network-security-architecture.md) — egress control and private
   endpoints; [Relational databases and SQL internals](../databases-and-storage/relational-databases-and-sql-internals.md).
-- **Planned:** disaster recovery, including backup design and restore testing (D13-T03).
+- **Next:** [disaster recovery, including backup design and restore testing](../reliability-and-disaster-recovery/disaster-recovery-strategies.md).
 
 ## References
 

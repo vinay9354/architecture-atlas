@@ -619,7 +619,7 @@ cuts server connections from 125 to 30, and sharding stays years away.
   [Lab 06](../labs/lab-06-indexing-and-query-plans.md); the
   [CDC pipeline exercise](../system-design-exercises/cdc-pipeline.md);
   [Advanced resilience and failure containment](../reliability-and-disaster-recovery/advanced-resilience-and-failure-containment.md).
-- **Planned:** scaling and optimization techniques (D14-T02).
+- **Next:** [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md).
 
 ## References
 

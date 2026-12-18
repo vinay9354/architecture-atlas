@@ -591,8 +591,10 @@ shows where network controls end and application and identity controls must take
   [Cloud building blocks and landing zones](../cloud-architecture/cloud-building-blocks-and-landing-zones.md);
   [Lab 14: network segmentation](../labs/lab-14-network-segmentation.md);
   [Multi-account landing zone and hub-and-spoke network case study](../end-to-end-case-studies/cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md).
-- **Planned:** observability for network signals (D15); policy as code for network rules in the
-  delivery pipeline (D16); the dedicated connection to the distribution centre (case study 09).
+- **Next:** [observability for network signals](../observability-and-sre/index.md);
+  [policy as code for network rules in the delivery pipeline](../devops-and-platform-engineering/index.md);
+  the dedicated connection to the distribution centre ([case study
+  09](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md)).
 
 ## References
 

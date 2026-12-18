@@ -661,8 +661,8 @@ audited. At AtlasMart this costs about 0.3 GB of telemetry and 1.67 CU of judgin
   [Case study 23](../end-to-end-case-studies/cs-23-llm-evaluation-and-observability-platform.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md);
   [Data security and privacy](../security-architecture/data-security-and-privacy.md)
-- **Planned:** NIST AI RMF and OWASP GenAI guidance (D25-T04); AI platform exercises, including AI
-  observability (D29-T05).
+- **Next:** [NIST AI RMF and OWASP GenAI guidance](nist-ai-rmf-and-owasp-genai-guidance.md);
+  [AI platform exercises, including AI observability](../system-design-exercises/ai-platform-exercises.md).
 
 ## References
 

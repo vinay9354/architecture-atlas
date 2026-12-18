@@ -629,8 +629,11 @@ the revisit triggers fire.
   Cilium, cert-manager, ExternalDNS); [Network security architecture](../security-architecture/network-security-architecture.md);
   [Microservices architecture](../software-architecture/microservices-architecture.md); [Lab 12](../labs/lab-12-local-kubernetes-deployment.md);
   [Lab 14](../labs/lab-14-network-segmentation.md)
-- **Planned:** observability and SRE (D15, Lab 11 tracing and logging); DevOps, GitOps, and progressive
-  delivery (D16, Lab 13); reliability engineering (D13-T02).
+- **Next:** [observability and SRE](../observability-and-sre/index.md) ([Lab 11 tracing and
+  logging](../labs/lab-11-tracing-and-structured-logging.md));
+  [DevOps, GitOps, and progressive delivery](../devops-and-platform-engineering/index.md) ([Lab
+  13](../labs/lab-13-gitops-reconciliation.md));
+  [reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md).
 
 ## References
 

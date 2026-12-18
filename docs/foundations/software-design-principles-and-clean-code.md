@@ -616,10 +616,10 @@ architecture form, from database per service to hexagonal ports and adapters.
   the tests that make refactoring safe; [Integration architecture](../application-and-api-architecture/integration-architecture.md)
   — anti-corruption layers and coupling between organizations; [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md)
   — principles as governance.
-- **Planned:** [Architecture styles](../software-architecture/architecture-styles.md) (D03-T01,
-  including hexagonal, clean, and onion); [Application design patterns](../software-architecture/application-design-patterns.md)
-  (D03-T03); [Microservices architecture](../software-architecture/microservices-architecture.md)
-  (D03-T02).
+- **Next:** [Architecture styles](../software-architecture/architecture-styles.md) (including
+  hexagonal, clean, and onion);
+  [Application design patterns](../software-architecture/application-design-patterns.md);
+  [Microservices architecture](../software-architecture/microservices-architecture.md).
 
 ## References
 

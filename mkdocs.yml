@@ -122,6 +122,7 @@ nav:
           - SLAs, SLOs, SLIs, error budgets, and recovery objectives: architecture-fundamentals/slas-slos-slis-error-budgets-and-recovery-objectives.md
           - Trade-offs, principles, ADRs, and governance: architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md
           - The C4 model: architecture-fundamentals/c4-model.md
+          - Diagram tools: architecture-fundamentals/diagram-tools.md
       - CS and software foundations:
           - foundations/index.md
           - Computers, operating systems, and Linux: foundations/computers-operating-systems-and-linux-for-architects.md
@@ -144,6 +145,7 @@ nav:
           - Scaling, partitioning, and replication: distributed-systems/scaling-partitioning-and-replication.md
       - Application, API, and integration:
           - application-and-api-architecture/index.md
+          - Application architecture for web, mobile, and SaaS: application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md
           - API design (REST, GraphQL, gRPC, async): application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md
           - Integration architecture: application-and-api-architecture/integration-architecture.md
       - Enterprise architecture and modernization:
@@ -226,6 +228,7 @@ nav:
       - Performance and scalability:
           - performance-and-scalability/index.md
           - Performance fundamentals and Little's Law: performance-and-scalability/performance-fundamentals-and-littles-law.md
+          - Scaling and optimization techniques: performance-and-scalability/scaling-and-optimization-techniques.md
           - Estimating load, throughput, storage, and capacity: performance-and-scalability/capacity-estimation.md
       - Observability and SRE:
           - observability-and-sre/index.md
@@ -289,6 +292,12 @@ nav:
           - Other industries: industry-architectures/other-industries.md
       - Emerging architectures:
           - emerging-architectures/index.md
+          - Edge and distributed cloud: emerging-architectures/edge-and-distributed-cloud.md
+          - Real-time systems: emerging-architectures/real-time-systems.md
+          - Search architecture: emerging-architectures/search-architecture.md
+          - Blockchain and Web3: emerging-architectures/blockchain-and-web3.md
+          - Privacy-preserving computing: emerging-architectures/privacy-preserving-computing.md
+          - Cyber resilience: emerging-architectures/cyber-resilience.md
           - Advanced AI architectures: emerging-architectures/advanced-ai-architectures.md
       - System design exercises:
           - system-design-exercises/index.md

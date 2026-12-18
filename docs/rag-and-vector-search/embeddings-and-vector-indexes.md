@@ -594,9 +594,8 @@ all of it.
   [Lab 19: chunking and similarity](../labs/lab-19-chunking-and-similarity.md);
   [NoSQL databases](../databases-and-storage/nosql-databases.md);
   [Data security and privacy](../security-architecture/data-security-and-privacy.md)
-- **Planned:** AI infrastructure and LLMOps, including embedding services and vector platforms
-  (D24); AI evaluation, observability, safety, and security, including retrieval evaluation and
-  vector poisoning (D25).
+- **Next:** [AI infrastructure and LLMOps, including embedding services and vector platforms](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, and security, including retrieval evaluation and vector poisoning](../ai-security-and-governance/index.md).
 
 ## References
 

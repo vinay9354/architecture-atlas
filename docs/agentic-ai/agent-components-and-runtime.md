@@ -678,8 +678,8 @@ runtime is small; the design effort goes into identity, approvals, and limits.
   [Case study 17](../end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md);
   [Case study 19](../end-to-end-case-studies/cs-19-secure-mcp-server-for-enterprise-tools.md);
   [Application security](../security-architecture/application-security.md)
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety, and
-  security (D25).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, and security](../ai-security-and-governance/index.md).
 
 ## References
 

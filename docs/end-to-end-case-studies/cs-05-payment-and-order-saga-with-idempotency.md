@@ -646,7 +646,7 @@ builds. **Option A: capture at checkout** wins when prices are fixed and fulfilm
   [E-commerce](../industry-architectures/e-commerce.md);
   [Case study 04](cs-04-e-commerce-with-flash-sale-traffic.md); [Case study 13](cs-13-real-time-fraud-detection-pipeline.md);
   [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md)
-- **Planned:** application architecture for web, mobile, and SaaS (D05-T01).
+- **Next:** [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md).
 
 ## References
 

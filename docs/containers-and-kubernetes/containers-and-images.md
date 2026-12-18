@@ -673,8 +673,8 @@ signature make it trustworthy.
   [Cloud-native ecosystem tools](cloud-native-ecosystem-tools.md) — admission policy engines;
   [Infrastructure and supply-chain security](../security-architecture/infrastructure-and-supply-chain-security.md);
   [Lab 12](../labs/lab-12-local-kubernetes-deployment.md).
-- **Planned:** CI/CD pipeline design and deployment strategies (D16-T02); DevSecOps and secure
-  delivery (D16-T04).
+- **Next:** [CI/CD pipeline design and deployment strategies](../devops-and-platform-engineering/ci-cd-pipeline-design-and-deployment-strategies.md);
+  [DevSecOps and secure delivery](../devops-and-platform-engineering/devsecops-and-secure-delivery.md).
 
 ## References
 

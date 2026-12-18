@@ -615,9 +615,11 @@ transaction behind the outbox), and the echo tells you when a pattern has outgro
   [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md)
   (the outbox the Unit of Work enables).
 - **Next:** [Microservices architecture](microservices-architecture.md) — bounded contexts decide
-  where repositories and adapters become service boundaries.
-- **Planned:** event-driven architecture (D08-T02), where observers become subscribers; Kubernetes
-  networking, storage, and service mesh (D11-T03), where proxies and decorators become sidecars.
+  where repositories and adapters become service boundaries;
+  [event-driven architecture](../messaging-and-streaming/event-driven-architecture.md),
+  where observers become subscribers;
+  [Kubernetes networking, storage, and service mesh](../containers-and-kubernetes/kubernetes-networking-storage-and-service-mesh.md),
+  where proxies and decorators become sidecars.
 
 ## References
 

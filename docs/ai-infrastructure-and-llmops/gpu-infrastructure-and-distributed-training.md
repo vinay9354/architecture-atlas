@@ -610,7 +610,8 @@ For AtlasMart, fine-tuning is affordable to train and expensive to serve, so it 
   [GPU inference cluster exercise](../system-design-exercises/gpu-inference-cluster.md);
   [Case study 22](../end-to-end-case-studies/cs-22-model-serving-platform-on-kubernetes.md);
   [MLOps](../ai-ml-foundations/mlops.md); [FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md)
-- **Planned:** AI evaluation, observability, safety, and governance (D25); emerging architectures (D27).
+- **Next:** [AI evaluation, observability, safety, and governance](../ai-security-and-governance/index.md);
+  [emerging architectures](../emerging-architectures/index.md).
 
 ## References
 

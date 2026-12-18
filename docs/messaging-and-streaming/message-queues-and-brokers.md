@@ -84,7 +84,8 @@ Brokers come in two broad families with different internals: **queue brokers** t
 message's delivery state and delete it once acknowledged, and **log-based streaming platforms** that
 append messages to partitioned logs and let consumers track their own position. This page covers the
 queue model and the concepts shared by both; the log model's specifics (partitions, offsets, consumer
-lag, replay windows) are on the planned streaming page (D08-T03).
+lag, replay windows) are on the
+[streaming page](event-streaming-and-log-based-architecture.md).
 
 ## Mental model
 
@@ -412,8 +413,8 @@ across zones). A single-node broker is a single point of failure that no consume
 - **Fat messages.** Multi-megabyte payloads in the queue; throughput collapses and limits are hit.
   Prevent: store the payload in object storage and queue a reference (the claim-check pattern).
 - **Transactional gap on publish.** The database commits but the publish fails (or the reverse), so
-  the event and the state disagree. Prevent: the transactional outbox pattern (on the planned
-  event-driven architecture page, D08-T02).
+  the event and the state disagree. Prevent: the transactional outbox pattern (on the
+  [event-driven architecture page](event-driven-architecture.md)).
 - **Retry storms.** Every consumer retries immediately against a failing dependency. Prevent: backoff
   with jitter and a circuit breaker in the consumer.
 
@@ -529,9 +530,10 @@ and throughput; the consumer-side design does not.
   — partial failure, which is the root of redelivery; [API design](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md)
   — webhooks and idempotency keys on the producer side; [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   — the broker as a replicated dependency.
-- **Planned:** event-driven architecture, transactional outbox, event schemas (D08-T02);
-  streaming platforms, partitions, offsets, and lag (D08-T03); Lab 03 (queue with retries and a
-  DLQ) and Lab 04 (idempotency and duplicate handling).
+- **Next:** [event-driven architecture, transactional outbox, event schemas](event-driven-architecture.md);
+  [streaming platforms, partitions, offsets, and lag](event-streaming-and-log-based-architecture.md);
+  [Lab 03](../labs/lab-03-queue-retries-and-dead-letter.md) (queue with retries and a DLQ) and
+  [Lab 04](../labs/lab-04-idempotency-and-duplicates.md) (idempotency and duplicate handling).
 
 ## References
 

@@ -618,8 +618,8 @@ at about 3 calls per task, and human approval for writes, at 17.1 CU a day for a
   [Case study 17](../end-to-end-case-studies/cs-17-customer-support-assistant-with-human-handoff.md);
   [Case study 21](../end-to-end-case-studies/cs-21-multi-agent-research-workflow.md);
   [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md)
-- **Planned:** AI evaluation, observability, safety, and security, including trajectory evaluation
-  (D25); advanced AI architectures and multi-agent collaboration (D27-T07).
+- **Next:** [AI evaluation, observability, safety, and security, including trajectory evaluation](../ai-security-and-governance/index.md);
+  [advanced AI architectures and multi-agent collaboration](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 

@@ -26,17 +26,17 @@ Primarily engineers with working cloud and DevOps experience who want to grow in
 architecture roles. Written to stay readable for motivated beginners, with advanced (Level 3) sections
 marked for experienced engineers.
 
-## Status (2026-12-12)
+## Status (2026-12-17)
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
 and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), AI and ML
 foundations (Phase 6), generative AI, RAG, agentic AI, and AI platforms, evaluation, and safety
-(Phase 7, batches 7A, 7B, and 7C), and industry architectures with the core case studies (Phase 8,
-batch 8A) written:
+(Phase 7, batches 7A, 7B, and 7C), and industry architectures, case studies, emerging architectures,
+and the design studio (Phase 8, batches 8A and 8B) written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
-  each mapped to a page or a planned destination (`curriculum/coverage.yaml`).
+  each mapped to its page (`curriculum/coverage.yaml`); every entry is now written.
 - Twenty learning pages in **Draft** status: the Solutions Architect role; the D01 fundamentals
   (requirements, stakeholders and success metrics, constraints and scope, As-Is/To-Be and build vs
   buy, quality attributes, SLOs and error budgets, ADRs and governance, C4); networking fundamentals
@@ -88,9 +88,15 @@ batch 8A) written:
   industries (D26); case studies 02 (monolith modernization), 03 (multi-tenant SaaS), 04 (flash-sale
   e-commerce), 05 (payment and order saga), 06 (real-time notifications), 07 (centralized logging and
   security monitoring), and 14 (enterprise API platform). All 25 case studies are now written.
+- Phase 8B, all **Draft**: edge and distributed cloud, real-time systems, search architecture,
+  blockchain and Web3, privacy-preserving computing, and cyber resilience (D27); diagram tools (D01),
+  application architecture for web, mobile, and SaaS (D05), and scaling and optimization techniques
+  (D14); the five exercise collections (D29) as guided exercises with worked numbers and a grading
+  rubric; and the AI system design decisions (D30).
 - Six Architecture Decision Records for the repository itself.
 
-Everything else is `Planned`. See [`ROADMAP.md`](ROADMAP.md) and the
+Every curriculum topic now has a page. Interactive visualizations and domain quizzes (batch 8C) and
+the quality and review pass (Phase 9) come next: see [`ROADMAP.md`](ROADMAP.md) and the
 [coverage matrix](docs/appendices/coverage-matrix.md). No page is marked `Reviewed` yet.
 
 ## Quick start

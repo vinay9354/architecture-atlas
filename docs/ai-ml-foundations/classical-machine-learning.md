@@ -619,7 +619,7 @@ rare positives, calibrated probabilities), breaks results down by segment, and f
   [Case study 13](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md) — feature
   stores and training/serving skew;
   [Batch, streaming, ETL/ELT, and pipelines](../data-engineering-and-analytics/batch-streaming-etl-elt-and-pipelines.md).
-- **Planned:** AI evaluation, observability, security, and governance (D25).
+- **Next:** [AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

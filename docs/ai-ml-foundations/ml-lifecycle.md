@@ -625,8 +625,8 @@ time. A written retirement criterion with a per-segment fallback closes the loop
   [Warehouses, lakes, lakehouses, and data mesh](../data-engineering-and-analytics/warehouses-lakes-lakehouses-and-data-mesh.md)
   — the medallion layers; [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md)
   — cost units; the [recommendation engine exercise](../system-design-exercises/recommendation-engine.md).
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, security, and
-  governance (D25).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

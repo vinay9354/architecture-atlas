@@ -655,7 +655,8 @@ detection delay, which a critical-infrastructure operator cannot.
 
 - **Before:** [Security operations](../security-architecture/security-operations.md); [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md); [Event streaming and log-based architecture](../messaging-and-streaming/event-streaming-and-log-based-architecture.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md).
 - **Alongside:** [Monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md); [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md); [Storage architecture](../databases-and-storage/storage-architecture.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md); [Network security architecture](../security-architecture/network-security-architecture.md); [Warehouses, lakes, lakehouses, and data mesh](../data-engineering-and-analytics/warehouses-lakes-lakehouses-and-data-mesh.md); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md); [Enterprise applications](../industry-architectures/enterprise-applications.md) (SaaS and IdP sources); [IoT and industrial](../industry-architectures/iot-and-industrial.md); [Case study 08](cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md); [Case study 15](cs-15-zero-trust-application-architecture.md).
-- **Planned:** cyber resilience (D27-T06); real-time systems (D27-T02).
+- **Next:** [cyber resilience](../emerging-architectures/cyber-resilience.md);
+  [real-time systems](../emerging-architectures/real-time-systems.md).
 
 ## References
 

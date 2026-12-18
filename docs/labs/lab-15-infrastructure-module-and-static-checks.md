@@ -45,7 +45,7 @@ configuration can be valid and still wrong.
   ([Networking fundamentals: IP, CIDR, routing, and DNS](../networking/networking-fundamentals-ip-cidr-routing-and-dns.md)).
 - Infrastructure as code, reusable modules, and the checks a pipeline runs before a plan reaches a
   human ([Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md);
-  the deeper IaC topic is planned as D16-T03).
+  the deeper IaC topic is [Infrastructure as Code](../devops-and-platform-engineering/infrastructure-as-code.md)).
 - Input validation at a trust boundary, here the boundary between a module's author and its callers
   ([Software design principles and clean code](../foundations/software-design-principles-and-clean-code.md)).
 - Positive and negative tests, and testing the guard rails themselves

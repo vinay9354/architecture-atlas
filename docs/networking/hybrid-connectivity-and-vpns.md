@@ -663,8 +663,11 @@ tunnels, keep flow logs on, and troubleshoot in a fixed order from DNS to packet
   (IPsec and BGP in the protocol table); [Network security architecture](../security-architecture/network-security-architecture.md)
   (D12-T03, Zero Trust access instead of client VPN); [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md);
   [Case study 08: multi-account landing zone and hub-and-spoke network](../end-to-end-case-studies/cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md).
-- **Planned:** case study 09 (the distribution-centre dedicated link); disaster recovery (D13-T03) for
-  a second EU region; observability and SRE (D15) for network telemetry.
+- **Next:** [case study 09](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md)
+  (the distribution-centre dedicated link);
+  [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md) for a
+  second EU region; [observability and SRE](../observability-and-sre/index.md) for network
+  telemetry.
 
 ## References
 

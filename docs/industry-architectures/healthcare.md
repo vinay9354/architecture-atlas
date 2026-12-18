@@ -680,8 +680,8 @@ governance, and legal questions go to counsel.
   [Case study 12](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md);
   [Case study 14](../end-to-end-case-studies/cs-14-enterprise-api-platform.md);
   [Security operations](../security-architecture/security-operations.md)
-- **Planned:** privacy-preserving computing for federated health research (D27-T05); cyber resilience
-  for hospitals (D27-T06).
+- **Next:** [privacy-preserving computing for federated health research](../emerging-architectures/privacy-preserving-computing.md);
+  [cyber resilience for hospitals](../emerging-architectures/cyber-resilience.md).
 
 ## References
 

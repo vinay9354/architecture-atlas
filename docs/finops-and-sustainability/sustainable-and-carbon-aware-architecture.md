@@ -567,8 +567,9 @@ it to about 1.14.
   — constraint C-4; [Data security and privacy](../security-architecture/data-security-and-privacy.md)
   — retention and residency; [Disaster recovery strategies](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
   [Well-Architected frameworks](../cloud-architecture/well-architected-frameworks.md)
-- **Planned:** storage architecture and tiers (D06-T04); batch and data pipelines (D07); GPU
-  infrastructure and model serving (D24).
+- **Next:** [storage architecture and tiers](../databases-and-storage/storage-architecture.md);
+  [batch and data pipelines](../data-engineering-and-analytics/index.md);
+  [GPU infrastructure and model serving](../ai-infrastructure-and-llmops/index.md).
 
 ## References
 

@@ -5,7 +5,7 @@ domain: "Architecture design method"
 level: Mixed
 status: Draft
 estimated_time: "60-90 minutes"
-last_verified: 2026-11-20
+last_verified: 2026-12-17
 coverage_ids:
   - D30-T01
   - D30-T02
@@ -31,7 +31,7 @@ tags:
 
 !!! abstract "Page facts"
     **Level:** Mixed (the sequence is Level 1-2; trade-offs, AI decisions, and timeboxing a real
-    design are Level 3) · **Status:** Draft · **Time:** 60-90 minutes · **Last verified:** 2026-11-20
+    design are Level 3) · **Status:** Draft · **Time:** 60-90 minutes · **Last verified:** 2026-12-17
 
 ## Learning objectives
 
@@ -267,7 +267,8 @@ time toward whichever step carries the most risk for your problem.
   the security steps of [API design](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md),
   and threat modelling on
   [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md);
-  security architecture in depth is planned for D12.
+  security in depth on [Security principles and threat modeling](../security-architecture/security-principles-and-threat-modeling.md)
+  and [Identity and access management](../security-architecture/identity-and-access-management.md).
 - **Common mistakes:** authentication without resource-level authorization; secrets in configuration
   files; trusting internal networks; leaving security to a final review instead of the design.
 - **Time:** interview 3 minutes; real design 0.75 day.
@@ -293,7 +294,8 @@ time toward whichever step carries the most risk for your problem.
   statement, SLIs and alerts tied to the NFRs, dashboards, and runbooks for the top failure modes.
   SLIs and alerting are taught on
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../architecture-fundamentals/slas-slos-slis-error-budgets-and-recovery-objectives.md);
-  observability and DevOps in depth are planned for D15 and D16.
+  in depth on [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md)
+  and [CI/CD pipeline design](../devops-and-platform-engineering/ci-cd-pipeline-design-and-deployment-strategies.md).
 - **Common mistakes:** alerts on causes (CPU) rather than symptoms (SLO burn); no rollback path; an
   operations model that assumes the design team will be on call forever.
 - **Time:** interview 2 minutes (mention it; interviewers notice when it is missing); real design
@@ -307,8 +309,8 @@ time toward whichever step carries the most risk for your problem.
   step 3 numbers, a trade-off table, an assumption list with the test or measurement that will
   validate each, and ADRs for the significant decisions. Taught on
   [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md);
-  FinOps in depth is planned for D17. Never quote prices from memory; use the provider's current
-  pricing pages.
+  FinOps in depth on [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md).
+  Never quote prices from memory; use the provider's current pricing pages.
 - **Common mistakes:** no cost estimate at all; ADRs that record the choice but not the rejected
   options; assumptions that are never tested.
 - **Time:** interview 3 minutes (summarize the three main trade-offs and what you would validate
@@ -345,24 +347,24 @@ because mistakes there are the most expensive to fix later.
 ### Additional decisions for AI systems
 
 A system that uses machine learning models, especially large language models (LLMs), passes through
-the same twelve steps and adds the decisions below. They are given here at definition depth; each is
-covered in depth in the planned AI domains: generative AI and LLMs (D21), retrieval-augmented
-generation (D22), agentic AI and MCP (D23), AI infrastructure and LLMOps (D24), and AI evaluation,
-security, and governance (D25).
+the same twelve steps and adds the decisions below. Each is defined here and taught in depth on the
+canonical page in the last column, across the generative AI and LLMs (D21), RAG and vector search
+(D22), agentic AI (D23), AI infrastructure and LLMOps (D24), and AI security and governance (D25)
+sections.
 
-| Decision | What you decide | Typical options | Attaches to step |
-|---|---|---|---|
-| Model selection | Which model or models do the task, judged on quality for this task, latency, context length, cost per request, licence, and data-handling terms | A large general model; a smaller, cheaper model; a specialized model; a router that picks per request | 6-8 |
-| Managed vs self-hosted | Whether to call a provider's hosted model API or run model weights on your own infrastructure | Managed API (fastest start, provider data terms apply); self-hosted open-weight model (control and data locality, but you own GPUs, scaling, and patching) | 8 |
-| RAG vs fine-tuning | How the model gets your organization's knowledge | Retrieval-augmented generation (RAG) fetches relevant documents at request time and puts them in the prompt, good for changing facts and citations; fine-tuning adjusts model weights on examples, good for style, format, or a narrow task; often both | 6 |
-| Retrieval and data permissions | Which documents a given user's request may retrieve, so the model never sees what the user could not | Filter retrieval by the caller's identity and document access lists at query time; separate indexes per tenant; never rely on the prompt to hide data | 6, 9 |
-| Agent autonomy and approvals | How much an AI agent may do without a human, and which actions need approval | Suggest only; act with human approval per action; act autonomously within limits with audit; autonomy rises only with evidence from evaluation | 4, 9 |
-| Tool permissions | Which tools (APIs, databases, file systems) an agent may call, with which credentials and scopes | Least-privilege credentials per tool; read-only by default; allow-lists of operations; rate and spend limits per tool | 9 |
-| Evaluation | How you know the system is good enough before and after release | Offline test sets with expected answers, automated graders, human review, online metrics such as task success and escalation rate; run on every model or prompt change | 2, 11 |
-| Safety and guardrails | What stops harmful, off-topic, or leaked output and hostile input | Input and output filters, prompt-injection defences, topic restrictions, personal-data redaction, refusal policies, content logging for review | 9 |
-| Inference capacity | How many requests and tokens per second must be served at what latency, and on what hardware or quota | Tokens per second at peak from step 3; GPU count and type when self-hosted; provider throughput quotas when managed (check the provider's current documentation) | 3, 8 |
-| Model fallback | What happens when the model or provider is slow, failing, or rate limited | A secondary model or provider; a smaller local model; cached answers; a non-AI path such as search results or a human queue | 10 |
-| AI cost controls | How spend per request and per month stays within budget | Token budgets per request, prompt caching, routing easy requests to smaller models, per-tenant quotas, spend alerts | 12 |
+| Decision | What you decide | Typical options | Step | Canonical page |
+|---|---|---|---|---|
+| Model selection | Which model or models do the task, judged on quality for this task, latency, context length, cost per request, licence, and data-handling terms | A large general model; a smaller, cheaper model; a specialized model; a router or cascade that picks per request | 6-8 | [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md) |
+| Managed vs self-hosted | Whether to call a provider's hosted model API or run model weights on your own infrastructure | Managed API (fastest start, provider data terms apply); self-hosted open-weight model (control and data locality, but you own GPUs, scaling, and patching) | 8 | [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md); [Model serving and inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md) |
+| RAG vs fine-tuning | How the model gets your organization's knowledge | Retrieval-augmented generation (RAG) fetches relevant documents at request time, good for changing facts and citations; fine-tuning adjusts weights on examples, good for style, format, or a narrow task; often both | 6 | [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md) |
+| Retrieval and data permissions | Which documents a given user's request may retrieve, so the model never sees what the user could not | Filter retrieval by the caller's identity and document access labels before ranking; separate indexes per tenant; never rely on the prompt to hide data | 6, 9 | [RAG platform components](../rag-and-vector-search/rag-platform-components.md); [Lab 20](../labs/lab-20-citations-and-access-filters.md) |
+| Agent autonomy and approvals | How much an AI agent may do without a human, and which actions need approval | Suggest only; read-only tools; propose writes for human approval; bounded autonomy within limits with audit; autonomy rises only with evidence from evaluation | 4, 9 | [Agent fundamentals](../agentic-ai/agent-fundamentals.md) |
+| Tool permissions | Which tools (APIs, databases, file systems) an agent may call, with which credentials and scopes | Calls authorized as the human on whose behalf the agent acts; read-only by default; allow-lists of operations; idempotency keys; rate and spend limits per tool | 9 | [Tools and actions](../agentic-ai/tools-and-actions.md); [MCP and A2A protocols](../agentic-ai/mcp-and-a2a-protocols.md) |
+| Evaluation | How you know the system is good enough before and after release | Versioned offline sets with expected answers, automated graders, human review, a release gate, online metrics such as task success and escalation rate; run on every model or prompt change | 2, 11 | [AI evaluation](../ai-security-and-governance/ai-evaluation.md) |
+| Safety and guardrails | What stops harmful, off-topic, or leaked output and hostile input | Threat model; untrusted content labelled; input and output screening; controls enforced outside the model; personal-data redaction; kill switches | 9 | [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md) |
+| Inference capacity | How many requests and tokens per second must be served at what latency, and on what hardware or quota | Tokens per second at peak from step 3; GPU count and type when self-hosted; provider quotas behind a gateway when managed (check the provider's current documentation) | 3, 8 | [GPU inference cluster exercise](gpu-inference-cluster.md); [Model serving and inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md) |
+| Model fallback | What happens when the model or provider is slow, failing, or rate limited | A second deployment or provider that has passed the same gate; a smaller model; cached answers; a non-AI path such as search results or a human queue | 10 | [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md); [AI gateway exercise](ai-gateway.md) |
+| AI cost controls | How spend per request and per month stays within budget | Token and call limits per request or task, prompt caching, routing easy requests to smaller models, per-team budgets, showback and spend alerts | 12 | [AI observability](../ai-security-and-governance/ai-observability.md); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md) |
 
 **Figure 3 — Where the AI decisions attach.** The left column is the twelve-step chain (only the
 steps that gain an AI decision are shown); each dashed branch is the decision added at that step.
@@ -389,6 +391,34 @@ behaviour is probabilistic and "works in the demo" proves little. Second, the pe
 enforced outside the model: retrieval filters and tool credentials decide what the model can see
 and do, not instructions in the prompt. Third, the cost model is per request and per token, so
 step 3's peak estimate directly sets the bill.
+
+### AI decisions walked through: AtlasMart's support agent assistant
+
+The fictional AtlasMart support agent assistant acts for one of 400 human support agents: 3,000
+tasks a day (busiest hour 450), about 3 model calls per task at 3,000 input and 200 output tokens, six
+tools behind a tool gateway, and limits of 8 model calls, 12 tool calls, 30,000 tokens, and 120 s per
+task. With the support knowledge assistant it makes 19,000 model calls a day, 53.5M input and 4.3M
+output tokens, all through a model gateway to a hosted LLM API with EU processing (constraint C-4).
+Costs are in illustrative cost units (CU), not prices. Every figure comes from the linked pages.
+
+| Decision | What AtlasMart decided | The evidence that decided it |
+|---|---|---|
+| Model selection | Pinned versions of a hosted large model for agent tasks; small-model-first cascade for the knowledge assistant (ADR GA-4); a reasoning model for refund exceptions as a 2027 pilot, a router only if the pilot numbers hold | Golden-set results, not leaderboards; the cascade halves the knowledge assistant's 18.25 CU/day to 9.125; the router pays only if at least 50% of tasks are read-only and at most 10% escalate ([advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md)) |
+| Managed vs self-hosted | Hosted API with EU processing, every call through the gateway (GA-1 to GA-3) | Hosted: `53.5 × 0.5 + 4.3 × 2 = 35.35` CU/day. Self-hosted floor: `2 GPUs × 24 h × 40 CU = 1,920` CU/day, about 54 times more, before staff |
+| RAG vs fine-tuning | RAG over 6,000 documents (about 34,000 chunks); no fine-tuning | Policies change, answers must cite sources, and readers differ by access label: a gap in facts, not in behaviour |
+| Retrieval and data permissions | `search_kb` filtered by the human agent's access labels before ranking; order tools only for orders in the agent's assigned cases, customer fields masked | Anything in the context can appear in an answer, so the filter decides, not the prompt |
+| Agent autonomy and approvals | Read-only autonomy (level 1) for four read tools, proposals only (level 2) for both writes: the human approves every write, a supervisor every refund above 150.00, approvals expire in 15 minutes | About 600 write proposals a day, about 50 above the threshold; no bounded-autonomous tool until evaluation provides evidence |
+| Tool permissions | Six tools authorized by the tool gateway as the human agent, never a shared super-user; writes carry idempotency keys derived from the approval id; three MCP servers with per-tool scopes | A fooled model can at most propose a write that a person sees |
+| Evaluation | Golden set v3: 300 questions, 100 agent scenarios, 25 must-pass safety cases. Gate: no metric drops more than 2 points and no must-pass failure; then a 5% canary for 2 days | One gate run (current plus candidate) costs 3.72 CU; at 40 runs a month about 149 CU, roughly 14% of production tokens |
+| Safety and guardrails | Threat model across three trust boundaries; customer and carrier text labelled untrusted; screening classifier; per-tool kill switch and read-only mode | Screening `29M + 4.3M = 33.3M` tokens a day at an illustrative 0.1 CU per million is 3.33 CU/day, about 9% on top |
+| Inference capacity | Provider quota through the gateway; no GPUs | Busiest hour (15% of the day): `0.15 × 19,000 = 2,850` calls, 0.79/s, about 2,408 tokens/s; agent tasks alone `450 × 3 × 3,000 ÷ 60 = 67,500` input tokens a minute |
+| Model fallback | A second EU deployment of the same models (GA-5), then a second EU provider in the AI gateway, which must pass the same gate; if all fail, the knowledge assistant shows retrieved sources only and the agent assistant is suspended | Residency must hold on the fallback path; an untested fallback is a different system |
+| AI cost controls | Per-task limits (8 calls, 30,000 tokens); per-team budgets and showback in the AI gateway | Agent tasks 17.10 CU/day (0.0057 CU per task) of the 35.35 total |
+
+How the decisions were made, in method order: evaluation criteria were fixed in step 2 (the gate rule
+was agreed before any run), token arithmetic in step 3 set capacity and cost, permissions were placed
+in retrieval (step 6) and the tool gateway (step 9) rather than in prompts, and the cost model in
+step 12 kept hosting at step 8 on the hosted API. The deeper pages record each decision as an ADR.
 
 ### The one-page checklist
 
@@ -542,6 +572,10 @@ did not ask for (it should be nothing without an approval).
 4. A team building an internal assistant plans to tell the model "do not reveal documents the user
    is not allowed to see". What is wrong with that, and where in the method is it fixed?
 5. What makes a checklist row "done" for step 12?
+6. Using the AtlasMart walk-through, what would self-hosting the assistants' models cost per day
+   against the hosted API, and what would have to change before self-hosting pays?
+7. Which of AtlasMart's AI decisions are enforced outside the model, and why does the release gate
+   include 25 must-pass cases rather than relying on average scores?
 
 ??? success "Answers"
     1. Boundaries and data choices depend on scale. Whether a store needs partitioning, whether a
@@ -558,6 +592,13 @@ did not ask for (it should be nothing without an approval).
     5. Costs are estimated by line item from the step 3 numbers, trade-offs and open assumptions are
        listed with how each will be validated, and the significant decisions have ADRs with the
        rejected options.
+    6. Two GPUs for availability at an illustrative 40 CU per GPU-hour: `2 × 24 × 40 = 1,920` CU/day
+       against 35.35 hosted, about 54 times more before staff. Hosted spend would have to grow about
+       54 times with two GPUs able to carry the load, or a residency, control, or fine-tuning need
+       arise that no hosted option meets.
+    7. Retrieval permissions (filter before ranking), tool authorization as the human agent,
+       approvals, per-task limits, and kill switches. Averages can rise while one safety case fails;
+       must-pass cases make any such failure block the release on its own.
 
 ## Architecture discussion questions
 
@@ -576,7 +617,7 @@ contracts, data, style, deployment, security, resilience, operations, and decisi
 answers one question and produces an artifact taught elsewhere in this repository, and later steps
 legitimately send you back to earlier ones. AI systems add decisions about models, hosting,
 retrieval, permissions, autonomy, evaluation, guardrails, inference capacity, fallback, and cost,
-each attached to an existing step. In an interview, a time budget per step keeps the design
+each attached to an existing step and taught on its own page. In an interview, a time budget per step keeps the design
 balanced; in a real design, the one-page checklist shows a reviewer at a glance what has and has not
 been decided.
 
@@ -588,36 +629,44 @@ been decided.
 - **Alongside:** [URL shortener exercise](url-shortener.md); [Rate limiter exercise](rate-limiter.md);
   [Distributed cache exercise](distributed-cache.md); [Job scheduler exercise](job-scheduler.md);
   [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md)
-- **Planned:** application design exercises (D29-T01); infrastructure component exercises (D29-T02);
-  AI platform exercises (D29-T05); generative AI and LLMs (D21); RAG and vector search (D22);
-  agentic AI and MCP (D23); AI infrastructure and LLMOps (D24); AI evaluation, security, and
-  governance (D25); security architecture (D12); observability and SRE (D15); DevOps and IaC (D16);
-  FinOps (D17).
+- **Next:** [Application design exercises](application-design-exercises.md);
+  [Infrastructure component exercises](infrastructure-component-exercises.md);
+  [AI platform exercises](ai-platform-exercises.md);
+  [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md);
+  [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md);
+  [Agent fundamentals](../agentic-ai/agent-fundamentals.md);
+  [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md);
+  [AI evaluation](../ai-security-and-governance/ai-evaluation.md);
+  [Security principles and threat modeling](../security-architecture/security-principles-and-threat-modeling.md);
+  [Observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md);
+  [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md)
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [The C4 model for visualising software architecture](https://c4model.com/) — Simon Brown | Official documentation (diagram levels used in steps 4 and 8) | 2026-11-20 |
-| [arc42 overview](https://arc42.org/overview) — arc42 project | Documentation template (an alternative structure for the same content) | 2026-11-20 |
-| [Architectural Decision Records](https://adr.github.io/) — ADR GitHub organization | Community documentation (step 12) | 2026-11-20 |
-| [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html) — Amazon Web Services | Official documentation (review questions for steps 8 to 12) | 2026-11-20 |
-| [Site Reliability Engineering: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) — Google | Book chapter (free online; step 11) | 2026-11-20 |
-| [Artificial Intelligence Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) — NIST | Framework (AI decisions: evaluation, guardrails, governance) | 2026-11-20 |
-| [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — OWASP | Community standard (AI security decisions) | 2026-11-20 |
-| Mark Richards and Neal Ford, *Fundamentals of Software Architecture* (O'Reilly, 2020) | Book (architecture characteristics and style selection, step 7) | 2026-11-20 |
+| [The C4 model for visualising software architecture](https://c4model.com/) — Simon Brown | Official documentation (diagram levels used in steps 4 and 8) | 2026-12-17 |
+| [arc42 overview](https://arc42.org/overview) — arc42 project | Documentation template (an alternative structure for the same content) | 2026-12-17 |
+| [Architectural Decision Records](https://adr.github.io/) — ADR GitHub organization | Community documentation (step 12) | 2026-12-17 |
+| [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html) — Amazon Web Services | Official documentation (review questions for steps 8 to 12) | 2026-12-17 |
+| [Site Reliability Engineering: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) — Google | Book chapter (free online; step 11) | 2026-12-17 |
+| [Artificial Intelligence Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) — NIST | Framework (AI decisions: evaluation, guardrails, governance) | 2026-12-17 |
+| [OWASP Top 10 for Large Language Model Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/) — OWASP | Community standard (AI security decisions) | 2026-12-17 |
+| Mark Richards and Neal Ford, *Fundamentals of Software Architecture* (O'Reilly, 2020) | Book (architecture characteristics and style selection, step 7) | 2026-12-17 |
 
 ## Review notes
 
-- Canonical page for D30-T01 and D30-T02. Every D30-T01 step has its own section; every D30-T02
-  decision is covered at definition depth in one table row plus Figure 3. The AI decisions are only
-  defined here by design; depth belongs to D21-D25, which are planned.
+- Canonical page for D30-T01 and D30-T02; both Draft (D30-T02 moved from Outline on 2026-12-17).
+  Every D30-T01 step has its own section. Every D30-T02 decision is defined in one table row that
+  links its canonical D21-D25 page, placed on the method by Figure 3, and shown in the AtlasMart
+  support agent assistant walk-through with the evidence that decided it; depth stays on D21-D25.
 - The time budgets (45-minute interview, ten-day design) are the author's guidance, not measured
   data; a reviewer should check they read as advice.
-- The worked example introduces no new AtlasMart numbers; every figure is taken from the linked
-  pages. The "fictional insurer" in the real-world example has no numbers.
-- Links to `architecture-styles.md`, `microservices-architecture.md`,
-  `scaling-partitioning-and-replication.md`, `resilience-mechanics-timeouts-retries-and-backpressure.md`,
-  `distributed-cache.md`, and `job-scheduler.md` point at pages written in the same batch; confirm
-  they exist before publishing.
+- No new AtlasMart numbers. The order-tracking example reuses earlier pages; the AI walk-through
+  reuses 7A-7C facts (3,000 tasks, 19,000 calls, 53.5M/4.3M tokens, 35.35 CU/day, 1,920 CU/day
+  floor, golden set v3 and gate, 3.72 and 149 CU gate cost, 3.33 CU/day screening, 2,408 tokens/s,
+  GA-1 to GA-6); `450 × 3 × 3,000 ÷ 60 = 67,500` input tokens a minute is arithmetic from them.
+  The "fictional insurer" in the real-world example has no numbers.
+- 2026-12-17: stale "planned" mentions (D12, D15-D17, D21-D25, D29) replaced with links to the
+  pages that now exist; all reference URLs re-checked (HTTP 200; the AWS page title confirmed).
 - Figure 2 uses a Mermaid `pie` chart with `showData`; if it renders poorly, remove `showData`.

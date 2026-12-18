@@ -708,7 +708,10 @@ uses autoscaling this way; the agent covers the cases rules do not.
 
 - **Before:** [Agent fundamentals](../agentic-ai/agent-fundamentals.md); [Identity and access management](../security-architecture/identity-and-access-management.md); [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md).
 - **Alongside:** [Tools and actions](../agentic-ai/tools-and-actions.md); [Agent components and runtime](../agentic-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../agentic-ai/agent-and-multi-agent-patterns.md); [Advanced and long-running agents](../agentic-ai/advanced-and-long-running-agents.md); [Lab 22: human approval for agent actions](../labs/lab-22-human-approval-for-agent-actions.md); [Lab 23: agent traces, tokens, and cost](../labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 19: secure MCP server](cs-19-secure-mcp-server-for-enterprise-tools.md); [Case study 11: Kubernetes platform with GitOps](cs-11-enterprise-kubernetes-platform-with-gitops.md); [CI/CD pipeline design](../devops-and-platform-engineering/ci-cd-pipeline-design-and-deployment-strategies.md); [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md).
-- **Planned:** AI evaluation (D25-T01); AI observability (D25-T02); AI safety and security (D25-T03); AI platform and LLMOps (D24).
+- **Next:** [AI evaluation](../ai-security-and-governance/ai-evaluation.md);
+  [AI observability](../ai-security-and-governance/ai-observability.md);
+  [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md);
+  [AI platform and LLMOps](../ai-infrastructure-and-llmops/index.md).
 
 ## References
 
@@ -737,4 +740,4 @@ uses autoscaling this way; the agent covers the cases rules do not.
   is cited for the durable-execution concept only, not as a recommendation.
 - OWASP numbering is the 2026 edition. The agentic Top 10 is cited as a whole; its item list is in
   the downloadable document and was not quoted.
-- Links to batch pages (agentic-ai topics, Labs 22 and 23, case study 19) depend on parallel writers.
+- Links to batch pages (agentic-ai topics, Labs 22 and 23, case study 19) resolve; the content validator checks them.

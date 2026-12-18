@@ -492,8 +492,8 @@ turned the webhook payload question into a proof of concept, and made FR-4 dropp
   — where accepted risks and verified assumptions are recorded;
   [Capacity estimation](../performance-and-scalability/capacity-estimation.md) — verifying load
   assumptions.
-- **Planned:** security threat modelling methods (D12); project and delivery governance in enterprise
-  architecture (D28).
+- **Next:** [security threat modelling methods](../security-architecture/index.md);
+  [project and delivery governance in enterprise architecture](../enterprise-architecture/enterprise-architecture-frameworks.md).
 
 ## References
 

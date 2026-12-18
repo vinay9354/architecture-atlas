@@ -630,7 +630,7 @@ AtlasMart uses them per service and monthly to see whether its move to trunk-bas
   — golden paths that package these practices; [Cloud-native ecosystem tools](../containers-and-kubernetes/cloud-native-ecosystem-tools.md)
   — GitOps reconciliation; [Lab 13: GitOps reconciliation](../labs/lab-13-gitops-reconciliation.md);
   [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md).
-- **Planned:** event-driven architecture and its versioned contracts (D08-T02).
+- **Next:** [event-driven architecture and its versioned contracts](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

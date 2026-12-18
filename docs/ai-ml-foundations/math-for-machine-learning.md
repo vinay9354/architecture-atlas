@@ -620,7 +620,8 @@ choose the training loss deliberately.
   monitoring with distribution statistics; [ML infrastructure](ml-infrastructure.md);
   [Capacity estimation](../performance-and-scalability/capacity-estimation.md) — percentiles and load
   arithmetic.
-- **Planned:** embeddings and vector search (D22); AI evaluation metrics (D25).
+- **Next:** [embeddings and vector search](../rag-and-vector-search/index.md);
+  [AI evaluation metrics](../ai-security-and-governance/index.md).
 
 ## References
 

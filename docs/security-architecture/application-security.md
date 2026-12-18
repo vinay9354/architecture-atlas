@@ -619,8 +619,7 @@ URL fetcher, and removed personal data from logs.
   signing, provenance; [Security operations](security-operations.md) — acting on security logs;
   [Software testing types and strategies](../foundations/software-testing-types-and-strategies.md);
   [Lab 10](../labs/lab-10-rest-api-auth-and-validation.md).
-- **Planned:** DevSecOps and secure delivery, the pipeline mechanics of SAST, SCA, and signing gates
-  (D16-T04).
+- **Next:** [DevSecOps and secure delivery, the pipeline mechanics of SAST, SCA, and signing gates](../devops-and-platform-engineering/devsecops-and-secure-delivery.md).
 
 ## References
 

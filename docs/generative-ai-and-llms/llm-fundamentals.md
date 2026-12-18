@@ -651,7 +651,9 @@ input and 2.5 million output tokens, and retrieved chunks drive most of both the
   [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md);
   [Embeddings and vector indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md)
-- **Planned:** agents (D23); GPU serving, KV cache, quantization in production (D24); evaluation and AI security (D25).
+- **Next:** [agents](../agentic-ai/index.md);
+  [GPU serving, KV cache, quantization in production](../ai-infrastructure-and-llmops/index.md);
+  [evaluation and AI security](../ai-security-and-governance/index.md).
 
 ## References
 

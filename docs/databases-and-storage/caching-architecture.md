@@ -501,9 +501,10 @@ becoming a database outage.
   — the cache as a non-critical dependency; [API design](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md)
   — HTTP caching headers on API responses; [Transport and application protocols](../networking/transport-and-application-protocols.md)
   — HTTP semantics the CDN relies on.
-- **Planned:** NoSQL and in-memory data stores (D06-T02); scaling and optimization techniques
-  (D14-T02); network security, load balancing, and CDNs (D09-T03); Lab 02 (add a cache and compare
-  hit/miss behavior).
+- **Next:** [NoSQL and in-memory data stores](nosql-databases.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md);
+  [network security, load balancing, and CDNs](../networking/network-security-load-balancing-and-traffic-flow.md);
+  [Lab 02](../labs/lab-02-cache-hit-and-miss.md) (add a cache and compare hit/miss behavior).
 
 ## References
 

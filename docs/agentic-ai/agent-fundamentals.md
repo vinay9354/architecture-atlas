@@ -627,8 +627,9 @@ about 64% more than the 7A assistant, against about 212% for routing everything.
   [Lab 21](../labs/lab-21-tool-calling-agent.md); [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md);
   [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md);
   [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md)
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety, security,
-  and governance (D25); advanced AI architectures (D27-T07).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, security, and governance](../ai-security-and-governance/index.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 

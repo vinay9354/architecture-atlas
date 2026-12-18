@@ -146,7 +146,7 @@ Split into three batches because of its size.
 | Exercise collection | AI platform exercises (D29-T05) | Outline |
 | Labs | 24 prompt injection defenses; 25 versioned evaluation dataset | Draft |
 
-## Phase 8 — Case studies and design studio 🟡 (batch 8A written 2026-12-12)
+## Phase 8 — Case studies and design studio 🟡 (batch 8A written 2026-12-12, 8B 2026-12-17)
 
 Remaining case studies (02-07, 14), D26 industry architectures, D27 emerging architectures, D29/D30
 exercise library and design method page, interactive visualizations where they add understanding
@@ -160,14 +160,20 @@ agent trace viewer), quizzes per domain. Split into three batches because of its
 | D26 industry-specific solution architecture | E-commerce (T01); banking and finance (T02); healthcare (T03); media and streaming (T04); IoT and industrial (T05); logistics and supply chain (T06); enterprise applications (T07); other industries (T08) | Draft |
 | Case studies | 02 monolith to modular monolith and microservices; 03 multi-tenant SaaS with tenant isolation; 04 e-commerce with flash-sale traffic; 05 payment and order saga with idempotency; 06 real-time notification and event platform; 07 centralized logging and security monitoring; 14 enterprise API platform | Draft |
 
-**Batch 8B — emerging architectures and design studio** (next): D27-T01 to T06 (edge and distributed
-cloud, real-time systems, search architecture, blockchain and Web3, privacy-preserving computing,
-cyber resilience); the five D29 exercise collections from Outline to Draft; the D30 AI system design
-decisions page; and three topics still Planned from earlier phases (D01-T09 diagram tools, D05-T01
-application architecture for web, mobile, and SaaS, D14-T02 scaling and optimization techniques).
+**Batch 8B — emerging architectures and design studio** (written, Draft)
 
-**Batch 8C — interactive visualizations and quizzes** (after 8B): the five visualizations listed
-above and a knowledge quiz per domain.
+| Area | Pages | Status |
+|---|---|---|
+| D27 advanced and emerging architecture | Edge and distributed cloud (T01); real-time systems (T02); search architecture (T03); blockchain and Web3 (T04); privacy-preserving computing (T05); cyber resilience (T06) | Draft |
+| Earlier topics | Diagram tools (D01-T09); application architecture for web, mobile, and SaaS (D05-T01); scaling and optimization techniques (D14-T02) | Draft |
+| D29 exercise collections | Application, infrastructure component, data platform, cloud and enterprise platform, and AI platform exercises: every brief without a full exercise now has worked numbers, a strong answer, common mistakes, and a self-check, plus a grading rubric per page | Draft |
+| D30 design method | AI system design decisions (T02), with an AtlasMart walk-through | Draft |
+
+With 8B, all 140 curriculum topics are written (Draft). Older pages that listed now-written pages as
+planned were updated to link them.
+
+**Batch 8C — interactive visualizations and quizzes** (next): the five visualizations listed above
+and a knowledge quiz per domain.
 
 ## Phase 9 — Quality and public release readiness ⬜
 

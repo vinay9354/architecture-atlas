@@ -7,6 +7,34 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-17, emerging architectures and design studio (Phase 8B)
+
+- Six topic pages (Draft) for D27: edge and distributed cloud, real-time systems, search architecture,
+  blockchain and Web3, privacy-preserving computing, and cyber resilience. Each has maturity labels
+  marked as the page's own judgment, a worked example, and a standard-library mini-lab whose output was
+  captured from a real run.
+- Three topics that had stayed Planned since earlier phases (Draft): diagram tools (D01-T09),
+  application architecture for web, mobile, and SaaS (D05-T01), and scaling and optimization
+  techniques (D14-T02).
+- The five exercise collections (D29) move from Outline to Draft: every brief without a full exercise
+  now has worked numbers, a strong answer, common mistakes, and a self-check, and each page has a
+  grading rubric. Briefs link the case studies and industry pages that now cover them.
+- The design method's AI system design decisions (D30-T02) move to Draft: each decision links its AI
+  page, with a walk-through of how AtlasMart's support agent assistant made each one.
+- With this batch all 140 curriculum topics are written (Draft). Older pages that listed now-written
+  pages as planned link them instead, and the quizzes index lists the knowledge checks of the 8A and
+  8B pages.
+- Standards and versions checked on 2026-12-17 and recorded in each page's review notes, among them
+  ArchiMate 4 (April 2026), MITRE ATT&CK v20.1, W3C DIDs v1.0 and v1.1 draft, VC Data Model 2.0,
+  WebTransport, Service Workers, Web App Manifest, and Push API drafts, SLSA v1.2, and the NIST IR
+  8374 revision.
+
+### Changed — 2026-12-17
+
+- AtlasMart consistency: the data platform search brief now uses the catalogue figures shared with
+  the e-commerce page and the application search brief (8 KB documents, 6 searches per daily user,
+  stock changes from order lines).
+
 ### Added — 2026-12-12, industry architectures and core case studies (Phase 8A)
 
 - Eight topic pages (Draft) for D26: e-commerce, banking and finance, healthcare, media and

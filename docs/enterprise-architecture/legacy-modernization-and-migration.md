@@ -632,7 +632,8 @@ alone in wave 8.
   [Case study 09: hybrid migration with private connectivity](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md);
   [Cloud and enterprise platform exercises](../system-design-exercises/cloud-and-enterprise-platform-exercises.md)
   (cloud migration brief)
-- **Planned:** CDC and low-downtime database migration (D06-T03); data platform modernization (D07-T03).
+- **Next:** [CDC and low-downtime database migration](../databases-and-storage/advanced-database-architecture.md);
+  [data platform modernization](../data-engineering-and-analytics/warehouses-lakes-lakehouses-and-data-mesh.md).
 
 ## References
 

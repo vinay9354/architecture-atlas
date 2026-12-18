@@ -132,6 +132,23 @@ exist to make them meaningful.
 - [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md#knowledge-check)
 - [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md#knowledge-check)
 - [Advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md#knowledge-check)
+- [E-commerce architecture](../industry-architectures/e-commerce.md#knowledge-check)
+- [Banking and finance](../industry-architectures/banking-and-finance.md#knowledge-check)
+- [Healthcare architecture](../industry-architectures/healthcare.md#knowledge-check)
+- [Media and streaming](../industry-architectures/media-and-streaming.md#knowledge-check)
+- [IoT and industrial](../industry-architectures/iot-and-industrial.md#knowledge-check)
+- [Logistics and supply chain](../industry-architectures/logistics-and-supply-chain.md#knowledge-check)
+- [Enterprise applications](../industry-architectures/enterprise-applications.md#knowledge-check)
+- [Other industries](../industry-architectures/other-industries.md#knowledge-check)
+- [Diagram tools](../architecture-fundamentals/diagram-tools.md#knowledge-check)
+- [Application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md#knowledge-check)
+- [Scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md#knowledge-check)
+- [Edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md#knowledge-check)
+- [Real-time systems](../emerging-architectures/real-time-systems.md#knowledge-check)
+- [Search architecture](../emerging-architectures/search-architecture.md#knowledge-check)
+- [Blockchain and Web3](../emerging-architectures/blockchain-and-web3.md#knowledge-check)
+- [Privacy-preserving computing](../emerging-architectures/privacy-preserving-computing.md#knowledge-check)
+- [Cyber resilience](../emerging-architectures/cyber-resilience.md#knowledge-check)
 
 ## Planned
 

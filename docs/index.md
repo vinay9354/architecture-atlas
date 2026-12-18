@@ -10,12 +10,12 @@ hide:
 **A free, open-source, visual-first guide to thinking like a Solutions Architect.**
 Concepts first, vendors second; diagrams on every substantial page; trade-offs instead of dogma.
 
-!!! info "Project status: industry architectures and core case studies added (December 2026)"
-    The structure, curriculum index, and tooling are complete. **One hundred and twenty-three topic pages, twenty-five
-    labs, fifteen design exercises, twenty-five end-to-end case studies, and one domain quiz are written (Draft).**
-    The remaining topics are indexed with planned destinations in the
-    [coverage matrix](appendices/coverage-matrix.md). Pages carry an honest status; nothing here is
-    marked "Reviewed" until a second person has checked it.
+!!! info "Project status: every curriculum topic written (December 2026)"
+    The structure, curriculum index, and tooling are complete. **One hundred and thirty-two topic pages, twenty-five
+    labs, fifteen design exercises and five guided exercise collections, twenty-five end-to-end case
+    studies, and one domain quiz are written (Draft).** Every topic in the
+    [coverage matrix](appendices/coverage-matrix.md) now has a page. Pages carry an honest status;
+    nothing here is marked "Reviewed" until a second person has checked it.
 
 ## What this is
 
@@ -97,6 +97,6 @@ skip them the first time through.
 
 Found a mistake, a stale reference, or a confusing diagram? Open a
 [content correction](https://github.com/vinay9354/architecture-atlas/issues/new?template=content-correction.yml).
-Want to write a planned page? Read the
+Want to improve a page or review a Draft? Read the
 [contribution guide](https://github.com/vinay9354/architecture-atlas/blob/main/CONTRIBUTING.md)
 and pick a topic from the [coverage matrix](appendices/coverage-matrix.md).

@@ -716,7 +716,8 @@ support answers on public topics; Orbitell keeps it as a later routing option.
 
 - **Before:** [ML infrastructure](../ai-ml-foundations/ml-infrastructure.md); [MLOps](../ai-ml-foundations/mlops.md); [Kubernetes architecture and workloads](../containers-and-kubernetes/kubernetes-architecture-and-workloads.md); [LLM fundamentals](../generative-ai-and-llms/llm-fundamentals.md); [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md).
 - **Alongside:** [Model serving and inference](../ai-infrastructure-and-llmops/model-serving-and-inference.md); [Serving technologies compared](../ai-infrastructure-and-llmops/serving-technologies-compared.md); [GPU infrastructure and distributed training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md); [AI platform and LLMOps](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md); [Exercise: GPU inference cluster](../system-design-exercises/gpu-inference-cluster.md); [Case study 18: multi-model AI gateway](cs-18-multi-model-ai-gateway.md); [Case study 23: LLM evaluation and observability platform](cs-23-llm-evaluation-and-observability-platform.md); [Case study 11: enterprise Kubernetes platform](cs-11-enterprise-kubernetes-platform-with-gitops.md); [Platform engineering](../devops-and-platform-engineering/platform-engineering.md); [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md).
-- **Planned:** Advanced AI architectures (D27-T07): mixture-of-experts and long-context serving.
+- **Next:** [Advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md):
+  mixture-of-experts and long-context serving.
 
 ## References
 
@@ -743,5 +744,4 @@ support answers on public topics; Orbitell keeps it as a later routing option.
   163,840 bytes per token, 61 and 244 sequences, 5 requests/s, 63 in flight, 3 replicas, 190
   GPU-hours, 8,368 CU a day, 251,040 CU a month, 110 CU per million output tokens, 3,175 tokens/s.
 - Left to D24-T01: CUDA, interconnects, distributed training. Batch-page links (D24 topics, AI
-  evaluation and observability, case studies 18 and 23, the GPU inference exercise) depend on
-  parallel writers.
+  evaluation and observability, case studies 18 and 23, the GPU inference exercise) resolve; the content validator checks them.

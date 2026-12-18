@@ -508,7 +508,8 @@ hash of the code, which spreads load evenly because codes are random.
 - [Rate limiter exercise](rate-limiter.md) — protects creation and the `404` path.
 - [Scaling, partitioning, and replication](../distributed-systems/scaling-partitioning-and-replication.md)
   — partitioning by hashed key when the store outgrows one node.
-- **Planned:** application design exercises collection (D29-T01); security architecture (D12).
+- **Next:** [application design exercises collection](application-design-exercises.md);
+  [security architecture](../security-architecture/index.md).
 
 ## References
 
@@ -523,7 +524,8 @@ hash of the code, which spreads load evenly because codes are random.
 
 ## Review notes
 
-- Exercise page under D29-T01 (the collection page is planned). Quillo is fictional; every number is
+- Exercise page under D29-T01 (collection page:
+  [application design exercises](application-design-exercises.md)). Quillo is fictional; every number is
   a labelled assumption (A1-A10) or arithmetic from one. The 10 million links a month and 100 : 1
   ratio match the hint on the capacity estimation page.
 - The per-instance capacity (A10) and the 2,048-character URL limit are illustrative and must be

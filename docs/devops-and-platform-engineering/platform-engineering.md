@@ -594,7 +594,8 @@ production, with Argo CD pulling every change from Git.
   [Monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md);
   [Case study 11: enterprise Kubernetes platform with GitOps](../end-to-end-case-studies/cs-11-enterprise-kubernetes-platform-with-gitops.md)
-- **Planned:** AI infrastructure and model serving platforms (D24); MLOps platforms (D20).
+- **Next:** [AI infrastructure and model serving platforms](../ai-infrastructure-and-llmops/index.md);
+  [MLOps platforms](../ai-ml-foundations/index.md).
 
 ## References
 

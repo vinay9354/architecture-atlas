@@ -573,8 +573,9 @@ give neither.
   [Monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md);
   [Application security](../security-architecture/application-security.md) — the webhook signature
   design behind finding S1; [Design method](../system-design-exercises/design-method.md)
-- **Planned:** AI and ML architecture, where the AI-focused lenses and perspectives apply (D19-D25);
-  industry-specific solution architecture, where industry lenses apply (D26).
+- **Next:** [AI and ML architecture](../ai-ml-foundations/index.md), where the AI-focused lenses and
+  perspectives apply; [industry-specific solution architecture](../industry-architectures/index.md),
+  where industry lenses apply.
 
 ## References
 

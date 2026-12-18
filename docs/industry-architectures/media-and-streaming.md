@@ -677,8 +677,9 @@ audiences. For Lanternfish, delivery is about 98% of cost, so codec effort follo
   [Multi-region disaster recovery](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md);
   [Sustainable and carbon-aware architecture](../finops-and-sustainability/sustainable-and-carbon-aware-architecture.md);
   [Other industries](other-industries.md)
-- **Planned:** edge and distributed cloud (D27-T01); real-time systems (D27-T02); scaling and
-  optimization techniques (D14-T02).
+- **Next:** [edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md);
+  [real-time systems](../emerging-architectures/real-time-systems.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md).
 
 ## References
 

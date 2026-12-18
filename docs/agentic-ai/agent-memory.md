@@ -613,8 +613,8 @@ a few megabytes and about 9% of input tokens; its risk is isolation, retention, 
   [Tools and actions](tools-and-actions.md); [MCP and A2A protocols](mcp-and-a2a-protocols.md);
   [Advanced and long-running agents](advanced-and-long-running-agents.md);
   [Advanced RAG patterns](../rag-and-vector-search/advanced-rag-patterns.md); [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md).
-- **Planned:** LLMOps and AI infrastructure (D24); AI evaluation, observability, safety and
-  security, and governance (D25).
+- **Next:** [LLMOps and AI infrastructure](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety and security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

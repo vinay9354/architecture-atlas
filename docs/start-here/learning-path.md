@@ -5,9 +5,8 @@ description: "Where to start: a beginner path, a faster path for cloud/DevOps en
 
 # Learning paths
 
-Three paths, each a recommended order through the same material. Written pages are linked; planned
-pages are named so you can see the whole journey. Each path ends with design exercises because
-architecture is learned by deciding, not by reading.
+Three paths, each a recommended order through the same material. Every step links its page. Each
+path ends with design exercises because architecture is learned by deciding, not by reading.
 
 ## Where should I start? (beginner path)
 
@@ -18,7 +17,8 @@ You are new to architecture, possibly new to parts of software engineering, and 
 1. [What does a Solutions Architect do?](../architecture-fundamentals/what-does-a-solutions-architect-do.md)
 2. [Functional vs non-functional requirements](../architecture-fundamentals/functional-vs-non-functional-requirements.md)
 3. [Architecture quality attributes and trade-offs](../architecture-fundamentals/quality-attributes-and-trade-offs.md)
-4. [The C4 model: how to communicate software architecture](../architecture-fundamentals/c4-model.md)
+4. [The C4 model: how to communicate software architecture](../architecture-fundamentals/c4-model.md),
+   then [diagram tools](../architecture-fundamentals/diagram-tools.md)
 5. [How to estimate load, throughput, storage, and capacity](../performance-and-scalability/capacity-estimation.md)
 
 **Stage 1b — From business problem to scope** (available now)
@@ -44,12 +44,13 @@ You are new to architecture, possibly new to parts of software engineering, and 
 18. [Performance fundamentals and Little's Law](../performance-and-scalability/performance-fundamentals-and-littles-law.md)
     with [Lab 01: latency and throughput](../labs/lab-01-latency-and-throughput.md)
 
-**Stage 3 — Core application architecture** (mostly available)
+**Stage 3 — Core application architecture** (available)
 
 19. [Architecture styles](../software-architecture/architecture-styles.md), then
     [microservices architecture](../software-architecture/microservices-architecture.md) and
     [application design patterns](../software-architecture/application-design-patterns.md)
-20. [API design: REST, GraphQL, gRPC, and async APIs](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md)
+20. [Application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md),
+    then [API design: REST, GraphQL, gRPC, and async APIs](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md)
 21. [Integration architecture](../application-and-api-architecture/integration-architecture.md)
 22. [Caching architecture](../databases-and-storage/caching-architecture.md)
 23. [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md)
@@ -83,7 +84,7 @@ read the governance pair:
 [SLAs, SLOs, SLIs, and error budgets](../architecture-fundamentals/slas-slos-slis-error-budgets-and-recovery-objectives.md)
 and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md).
 
-**Stage 2 — Distributed systems and data** (mostly available)
+**Stage 2 — Distributed systems and data** (available)
 
 - [Distributed systems fundamentals, time, and coordination](../distributed-systems/distributed-systems-fundamentals-time-and-coordination.md)
   → [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models-cap-and-pacelc.md) →
@@ -110,12 +111,13 @@ and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-p
   [Processing engines and table formats](../data-engineering-and-analytics/big-data-processing-engines-and-table-formats.md) →
   [OLTP vs OLAP and BI](../data-engineering-and-analytics/oltp-vs-olap-dimensional-modeling-and-bi.md)
 
-**Stage 3 — Application and enterprise** (partly available)
+**Stage 3 — Application and enterprise** (available)
 
 - [Architecture styles](../software-architecture/architecture-styles.md) →
   [Microservices (and when not)](../software-architecture/microservices-architecture.md) →
   [Distributed system patterns](../software-architecture/distributed-system-patterns.md)
-- [API design](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md) →
+- [Application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md) →
+  [API design](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md) →
   [Integration architecture](../application-and-api-architecture/integration-architecture.md)
 - [Networking fundamentals](../networking/networking-fundamentals-ip-cidr-routing-and-dns.md) and
   [transport and application protocols](../networking/transport-and-application-protocols.md) as a
@@ -144,6 +146,7 @@ and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-p
 
 - [Performance fundamentals](../performance-and-scalability/performance-fundamentals-and-littles-law.md)
   (with [Lab 01](../labs/lab-01-latency-and-throughput.md)) →
+  [Scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md) →
   [High availability design](../reliability-and-disaster-recovery/high-availability-design.md) →
   [Reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md) →
   [Disaster recovery strategies](../reliability-and-disaster-recovery/disaster-recovery-strategies.md) →
@@ -170,7 +173,7 @@ and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-p
 - [Multi-account landing zone](../system-design-exercises/multi-account-landing-zone.md) and
   [zero-trust enterprise](../system-design-exercises/zero-trust-enterprise.md) exercises; the other
   [cloud and enterprise platform exercises](../system-design-exercises/cloud-and-enterprise-platform-exercises.md)
-  are briefs
+  are guided exercises with worked numbers and a grading rubric
 - Case studies [08](../end-to-end-case-studies/cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md),
   [09](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md),
   [10](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md),
@@ -189,6 +192,14 @@ and [ADRs and architecture governance](../architecture-fundamentals/trade-offs-p
 - Industry context: the [industry architectures](../industry-architectures/index.md) pages show how
   the same building blocks change under e-commerce, banking, healthcare, media, IoT, logistics, and
   enterprise constraints
+- Emerging and cross-cutting: [edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md),
+  [real-time systems](../emerging-architectures/real-time-systems.md),
+  [search architecture](../emerging-architectures/search-architecture.md),
+  [privacy-preserving computing](../emerging-architectures/privacy-preserving-computing.md),
+  [cyber resilience](../emerging-architectures/cyber-resilience.md), and
+  [blockchain and Web3](../emerging-architectures/blockchain-and-web3.md), with
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md)
+  for the performance work every design ends with
 - Data: case studies [12](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md)
   and [13](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md), and the
   [data lake](../system-design-exercises/data-lake.md), [CDC pipeline](../system-design-exercises/cdc-pipeline.md),
@@ -246,7 +257,7 @@ For engineers who need to design AI systems responsibly. Assumes the accelerated
    [24](../end-to-end-case-studies/cs-24-multimodal-knowledge-assistant.md), and
    [25](../end-to-end-case-studies/cs-25-production-ai-platform-with-governance.md)
 
-All eight steps are available (Draft); the AI platform exercises collection is an Outline. The
+All eight steps are available (Draft), including the AI platform exercises collection. The
 sections, with their topic lists:
 [AI and ML foundations](../ai-ml-foundations/index.md),
 [Generative AI and LLMs](../generative-ai-and-llms/index.md),

@@ -584,8 +584,9 @@ carry one design consequence an architect must know.
   (what to put on top of these protocols); [Performance fundamentals and Little's Law](../performance-and-scalability/performance-fundamentals-and-littles-law.md)
   (latency budgets and percentiles); [Lab 01: latency and throughput](../labs/lab-01-latency-and-throughput.md)
   (measure a local HTTP service).
-- **Planned:** network security, load balancing, and traffic flow (D09-T03); hybrid connectivity and
-  VPNs (D09-T04); security architecture for encryption in transit and PKI (D12).
+- **Next:** [network security, load balancing, and traffic flow](network-security-load-balancing-and-traffic-flow.md);
+  [hybrid connectivity and VPNs](hybrid-connectivity-and-vpns.md);
+  [security architecture for encryption in transit and PKI](../security-architecture/index.md).
 
 ## References
 

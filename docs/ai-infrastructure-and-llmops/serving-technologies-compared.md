@@ -513,7 +513,6 @@ project's official page on the decision date, and test with your own traffic ins
   [GPU inference cluster exercise](../system-design-exercises/gpu-inference-cluster.md);
   [Case study 22](../end-to-end-case-studies/cs-22-model-serving-platform-on-kubernetes.md);
   [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md)
-- **Planned:** none outside this batch.
 
 ## References
 

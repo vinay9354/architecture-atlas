@@ -30,19 +30,19 @@ are explained in the [coverage matrix](../appendices/coverage-matrix.md).
 | ID | Topic | Status | Page |
 |---|---|---|---|
 | **D29** | **Architecture problem-solving exercises** | | |
-| D29-T01 | Application design exercises | :material-circle-slice-2: Outline | [application-design-exercises](application-design-exercises.md) |
-| D29-T02 | Infrastructure component exercises | :material-circle-slice-2: Outline | [infrastructure-component-exercises](infrastructure-component-exercises.md) |
-| D29-T03 | Data platform exercises | :material-circle-slice-2: Outline | [data-platform-exercises](data-platform-exercises.md) |
-| D29-T04 | Cloud and enterprise platform exercises | :material-circle-slice-2: Outline | [cloud-and-enterprise-platform-exercises](cloud-and-enterprise-platform-exercises.md) |
-| D29-T05 | AI platform exercises | :material-circle-slice-2: Outline | [ai-platform-exercises](ai-platform-exercises.md) |
+| D29-T01 | Application design exercises | :material-circle-slice-5: Draft | [application-design-exercises](application-design-exercises.md) |
+| D29-T02 | Infrastructure component exercises | :material-circle-slice-5: Draft | [infrastructure-component-exercises](infrastructure-component-exercises.md) |
+| D29-T03 | Data platform exercises | :material-circle-slice-5: Draft | [data-platform-exercises](data-platform-exercises.md) |
+| D29-T04 | Cloud and enterprise platform exercises | :material-circle-slice-5: Draft | [cloud-and-enterprise-platform-exercises](cloud-and-enterprise-platform-exercises.md) |
+| D29-T05 | AI platform exercises | :material-circle-slice-5: Draft | [ai-platform-exercises](ai-platform-exercises.md) |
 | **D30** | **Architecture design method** | | |
 | D30-T01 | Architecture design method | :material-circle-slice-5: Draft | [design-method](design-method.md) |
-| D30-T02 | AI system design decisions | :material-circle-slice-2: Outline | [design-method](design-method.md) |
+| D30-T02 | AI system design decisions | :material-circle-slice-5: Draft | [design-method](design-method.md) |
 <!-- coverage:end -->
 
 ## How to continue
 
 - Follow the [learning paths](../start-here/learning-path.md) for a recommended order.
 - Look up unfamiliar terms in the [glossary](../start-here/glossary.md).
-- Want to write one of the planned pages? See the
+- Want to improve a page or suggest a topic? See the
   [contribution guide](https://github.com/vinay9354/architecture-atlas/blob/main/CONTRIBUTING.md).

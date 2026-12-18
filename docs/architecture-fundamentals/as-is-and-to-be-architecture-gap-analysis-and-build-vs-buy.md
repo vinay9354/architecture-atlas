@@ -593,9 +593,9 @@ webhook PoC first.
 - **After:** [Trade-offs, principles, ADRs, and architecture governance](trade-offs-principles-adrs-and-architecture-governance.md)
   — recording the sourcing decision; [Integration architecture](../application-and-api-architecture/integration-architecture.md)
   — the patterns for the transition state
-- **Planned:** application modernization and migration strategies (D10); enterprise architecture
-  frameworks, capability-based planning, and portfolio management (D28-T03/T04); cloud cost models
-  and FinOps (D17).
+- **Next:** [application modernization and migration strategies](../enterprise-architecture/legacy-modernization-and-migration.md);
+  [enterprise architecture frameworks, capability-based planning, and portfolio management](../enterprise-architecture/enterprise-architecture-frameworks.md);
+  [cloud cost models and FinOps](../finops-and-sustainability/index.md).
 
 ## References
 

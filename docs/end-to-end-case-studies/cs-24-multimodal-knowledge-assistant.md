@@ -717,7 +717,8 @@ quote checkable values; Fenwright uses it only as a fallback for unverified page
 
 - **Before:** [Document ingestion and chunking](../rag-and-vector-search/document-ingestion-and-chunking.md); [Embeddings and vector indexes](../rag-and-vector-search/embeddings-and-vector-indexes.md); [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md); [LLM fundamentals](../generative-ai-and-llms/llm-fundamentals.md); [Identity and access management](../security-architecture/identity-and-access-management.md).
 - **Alongside:** [Advanced RAG patterns](../rag-and-vector-search/advanced-rag-patterns.md); [Retrieval, hybrid search, and reranking](../rag-and-vector-search/retrieval-hybrid-search-and-reranking.md); [RAG platform components](../rag-and-vector-search/rag-platform-components.md); [Case study 16: enterprise document RAG with access control](cs-16-enterprise-document-rag-with-access-control.md); [AI evaluation](../ai-security-and-governance/ai-evaluation.md); [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md); [Case study 22: model-serving platform on Kubernetes](cs-22-model-serving-platform-on-kubernetes.md); [Case study 23: LLM evaluation and observability platform](cs-23-llm-evaluation-and-observability-platform.md); [Exercise: enterprise RAG](../system-design-exercises/enterprise-rag.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Planned:** Advanced AI architectures (D27-T07): on-device and small models for offline use.
+- **Next:** [Advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md):
+  on-device and small models for offline use.
 
 ## References
 
@@ -746,4 +747,4 @@ quote checkable values; Fenwright uses it only as a fallback for unverified page
 - Fictional identifiers (PX-40, WO-55120, SB-2026-014, contract K-310) are illustrative only.
 - No product or tool is named for parsing, OCR, or embeddings; the ingestion page holds the
   verified tool table. Batch-page links (AI evaluation, observability, safety; case study 23)
-  depend on parallel writers.
+  resolve; the content validator checks them.

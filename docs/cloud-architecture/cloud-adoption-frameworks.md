@@ -463,7 +463,7 @@ AtlasMart's review found ten gaps, four of them High, and none was a missing tec
   [Platform engineering](../devops-and-platform-engineering/platform-engineering.md);
   [Monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md);
   [Case study 09: hybrid migration with private connectivity](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md)
-- **Planned:** AI evaluation, security, and governance (D25) and industry-specific solution architecture (D26).
+- **Next:** [AI evaluation, security, and governance (D25) and industry-specific solution architecture](../industry-architectures/index.md).
 
 ## References
 

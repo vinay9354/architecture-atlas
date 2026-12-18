@@ -611,7 +611,6 @@ of it.
   [Software testing types and strategies](../foundations/software-testing-types-and-strategies.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md);
   [Disaster recovery strategies](../reliability-and-disaster-recovery/disaster-recovery-strategies.md)
-- **Planned:** none beyond this batch.
 
 ## References
 

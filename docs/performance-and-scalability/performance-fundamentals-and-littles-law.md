@@ -496,8 +496,11 @@ budget allocates the NFR across hops and shows that a utilization target is a la
 - **Alongside:** [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   — timeouts and fallbacks that bound the tail; [Caching architecture](../databases-and-storage/caching-architecture.md)
   — the hit rate that drives the budget; [Lab 01](../labs/lab-01-latency-and-throughput.md).
-- **Planned:** scaling and optimization techniques (D14-T02); load, stress, spike, and soak testing
-  within D14-T03; observability and SRE practices (D15); distributed systems resilience mechanics (D04).
+- **Next:** [scaling and optimization techniques](scaling-and-optimization-techniques.md); load,
+  stress, spike, and soak testing within
+  [capacity planning and load testing](capacity-estimation.md);
+  [observability and SRE practices](../observability-and-sre/index.md);
+  [distributed systems resilience mechanics](../distributed-systems/index.md).
 
 ## References
 

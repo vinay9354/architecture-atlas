@@ -573,8 +573,8 @@ failures, and an audit record for every decision.
   [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md);
   [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md);
   [Lab 21](../labs/lab-21-tool-calling-agent.md); [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md).
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety, security, and
-  governance, including red-teaming tool-using agents (D25).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, security, and governance, including red-teaming tool-using agents](../ai-security-and-governance/index.md).
 
 ## References
 

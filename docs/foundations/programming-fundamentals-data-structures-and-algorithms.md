@@ -330,7 +330,8 @@ databases do when a sort spills to disk.
 **Searching:** linear search is O(n); **binary search** over a sorted array is O(log n) and is the
 heart of B-tree page lookups, consistent-hash rings, and sorted-file formats; hash lookup is O(1)
 expected; **full-text search** uses an **inverted index** (a hash or tree from each word to the
-documents containing it), planned in search architecture (D27-T03).
+documents containing it), covered in
+[search architecture](../emerging-architectures/search-architecture.md).
 
 ### Recursion
 
@@ -613,7 +614,8 @@ design, and a 40-service cycle check is too small to optimize.
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md);
   [Distributed cache exercise](../system-design-exercises/distributed-cache.md);
   [Job scheduler exercise](../system-design-exercises/job-scheduler.md)
-- **Planned:** storage architecture (D06-T04); search architecture (D27-T03).
+- **Next:** [storage architecture](../databases-and-storage/storage-architecture.md);
+  [search architecture](../emerging-architectures/search-architecture.md).
 
 ## References
 

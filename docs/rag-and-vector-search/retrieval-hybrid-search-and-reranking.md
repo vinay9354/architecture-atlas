@@ -314,7 +314,8 @@ After selection, **context compression** removes tokens that do not help: drop n
 (the same policy in two versions), keep only sentences that overlap the question (extractive), or ask
 a model to summarize the chunks (abstractive, which costs a call and can distort a citation). Order
 matters as well as length: put the strongest chunks first and last. Compression is measured by answer
-quality, not retrieval metrics, so test it with the answer-level evaluation planned in D25.
+quality, not retrieval metrics, so test it with the answer-level evaluation in
+[AI evaluation](../ai-security-and-governance/ai-evaluation.md).
 
 ### Retrieval evaluation
 
@@ -504,7 +505,8 @@ a hosted reranking API; the [RAG platform components](rag-platform-components.md
   keyword-stuffed document can game BM25 (saturation limits repeated terms, not rare ones). Treat
   chunks as data in the prompt, restrict who can publish into the corpus, and monitor for outlier
   documents that rank for many unrelated queries. Deep AI security, including poisoning and the OWASP
-  guidance for LLM applications, is planned in D25.
+  guidance for LLM applications, is in
+  [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 - **Queries are sensitive too.** Agents paste order ids and occasionally customer details; log queries
   with retention limits and pseudonymize identifiers, and keep the query path (embedding, reranker,
   LLM) inside the EU region (constraint C-4).
@@ -588,8 +590,9 @@ per-segment query set with recall@N for candidates and nDCG or precision@K after
   [Lab 20](../labs/lab-20-citations-and-access-filters.md) — access filters and citations;
   [Case study 16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md);
   [Enterprise RAG exercise](../system-design-exercises/enterprise-rag.md).
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, safety and security
-  (D25) — answer-level evaluation, prompt injection, and poisoning.
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety and security](../ai-security-and-governance/index.md) —
+  answer-level evaluation, prompt injection, and poisoning.
 
 ## References
 

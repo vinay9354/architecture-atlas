@@ -305,8 +305,9 @@ regulation applies, counsel. NIST SP 800-82 Rev. 3 is a free, practical guide to
 
 An **edge gateway** translates protocols (OPC UA, Modbus, fieldbus to MQTT), buffers, **reduces**
 (1 kHz vibration into features; raw kept locally), runs **local analytics** that must act in
-milliseconds, and keeps the shift's dashboards working offline. Edge and distributed cloud as a
-platform topic (D27-T01) is planned; this page covers the gateway pattern only.
+milliseconds, and keeps the shift's dashboards working offline.
+[Edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md) covers the
+platform topic; this page covers the gateway pattern only.
 
 **Store-and-forward** writes every outbound message to local disk with a sequence number before
 sending, deletes it only after the broker acknowledges it (QoS 1), and on reconnect replays the
@@ -680,8 +681,9 @@ maintenance is the ML lifecycle under label scarcity. Tarnhollow gets pump warni
   (scooter telemetry); [Case study 24](../end-to-end-case-studies/cs-24-multimodal-knowledge-assistant.md)
   (field technicians); [Logistics and supply chain](logistics-and-supply-chain.md);
   [MLOps](../ai-ml-foundations/mlops.md); [Hybrid connectivity and VPNs](../networking/hybrid-connectivity-and-vpns.md)
-- **Planned:** edge and distributed cloud (D27-T01); real-time systems (D27-T02); cyber resilience
-  (D27-T06).
+- **Next:** [edge and distributed cloud](../emerging-architectures/edge-and-distributed-cloud.md);
+  [real-time systems](../emerging-architectures/real-time-systems.md);
+  [cyber resilience](../emerging-architectures/cyber-resilience.md).
 
 ## References
 

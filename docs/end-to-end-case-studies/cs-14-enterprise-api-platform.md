@@ -688,7 +688,9 @@ on FAPI conformance, mTLS passthrough, residency (C-6), and exit cost (see
 
 - **Before:** [API design: REST, GraphQL, gRPC, and async APIs](../application-and-api-architecture/api-design-rest-graphql-grpc-and-async-apis.md); [Identity and access management](../security-architecture/identity-and-access-management.md); [Exercise: design a rate limiter](../system-design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../labs/lab-10-rest-api-auth-and-validation.md); [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md).
 - **Alongside:** [Integration architecture](../application-and-api-architecture/integration-architecture.md); [Application security](../security-architecture/application-security.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md); [Microservices architecture](../software-architecture/microservices-architecture.md); [Platform engineering](../devops-and-platform-engineering/platform-engineering.md); [Banking and finance architecture](../industry-architectures/banking-and-finance.md); [Case study 13: real-time fraud detection pipeline](cs-13-real-time-fraud-detection-pipeline.md); [Case study 15: zero-trust application architecture](cs-15-zero-trust-application-architecture.md); [Case study 18: multi-model AI gateway](cs-18-multi-model-ai-gateway.md); [Capacity estimation](../performance-and-scalability/capacity-estimation.md).
-- **Planned:** application architecture for web, mobile, and SaaS (D05-T01); scaling and optimization techniques (D14-T02); cyber resilience (D27-T06).
+- **Next:** [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md);
+  [cyber resilience](../emerging-architectures/cyber-resilience.md).
 
 ## References
 

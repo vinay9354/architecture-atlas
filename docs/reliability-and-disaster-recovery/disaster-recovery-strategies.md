@@ -624,8 +624,8 @@ practice. AtlasMart's tier 1 warm standby meets RPO 5 min with two data paths an
   [Hybrid and multi-cloud architecture](../enterprise-architecture/hybrid-and-multi-cloud-architecture.md);
   [Case study 10: multi-region disaster recovery](../end-to-end-case-studies/cs-10-multi-region-disaster-recovery.md);
   [Exercise: multi-region disaster recovery](../system-design-exercises/multi-region-disaster-recovery.md).
-- **Planned:** NoSQL and multi-region data stores (D06-T02); event-driven architecture and replay
-  (D08-T02).
+- **Next:** [NoSQL and multi-region data stores](../databases-and-storage/nosql-databases.md);
+  [event-driven architecture and replay](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

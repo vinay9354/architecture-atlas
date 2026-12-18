@@ -647,7 +647,7 @@ analytics.
   Applied in case study 12,
   [Corvina Mobility lakehouse](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md),
   and the [CDC pipeline exercise](../system-design-exercises/cdc-pipeline.md).
-- **Planned:** data ingestion and feature pipelines for machine learning, in the ML lifecycle (D20-T02).
+- **Next:** [data ingestion and feature pipelines for machine learning, in the ML lifecycle](../ai-ml-foundations/ml-lifecycle.md).
 
 ## References
 

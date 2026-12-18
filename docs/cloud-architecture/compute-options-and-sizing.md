@@ -309,8 +309,8 @@ one slow node makes all wait.
 A **GPU** (graphics processing unit) runs thousands of simple arithmetic operations in parallel, the
 standard engine for model training, inference, rendering, and video. Three facts suffice here: GPU
 capacity is scarce and often reserved ahead; memory per device usually limits what fits; and drivers
-and framework versions add a compatibility matrix to every image. Depth is in GPU infrastructure and
-distributed training (D24-T01, planned).
+and framework versions add a compatibility matrix to every image. Depth is in
+[GPU infrastructure and distributed training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md).
 
 ### Placement: spread, cluster, and partition
 
@@ -488,7 +488,8 @@ zone) and more again for zone loss. Total vCPU hides this; only packing shows it
 
 Memory requests peak at 14.25 GiB of 82.5 GiB allocatable (17%), so a family with less memory per
 vCPU would strand less. The nodes stay general-purpose because other tenants' profiles are not yet
-measured; revisit with usage data (cloud cost models and FinOps, D17-T01, planned).
+measured; revisit with usage data
+([Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md)).
 
 ### What the sizing decided
 
@@ -693,8 +694,9 @@ it confirms six 4-vCPU nodes, provided the Tracking API requests 1 vCPU rather t
   [Kubernetes architecture and workloads](../containers-and-kubernetes/kubernetes-architecture-and-workloads.md)
   — requests, HPA, and node autoscaling in depth; [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   — N+1 and zone spread; [Cloud building blocks and landing zones](cloud-building-blocks-and-landing-zones.md).
-- **Planned:** cloud cost models and FinOps (D17-T01); reliability engineering (D13-T02); GPU
-  infrastructure and distributed training (D24-T01).
+- **Next:** [cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md);
+  [reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [GPU infrastructure and distributed training](../ai-infrastructure-and-llmops/gpu-infrastructure-and-distributed-training.md).
 
 ## References
 

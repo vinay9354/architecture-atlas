@@ -512,8 +512,9 @@ are quality, freshness, and filter-before-rank access control, not index size.
   [LLM architecture decisions](../generative-ai-and-llms/llm-architecture-decisions.md);
   [Case study 16](../end-to-end-case-studies/cs-16-enterprise-document-rag-with-access-control.md);
   [Enterprise RAG exercise](../system-design-exercises/enterprise-rag.md).
-- **Planned:** agentic RAG and tool use (D23); LLMOps and AI infrastructure (D24); AI evaluation,
-  observability, and security (D25).
+- **Next:** [agentic RAG and tool use](../agentic-ai/index.md);
+  [LLMOps and AI infrastructure](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, and security](../ai-security-and-governance/index.md).
 
 ## References
 

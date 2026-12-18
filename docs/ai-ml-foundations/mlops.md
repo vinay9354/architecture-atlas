@@ -475,7 +475,7 @@ pages; older material uses the Vertex AI names.
   is limited to pipeline identities, and data validation plus slice gates limit silent damage.
 - **Shadow outputs are real data:** same access rules and retention as production ETAs, EU only (C-4).
 - **Model cards and explanations** contain no personal data. Deeper AI security (model extraction,
-  membership inference) is planned for D25.
+  membership inference) is in [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md).
 
 ## Performance, reliability, and cost
 
@@ -627,8 +627,8 @@ shadow, and sticky canary stages; the debt lens and maturity levels guide what t
   [Data modeling, metadata, and data governance](../data-engineering-and-analytics/data-modeling-metadata-and-data-governance.md)
   — lineage and catalogs; [Kubernetes architecture and workloads](../containers-and-kubernetes/kubernetes-architecture-and-workloads.md)
   — where the open-source stack runs.
-- **Planned:** AI infrastructure and LLMOps (D24); AI evaluation, observability, security, and
-  governance (D25).
+- **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 

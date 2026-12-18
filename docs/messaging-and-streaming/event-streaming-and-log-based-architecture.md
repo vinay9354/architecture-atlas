@@ -496,7 +496,8 @@ replicated log; CDC streams database changes into it; consumer groups load a lak
 aggregates, and update search and cache stores; retention is days while history lives in object
 storage. It is how
 [event sourcing](../software-architecture/distributed-system-patterns.md) and CQRS read models are
-fed in practice, and how the planned data-engineering pages (D07) ingest streams. The product
+fed in practice, and how the
+[data-engineering pages](../data-engineering-and-analytics/index.md) ingest streams. The product
 choices (self-run Apache Kafka, a managed Kafka service, or a Kafka-compatible cloud log) are
 compared on the [messaging technologies page](messaging-technologies-compared.md); the design
 decisions here (keys, partitions, retention, lag alerts, sink idempotency) are the same on all of
@@ -659,8 +660,11 @@ exactly-once inside the log; anything outside it still needs event IDs and idemp
   — the pipelines that consume these topics; [Advanced database architecture](../databases-and-storage/advanced-database-architecture.md)
   — CDC from the database side; [Monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md)
   — turning the lag alert into a page.
-- **Planned:** case studies 12 (lakehouse ingestion) and 13 (real-time fraud detection), and the
-  CDC and real-time analytics exercises, in this phase's second wave.
+- **Next:** [case study 12](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md)
+  (lakehouse ingestion) and
+  [case study 13](../end-to-end-case-studies/cs-13-real-time-fraud-detection-pipeline.md) (real-time
+  fraud detection); the [CDC](../system-design-exercises/cdc-pipeline.md) and
+  [real-time analytics](../system-design-exercises/real-time-analytics.md) exercises.
 
 ## References
 

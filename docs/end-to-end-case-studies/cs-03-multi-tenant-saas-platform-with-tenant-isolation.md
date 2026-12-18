@@ -45,12 +45,13 @@ tags:
     [advanced resilience and failure containment](../reliability-and-disaster-recovery/advanced-resilience-and-failure-containment.md),
     [cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md)
 
-The case follows the [design method](../system-design-exercises/design-method.md). Application
-architecture for web, mobile, and SaaS in general (D05-T01) is still planned; this page covers the
-tenancy decisions only. Tenant isolation for **AI workloads** (prompts, vector indexes, model quotas)
-is the subject of [case study 25](cs-25-production-ai-platform-with-governance.md) and is not
-repeated here. Every number is a labelled **Tessaline assumption** (TS-n) or arithmetic from one;
-CU is a fictional cost unit.
+The case follows the [design method](../system-design-exercises/design-method.md).
+[Application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md)
+covers the topic in general; this page covers the tenancy decisions only. Tenant isolation for
+**AI workloads** (prompts, vector indexes, model quotas) is the subject of
+[case study 25](cs-25-production-ai-platform-with-governance.md) and is not repeated here. Every
+number is a labelled **Tessaline assumption** (TS-n) or arithmetic from one; CU is a fictional cost
+unit.
 
 ## Business context and outcome
 
@@ -682,7 +683,8 @@ evidence (RLS, tests, audits) in place of dedicated resources; at Tessaline the 
 
 - **Before:** [Identity and access management](../security-architecture/identity-and-access-management.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md); [Advanced database architecture](../databases-and-storage/advanced-database-architecture.md); [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md).
 - **Alongside:** [Advanced resilience and failure containment](../reliability-and-disaster-recovery/advanced-resilience-and-failure-containment.md#step-2-bound-the-blast-radius-zones-cells-and-shuffle-sharding); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md); [Compliance and regulatory frameworks](../security-architecture/compliance-and-regulatory-frameworks.md); [Platform engineering](../devops-and-platform-engineering/platform-engineering.md); [Exercise: rate limiter](../system-design-exercises/rate-limiter.md); [Case study 25: production AI platform with tenant isolation](cs-25-production-ai-platform-with-governance.md); [Case study 14: enterprise API platform](cs-14-enterprise-api-platform.md); [Case study 02: monolith to modular monolith and microservices](cs-02-monolith-to-modular-monolith-and-microservices.md).
-- **Planned:** application architecture for web, mobile, and SaaS (D05-T01); scaling and optimization techniques (D14-T02).
+- **Next:** [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md);
+  [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md).
 
 ## References
 

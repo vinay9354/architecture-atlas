@@ -717,9 +717,12 @@ places (see [Consistency models, CAP, and PACELC](../distributed-systems/consist
   [Networking fundamentals](../networking/networking-fundamentals-ip-cidr-routing-and-dns.md);
   [Cloud building blocks](../cloud-architecture/cloud-building-blocks-and-landing-zones.md);
   [Compute options and sizing](../cloud-architecture/compute-options-and-sizing.md).
-- **Planned:** reliability engineering and game days (D13-T02); disaster recovery strategies,
-  backups, and PITR in depth (D13-T03); observability and SRE (D15); CI/CD and deployment strategies
-  (D16); FinOps (D17); case study 10, multi-region active-passive and active-active DR.
+- **Next:** [reliability engineering and game days](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [disaster recovery strategies, backups, and PITR in depth](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [observability and SRE](../observability-and-sre/index.md);
+  [CI/CD and deployment strategies](../devops-and-platform-engineering/index.md);
+  [FinOps](../finops-and-sustainability/index.md);
+  [case study 10, multi-region active-passive and active-active DR](cs-10-multi-region-disaster-recovery.md).
 
 ## References
 

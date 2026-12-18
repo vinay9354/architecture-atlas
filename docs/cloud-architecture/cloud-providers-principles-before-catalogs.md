@@ -592,8 +592,10 @@ accounts and skills outweigh a single attractive feature.
   [Identity and access management](../security-architecture/identity-and-access-management.md);
   [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md)
   (recording the selection as an ADR); [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md).
-- **Planned:** FinOps and cost allocation (D17); enterprise architecture and modernization (D18);
-  Well-Architected and adoption frameworks (D28).
+- **Next:** [FinOps and cost allocation](../finops-and-sustainability/index.md);
+  [enterprise architecture and modernization](../enterprise-architecture/index.md);
+  [Well-Architected](well-architected-frameworks.md) and
+  [adoption frameworks](cloud-adoption-frameworks.md).
 
 ## References
 

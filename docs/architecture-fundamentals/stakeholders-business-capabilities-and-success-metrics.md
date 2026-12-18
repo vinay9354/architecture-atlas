@@ -513,8 +513,8 @@ acceptance criteria or they are lost. For AtlasMart, this work replaced "build a
 - **After:** [Functional vs non-functional requirements](functional-vs-non-functional-requirements.md);
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](slas-slos-slis-error-budgets-and-recovery-objectives.md)
   — where success metrics become service levels.
-- **Planned:** enterprise architecture frameworks and capability-based planning in depth (D28-T03/T04);
-  product and platform operating models (D16).
+- **Next:** [enterprise architecture frameworks and capability-based planning in depth](../enterprise-architecture/enterprise-architecture-frameworks.md);
+  [product and platform operating models](../devops-and-platform-engineering/index.md).
 
 ## References
 

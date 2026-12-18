@@ -637,7 +637,8 @@ retiring what nobody uses.
   [Legacy modernization and migration](../enterprise-architecture/legacy-modernization-and-migration.md);
   [Case study 12](../end-to-end-case-studies/cs-12-data-lakehouse-with-batch-and-streaming-ingestion.md);
   [Data lake design exercise](../system-design-exercises/data-lake.md).
-- **Planned:** AI data platforms, feature stores, and vector data (D19-D25, Phases 6-7).
+- **Next:** [AI data platforms, feature stores](../ai-ml-foundations/mlops.md), and
+  [vector data](../rag-and-vector-search/embeddings-and-vector-indexes.md).
 
 ## References
 

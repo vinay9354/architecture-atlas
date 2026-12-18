@@ -633,8 +633,9 @@ by removing one serial dependency and adding one fallback, not by adding instanc
   — leases, fencing, and split brain in depth; [Caching architecture](../databases-and-storage/caching-architecture.md)
   — the cache fallback used in the worked example; [Networking fundamentals](../networking/networking-fundamentals-ip-cidr-routing-and-dns.md)
   — DNS and TTLs.
-- **Planned:** reliability engineering, FMEA, chaos engineering (D13-T02); disaster recovery, backups,
-  RTO/RPO strategies (D13-T03); advanced database architecture and replication strategies (D06-T03).
+- **Next:** [reliability engineering, FMEA, chaos engineering](reliability-engineering.md);
+  [disaster recovery, backups, RTO/RPO strategies](disaster-recovery-strategies.md);
+  [advanced database architecture and replication strategies](../databases-and-storage/advanced-database-architecture.md).
 
 ## References
 

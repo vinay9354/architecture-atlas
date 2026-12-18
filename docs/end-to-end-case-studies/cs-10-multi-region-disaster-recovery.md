@@ -716,7 +716,8 @@ work for reserved seats, where each seat is unique.
 
 - **Before:** [Disaster recovery strategies](../reliability-and-disaster-recovery/disaster-recovery-strategies.md); [High availability design](../reliability-and-disaster-recovery/high-availability-design.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models-cap-and-pacelc.md); [Case study 01](cs-01-highly-available-three-tier-web-application.md) (the single-region baseline).
 - **Alongside:** [Advanced resilience and failure containment](../reliability-and-disaster-recovery/advanced-resilience-and-failure-containment.md); [Scaling, partitioning, and replication](../distributed-systems/scaling-partitioning-and-replication.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md); [Reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md) (game days); [Incident management and SRE practices](../observability-and-sre/incident-management-and-sre-practices.md); [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md); [Exercise: multi-region disaster recovery](../system-design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
-- **Planned:** NoSQL and multi-region data stores (D06-T02); event-driven architecture (D08-T02).
+- **Next:** [NoSQL and multi-region data stores](../databases-and-storage/nosql-databases.md);
+  [event-driven architecture](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

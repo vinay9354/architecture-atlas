@@ -631,9 +631,10 @@ roughly halves cost if escalation stays near 30%, and clear triggers for revisit
   sits in a RAG platform; [Trade-offs, principles, ADRs, and architecture governance](../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md);
   [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md);
   [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Planned:** agent runtimes and tool authorization (D23); GPU serving, self-hosting, and LLMOps (D24);
-  evaluation sets, LLM-as-judge, AI observability, security, and governance (D25); advanced AI
-  architectures (D27-T07).
+- **Next:** [agent runtimes and tool authorization](../agentic-ai/index.md);
+  [GPU serving, self-hosting, and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [evaluation sets, LLM-as-judge, AI observability, security, and governance](../ai-security-and-governance/index.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 

@@ -352,7 +352,7 @@ region's three availability zones. Assumptions are listed as such.
 | Zones per region | 3 | Platform standard (used for the three Tracking API instances) |
 | Tiers per zone | public (load balancers, NAT), private-app, private-data | Trust boundaries from the C4 deployment view |
 | Largest tier | private-app; must hold every service's instances with room for autoscaling and blue/green doubling | Capacity estimate: a few dozen instances today; plan for thousands of addresses per zone because Kubernetes-style networking assigns one address per pod |
-| Corporate office network | `192.168.0.0/16` (assumption) | Must never overlap: a VPN is planned (D09-T04) |
+| Corporate office network | `192.168.0.0/16` (assumption) | Must never overlap: AtlasMart plans a VPN ([hybrid connectivity and VPNs](hybrid-connectivity-and-vpns.md)) |
 | Other cloud workloads | already use `10.0.0.0/16` to `10.9.0.0/16` (assumption) | Platform address registry |
 
 ### Step 2 — Allocate one /16 per environment, from an organization-wide supernet
@@ -679,8 +679,9 @@ denies the data tier a default route, and sets DNS TTLs according to what must f
 - **Alongside:** [Transport and application protocols](transport-and-application-protocols.md) (what
   runs on top of IP); [High availability design](../reliability-and-disaster-recovery/high-availability-design.md)
   (zones, failover, DNS routing).
-- **Planned:** network security, load balancing, and traffic flow (D09-T03); hybrid connectivity and
-  VPNs (D09-T04); cloud landing zones (D10).
+- **Next:** [network security, load balancing, and traffic flow](network-security-load-balancing-and-traffic-flow.md);
+  [hybrid connectivity and VPNs](hybrid-connectivity-and-vpns.md);
+  [cloud landing zones](../cloud-architecture/index.md).
 
 ## References
 

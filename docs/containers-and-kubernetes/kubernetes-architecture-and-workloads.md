@@ -682,8 +682,11 @@ fits in the zones that remain, as the AtlasMart Tracking API arithmetic shows.
 - **Alongside:** [Kubernetes networking, storage, and service mesh](kubernetes-networking-storage-and-service-mesh.md);
   [Cloud-native ecosystem tools](cloud-native-ecosystem-tools.md); [Identity and access management](../security-architecture/identity-and-access-management.md);
   [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md); [Lab 12](../labs/lab-12-local-kubernetes-deployment.md)
-- **Planned:** reliability engineering and game days (D13-T02); disaster recovery (D13-T03);
-  observability and SRE (D15); DevOps, GitOps, and platform engineering (D16, Lab 13); FinOps (D17).
+- **Next:** [reliability engineering and game days](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [observability and SRE](../observability-and-sre/index.md);
+  [DevOps, GitOps, and platform engineering](../devops-and-platform-engineering/index.md) ([Lab
+  13](../labs/lab-13-gitops-reconciliation.md)); [FinOps](../finops-and-sustainability/index.md).
 
 ## References
 

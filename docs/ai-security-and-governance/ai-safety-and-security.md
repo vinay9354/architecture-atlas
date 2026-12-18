@@ -650,7 +650,7 @@ with owners and evidence.
   [Data security and privacy](../security-architecture/data-security-and-privacy.md);
   [Lab 24](../labs/lab-24-prompt-injection-defenses.md);
   [case study 25](../end-to-end-case-studies/cs-25-production-ai-platform-with-governance.md)
-- **Planned:** Industry architectures, including healthcare AI and financial fraud models (D26).
+- **Next:** [Industry architectures, including healthcare AI and financial fraud models](../industry-architectures/index.md).
 
 ## References
 

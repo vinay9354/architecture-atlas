@@ -651,7 +651,8 @@ notes.
 
 - **Before:** [Message queues and brokers](../messaging-and-streaming/message-queues-and-brokers.md); [Event-driven architecture](../messaging-and-streaming/event-driven-architecture.md); [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md); [Transport and application protocols](../networking/transport-and-application-protocols.md).
 - **Alongside:** [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md); [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md); [Event streaming and log-based architecture](../messaging-and-streaming/event-streaming-and-log-based-architecture.md); [Messaging technologies compared](../messaging-and-streaming/messaging-technologies-compared.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md); [Rate limiter exercise](../system-design-exercises/rate-limiter.md); [Application design exercises](../system-design-exercises/application-design-exercises.md#notification-service) (notification service and real-time messaging briefs); [Media and streaming](../industry-architectures/media-and-streaming.md) (WebRTC and real-time media); [Case study 13](cs-13-real-time-fraud-detection-pipeline.md); [Data security and privacy](../security-architecture/data-security-and-privacy.md).
-- **Planned:** real-time systems (D27-T02); application architecture for web, mobile, and SaaS (D05-T01).
+- **Next:** [real-time systems](../emerging-architectures/real-time-systems.md);
+  [application architecture for web, mobile, and SaaS](../application-and-api-architecture/application-architecture-for-web-mobile-and-saas.md).
 
 ## References
 

@@ -616,7 +616,7 @@ publishes status changes through an outbox.
   outbox, and inbox in the pattern catalogue; [Resilience mechanics](resilience-mechanics-timeouts-retries-and-backpressure.md)
   — retries, backoff, and dead-letter handling; [Integration architecture](../application-and-api-architecture/integration-architecture.md);
   [Lab 04](../labs/lab-04-idempotency-and-duplicates.md).
-- **Planned:** event-driven architecture, event sourcing, and the outbox in depth (D08-T02).
+- **Next:** [event-driven architecture, event sourcing, and the outbox in depth](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

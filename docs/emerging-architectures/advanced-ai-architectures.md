@@ -630,8 +630,8 @@ measured shares hold.
   [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md);
   [Case study 20](../end-to-end-case-studies/cs-20-cloud-operations-agent-with-least-privilege.md);
   [Case study 21](../end-to-end-case-studies/cs-21-multi-agent-research-workflow.md)
-- **Planned:** edge and distributed cloud for on-device small models (D27-T01); cyber resilience and
-  AI-assisted threat hunting (D27-T06).
+- **Next:** [edge and distributed cloud for on-device small models](edge-and-distributed-cloud.md);
+  [cyber resilience and AI-assisted threat hunting](cyber-resilience.md).
 
 ## References
 

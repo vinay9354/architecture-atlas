@@ -562,8 +562,8 @@ price.
 - [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md) —
   showback by tag; [Cloud and enterprise platform exercises](cloud-and-enterprise-platform-exercises.md)
   — the brief this exercise expands.
-- **Planned:** NoSQL and multi-region data stores (D06-T02); event-driven architecture and replay
-  (D08-T02).
+- **Next:** [NoSQL and multi-region data stores](../databases-and-storage/nosql-databases.md);
+  [event-driven architecture and replay](../messaging-and-streaming/event-driven-architecture.md).
 
 ## References
 

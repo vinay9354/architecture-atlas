@@ -590,7 +590,8 @@ only with explicit gap and overlap policies.
   [Integration architecture](../application-and-api-architecture/integration-architecture.md) — reconciliation;
   [Distributed cache exercise](distributed-cache.md); [Rate limiter exercise](rate-limiter.md);
   [Infrastructure component exercises](infrastructure-component-exercises.md).
-- **Planned:** observability fundamentals (D15-T01); monitoring, alerting, and on-call (D15-T02).
+- **Next:** [observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md);
+  [monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md).
 
 ## References
 

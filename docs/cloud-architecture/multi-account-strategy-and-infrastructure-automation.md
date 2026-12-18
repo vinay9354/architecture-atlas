@@ -606,8 +606,11 @@ growing the estate from 29 to 32, in under a working day.
   [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md);
   [Case study 08](../end-to-end-case-studies/cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md);
   [Exercise: multi-account landing zone](../system-design-exercises/multi-account-landing-zone.md)
-- **Planned:** IaC in depth and platform engineering (D16-T03 and D16); disaster recovery (D13-T03);
-  FinOps (D17); GitOps (Lab 13).
+- **Next:** [IaC in depth](../devops-and-platform-engineering/infrastructure-as-code.md) and
+  [platform engineering](../devops-and-platform-engineering/platform-engineering.md);
+  [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [FinOps](../finops-and-sustainability/index.md);
+  [GitOps (Lab 13)](../labs/lab-13-gitops-reconciliation.md).
 
 ## References
 

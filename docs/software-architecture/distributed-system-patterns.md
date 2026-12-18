@@ -567,9 +567,10 @@ advance. Every pattern's cost belongs in the design review next to its benefit.
   [Resilience mechanics](../distributed-systems/resilience-mechanics-timeouts-retries-and-backpressure.md);
   [Scaling, partitioning, and replication](../distributed-systems/scaling-partitioning-and-replication.md);
   [Caching architecture](../databases-and-storage/caching-architecture.md)
-- **Planned:** event-driven architecture (D08-T02); legacy modernization and migration (D18-T03);
-  Kubernetes networking, storage, and service mesh (D11-T03); monitoring, alerting, and on-call
-  (D15-T02).
+- **Next:** [event-driven architecture](../messaging-and-streaming/event-driven-architecture.md);
+  [legacy modernization and migration](../enterprise-architecture/legacy-modernization-and-migration.md);
+  [Kubernetes networking, storage, and service mesh](../containers-and-kubernetes/kubernetes-networking-storage-and-service-mesh.md);
+  [monitoring, alerting, and on-call](../observability-and-sre/monitoring-alerting-and-on-call.md).
 
 ## References
 

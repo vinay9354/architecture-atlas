@@ -277,7 +277,7 @@ Details that decide whether GitOps works in practice:
   web UI showing sync and health, with its own projects and RBAC; Flux is composable controllers
   configured only through CRDs, with Kubernetes RBAC for tenancy and no UI of its own.
 
-The planned Lab 13 (GitOps, batch 4B) builds this loop locally on top of the
+[Lab 13](../labs/lab-13-gitops-reconciliation.md) (GitOps) builds this loop locally on top of the
 [Lab 12](../labs/lab-12-local-kubernetes-deployment.md) cluster.
 
 ### Policy engines and the admission path
@@ -356,16 +356,16 @@ The table above defines each tool; these are the points an architect needs beyon
   provider's KMS); the Secrets Store CSI Driver avoids the copy but makes every Pod start depend on the
   external store. Either should authenticate with workload identity, never a stored key.
 - **Observability.** OpenTelemetry decouples instrumentation from the backend; the Prometheus format
-  is the common metrics language that many managed services accept; observability and SRE (D15,
-  planned) cover signals and SLO alerting.
+  is the common metrics language that many managed services accept;
+  [observability and SRE](../observability-and-sre/index.md) cover signals and SLO alerting.
 - **Mesh and network.** The CNI enforces NetworkPolicy; a mesh adds mTLS, retries, and traffic
   splitting at the price of proxies on the data path. The
   [networking page](kubernetes-networking-storage-and-service-mesh.md) explains when a mesh pays off.
 - **Runtime security.** Admission decides what may start; Falco notices what a running container does
   afterwards. Its alerts are useful only if they reach the SIEM and someone responds.
 - **Developer portal.** Backstage is a product the platform team builds and maintains (plugins,
-  catalog hygiene); adopt it when teams cannot find owners, docs, or templates, not before. Platform
-  engineering (D16, planned) covers it in depth.
+  catalog hygiene); adopt it when teams cannot find owners, docs, or templates, not before.
+  [Platform engineering](../devops-and-platform-engineering/platform-engineering.md) covers it in depth.
 - **Infrastructure APIs.** Crossplane reconciles cloud resources continuously from Kubernetes objects;
   the alternative is IaC run by a pipeline, covered in
   [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md).
@@ -539,7 +539,8 @@ problem, the owner, and the upgrade plan.
 ## Hands-on lab: drift and reconciliation by hand
 
 [Lab 12](../labs/lab-12-local-kubernetes-deployment.md) deploys the tracking stub to a kind cluster
-with `kubectl apply -k`; reuse it to see what a GitOps controller automates (Lab 13 is planned).
+with `kubectl apply -k`; reuse it to see what a GitOps controller automates
+([Lab 13](../labs/lab-13-gitops-reconciliation.md) adds one).
 
 1. Complete Lab 12 Steps 2-4 so the stub runs in the `atlas-tracking-lab` namespace.
 2. Create drift by hand: `kubectl -n atlas-tracking-lab scale deployment tracking-stub --replicas=5`.
@@ -616,8 +617,9 @@ others.
   [Infrastructure and supply chain security](../security-architecture/infrastructure-and-supply-chain-security.md);
   [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md);
   [Lab 12: Deploy a small application to local Kubernetes](../labs/lab-12-local-kubernetes-deployment.md)
-- **Planned:** observability and SRE (D15); DevOps, CI/CD, IaC, DevSecOps, and platform engineering
-  (D16); Lab 13 GitOps deployment (batch 4B).
+- **Next:** [observability and SRE](../observability-and-sre/index.md);
+  [DevOps, CI/CD, IaC, DevSecOps, and platform engineering](../devops-and-platform-engineering/index.md);
+  [Lab 13 GitOps deployment](../labs/lab-13-gitops-reconciliation.md).
 
 ## References
 

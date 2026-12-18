@@ -663,7 +663,6 @@ outbox written in the business transaction and relayed by polling or CDC.
   — asynchronous APIs and webhooks; [Batch and streaming pipelines](../data-engineering-and-analytics/batch-streaming-etl-elt-and-pipelines.md)
   — CDC into the lakehouse; [Lab 16](../labs/lab-16-event-driven-workflow.md);
   [Lab 04](../labs/lab-04-idempotency-and-duplicates.md).
-- **Planned:** none beyond the pages above.
 
 ## References
 

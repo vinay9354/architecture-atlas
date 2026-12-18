@@ -611,8 +611,11 @@ region-restriction guardrails.
   [Compute options and sizing](compute-options-and-sizing.md); [Cloud providers: principles before catalogs](cloud-providers-principles-before-catalogs.md);
   [Case study 08: multi-account landing zone and hub-and-spoke network](../end-to-end-case-studies/cs-08-multi-account-landing-zone-and-hub-and-spoke-network.md);
   [Exercise: multi-account landing zone](../system-design-exercises/multi-account-landing-zone.md)
-- **Planned:** disaster recovery (D13-T03); observability and SRE (D15); FinOps (D17); Well-Architected
-  and adoption frameworks (D28).
+- **Next:** [disaster recovery](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [observability and SRE](../observability-and-sre/index.md);
+  [FinOps](../finops-and-sustainability/index.md);
+  [Well-Architected](well-architected-frameworks.md) and
+  [adoption frameworks](cloud-adoption-frameworks.md).
 
 ## References
 

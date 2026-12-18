@@ -713,8 +713,9 @@ C-1 is lifted; access then becomes SSO and conditional access to the vendor, plu
   [Zero-trust enterprise exercise](../system-design-exercises/zero-trust-enterprise.md) (workforce-wide counterpart);
   [Lab 10: REST API authentication and validation](../labs/lab-10-rest-api-auth-and-validation.md);
   [Lab 14: network segmentation](../labs/lab-14-network-segmentation.md).
-- **Planned:** reliability engineering for critical security dependencies (D13-T02); observability
-  and SRE for decision-log pipelines (D15); DevSecOps and policy as code in delivery pipelines (D16).
+- **Next:** [reliability engineering for critical security dependencies](../reliability-and-disaster-recovery/reliability-engineering.md);
+  [observability and SRE for decision-log pipelines](../observability-and-sre/index.md);
+  [DevSecOps and policy as code in delivery pipelines](../devops-and-platform-engineering/index.md).
 
 ## References
 

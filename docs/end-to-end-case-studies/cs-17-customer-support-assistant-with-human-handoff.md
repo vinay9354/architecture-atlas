@@ -718,7 +718,11 @@ in language, where certification of every path matters more than coverage.
 
 - **Before:** [Agent fundamentals](../agentic-ai/agent-fundamentals.md); [Tools and actions](../agentic-ai/tools-and-actions.md); [Identity and access management](../security-architecture/identity-and-access-management.md); [Lab 22: Add human approval before an agent performs a simulated write action](../labs/lab-22-human-approval-for-agent-actions.md).
 - **Alongside:** [Agent components and runtime](../agentic-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../agentic-ai/agent-and-multi-agent-patterns.md); [Agent memory](../agentic-ai/agent-memory.md); [Advanced and long-running agents](../agentic-ai/advanced-and-long-running-agents.md); [Lab 23: agent traces, tokens, and cost](../labs/lab-23-agent-traces-tokens-and-cost.md); [RAG fundamentals](../rag-and-vector-search/rag-fundamentals.md); [Prompt and context engineering](../generative-ai-and-llms/prompt-and-context-engineering.md); [Application security](../security-architecture/application-security.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-sagas-and-delivery-guarantees.md); [Case study 16: enterprise document RAG with access control](cs-16-enterprise-document-rag-with-access-control.md).
-- **Planned:** AI platform and LLMOps (D24); AI evaluation (D25-T01); AI observability (D25-T02); AI safety and security (D25-T03); advanced AI architectures (D27-T07).
+- **Next:** [AI platform and LLMOps](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation](../ai-security-and-governance/ai-evaluation.md);
+  [AI observability](../ai-security-and-governance/ai-observability.md);
+  [AI safety and security](../ai-security-and-governance/ai-safety-and-security.md);
+  [advanced AI architectures](../emerging-architectures/advanced-ai-architectures.md).
 
 ## References
 
@@ -747,4 +751,4 @@ in language, where certification of every path matters more than coverage.
 - OWASP numbering follows the 2026 edition on genai.owasp.org (checked 2026-12-04). The OpenTelemetry
   GenAI semantic-conventions page on opentelemetry.io reported on 2026-12-04 that it has moved to a
   separate repository, so this page names no GenAI trace attributes.
-- Links to batch pages (agentic-ai topics, Lab 23) depend on parallel writers.
+- Links to batch pages (agentic-ai topics, Lab 23) resolve; the content validator checks them.

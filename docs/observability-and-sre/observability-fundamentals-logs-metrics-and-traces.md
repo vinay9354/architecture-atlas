@@ -609,8 +609,8 @@ event in about 15,000 traces a day.
   archive; [Cloud-native ecosystem tools](../containers-and-kubernetes/cloud-native-ecosystem-tools.md);
   [Performance fundamentals and Little's Law](../performance-and-scalability/performance-fundamentals-and-littles-law.md)
   — percentiles; [Lab 11](../labs/lab-11-tracing-and-structured-logging.md).
-- **Planned:** event-driven architecture (D08-T02); AI evaluation and observability, including
-  agent and model traces (D25).
+- **Next:** [event-driven architecture](../messaging-and-streaming/event-driven-architecture.md);
+  [AI evaluation and observability, including agent and model traces](../ai-security-and-governance/index.md).
 
 ## References
 

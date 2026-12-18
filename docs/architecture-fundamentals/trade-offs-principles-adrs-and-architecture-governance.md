@@ -641,9 +641,9 @@ cheap enough that nobody wants to bypass it.
   [As-Is and To-Be architecture, gap analysis, and build vs buy](as-is-and-to-be-architecture-gap-analysis-and-build-vs-buy.md)
   — the build-versus-buy decision is a scorecard and an ADR.
 - **The repository's own ADRs:** [ADR index](../appendices/adr/index.md).
-- **Planned:** security principles and threat modelling (D12-T01); enterprise architecture
-  frameworks and governance (D28-T03, D28-T04); observability and SRE practices for enforcing
-  SLOs (D15-T03).
+- **Next:** [security principles and threat modelling](../security-architecture/security-principles-and-threat-modeling.md);
+  [enterprise architecture frameworks and governance](../enterprise-architecture/enterprise-architecture-frameworks.md);
+  [observability and SRE practices for enforcing SLOs](../observability-and-sre/incident-management-and-sre-practices.md).
 
 ## References
 

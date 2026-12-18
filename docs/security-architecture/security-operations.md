@@ -615,8 +615,11 @@ admission policy turning a leaked token into a contained, low-impact incident.
   [Compliance and regulatory frameworks](compliance-and-regulatory-frameworks.md);
   [Multi-account strategy and infrastructure automation](../cloud-architecture/multi-account-strategy-and-infrastructure-automation.md)
   (log archive and security tooling accounts).
-- **Planned:** observability and SRE incident management (D15); disaster recovery strategies (D13-T03);
-  Lab 11 on tracing and logging (batch 4B).
+- **Next:** [observability and SRE incident management](../observability-and-sre/index.md);
+  [disaster recovery strategies](../reliability-and-disaster-recovery/disaster-recovery-strategies.md);
+  [Lab 11 on tracing and logging](../labs/lab-11-tracing-and-structured-logging.md);
+  [cyber resilience](../emerging-architectures/cyber-resilience.md), which works through the
+  ransomware-variant recovery gap above (the daily copy against the 5-minute RPO).
 
 ## References
 

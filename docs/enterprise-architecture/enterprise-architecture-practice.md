@@ -652,8 +652,9 @@ fan-in puts the notification clean-up first and the WMS move group late.
   [Cloud building blocks and landing zones](../cloud-architecture/cloud-building-blocks-and-landing-zones.md);
   [Cloud cost models and FinOps](../finops-and-sustainability/cloud-cost-models-and-finops.md);
   [Case study 09: hybrid migration with private connectivity](../end-to-end-case-studies/cs-09-hybrid-migration-with-private-connectivity.md)
-- **Planned:** data architecture and governance in depth (D06-T02..T04); AI governance at
-  enterprise scale (D19-D25).
+- **Next:** [data architecture](../databases-and-storage/index.md) and
+  [governance](../data-engineering-and-analytics/data-modeling-metadata-and-data-governance.md) in
+  depth; [AI governance at enterprise scale](../ai-security-and-governance/index.md).
 
 ## References
 

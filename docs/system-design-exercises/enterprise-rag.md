@@ -122,7 +122,7 @@ OpenTelemetry pipeline, and an internal model gateway (assumption).
 - What exactly may contractors see? (Here: default deny; only content shared with a contractor group
   or labelled contractor-visible.)
 - Is the assistant read-only? (Here: yes in version 1; filing tickets or changing systems is an
-  extension and an agentic design, planned for D23.)
+  extension and an agentic design; see [agentic AI](../agentic-ai/index.md).)
 - May conversations be logged, for how long, and who may read them? (Here: 30 days in the EU,
   restricted to the operating team; usage reporting is aggregated; the privacy team and, where
   applicable, employee representatives review it.)
@@ -433,7 +433,7 @@ three test identities (employee, contractor, finance member) and measures:
 A run costs 300 × (4,500 × 0.5 + 350 × 2) ÷ 1,000,000 ≈ 0.89 CU for generation plus about 0.66 CU
 for grading (4,000 input and 100 output tokens per judgement, assumption), about 1.55 CU. It runs
 nightly on working days and on every change to prompts, chunking, models, or connectors (about 30
-runs a month). Deeper evaluation methods are planned for D25.
+runs a month). Deeper evaluation methods are in [AI evaluation](../ai-security-and-governance/ai-evaluation.md).
 
 ### Observability and the feedback loop
 
@@ -568,7 +568,7 @@ and its replica is priced separately.
 1. **Merge the support assistant.** Bring the 6,000-document support corpus into the same platform.
    Do the three support labels map to IdP groups, and does one index or two serve agents best?
 2. **Actions.** Let the assistant open an IT ticket or request access to a document. What changes
-   when the model can act: approvals, tool permissions, and audit (agentic AI is planned for D23)?
+   when the model can act: approvals, tool permissions, and audit (see [agentic AI](../agentic-ai/index.md))?
 3. **Multilingual workforce.** Policies exist in English and German. How do chunking, keyword
    search, embeddings, and the evaluation set change, and which language does the answer use?
 4. **Disaster recovery.** Add a second EU region. Which state must be replicated (index, access
@@ -605,8 +605,9 @@ and its replica is priced separately.
   groups, joiner-mover-leaver, and authorization models;
   [Data security and privacy](../security-architecture/data-security-and-privacy.md) — residency,
   retention, and deletion.
-- **Planned:** agentic AI and tool use (D23); AI infrastructure and LLMOps, including gateways
-  (D24); AI evaluation, observability, safety, security, and governance (D25).
+- **Next:** [agentic AI and tool use](../agentic-ai/index.md);
+  [AI infrastructure and LLMOps, including gateways](../ai-infrastructure-and-llmops/index.md);
+  [AI evaluation, observability, safety, security, and governance](../ai-security-and-governance/index.md).
 
 ## References
 
