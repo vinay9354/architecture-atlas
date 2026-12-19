@@ -74,8 +74,10 @@ Beyond the thirty domains, the repository also has twenty-five
 
 ## Reading the status honestly
 
-As of 2026-12-17, all 140 topic entries across the thirty domains are written in `Draft` status.
+As of 2026-12-19, all 140 topic entries across the thirty domains are written in `Draft` status.
 Alongside them are the Solutions Architect role page, twenty-five labs, fifteen full design exercises
-plus five guided exercise collections, all twenty-five end-to-end case studies, and one domain quiz.
+plus five guided exercise collections, all twenty-five end-to-end case studies, a
+[quiz for every domain](../quizzes/index.md), and five
+[interactive visualizations](../interactive/index.md).
 Nothing is `Reviewed` yet: every page waits for a second person's review. The
 [roadmap](https://github.com/vinay9354/architecture-atlas/blob/main/ROADMAP.md) lists what comes next.

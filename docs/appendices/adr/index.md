@@ -18,8 +18,9 @@ that readers see the format in use before they meet it in the curriculum.
 | [ADR-0004](adr-0004-content-metadata-and-taxonomy.md) | Front-matter metadata and a YAML coverage matrix | Accepted |
 | [ADR-0005](adr-0005-lab-execution-strategy.md) | Local-first labs with explicit cloud/GPU opt-in | Accepted |
 | [ADR-0006](adr-0006-example-testing.md) | Examples and scripts are tested with unittest in CI | Accepted |
+| [ADR-0007](adr-0007-interactive-visualizations.md) | Dependency-free interactive visualizations with tested models | Accepted |
 
 The template is at
 [`templates/adr-template.md`](https://github.com/vinay9354/architecture-atlas/blob/main/templates/adr-template.md).
-The curriculum page on ADRs and architecture governance is planned under
-[Architecture fundamentals](../../architecture-fundamentals/index.md).
+The curriculum page on ADRs is
+[Trade-offs, principles, ADRs, and architecture governance](../../architecture-fundamentals/trade-offs-principles-adrs-and-architecture-governance.md).

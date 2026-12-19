@@ -1,0 +1,41 @@
+/* RAG pipeline explorer - widget-specific styles (shared styles: docs/stylesheets/interactive.css). */
+.md-typeset .rpe .rpe__prompt {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.7rem;
+  max-height: 24rem;
+  overflow: auto;
+  padding: 0.6rem;
+}
+
+.md-typeset .rpe .rpe__chunk {
+  font-size: 0.75rem;
+  border-left: 3px solid var(--md-primary-fg-color);
+  padding-left: 0.5rem;
+}
+
+.md-typeset .rpe .rpe__cut {
+  font-weight: 600;
+  font-style: italic;
+}
+
+.md-typeset .rpe .rpe__muted {
+  opacity: 0.6;
+}
+
+.md-typeset .rpe .rpe__tablewrap {
+  overflow-x: auto;
+}
+
+.md-typeset .rpe .atlas-viz__control input[type="checkbox"] {
+  margin-right: 0.3rem;
+}
+
+/* Keep chart text readable on narrow screens: scroll sideways instead of shrinking. */
+.md-typeset .rpe .rpe__scroll {
+  overflow-x: auto;
+}
+
+.md-typeset .rpe .rpe__scroll svg {
+  min-width: 34rem;
+}

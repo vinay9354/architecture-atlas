@@ -324,19 +324,19 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   merchandising can tune, and prices and stock levels in results that are never more than a minute
   stale.
 - **Scale to assume.** 50,000 products × 8 KB per search document = 400 MB of source documents;
-  400,000 DAU × 6 searches = 2,400,000 searches a day ≈ 28 per second, × 4 ≈ 111 at an ordinary
-  peak; 180,000 stock changes from order lines (60,000 × 3) plus 10,000 catalogue and price updates
+  400,000 DAU × 6 searches = 2,400,000 searches a day ≈ 28 per second, × 5 ≈ 140 at an ordinary
+  peak (the e-commerce page's factor); 180,000 stock changes from order lines (60,000 × 3) plus 10,000 catalogue and price updates
   ≈ 190,000 updates a day ≈ 2.2 per second (figures shared with the e-commerce page).
 - **Decisions that dominate.** (1) A dedicated search engine with an inverted index versus the
   database's full-text search. (2) The index update path (events or CDC from the catalogue and
   inventory) and full reindexing without downtime. (3) Who owns relevance, and how a ranking change is
   measured before it ships.
 - **Worked numbers.** 400 MB of source documents fits in one node's memory, so index size does not
-  drive the design; freshness and relevance do. 190,000 updates ÷ 86,400 ≈ 2.2/s, × 4 ≈ 9/s at
+  drive the design; freshness and relevance do. 190,000 updates ÷ 86,400 ≈ 2.2/s, × 5 ≈ 11/s at
   peak, each a small price or stock change; if the index holds only an in-stock flag, the search
   architecture page's 5% transition rate cuts the stock share to about 9,000 a day. With that page's
-  assumption that one node serves 150 queries/s at 70% CPU, this brief's 111/s ordinary peak is
-  111 ÷ 150 ≈ 0.74 of a node, so replicas here buy availability; the sale-day peak of 420/s is what
+  assumption that one node serves 150 queries/s at 70% CPU, this brief's 140/s ordinary peak is
+  140 ÷ 150 ≈ 0.93 of a node, so replicas here buy availability; the sale-day peak of 420/s is what
   forces more nodes.
 - **A strong answer.**
     - **Engine:** a dedicated search engine with an inverted index, language analyzers, fuzzy
@@ -539,7 +539,8 @@ are trained and evaluated.
   the search architecture page's 150 queries/s per node and 420/s sale-day peak. Reviewer: recheck
   18 MB, 6.6 GB, 2,555 and 84 partitions, 548 MB; 8,000 lines/s, 12.5%, 4.3 GB, 5.8 TB; 0.07 and
   1.7 MB/s, 2,190 and 4,380 files, 180 GB; 486 GB, 243 vCPU-hours, 3.8 h, 5 GB, 2.5 vCPU-hours;
-  400 MB, 28/s and 111/s, 190,000 updates, 2.2/s and 9/s, 0.74 of a node.
+  400 MB, 28/s and 140/s (×5, as on the e-commerce page), 190,000 updates, 2.2/s and 11/s, 0.93
+  of a node.
 - The search brief now uses the figures shared with the e-commerce page and the application search
   brief (8 KB documents, 6 searches per DAU, 10,000 catalogue and price updates on an ordinary day,
   stock changes from 180,000 order lines); its Outline figures (10 KB, 5 searches, 20 changes per

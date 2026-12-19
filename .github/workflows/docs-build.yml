@@ -46,15 +46,15 @@ jobs:
           terraform_version: "1.15.6"
           terraform_wrapper: false
 
-      - name: Unit tests
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Unit tests (Python, plus Node's built-in runner for the interactive visualizations)
         run: python -m unittest discover -s tests -v
 
       - name: Build site (strict - warnings fail the build)
         run: mkdocs build --strict
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
 
       - name: Markdown lint
         run: npx --yes markdownlint-cli2@0.17.2

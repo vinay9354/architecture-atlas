@@ -189,7 +189,8 @@ retrieval with reasoning steps. Three designs, from most to least predictable:
 claim after 30 days?"). Either ask the same sub-question per entity and combine (map, then reduce),
 or extract a table at ingestion time (claim windows per carrier, checked by a person) so the
 question becomes a lookup. Stuffing everything into a long context helps only if the model uses the
-middle of the prompt (see "Lost in the Middle" on [RAG fundamentals](rag-fundamentals.md)).
+middle of the prompt (see the "Lost in the Middle" finding on
+[LLM fundamentals](../generative-ai-and-llms/llm-fundamentals.md)).
 
 ### GraphRAG and knowledge graphs
 

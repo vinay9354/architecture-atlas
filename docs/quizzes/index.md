@@ -7,13 +7,42 @@ description: "Self-assessment questions organized by domain and learning level."
 
 Every substantial topic page ends with a **Knowledge check** (understanding questions with hidden
 answers) and **Architecture discussion questions** (open questions that require trade-off analysis).
-This section will collect cross-topic quizzes per domain and per learning level once enough pages
-exist to make them meaningful.
+This section collects a cross-topic quiz for each of the thirty domains, with three levels per quiz:
+understand, apply, and architect.
 
 ## Domain quizzes
 
 - [Architecture thinking, requirements, and design fundamentals (D01)](d01-architecture-fundamentals.md)
   — 15 questions, three levels, hidden answers linked to the pages.
+- [Computer science and software engineering foundations (D02)](d02-foundations.md) — 12 questions
+- [Software architecture styles and design patterns (D03)](d03-software-architecture.md) — 12 questions
+- [Distributed systems (D04)](d04-distributed-systems.md) — 12 questions
+- [Application, API, and integration architecture (D05)](d05-application-and-api-architecture.md) — 12 questions
+- [Database, storage, and caching architecture (D06)](d06-databases-and-storage.md) — 12 questions
+- [Data engineering, analytics, and big data (D07)](d07-data-engineering-and-analytics.md) — 12 questions
+- [Messaging, event-driven systems, and streaming (D08)](d08-messaging-and-streaming.md) — 12 questions
+- [Networking and hybrid connectivity (D09)](d09-networking.md) — 12 questions
+- [Cloud and infrastructure architecture (D10)](d10-cloud-architecture.md) — 12 questions
+- [Containers, Kubernetes, and cloud-native architecture (D11)](d11-containers-and-kubernetes.md) — 12 questions
+- [Security architecture and cybersecurity (D12)](d12-security-architecture.md) — 12 questions
+- [High availability, reliability, resilience, and DR (D13)](d13-reliability-and-disaster-recovery.md) — 12 questions
+- [Performance engineering and scalability (D14)](d14-performance-and-scalability.md) — 12 questions
+- [Observability, monitoring, SRE, and production operations (D15)](d15-observability-and-sre.md) — 12 questions
+- [DevOps, DevSecOps, CI/CD, IaC, and platform engineering (D16)](d16-devops-and-platform-engineering.md) — 12 questions
+- [FinOps, cost architecture, and sustainability (D17)](d17-finops-and-sustainability.md) — 12 questions
+- [Enterprise architecture, governance, hybrid cloud, and modernization (D18)](d18-enterprise-architecture.md) — 12 questions
+- [AI and machine learning foundations (D19)](d19-ai-ml-foundations.md) — 12 questions
+- [Deep learning, ML lifecycle, and MLOps (D20)](d20-deep-learning-ml-lifecycle-and-mlops.md) — 12 questions
+- [Generative AI, LLMs, prompt engineering, and context engineering (D21)](d21-generative-ai-and-llms.md) — 12 questions
+- [Retrieval-Augmented Generation and vector search (D22)](d22-rag-and-vector-search.md) — 12 questions
+- [Agentic AI, multi-agent systems, MCP, and A2A (D23)](d23-agentic-ai.md) — 12 questions
+- [AI infrastructure, model serving, and LLMOps/GenAIOps (D24)](d24-ai-infrastructure-and-llmops.md) — 12 questions
+- [AI evaluation, observability, security, safety, and governance (D25)](d25-ai-security-and-governance.md) — 12 questions
+- [Industry-specific solution architecture (D26)](d26-industry-architectures.md) — 12 questions
+- [Advanced and emerging architecture (D27)](d27-emerging-architectures.md) — 12 questions
+- [Architecture frameworks and reference models (D28)](d28-reference-architectures.md) — 12 questions
+- [Architecture problem-solving exercises (D29)](d29-architecture-exercises.md) — 12 questions
+- [Architecture design method (D30)](d30-design-method.md) — 12 questions
 
 ## Available now (inside topic pages)
 
@@ -152,7 +181,6 @@ exist to make them meaningful.
 
 ## Planned
 
-- Domain quizzes for the remaining 29 domains (10-15 questions, three levels each).
 - Scenario quizzes: "given this failure, which design flaw caused it?"
 - Interview-style design prompts with rubric-based self-grading.
 

@@ -489,7 +489,7 @@ How generic patterns from earlier sections apply:
 
 ## Design choices and trade-offs
 
-| Choice | Favour when | Avoid when |
+| Choice | Favor when | Avoid when |
 |---|---|---|
 | CMAF single segment set | Serving HLS and DASH devices; storage and cache efficiency matter | Old devices that only play TS and cannot be retired |
 | Just-in-time packaging | Huge long-tail catalogue; frequent format changes | Peak traffic on few titles, where static segments are cheaper to serve |

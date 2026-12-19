@@ -144,7 +144,7 @@ platform on the right; the event log carries both streams.
 flowchart TB
     OMS[("OMS PostgreSQL")] -->|"logical replication<br/>(CDC)"| LOG["AtlasMart event log"]
     WEB["Web and app<br/>clickstream collector"] -->|"events, continuous"| LOG
-    TRK[("Tracking Event Store")] -->|"nightly extract"| BRZ
+    TRK[("Tracking Event Store")] -->|"outbox to the<br/>scan-events topic"| LOG
     LOG -->|"micro-batch sink,<br/>every minute"| BRZ["Bronze tables<br/>(raw, 90 days)"]
     BRZ -->|"nightly ELT, 01:00"| SLV["Silver tables<br/>(cleaned, pseudonymized)"]
     SLV -->|"nightly ELT"| GLD["Gold tables<br/>(aggregates, 25 months)"]

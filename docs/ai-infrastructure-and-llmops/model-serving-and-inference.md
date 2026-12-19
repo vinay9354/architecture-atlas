@@ -694,7 +694,7 @@ At AtlasMart's roughly two concurrent sequences at peak, the hosted API stays th
   token); gateway overhead 20 ms; illustrative p95 TTFT 700 ms and 100 tokens/s decode (consistent
   with 7A's 2.5 s per 250 tokens); 5 s idle stream timeout; TTFT objective 1.0 s; two one-GPU
   replicas as the self-hosted floor (1,920 CU/day). Derived: 2,850 calls and 133,750 input tokens per
-  minute at the busiest hour, about 2.3 sequences in flight, break-even near 54 times today's tokens.
+  minute at the busiest hour, about two sequences in flight (1.3 + 1.0), break-even near 54 times today's tokens.
   Checked against the GPU inference cluster exercise (C1) on 2026-12-11: same 128 KiB per token,
   2-GPU floor, 1,920 CU/day, and ~54×; its 16 calls in flight use a 2× burst and 10 s per call.
   Mini-lab ran 2026-12-11.

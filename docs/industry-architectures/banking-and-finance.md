@@ -495,7 +495,7 @@ statements, reporting, and the lakehouse; reconciliation closes the loop daily.*
 
 ## Design choices and trade-offs
 
-| Choice | Favour when | Avoid when |
+| Choice | Favor when | Avoid when |
 |---|---|---|
 | Stored balance projection updated with each entry | Available balance is checked on every payment | Internal accounts with very high posting rates (bucket or compute them) |
 | Real-time ledger in front of a batch core | Instant payments are needed before the core can be replaced | The core can be replaced soon, or nobody can own a second reconciliation |

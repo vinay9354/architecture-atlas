@@ -667,6 +667,7 @@ into labelled stale answers for about 95% of customers, inside NFR-3.
   [reliability engineering](../reliability-and-disaster-recovery/reliability-engineering.md);
   [observability fundamentals](../observability-and-sre/observability-fundamentals-logs-metrics-and-traces.md);
   [service mesh traffic policies](../containers-and-kubernetes/kubernetes-networking-storage-and-service-mesh.md).
+- **Try it:** [Latency budget calculator](../interactive/latency-budget-calculator.md): check whether a timeout and one retry still fit the budget.
 
 ## References
 

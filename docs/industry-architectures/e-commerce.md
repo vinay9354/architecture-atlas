@@ -476,7 +476,7 @@ still apply.
 
 ## Design choices and trade-offs
 
-| Choice | Favour when | Avoid when |
+| Choice | Favor when | Avoid when |
 |---|---|---|
 | Separate search index fed by events | Any real catalogue with text search and facets | A few hundred products where database filters suffice |
 | Reserve at checkout start | Most retail; many carts never check out | Scarce items where customers expect the cart to hold (use a short "buy now" hold instead) |

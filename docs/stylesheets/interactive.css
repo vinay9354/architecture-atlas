@@ -1,0 +1,136 @@
+/* Architecture Atlas - shared styles for interactive visualizations (docs/interactive/).
+   Colours come from Material theme variables so light and dark schemes both work.
+   Meaning is never carried by colour alone: every coloured mark also has a text label. */
+
+.md-typeset .atlas-viz {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.3rem;
+  padding: 0.8rem 1rem;
+  margin: 1em 0;
+  background: var(--md-code-bg-color);
+}
+
+.md-typeset .atlas-viz__fallback {
+  font-style: italic;
+  margin: 0;
+}
+
+.md-typeset .atlas-viz__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  margin-bottom: 0.8rem;
+}
+
+.md-typeset .atlas-viz__control {
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  flex: 1 1 11rem;
+  font-size: 0.8rem;
+}
+
+.md-typeset .atlas-viz__control label,
+.md-typeset .atlas-viz__control legend {
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.md-typeset .atlas-viz input[type="number"],
+.md-typeset .atlas-viz input[type="text"],
+.md-typeset .atlas-viz select {
+  font: inherit;
+  color: var(--md-default-fg-color);
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  padding: 0.2rem 0.4rem;
+}
+
+.md-typeset .atlas-viz fieldset {
+  min-width: 0;
+}
+
+.md-typeset .atlas-viz select {
+  max-width: 100%;
+}
+
+.md-typeset .atlas-viz input[type="range"] {
+  width: 100%;
+  accent-color: var(--md-accent-fg-color);
+}
+
+.md-typeset .atlas-viz button {
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: var(--md-primary-bg-color);
+  background: var(--md-primary-fg-color);
+  border: 1px solid transparent;
+  border-radius: 0.2rem;
+  padding: 0.25rem 0.8rem;
+}
+
+.md-typeset .atlas-viz button[aria-pressed="true"] {
+  background: var(--md-accent-fg-color);
+}
+
+.md-typeset .atlas-viz button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.md-typeset .atlas-viz :focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+.md-typeset .atlas-viz__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.md-typeset .atlas-viz__output {
+  font-size: 0.8rem;
+}
+
+.md-typeset .atlas-viz__summary {
+  font-weight: 600;
+}
+
+.md-typeset .atlas-viz__note {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.md-typeset .atlas-viz__warn {
+  font-weight: 600;
+}
+
+.md-typeset .atlas-viz__warn::before {
+  content: "⚠ ";
+}
+
+.md-typeset .atlas-viz svg {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+.md-typeset .atlas-viz svg text {
+  fill: var(--md-default-fg-color);
+  font-size: 12px;
+}
+
+.md-typeset .atlas-viz__table {
+  font-size: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .atlas-viz * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

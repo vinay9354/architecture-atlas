@@ -208,8 +208,8 @@ unique token (a UUID) per logical operation and sends it in a header; the server
 the result of the first execution and returns the stored result for any repeat within a retention
 window. The IETF HTTP API working group's `Idempotency-Key` header draft describes this header; the
 semantics (store the first response, replay it, reject reuse with a different body) are the API's
-responsibility. `PUT` and `DELETE` are idempotent by definition when implemented correctly and do not
-need a key.
+responsibility. `PUT` and `DELETE` are idempotent by definition when implemented correctly and usually do not
+need a key; the reschedule `PUT` below is a deliberate exception, explained in its table.
 
 **Figure 3 — Idempotent reschedule request.** The second request carries the same key; the server
 replays the original result instead of creating a second change.

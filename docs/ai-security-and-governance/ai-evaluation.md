@@ -469,7 +469,7 @@ flowchart TB
     M -->|"yes"| B["Block release,<br/>open incident review"]
     M -->|"no"| D{"Any metric drop<br/>over 2 points?"}
     D -->|"yes"| P["Read per-case diff,<br/>fix or get a recorded waiver"]
-    D -->|"no"| CN["Canary 5% of traffic,<br/>1% supervisor review continues"]
+    D -->|"no"| CN["Canary: 5% of support agents<br/>for 2 days, 1% supervisor<br/>review continues"]
 ```
 
 How to read it: the hash check comes first so that nobody "fixes" a failing case by editing the golden

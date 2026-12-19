@@ -287,8 +287,8 @@ Three everyday applications, all AtlasMart numbers from the capacity page:
 
 1. **Thread pool size.** Design peak 210 requests/s, average time in the API 50 ms:
    L = 210 × 0.05 = 10.5 requests in flight across the fleet, about 4 per instance. A pool must exceed
-   the *tail*, not the average, because a p99 request holds its slot sixteen times longer than a
-   p50 request (800 ms against 50 ms); a pool of 32 per instance is comfortable.
+   the *tail*, not the average, because a p99 request holds its slot sixteen times longer than an
+   average one (800 ms against the 50 ms mean); a pool of 32 per instance is comfortable.
 2. **Database connection pool.** Assume an 80% cache hit rate, so 20% of 210 reads/s reach the
    database: 42 reads/s × 40 ms = 1.7 connections busy on average, plus 70 writes/s × 20 ms = 1.4,
    about 3 busy connections across all instances. Ten per instance (30 total) is generous; a thousand
@@ -501,6 +501,7 @@ budget allocates the NFR across hops and shows that a utilization target is a la
   [capacity planning and load testing](capacity-estimation.md);
   [observability and SRE practices](../observability-and-sre/index.md);
   [distributed systems resilience mechanics](../distributed-systems/index.md).
+- **Try it:** [Latency budget calculator](../interactive/latency-budget-calculator.md): split a p99 target across stages and see fan-out amplify the tail.
 
 ## References
 

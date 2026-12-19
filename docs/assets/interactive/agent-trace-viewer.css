@@ -1,0 +1,49 @@
+/* Agent trace viewer - widget-specific styles (shared styles: docs/stylesheets/interactive.css). */
+.md-typeset .atv .atv__filters {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+  padding: 0.3rem 0.6rem;
+  flex-basis: 100%;
+}
+
+.md-typeset .atv .atv__filters label {
+  display: inline-block;
+  font-weight: normal;
+  margin-right: 1rem;
+}
+
+.md-typeset .atv .atv__desc p {
+  margin: 0.3rem 0;
+  font-size: 0.8rem;
+}
+
+.md-typeset .atv .atv__timeline {
+  overflow-x: auto;
+  border-radius: 0.2rem;
+}
+
+.md-typeset .atv .atv__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.5rem;
+}
+
+.md-typeset .atv .atv__details,
+.md-typeset .atv .atv__totals {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.md-typeset .atv .atv__dl dt {
+  font-weight: 600;
+}
+
+.md-typeset .atv .atv__dl dd {
+  margin: 0 0 0.3rem 1rem;
+  word-break: break-word;
+}
+
+/* Keep timeline text readable on narrow screens: scroll sideways instead of shrinking. */
+.md-typeset .atv .atv__timeline svg {
+  min-width: 36rem;
+}

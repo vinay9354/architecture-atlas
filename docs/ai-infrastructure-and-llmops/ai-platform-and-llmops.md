@@ -419,7 +419,10 @@ Per run, both bundles answer all cases and a judge scores each (judge sizes are 
 One bundle costs 2.995 × 0.5 + 0.18 × 2 ≈ 1.50 + 0.36 = **1.86 CU**; current plus candidate is
 **3.72 CU** per gate run. At 40 gate runs a month (assumption) that is about **149 CU a month**,
 roughly 14% of the 1,060 CU of production tokens. Cheap insurance, but not free: the platform
-caches nothing across runs (provider drift) and caps judge output length.
+caches nothing across runs (provider drift) and caps judge output length. The
+[AI evaluation](../ai-security-and-governance/ai-evaluation.md) page's estimate (1.66 CU per
+version, 3 repeats for a release decision) judges only the 300 support answers; this routine gate
+also judges the agent scenarios and runs once, so the two figures differ by design.
 
 ### Should AtlasMart self-host?
 

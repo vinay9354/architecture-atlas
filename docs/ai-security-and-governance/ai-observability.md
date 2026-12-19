@@ -663,6 +663,7 @@ audited. At AtlasMart this costs about 0.3 GB of telemetry and 1.67 CU of judgin
   [Data security and privacy](../security-architecture/data-security-and-privacy.md)
 - **Next:** [NIST AI RMF and OWASP GenAI guidance](nist-ai-rmf-and-owasp-genai-guidance.md);
   [AI platform exercises, including AI observability](../system-design-exercises/ai-platform-exercises.md).
+- **Try it:** [Agent trace viewer](../interactive/agent-trace-viewer.md): read an agent trace span by span, including a failed run.
 
 ## References
 

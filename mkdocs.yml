@@ -66,6 +66,7 @@ theme:
 
 extra_css:
   - stylesheets/extra.css
+  - stylesheets/interactive.css
 
 plugins:
   - search:
@@ -379,6 +380,42 @@ nav:
       - Quizzes:
           - quizzes/index.md
           - "Quiz: Architecture fundamentals (D01)": quizzes/d01-architecture-fundamentals.md
+          - "Quiz: Foundations (D02)": quizzes/d02-foundations.md
+          - "Quiz: Software architecture (D03)": quizzes/d03-software-architecture.md
+          - "Quiz: Distributed systems (D04)": quizzes/d04-distributed-systems.md
+          - "Quiz: Application, API, and integration (D05)": quizzes/d05-application-and-api-architecture.md
+          - "Quiz: Databases and storage (D06)": quizzes/d06-databases-and-storage.md
+          - "Quiz: Data engineering and analytics (D07)": quizzes/d07-data-engineering-and-analytics.md
+          - "Quiz: Messaging and streaming (D08)": quizzes/d08-messaging-and-streaming.md
+          - "Quiz: Networking (D09)": quizzes/d09-networking.md
+          - "Quiz: Cloud architecture (D10)": quizzes/d10-cloud-architecture.md
+          - "Quiz: Containers and Kubernetes (D11)": quizzes/d11-containers-and-kubernetes.md
+          - "Quiz: Security architecture (D12)": quizzes/d12-security-architecture.md
+          - "Quiz: Reliability and disaster recovery (D13)": quizzes/d13-reliability-and-disaster-recovery.md
+          - "Quiz: Performance and scalability (D14)": quizzes/d14-performance-and-scalability.md
+          - "Quiz: Observability and SRE (D15)": quizzes/d15-observability-and-sre.md
+          - "Quiz: DevOps and platform engineering (D16)": quizzes/d16-devops-and-platform-engineering.md
+          - "Quiz: FinOps and sustainability (D17)": quizzes/d17-finops-and-sustainability.md
+          - "Quiz: Enterprise architecture (D18)": quizzes/d18-enterprise-architecture.md
+          - "Quiz: AI and ML foundations (D19)": quizzes/d19-ai-ml-foundations.md
+          - "Quiz: Deep learning, ML lifecycle, and MLOps (D20)": quizzes/d20-deep-learning-ml-lifecycle-and-mlops.md
+          - "Quiz: Generative AI and LLMs (D21)": quizzes/d21-generative-ai-and-llms.md
+          - "Quiz: RAG and vector search (D22)": quizzes/d22-rag-and-vector-search.md
+          - "Quiz: Agentic AI (D23)": quizzes/d23-agentic-ai.md
+          - "Quiz: AI infrastructure and LLMOps (D24)": quizzes/d24-ai-infrastructure-and-llmops.md
+          - "Quiz: AI security and governance (D25)": quizzes/d25-ai-security-and-governance.md
+          - "Quiz: Industry architectures (D26)": quizzes/d26-industry-architectures.md
+          - "Quiz: Emerging architectures (D27)": quizzes/d27-emerging-architectures.md
+          - "Quiz: Frameworks and reference models (D28)": quizzes/d28-reference-architectures.md
+          - "Quiz: Architecture exercises (D29)": quizzes/d29-architecture-exercises.md
+          - "Quiz: Design method (D30)": quizzes/d30-design-method.md
+      - Interactive visualizations:
+          - interactive/index.md
+          - Latency budget calculator: interactive/latency-budget-calculator.md
+          - Cache hit/miss explorer: interactive/cache-hit-miss-explorer.md
+          - Consistency timeline: interactive/consistency-timeline.md
+          - RAG pipeline explorer: interactive/rag-pipeline-explorer.md
+          - Agent trace viewer: interactive/agent-trace-viewer.md
       - Reference architectures and frameworks: reference-architectures/index.md
   - Appendices:
       - appendices/index.md
@@ -391,5 +428,6 @@ nav:
           - ADR-0004 Content metadata and taxonomy: appendices/adr/adr-0004-content-metadata-and-taxonomy.md
           - ADR-0005 Lab execution strategy: appendices/adr/adr-0005-lab-execution-strategy.md
           - ADR-0006 How examples are tested: appendices/adr/adr-0006-example-testing.md
+          - ADR-0007 Interactive visualizations: appendices/adr/adr-0007-interactive-visualizations.md
       - Tags: appendices/tags.md
       - Changelog: appendices/changelog.md

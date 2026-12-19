@@ -505,6 +505,7 @@ becoming a database outage.
   [scaling and optimization techniques](../performance-and-scalability/scaling-and-optimization-techniques.md);
   [network security, load balancing, and CDNs](../networking/network-security-load-balancing-and-traffic-flow.md);
   [Lab 02](../labs/lab-02-cache-hit-and-miss.md) (add a cache and compare hit/miss behavior).
+- **Try it:** [Cache hit/miss explorer](../interactive/cache-hit-miss-explorer.md): change key skew, cache size, eviction, and TTL and watch hit ratio and database load.
 
 ## References
 

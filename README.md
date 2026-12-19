@@ -26,13 +26,14 @@ Primarily engineers with working cloud and DevOps experience who want to grow in
 architecture roles. Written to stay readable for motivated beginners, with advanced (Level 3) sections
 marked for experienced engineers.
 
-## Status (2026-12-17)
+## Status (2026-12-19)
 
 Foundation, core learning path (Phase 2), software and distributed architecture (Phase 3), and cloud
 and enterprise architecture (Phase 4, batches 4A and 4B), data architecture (Phase 5), AI and ML
 foundations (Phase 6), generative AI, RAG, agentic AI, and AI platforms, evaluation, and safety
 (Phase 7, batches 7A, 7B, and 7C), and industry architectures, case studies, emerging architectures,
-and the design studio (Phase 8, batches 8A and 8B) written:
+the design studio, quizzes, and interactive visualizations (Phase 8, batches 8A, 8B, and 8C)
+written:
 
 - Repository structure, MkDocs Material site, CI (build, validation, link check, Pages deploy).
 - Complete 30-domain curriculum index and a machine-readable coverage matrix with 140 topic entries,
@@ -93,10 +94,14 @@ and the design studio (Phase 8, batches 8A and 8B) written:
   application architecture for web, mobile, and SaaS (D05), and scaling and optimization techniques
   (D14); the five exercise collections (D29) as guided exercises with worked numbers and a grading
   rubric; and the AI system design decisions (D30).
-- Six Architecture Decision Records for the repository itself.
+- Phase 8C, all **Draft**: a quiz for every one of the thirty domains (twelve questions in three
+  levels for D02-D30) and five interactive visualizations (latency budget calculator, cache hit/miss
+  explorer, consistency timeline, RAG pipeline explorer, agent trace viewer) that run entirely in the
+  browser, with their models tested in CI.
+- Seven Architecture Decision Records for the repository itself.
 
-Every curriculum topic now has a page. Interactive visualizations and domain quizzes (batch 8C) and
-the quality and review pass (Phase 9) come next: see [`ROADMAP.md`](ROADMAP.md) and the
+Every curriculum topic now has a page, a domain quiz, and a place in the learning paths. The quality
+and review pass (Phase 9) comes next: see [`ROADMAP.md`](ROADMAP.md) and the
 [coverage matrix](docs/appendices/coverage-matrix.md). No page is marked `Reviewed` yet.
 
 ## Quick start

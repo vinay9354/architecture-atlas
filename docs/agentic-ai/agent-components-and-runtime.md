@@ -680,6 +680,7 @@ runtime is small; the design effort goes into identity, approvals, and limits.
   [Application security](../security-architecture/application-security.md)
 - **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
   [AI evaluation, observability, safety, and security](../ai-security-and-governance/index.md).
+- **Try it:** [Agent trace viewer](../interactive/agent-trace-viewer.md): step through recorded agent runs with timing, tokens, and cost.
 
 ## References
 

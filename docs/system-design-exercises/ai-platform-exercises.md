@@ -393,7 +393,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   features: versioned datasets, graders (rules, reference comparison, LLM-as-judge), and results
   stored per model, prompt, and route version.
 - **Scale to assume.** Golden set v3 (300 questions, 100 scenarios) per release; a full run is
-  about 1.7M input tokens, 1.12 CU (AI gateway exercise); online review of 1% of 10,000 daily
+  about 1.7M input tokens, 1.12 CU (AI gateway exercise; answers only, before judge calls, for one
+  bundle; a full gate run with judges for current plus candidate is 3.72 CU, as on the
+  [AI platform page](../ai-infrastructure-and-llmops/ai-platform-and-llmops.md)); online review of 1% of 10,000 daily
   answers = 100 a day by supervisors; 20 releases a month across teams (assumption).
 - **Decisions that dominate.** (1) Dataset versioning and who owns each set. (2) Judge calibration
   against human labels. (3) Gates in CI: no metric drops more than 2 points, zero must-pass

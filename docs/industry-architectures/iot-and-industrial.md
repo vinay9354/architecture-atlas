@@ -509,7 +509,7 @@ is repeated here. Logistics fleets reuse the telemetry path for location
 
 ## Design choices and trade-offs
 
-| Choice | Favour when | Avoid when |
+| Choice | Favor when | Avoid when |
 |---|---|---|
 | Provisioning at manufacture | You control the factory and CA; high volumes; no installer step | Generic hardware from many suppliers |
 | Provisioning by claim | Installers or buyers can claim; you need your own CA | No trusted claim channel (anyone could claim) |

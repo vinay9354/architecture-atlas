@@ -676,7 +676,8 @@ logging operations with idempotent ids, detecting concurrency with version vecto
 CRDT-style rules or compensating business processes, and listing what must never happen offline.
 Fleets run on pull-based GitOps with rings and tolerated version skew, secured as physically exposed
 machines. For AtlasMart, a two-server edge pair keeps a full shift moving through a double link
-outage, at the cost of about 100 compensating tasks and a 2-4 hour drain on an ordinary day.
+outage, at the cost of about 100 compensating tasks and a drain of about 2-7 hours on an ordinary day,
+set by how fast the warehouse system accepts the backlog.
 
 ## Related topics
 

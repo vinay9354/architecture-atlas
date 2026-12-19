@@ -10,12 +10,12 @@ hide:
 **A free, open-source, visual-first guide to thinking like a Solutions Architect.**
 Concepts first, vendors second; diagrams on every substantial page; trade-offs instead of dogma.
 
-!!! info "Project status: every curriculum topic written (December 2026)"
+!!! info "Project status: every curriculum topic, quiz, and visualization written (December 2026)"
     The structure, curriculum index, and tooling are complete. **One hundred and thirty-two topic pages, twenty-five
     labs, fifteen design exercises and five guided exercise collections, twenty-five end-to-end case
-    studies, and one domain quiz are written (Draft).** Every topic in the
-    [coverage matrix](appendices/coverage-matrix.md) now has a page. Pages carry an honest status;
-    nothing here is marked "Reviewed" until a second person has checked it.
+    studies, thirty domain quizzes, and five interactive visualizations are written (Draft).** Every
+    topic in the [coverage matrix](appendices/coverage-matrix.md) now has a page. Pages carry an
+    honest status; nothing here is marked "Reviewed" until a second person has checked it.
 
 ## What this is
 

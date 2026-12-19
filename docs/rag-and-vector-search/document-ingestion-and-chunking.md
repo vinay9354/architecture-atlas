@@ -571,6 +571,7 @@ index, caches, logs, and backups. For AtlasMart's 6,000 documents, about 34,000 
 - **Next:** [AI infrastructure and LLMOps](../ai-infrastructure-and-llmops/index.md);
   [AI evaluation, observability, safety, security, and governance](../ai-security-and-governance/index.md),
   including prompt injection through ingested content.
+- **Try it:** [RAG pipeline explorer](../interactive/rag-pipeline-explorer.md): watch a chunk boundary split the answer sentence.
 
 ## References
 

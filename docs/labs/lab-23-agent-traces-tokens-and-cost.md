@@ -322,7 +322,9 @@ what Step 3 measures.
   `OVER BUDGET` line, for T5, naming both budgets.
 - In the `--show-trace T2` tree the four chat spans' input tokens (1,377 + 1,483 + 1,556 + 1,899)
   equal the task's 6,315.
-- `--enforce` shows T5 as `STOP` with 8 model calls and no `OVER BUDGET` line.
+- `--enforce` shows T5 as `STOP` in the table, followed by a `STOPPED` line for
+  `budget_exceeded.model_calls` after 8 model calls, and no `OVER BUDGET` line (the trace itself
+  records the stop as status `ERROR`).
 - `--seed 7` changes every latency figure and no token figure.
 - The automated smoke test passes from the repository root. It checks that every span except the
   root has a parent in the same trace, that each task's tokens and cost equal the sums of its

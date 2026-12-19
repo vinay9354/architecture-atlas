@@ -312,7 +312,8 @@ resilience, operations, and cost, recording trade-offs as you go.
   from catalogue change events. (2) Relevance: text matching, ranking signals, and how relevance is
   evaluated. (3) Index sharding and replication for query throughput and availability.
 - **Worked numbers.** The [e-commerce page](../industry-architectures/e-commerce.md) sizes it: 50,000 × 8
-  KB = 400 MB of index, one shard with a full copy on each node; a readiness test at 420 × 1.5 = 630
+  KB = 400 MB of documents (about 600 MB on disk once indexed, as the
+  [search page](../emerging-architectures/search-architecture.md) sizes it), one shard with a full copy on each node; a readiness test at 420 × 1.5 = 630
   queries per second ÷ 150 per node = 4.2, so 5 nodes across three zones. Updates average 50,000 ÷
   86,400 s ≈ 0.58 per second, so freshness is threatened by bursts (a bulk price change), not the average.
 - **A strong answer.**

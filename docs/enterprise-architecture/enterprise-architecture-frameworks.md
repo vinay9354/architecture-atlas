@@ -428,7 +428,7 @@ services would not find more risks; it would produce more documents.
 | ITIL processes as written | SRE practices already run incidents; changes ship through the canary pipeline with automated evidence | An outsourced service desk or a supplier contract requires ITIL terms |
 | COBIT | No regulator or auditor requires it today | Listing on a stock exchange or an audit committee adopting it; then map existing evidence |
 | FEAF | Designed for US federal agencies | Not applicable |
-| NIST AI RMF | No AI system in production yet (assumption) | Before the first AI feature ships (for example, product recommendations) |
+| NIST AI RMF | No AI system was in production at the time of this assessment (assumption) | Adopted once the support assistants shipped: see [NIST AI RMF and OWASP GenAI guidance](../ai-security-and-governance/nist-ai-rmf-and-owasp-genai-guidance.md) |
 | CNCF landscape as a shopping list | Platform standards catalogue governs adoption | Used for discovery only, filtered by maturity |
 
 **Figure 4 — Where AtlasMart's framework pieces sit in the delivery flow.** Each stage uses only

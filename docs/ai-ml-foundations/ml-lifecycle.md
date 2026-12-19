@@ -649,8 +649,8 @@ time. A written retirement criterion with a per-segment fallback closes the loop
   monitoring and retraining (MLOps page), data collection methods, and hyperparameter search.
 - Three Mermaid figures: lifecycle loop, version states (stateDiagram-v2), batch and online paths
   (stacked subgraphs; check at phone width).
-- New AtlasMart assumptions: 14-day maturity cut-off for training examples; 2-week validation and
-  test windows; training 16 vCPU × 2 h (32 CU/run, ≈138 CU/month); batch 8 vCPU × 30 min (4 CU/night,
+- New AtlasMart assumptions: 14-day maturity cut-off for training examples; month 11 for validation and
+  month 12 for test; training 16 vCPU × 2 h (32 CU/run, ≈138 CU/month); batch 8 vCPU × 30 min (4 CU/night,
   ≈120 CU/month); ETA loader at 100 records/s (50 minutes); 2 scorer
   replicas of 1 vCPU (1,460 CU/month); 1-day flapping guardrail; "running late" rule; 24-hour
   stale-ETA fallback; retirement criterion (10% better than the promise over 4 weeks per carrier;

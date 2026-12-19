@@ -437,7 +437,11 @@ Consequences, with the arithmetic:
 
 - **Storage:** 480,000 events/day × 500 B = 240 MB/day of event payload. Events live for about 5 days
   in transit plus 180 days after delivery, so roughly 185 days × 240 MB ≈ 44.4 GB of event data before
-  indexes and overhead, a modest size for the Event Store.
+  indexes and overhead, a modest size for the Event Store. Earlier sizing pages (for example
+  [capacity estimation](../performance-and-scalability/capacity-estimation.md), step 6) plan for 13
+  months of events; that was a planning figure before this privacy review. The 13-month audit need
+  belongs to the agent access log (NFR-5), so events can be kept for less, and those pages' storage
+  numbers are an upper bound.
 - **Deletion from backups:** a shipment deleted on day 180 after delivery remains in daily snapshots
   for up to 35 more days, so it is fully gone by day 180 + 35 = 215. For an erasure request, rows go
   from the primary at once and from backups within 35 days; the order ids are written to a deletion

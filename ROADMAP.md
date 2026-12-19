@@ -146,7 +146,7 @@ Split into three batches because of its size.
 | Exercise collection | AI platform exercises (D29-T05) | Outline |
 | Labs | 24 prompt injection defenses; 25 versioned evaluation dataset | Draft |
 
-## Phase 8 — Case studies and design studio 🟡 (batch 8A written 2026-12-12, 8B 2026-12-17)
+## Phase 8 — Case studies and design studio ✅ (8A written 2026-12-12, 8B 2026-12-17, 8C 2026-12-19)
 
 Remaining case studies (02-07, 14), D26 industry architectures, D27 emerging architectures, D29/D30
 exercise library and design method page, interactive visualizations where they add understanding
@@ -172,8 +172,15 @@ agent trace viewer), quizzes per domain. Split into three batches because of its
 With 8B, all 140 curriculum topics are written (Draft). Older pages that listed now-written pages as
 planned were updated to link them.
 
-**Batch 8C — interactive visualizations and quizzes** (next): the five visualizations listed above
-and a knowledge quiz per domain.
+**Batch 8C — interactive visualizations and quizzes** (written, Draft)
+
+| Area | Pages | Status |
+|---|---|---|
+| Domain quizzes | D02 to D30: twelve questions each in three levels (understand, apply, architect), at least two calculations per quiz, hidden answers linked to the pages, scoring bands | Draft |
+| Interactive visualizations | Latency budget calculator, cache hit/miss explorer, consistency timeline, RAG pipeline explorer, agent trace viewer: dependency-free scripts with tested models, static worked examples, keyboard support ([ADR-0007](docs/appendices/adr/adr-0007-interactive-visualizations.md)) | Draft |
+
+Writing the quizzes meant rereading every page, which surfaced cross-page inconsistencies. The
+clear-cut ones were fixed in this batch; the rest are listed under Phase 9.
 
 ## Phase 9 — Quality and public release readiness ⬜
 
@@ -184,6 +191,30 @@ and a knowledge quiz per domain.
 - Cross-check page front matter against coverage YAML (ADR-0004 follow-up).
 - Second-person review of every Draft page; promote to `Reviewed` only after that review (carried from Phase 2).
 - Release checklist; enable Pages; announce. No remote changes without maintainer approval.
+- Interactive visualizations: check by hand in a real browser after each change (keyboard, screen
+  reader, 375 px width, dark scheme); consider a headless-browser smoke test (ADR-0007 follow-up).
+- Reconcile AtlasMart figures that differ across pages, found while writing the 8C quizzes. Decide
+  which page is canonical for each, then align the others:
+    - Status Cache hit rate: 80% on the performance page, "low per shipment" on the caching page.
+    - Tracking-event partitions: monthly on the scaling page, weekly on the advanced database page
+      and the data security page; "monthly, set with counsel" on the compliance page.
+    - Event storage: 430 GB treated as three copies (advanced database), as one volume (storage), and
+      billed per copy (FinOps).
+    - Tracking API container port: 8080 on the containers page and in Lab 12; 8000 on the
+      Kubernetes pages, where 8080 is the Webhook Ingestor.
+    - Where the clusters live: platform-dev/-staging/-prod accounts on the Kubernetes and compute
+      pages, but not in the landing zone's 29-account count.
+    - CI runner cost and concurrency: three different assumptions on the CI/CD, platform engineering,
+      and DevSecOps pages.
+    - Mobile share of orders (40% of DAU on the app page, "70% of orders" on mobile networks on the
+      API page) and notifications per order (4 on the app page, 2 per delivered order on the
+      integration page).
+    - ETA serving details (batch time, topic name, guard field) and the carrier fallback rule differ
+      between the ML lifecycle, MLOps, and ML infrastructure pages.
+    - RAG settings: chunks per prompt (5 or 8), reranker candidates (50 or 20), exact versus ANN
+      search for the first release, and query-embedding tokens (20, 30, or 50).
+    - Design method step numbers for model selection and autonomy differ from its Figure 3; D27
+      pages use two different maturity scales; hours per month are 720 on FinOps and 730 on ML pages.
 
 ## Known gaps and technical debt (as of 2026-12-04)
 

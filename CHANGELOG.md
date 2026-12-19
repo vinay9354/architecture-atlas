@@ -7,6 +7,33 @@ Format follows the spirit of [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added — 2026-12-19, quizzes and interactive visualizations (Phase 8C)
+
+- A quiz for each of the 29 remaining domains (D02-D30): twelve questions in three levels
+  (understand, apply, architect), at least two calculations per quiz using the pages' AtlasMart
+  numbers, hidden answers linked to the pages, scoring bands, and review notes. The quizzes index
+  lists all thirty.
+- Five interactive visualizations in a new section: latency budget calculator, cache hit/miss
+  explorer, consistency timeline, RAG pipeline explorer, and agent trace viewer. Each runs entirely
+  in the browser with simulated data, works by keyboard, has a static worked example for readers
+  without JavaScript, and states its simplifications. Defaults reproduce the linked pages and labs
+  (for example Lab 02's hit ratios and Lab 23's traces). Topic pages link them from Related topics.
+- ADR-0007 records the approach: dependency-free scripts, pure models tested with Node's built-in
+  test runner (run from the Python test suite, so CI covers them), and a test that fails the build
+  if a visualization script uses network calls, storage, cookies, generated code, or HTML injection.
+- CI now sets up Node before the unit tests.
+
+### Changed — 2026-12-19
+
+- Cross-page fixes found while writing the quizzes: session guarantees table gains monotonic writes;
+  the API page says why the reschedule `PUT` needs an idempotency key; the data pipeline figure
+  sends tracking events through the outbox topic; the data platform search brief uses the ×5 peak
+  factor; the edge page's drain summary matches its worked example; the EA frameworks table, the AI
+  platform exercises, the AI platform page, the evaluation figure's canary, the model serving review
+  note, Lab 23's expected output, the ML lifecycle review note, the Lost-in-the-Middle pointer, the
+  data security retention note, and the industry pages' table headings were aligned. Remaining
+  differences are listed under Phase 9 in the roadmap.
+
 ### Added — 2026-12-17, emerging architectures and design studio (Phase 8B)
 
 - Six topic pages (Draft) for D27: edge and distributed cloud, real-time systems, search architecture,

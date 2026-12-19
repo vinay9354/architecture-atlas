@@ -469,7 +469,7 @@ Device and fleet telemetry follow the IoT pattern on [IoT and industrial](iot-an
 
 ## Design choices and trade-offs
 
-| Choice | Favour when | Avoid when |
+| Choice | Favor when | Avoid when |
 |---|---|---|
 | Packaged WMS or TMS | Standard processes; vendor support for scanners, printers, carriers | Your process is the differentiator and the package forces workarounds |
 | Shipping service instead of a TMS | Parcel only, no own fleet, few legs | Pallets, consolidation, multi-leg freight, own vehicles |

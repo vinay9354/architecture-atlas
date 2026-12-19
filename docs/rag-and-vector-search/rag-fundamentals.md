@@ -515,6 +515,7 @@ are quality, freshness, and filter-before-rank access control, not index size.
 - **Next:** [agentic RAG and tool use](../agentic-ai/index.md);
   [LLMOps and AI infrastructure](../ai-infrastructure-and-llmops/index.md);
   [AI evaluation, observability, and security](../ai-security-and-governance/index.md).
+- **Try it:** [RAG pipeline explorer](../interactive/rag-pipeline-explorer.md): change chunking and top-k and see what context reaches the model.
 
 ## References
 

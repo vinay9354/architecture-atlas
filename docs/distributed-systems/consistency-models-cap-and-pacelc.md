@@ -192,6 +192,7 @@ actually notices:
 |---|---|---|
 | Read-your-writes | Saving a change, reloading, and seeing the old value | Read from the leader for the item (or the whole session) for a while after writing; or carry the write's log position or version and read only from a replica that has reached it |
 | Monotonic reads | A status going backwards on refresh because the second read hit a staler replica | Pin the session to one replica; or carry the highest version seen and reject older answers |
+| Monotonic writes | Two edits from the same session applied in the wrong order, so the older one wins | Number the session's writes and apply each only after the previous one; or route a session's writes through one leader |
 | Writes-follow-reads | A reply visible before the message it answers | Attach the version that was read to the write and apply the write only after that version |
 
 Causal consistency implies all four. They are cheap compared with linearizability because they
@@ -616,6 +617,7 @@ customers, read-your-writes for agents, and linearizable per-SKU decrements for 
   — synchronous standbys and failover; [Lab 09](../labs/lab-09-replication-lag.md).
 - **Next:** [NoSQL databases and their tunable consistency](../databases-and-storage/nosql-databases.md);
   [event-driven architecture and event sourcing](../messaging-and-streaming/event-driven-architecture.md).
+- **Try it:** [Consistency timeline](../interactive/consistency-timeline.md): place reads against replication lag and a partition, per read policy.
 
 ## References
 
