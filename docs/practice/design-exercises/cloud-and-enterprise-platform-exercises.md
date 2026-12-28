@@ -24,15 +24,9 @@ habits more than application designs do:
 - **Do the arithmetic.** The scale figures in each brief are labelled assumptions. Several of these
   platforms are dominated by one number (log volume, active metric series, rotations per day); find it
   before choosing technology.
-- **Full exercises** have a problem statement, requirements, scale arithmetic, hints, a reference solution,
-  alternatives, failure modes, and a rubric. Three exist:
-  [multi-account landing zone](./multi-account-landing-zone.md),
-  [multi-region disaster recovery](./multi-region-disaster-recovery.md), and
-  [zero-trust enterprise](./zero-trust-enterprise.md).
-- **Guided exercises** are the other ten. After the decisions that dominate, each adds worked
-  numbers, a strong answer, common mistakes, and a self-check; attempt the design before reading
-  them, then grade yourself with the [rubric](#how-to-grade-your-answer). Where a case study works
-  the same problem for a different fictional company, the status line links it.
+
+The exercises marked as guided are complete on this page: design first, then read the numbers, the strong answer and the
+mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a page of their own.
 
 ## Exercises
 

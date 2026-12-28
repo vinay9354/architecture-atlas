@@ -7,10 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use the
-AtlasMart Order Tracking showback and the nightly analytics batch from the [cost and sustainability](../../learn/reliability-and-operations/cost-and-sustainability.md) pages, with the pages'
-illustrative cost units (CU) and carbon figures; nothing here tests prices, discounts, or tool names.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
+Order Tracking showback and the nightly analytics batch from the [cost and
+sustainability](../../learn/reliability-and-operations/cost-and-sustainability.md) pages, with the pages' illustrative
+cost units (CU) and carbon figures.
 
 **Questions:** 12 (4 per level)
 

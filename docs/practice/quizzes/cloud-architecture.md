@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's landing zone (32 accounts, a network hub, one prod Kubernetes cluster of six 4-vCPU
-nodes) and the Order Tracking System's sale-day peak; nothing here tests product names, quota
-values, or prices, which the pages tell you to look up.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+landing zone (32 accounts, a network hub, one prod Kubernetes cluster of six 4-vCPU nodes) and the Order Tracking
+System's sale-day peak.
 
 **Questions:** 12 (4 per level)
 

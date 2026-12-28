@@ -7,12 +7,11 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-the scenarios the [emerging architectures](../../learn/enterprise-and-industry/emerging.md) pages work through: AtlasMart's distribution-centre edge pair, live tracking
-push and stock counter, product search, the Pellmora Foods reach measurement, the ransomware
-design, and the 2027 support-assistant options, plus the fictional Kelderbay Trade Network. Cyber
-resilience questions are defensive only. Nothing here tests product names, versions, or prices.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the scenarios
+the [emerging architectures](../../learn/enterprise-and-industry/emerging.md) pages work through: AtlasMart's
+distribution-centre edge pair, live tracking push and stock counter, product search, the Pellmora Foods reach
+measurement, the ransomware design, and the 2027 support-assistant options, plus the fictional Kelderbay Trade
+Network. Cyber resilience questions are defensive only.
 
 **Questions:** 12 (4 per level)
 

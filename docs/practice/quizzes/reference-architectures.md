@@ -7,11 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's Order Tracking Well-Architected review, its CAF gap table for the 120-application
-migration, and its framework kit. They test how to use frameworks, not how their documents are
-organized: no pillar lists, version numbers, or publication dates.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+Order Tracking Well-Architected review, its CAF gap table for the 120-application migration, and its framework kit.
+They test how to use frameworks, not how their documents are organized: no pillar lists, version numbers, or
+publication dates.
 
 **Questions:** 12 (4 per level)
 

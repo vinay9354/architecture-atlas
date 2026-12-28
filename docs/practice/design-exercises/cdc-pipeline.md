@@ -33,16 +33,13 @@ AtlasMart has a managed, Kafka-compatible **event log** (topics partitioned by k
 Design change data capture (CDC) from the OMS database into the event log, and the path from there
 to the three consumers. Every number not already listed above is a labelled assumption.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md).
-   Produce at least a container diagram, the change-rate and WAL-retention arithmetic, a
-   snapshot-then-stream plan, an event contract with its key and version, a schema-change policy, a
-   delete policy, and a failure-mode list.
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself with the rubric. A different
-   choice with a stated reason and an honest trade-off is a strong answer.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: a container diagram, the change-rate and WAL-retention arithmetic, a snapshot-then-stream plan, an
+event contract with its key and version, a schema-change policy, a delete policy, and a failure-mode list.
 
 ## Requirements
 

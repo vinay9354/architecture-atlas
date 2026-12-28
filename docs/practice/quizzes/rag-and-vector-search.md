@@ -7,10 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's support knowledge assistant (about 6,000 documents, 34,000 chunks, 10,000 questions a
-day) and the pages' illustrative numbers; nothing here tests product names, defaults, or prices.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+support knowledge assistant (about 6,000 documents, 34,000 chunks, 10,000 questions a day) and the pages' illustrative
+numbers.
 
 **Questions:** 12 (4 per level)
 

@@ -35,21 +35,16 @@ ledger, routing and fallback across two providers, the evaluation gate for fallb
 observability and showback, and cost. The platform team (four engineers, assumption) owns it; teams
 own their use cases and evaluation sets.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md)
-   and its [additional decisions for AI systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
-   Produce at least: busiest-hour tokens per minute in total and per team, the sum of team limits
-   against the provider quota you need, a monthly budget for three teams, the budget enforcement
-   design and its worst-case overshoot, the fallback provider's required capacity, the evaluation
-   gate a fallback route must pass, a caching decision with break-even arithmetic, and a cost line
-   in cost units (CU).
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the rubric. Configuring
-   an API management product with AI features is a defensible answer if you show how it counts
-   provider-reported tokens, enforces monthly budgets, keeps fallback in the EU, and gates fallback
-   routes on evaluation; "add a rate limit per team" alone is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
+systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+
+Produce at least: busiest-hour tokens per minute in total and per team, the sum of team limits against the provider
+quota you need, a monthly budget for three teams, the budget enforcement design and its worst-case overshoot, the
+fallback provider's required capacity, the evaluation gate a fallback route must pass, a caching decision with
+break-even arithmetic, and a cost line in cost units (CU).
 
 ## Requirements
 
@@ -193,6 +188,10 @@ the arithmetic says otherwise.
 </details>
 
 ## Reference solution
+
+Configuring an API management product with AI features is a defensible answer if you show how it counts
+provider-reported tokens, enforces monthly budgets, keeps fallback in the EU, and gates fallback routes on evaluation;
+"add a rate limit per team" alone is not.
 
 ### The twelve steps, briefly
 

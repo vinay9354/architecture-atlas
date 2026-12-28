@@ -35,18 +35,14 @@ Design the system: data, candidate generation, ranking, serving, freshness, cold
 evaluation, operations, and cost. Three data scientists and two ML engineers own it; the platform
 team runs the shared Kubernetes clusters and ML platform pieces (assumption).
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md).
-   Produce at least a request-rate and storage estimate, a container diagram, the request path for a
-   product page with its timeout and fallback, how lists are built and refreshed, a cold-start plan,
-   a privacy plan (pseudonyms, opt-out, erasure, leaks), an evaluation plan offline and online, and a
-   cost line per workload.
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the rubric. Online
-   scoring per request instead of precomputed lists is a defensible answer if its latency and cost
-   are worked out; a design with no fallback is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: a request-rate and storage estimate, a container diagram, the request path for a product page with
+its timeout and fallback, how lists are built and refreshed, a cold-start plan, a privacy plan (pseudonyms, opt-out,
+erasure, leaks), an evaluation plan offline and online, and a cost line per workload.
 
 ## Requirements
 
@@ -180,6 +176,9 @@ recall at k gate a release; an A/B test decides it.
 </details>
 
 ## Reference solution
+
+Online scoring per request instead of precomputed lists is a defensible answer if its latency and cost are worked out;
+a design with no fallback is not.
 
 ### The twelve steps, briefly
 

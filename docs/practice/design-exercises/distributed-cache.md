@@ -27,16 +27,12 @@ table with an eviction policy); your job is the distributed system around it: pa
 replication, membership, rebalancing, and failure handling. Treat cached data as losable: the source of
 truth for every entry lives in a tenant's database.
 
-## How to use this exercise
+## Your task
 
-1. Read the requirements and scale, then close this page and spend 30-45 minutes on your own design,
-   following the [twelve-step design method](../../learn/system-design/design-method.md). Write the estimate down before you
-   draw anything.
-2. Open the hints one at a time only when you are stuck; each one gives away more.
-3. Compare your design with the reference solution step by step. The reference is one defensible
-   answer, not the answer; where yours differs, check whether the alternatives table covers your
-   choice and whether you can state the trade-off.
-4. Score yourself with the evaluation rubric, then attempt one extension.
+**Time:** 45 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Write the estimate down before you draw anything.
 
 ## Requirements
 

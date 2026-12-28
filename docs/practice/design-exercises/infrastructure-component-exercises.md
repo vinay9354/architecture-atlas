@@ -28,11 +28,6 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Then check yourself.** Each guided exercise ends with worked numbers, a strong answer, common
   mistakes, and two self-check questions. Read them after your own attempt, then score yourself with the
   [grading rubric](#how-to-grade-your-answer).
-- **Full exercises** have a problem statement, requirements, scale arithmetic, progressive hints, a
-  reference solution, alternatives, failure modes, and a rubric. Four exist today:
-  [distributed cache](./distributed-cache.md), [rate limiter](./rate-limiter.md),
-  [job scheduler](./job-scheduler.md), and [multi-region disaster recovery](./multi-region-disaster-recovery.md).
-  The other six are guided exercises on this page.
 
 ## Exercises
 

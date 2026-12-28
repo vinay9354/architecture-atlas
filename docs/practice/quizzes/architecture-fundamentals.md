@@ -7,10 +7,9 @@ minutes: 30-40
 checked: 2026-11-15
 ---
 
-Fifteen questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use the
-AtlasMart order-tracking scenario that runs through the [architecture practice](../../learn/architecture-practice/index.md) pages; nothing here tests product names
-or numbers you would look up in practice.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
+order-tracking scenario that runs through the [architecture practice](../../learn/architecture-practice/index.md)
+pages.
 
 **Questions:** 15 (5 per level)
 

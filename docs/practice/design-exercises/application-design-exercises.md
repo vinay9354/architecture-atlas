@@ -12,9 +12,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.md): understand the problem,
-write requirements, estimate, then design boundaries, contracts, data, style, deployment, security,
-resilience, operations, and cost, recording trade-offs as you go.
+Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.md).
 
 - **Pick one, set a timer.** Spend 45-60 minutes on your own design before looking at any reference
   solution, then compare. Comparing your own attempt teaches more than reading a finished answer.
@@ -30,12 +28,6 @@ resilience, operations, and cost, recording trade-offs as you go.
   mistakes, and two self-check questions. Read them only after your own attempt, then score yourself with
   the [grading rubric](#how-to-grade-your-answer). A different choice with a stated reason and an honest
   trade-off is not a mistake.
-- **Full exercises** contain a problem statement, requirements, scale arithmetic, progressive hints, a
-  reference solution, alternatives, failure modes, and an evaluation rubric. The
-  [URL shortener](./url-shortener.md) has one; the other nine are guided exercises on this page, and the
-  status line names the case study or topic page that goes deeper where one exists.
-  For infrastructure building blocks (caches, rate limiters, schedulers), see the
-  [infrastructure component exercises](./infrastructure-component-exercises.md).
 
 ## Exercises
 

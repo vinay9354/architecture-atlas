@@ -3,11 +3,16 @@ title: "Quizzes and knowledge checks"
 description: "Self-assessment questions organized by domain and learning level."
 ---
 
-Every substantial topic page ends with a **Knowledge check** (understanding questions with hidden
-answers) and **Architecture discussion questions** (open questions that require trade-off analysis).
-This section collects a cross-topic quiz for each of the thirty domains, with three levels per quiz:
-understand, apply, and architect. Questions that use AtlasMart numbers use the values on the
-[AtlasMart reference sheet](../../case-studies/atlasmart.md).
+A quiz shows you what you cannot explain yet. That is worth more than a high score.
+
+## How to use a quiz
+
+1. Write your answer down before you open the solution. Reading an answer feels like knowing it.
+2. Every answer links to the page that covers it. Go back there for the questions you missed.
+3. The questions have three levels: understand an idea, apply it, and make an architecture decision with it. Stop at the
+   level that is hard for you, and come back later.
+
+Many questions use one example company. Its numbers are on the [AtlasMart page](../../case-studies/atlasmart.md).
 
 ## Domain quizzes
 

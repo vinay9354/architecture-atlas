@@ -7,10 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; every answer links
-to the page that covers it. The questions use AtlasMart's delivery setup from the [DevOps](../../learn/cloud-and-platforms/devops.md) pages:
-trunk-based development with about 10-minute CI, a 5% → 25% → 100% canary for the Tracking API, 92
-IaC states across 32 accounts, the SLSA Build L3 hardening plan, and the "new service" golden path.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use
+AtlasMart's delivery setup from the [DevOps](../../learn/cloud-and-platforms/devops.md) pages: trunk-based development
+with about 10-minute CI, a 5% → 25% → 100% canary for the Tracking API, 92 IaC states across 32 accounts, the SLSA
+Build L3 hardening plan, and the "new service" golden path.
 
 **Questions:** 12 (4 per level)
 

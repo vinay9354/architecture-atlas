@@ -7,12 +7,11 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the exercise collection it draws on.
-Questions are small design problems at AtlasMart's scale from the five collections (application,
-infrastructure component, data platform, cloud and enterprise platform, and AI platform); Level 3
-answers are outlines of a strong answer, not the only acceptable design. Nothing here tests
-product names or numbers you would look up.
+Twelve questions in three levels. Write your answer before opening the hidden one; the point is to notice what you
+cannot yet explain. Every answer links to the exercise collection it draws on. Questions are small design problems at
+AtlasMart's scale from the five collections (application, infrastructure component, data platform, cloud and
+enterprise platform, and AI platform); Level 3 answers are outlines of a strong answer, not the only acceptable
+design.
 
 **Questions:** 12 (4 per level)
 

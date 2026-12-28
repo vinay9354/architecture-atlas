@@ -6,10 +6,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions follow
-AtlasMart's delivery-ETA model from training through serving, gating, and monitoring, using the [machine learning](../../learn/ai-and-machine-learning/index.md)
-pages' illustrative numbers; nothing here tests framework or platform names.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions follow AtlasMart's
+delivery-ETA model from training through serving, gating, and monitoring, using the [machine
+learning](../../learn/ai-and-machine-learning/index.md) pages' illustrative numbers.
 
 **Questions:** 12 (4 per level)
 

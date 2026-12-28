@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use the
-pages' own scenarios (AtlasMart, Hollin Mutual Bank, Saltmere Health Network, Lanternfish Streaming,
-Tarnhollow Plastics) and test the architecture reasoning that transfers between industries, not
-regulation or standards trivia.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the pages' own
+scenarios (AtlasMart, Hollin Mutual Bank, Saltmere Health Network, Lanternfish Streaming, Tarnhollow Plastics) and
+test the architecture reasoning that transfers between industries, not regulation or standards trivia.
 
 **Questions:** 12 (4 per level)
 

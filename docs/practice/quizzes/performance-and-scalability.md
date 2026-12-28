@@ -7,11 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; every answer links
-to the page that covers it. The questions use the AtlasMart order-tracking numbers from the [performance](../../learn/reliability-and-operations/performance.md)
-pages: 210 reads/s and 70 events/s at the sale-day design peak, NFR-3 (p95 300 ms, p99 800 ms at the
-gateway), and NFR-4's 70% CPU target. Half of the Level 2 answers are arithmetic, so keep a
-calculator nearby.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
+AtlasMart order-tracking numbers from the [performance](../../learn/reliability-and-operations/performance.md) pages:
+210 reads/s and 70 events/s at the sale-day design peak, NFR-3 (p95 300 ms, p99 800 ms at the gateway), and NFR-4's
+70% CPU target. Half of the Level 2 answers are arithmetic, so keep a calculator nearby.
 
 **Questions:** 12 (4 per level)
 

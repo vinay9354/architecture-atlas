@@ -33,17 +33,14 @@ Design the platform: ingestion, storage layers, table format, transformations, c
 control, retention and erasure, operations, and cost. A small central data platform team (4
 engineers) will run it; product teams own their source data.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md).
-   Produce at least a volume and storage estimate per layer, a container diagram, a table of
-   layers (contents, retention, readers), the point where identifiers are pseudonymized, a
-   small-files plan with arithmetic, an erasure path, and a cost line per workload.
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the rubric. A different
-   layer split or table format with stated reasons is a strong answer; a lake with no retention
-   or ownership is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: a volume and storage estimate per layer, a container diagram, a table of layers (contents,
+retention, readers), the point where identifiers are pseudonymized, a small-files plan with arithmetic, an erasure
+path, and a cost line per workload.
 
 ## Requirements
 
@@ -179,6 +176,9 @@ limits.
 </details>
 
 ## Reference solution
+
+A different layer split or table format with stated reasons is a strong answer; a lake with no retention or ownership
+is not.
 
 ### The twelve steps, briefly
 

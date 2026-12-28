@@ -11,7 +11,7 @@ checked: 2026-12-04
 
 ## Goal and expected result
 
-You will run a small version of the **AtlasMart support agent assistant** (assumption running example: the Phase knowledge assistant extended into an agent that acts for one of
+You will run a small version of the **AtlasMart support agent assistant** (the knowledge assistant, extended into an agent that acts for one of
 AtlasMart's 400 human support agents). The agent can read orders, tracking, and refund eligibility
 freely, but its two write tools, `create_refund_request` and `open_carrier_claim`, sit behind an
 **approval gate**. When the agent wants to write, the gate creates a pending **approval record**:
@@ -64,7 +64,7 @@ deletion, or rewrite.
 
 :::warning[Before you start]
 
-Everything runs in one Python process on your machine. No model, network, shell, cloud account,
+One local Python process does it all. No model, network, shell, cloud account,
 or API key is involved, and nothing is written to disk: refunds, claims, approval records, and the
 audit log live in memory and vanish when the program exits. Orders, users, amounts, and the
 threshold are fictional lab assumptions; customer fields in the fixture are already masked.

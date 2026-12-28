@@ -40,20 +40,15 @@ identity and per-tool scopes, isolation between servers, versioning and deprecat
 and audit, rate and cost limits, and the kill switch. The platform team (four engineers, assumption)
 owns it; product teams own their servers.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md)
-   and its [additional decisions for AI systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
-   Produce at least: calls per second at peak, the tool-definition token arithmetic, a container
-   diagram, the publish-and-review workflow, the call path with every authorization check, the
-   scope model, a deprecation rule, a kill-switch path with a time target, and a cost line in cost
-   units (CU).
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the rubric. Buying a
-   gateway product is a defensible answer if you show how it meets audience validation, no token
-   passthrough, per-tool scopes, and the kill-switch target; a design where each team "adds OAuth"
-   on its own is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
+systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+
+Produce at least: calls per second at peak, the tool-definition token arithmetic, a container diagram, the
+publish-and-review workflow, the call path with every authorization check, the scope model, a deprecation rule, a
+kill-switch path with a time target, and a cost line in cost units (CU).
 
 ## Requirements
 
@@ -181,6 +176,9 @@ a kill-switch list it refreshes every few seconds. Low-traffic servers share a p
 </details>
 
 ## Reference solution
+
+Buying a gateway product is a defensible answer if you show how it meets audience validation, no token passthrough,
+per-tool scopes, and the kill-switch target; a design where each team "adds OAuth" on its own is not.
 
 ### The twelve steps, briefly
 

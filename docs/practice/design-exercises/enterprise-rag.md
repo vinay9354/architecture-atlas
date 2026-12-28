@@ -42,19 +42,15 @@ operations, deletion and retention, and cost. Two platform engineers, two ML eng
 product owner own it; the platform team runs the shared Kubernetes clusters, the
 OpenTelemetry pipeline, and an internal model gateway (assumption).
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md)
-   and its [additional decisions for AI systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
-   Produce at least a token and chunk estimate, peak questions per second, a container diagram, the
-   permission model (how a chunk gets its allowed principals and how a user's principals are
-   resolved), the query path with its timeouts and fallback, a deletion path, an evaluation plan,
-   and a cost line per workload in cost units (CU).
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the rubric. Buying an
-   enterprise assistant product is a defensible answer if you show how it meets the contractor rule,
-   residency, and deletion targets; a design that relies on the prompt to hide documents is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
+systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+
+Produce at least: a token and chunk estimate, peak questions per second, a container diagram, the permission model
+(how a chunk gets its allowed principals and how a user's principals are resolved), the query path with its timeouts
+and fallback, a deletion path, an evaluation plan, and a cost line per workload in cost units (CU).
 
 ## Requirements
 
@@ -207,6 +203,9 @@ nightly reconciliation.
 </details>
 
 ## Reference solution
+
+Buying an enterprise assistant product is a defensible answer if you show how it meets the contractor rule, residency,
+and deletion targets; a design that relies on the prompt to hide documents is not.
 
 ### The twelve steps, briefly
 

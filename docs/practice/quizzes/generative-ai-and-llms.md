@@ -7,10 +7,8 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Most questions use
-AtlasMart's internal support knowledge assistant and the pages' illustrative token counts and cost
-units; nothing here tests model names, context-window sizes, or prices.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Most questions use
+AtlasMart's internal support knowledge assistant and the pages' illustrative token counts and cost units.
 
 **Questions:** 12 (4 per level)
 

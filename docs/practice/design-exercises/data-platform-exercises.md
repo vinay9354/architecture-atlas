@@ -25,14 +25,6 @@ three habits more than application designs do:
 - **Do the arithmetic.** The scale figures in each brief are labelled AtlasMart (or case-study
   company) assumptions. Many data platforms are dominated by one number (events a day, files per
   partition, bytes scanned per query); find it before choosing technology.
-- **Full exercises** have a problem statement, requirements, scale arithmetic, hints, a reference
-  solution, alternatives, failure modes, and a rubric. Four exist: [data lake](./data-lake.md),
-  [CDC pipeline](./cdc-pipeline.md), [real-time analytics](./real-time-analytics.md), and
-  [recommendation engine](./recommendation-engine.md).
-- **Guided exercises** are the other six. After the decisions that dominate, each adds worked
-  numbers, a strong answer, common mistakes, and a self-check; attempt the design before reading
-  them, then grade yourself with the [rubric](#how-to-grade-your-answer). Fraud detection is also
-  worked end to end in case study 13, and product search in the search architecture page.
 
 The briefs share AtlasMart's data-platform assumptions: 400,000 daily active users × 40
 clickstream events = 16,000,000 events a day (16,000,000 ÷ 86,400 ≈ 185 per second, 4× peak ≈ 740
@@ -406,8 +398,7 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
 
 ## How to grade your answer
 
-Score your design on each dimension, for guided and full exercises alike. "Strong" on every row is
-rare; aim to know which rows are weak and why.
+Go through the rows one by one. Few designs are strong everywhere, and the weak rows tell you what to study next.
 
 | Dimension | Weak | Adequate | Strong |
 |---|---|---|---|

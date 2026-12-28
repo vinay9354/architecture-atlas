@@ -24,18 +24,13 @@ be able to disable a link quickly when it is reported for spam or phishing.
 Design the service that creates short links, redirects clicks, and records click statistics. All
 company details and every number on this page are assumptions for this exercise.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read only the problem statement, requirements, and scale assumptions. Close
-   the rest of the page.
-2. **Time box.** Give yourself 45 minutes and follow the twelve steps of the
-   [design method](../../learn/system-design/design-method.md), using its one-page checklist and time budget. Produce at
-   least an estimate, a container diagram, an API sketch, a data model, a key-generation choice with
-   its collision arithmetic, and a failure-mode list.
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the evaluation rubric.
-   Differences are not automatically mistakes: a different choice with a stated reason and an
-   honest trade-off is a strong answer.
+**Time:** 45 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: an estimate, a container diagram, an API sketch, a data model, a key-generation choice with its
+collision arithmetic, and a failure-mode list.
 
 ## Requirements
 

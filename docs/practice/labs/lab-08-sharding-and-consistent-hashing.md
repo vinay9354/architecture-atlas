@@ -48,12 +48,7 @@ No third-party packages. Both scripts use only the standard library (`hashlib`, 
 
 ## Cost and account warnings
 
-:::warning[Before you start]
-
-This lab runs entirely on your machine, opens no network connections, and needs no cloud
-account, API key, or payment. It writes no files unless you pass `--json`.
-
-:::
+Free, and safe to run: only this machine, no network, no account. Files are written only with `--json`.
 
 ## Setup
 
@@ -231,7 +226,7 @@ python3 -m unittest tests.examples.test_lab08 -v
 
 ## Cleanup
 
-Nothing to stop. Delete the `--json` output file if you created one; nothing else was written.
+If you used `--json`, delete that file. The lab leaves nothing else behind.
 
 ## Troubleshooting
 

@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's hosted-model traffic (19,000 calls and 35.35 CU a day at illustrative rates), the
-illustrative 80 GB GPU, and the release gate from the [AI platforms](../../learn/generative-ai/ai-platforms.md) pages; nothing here tests product names,
-benchmarks, or prices.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+hosted-model traffic (19,000 calls and 35.35 CU a day at illustrative rates), the illustrative 80 GB GPU, and the
+release gate from the [AI platforms](../../learn/generative-ai/ai-platforms.md) pages.
 
 **Questions:** 12 (4 per level)
 

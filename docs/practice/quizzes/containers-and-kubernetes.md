@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use the
-Tracking API in AtlasMart's shared prod cluster (3 to 9 replicas, 1 vCPU request, six 4-vCPU nodes
-across three zones) and the platform team's add-on choices; nothing here tests API field names,
-release versions, or which foundation hosts which tool.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the Tracking
+API in AtlasMart's shared prod cluster (3 to 9 replicas, 1 vCPU request, six 4-vCPU nodes across three zones) and the
+platform team's add-on choices.
 
 **Questions:** 12 (4 per level)
 

@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's Event Queue for carrier scans, the `order.dispatched` integration event, and the
-clickstream event log as the [messaging](../../learn/software-and-apis/messaging.md) pages build them; nothing here tests product names, quotas, or
-prices you would look up in practice.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+Event Queue for carrier scans, the `order.dispatched` integration event, and the clickstream event log as the
+[messaging](../../learn/software-and-apis/messaging.md) pages build them.
 
 **Questions:** 12 (4 per level)
 

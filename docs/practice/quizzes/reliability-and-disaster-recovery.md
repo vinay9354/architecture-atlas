@@ -7,11 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; every answer links
-to the page that covers it. The questions use the AtlasMart Order Tracking System as the [reliability](../../learn/reliability-and-operations/reliability.md) pages
-do: three zones in one EU region, NFR-2 at 99.9%, NFR-7 (RPO 5 minutes, RTO 1 hour), and a warm
-standby in a second EU region. The calculations use the pages' own assumed figures, not vendor
-numbers.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
+AtlasMart Order Tracking System as the [reliability](../../learn/reliability-and-operations/reliability.md) pages do:
+three zones in one EU region, NFR-2 at 99.9%, NFR-7 (RPO 5 minutes, RTO 1 hour), and a warm standby in a second EU
+region. The calculations use the pages' own assumed figures, not vendor numbers.
 
 **Questions:** 12 (4 per level)
 

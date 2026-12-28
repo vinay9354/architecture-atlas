@@ -25,16 +25,13 @@ it runs, where its state lives, what the client sees when it is limited, and wha
 limiter's own store fails. AtlasMart is fictional; numbers not taken from earlier pages are labelled
 as new assumptions.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read only the problem statement, requirements, and scale assumptions.
-2. **Time box.** Give yourself 45 minutes and follow the twelve steps of the
-   [design method](../../learn/system-design/design-method.md), using its checklist. Produce at least: an algorithm choice
-   with its burst behaviour, a placement decision, a state store design that is correct under
-   concurrency, a store-outage policy per endpoint, and the response a limited client receives.
-3. **Use the hints one at a time,** only when stuck.
-4. **Then compare** with the reference solution and score yourself with the rubric. A different
-   choice with a stated reason is a good answer; an unexamined default is not.
+**Time:** 45 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: an algorithm choice with its burst behaviour, a placement decision, a state store design that is
+correct under concurrency, a store-outage policy per endpoint, and the response a limited client receives.
 
 ## Requirements
 

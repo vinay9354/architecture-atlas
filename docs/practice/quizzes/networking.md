@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's cloud network as the [networking](../../learn/networking-and-security/networking.md) pages build it (`10.10.0.0/16` for prod, the network hub and
-transit router, the office VPN, and the planned data-centre link); nothing here tests product names,
-port numbers, or limits you would look up in practice.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+cloud network as the [networking](../../learn/networking-and-security/networking.md) pages build it (`10.10.0.0/16`
+for prod, the network hub and transit router, the office VPN, and the planned data-centre link).
 
 **Questions:** 12 (4 per level)
 

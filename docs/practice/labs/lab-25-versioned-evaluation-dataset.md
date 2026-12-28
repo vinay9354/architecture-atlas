@@ -60,7 +60,7 @@ answer fails a release on its own.
 
 :::warning[Before you start]
 
-Everything runs in one Python process on your machine. No model, network, shell, cloud account,
+Nothing here is billed, because the models are simulated. No model, network, shell, cloud account,
 or API key is involved. The `tamper` step copies the datasets into a directory from `tempfile`,
 edits the copy, and deletes it; nothing in the repository is changed. Questions, answers, policies,
 order numbers, and amounts are fictional lab data with no personal data.

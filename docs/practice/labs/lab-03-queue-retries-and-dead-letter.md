@@ -48,13 +48,7 @@ No third-party packages, no network, no broker. The script uses only the standar
 
 ## Cost and account warnings
 
-:::warning[Before you start]
-
-This lab runs entirely on your machine as a single Python process. It opens no network
-connections and needs no cloud account, API key, or payment. It writes no files unless you pass
-`--json`.
-
-:::
+Free, and safe to run: only this machine, no network, no account. Files are written only with `--json`.
 
 ## Setup
 

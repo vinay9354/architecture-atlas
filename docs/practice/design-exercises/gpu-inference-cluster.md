@@ -38,19 +38,15 @@ pools and isolation, release of new model versions, observability, and a break-e
 between hosted and self-hosted in cost units (CU). The platform team (5 engineers, assumption) would
 own it, with the ML team (2 ML engineers) owning model choice and evaluation.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md)
-   and its [additional decisions for AI systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
-   Produce at least: peak tokens per second, GPUs needed in symbols and in one illustrative
-   instantiation, the KV-cache memory check, a container diagram, the request path with fallback,
-   an autoscaling signal and cold-start plan, and a break-even line in CU.
-3. **Use the hints only when stuck,** one at a time; each is stronger than the last.
-4. **Then compare** with the reference solution and score yourself against the rubric. "Stay on
-   the hosted API, with this cluster designed and a trigger to build it" is a defensible conclusion
-   if the arithmetic supports it; "self-host because it is cheaper" without a utilization figure
-   is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
+systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+
+Produce at least: peak tokens per second, GPUs needed in symbols and in one illustrative instantiation, the KV-cache
+memory check, a container diagram, the request path with fallback, an autoscaling signal and cold-start plan, and a
+break-even line in CU.
 
 ## Requirements
 
@@ -185,6 +181,9 @@ the cluster stays designed but not built.
 </details>
 
 ## Reference solution
+
+"Stay on the hosted API, with this cluster designed and a trigger to build it" is a defensible conclusion if the
+arithmetic supports it; "self-host because it is cheaper" without a utilization figure is not.
 
 ### The twelve steps, briefly
 

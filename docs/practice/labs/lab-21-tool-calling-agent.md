@@ -11,7 +11,7 @@ checked: 2026-12-04
 
 ## Goal and expected result
 
-You will run the smallest useful version of the **AtlasMart support agent assistant** (the running example: the Phase support assistant extended into an agent that acts for one of the 400
+You will run the smallest useful version of the **AtlasMart support agent assistant** (the knowledge assistant, extended into an agent that acts for one of the 400
 human support agents). The agent loop asks a **planner** what to do next, runs the tool calls the
 planner requests, and feeds the results back until the planner answers. Four **read-only** tools work
 over small fictional fixture files: `search_kb`, `get_order`, `get_tracking`, and

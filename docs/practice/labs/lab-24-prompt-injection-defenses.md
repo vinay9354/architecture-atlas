@@ -51,7 +51,7 @@ this fixture set. That last result is a property of seven toy cases, not a guara
 
 :::warning[Before you start]
 
-Everything runs in one Python process on your machine. No model, network, shell, cloud account,
+This is a toy that runs only on your machine. No model, network, shell, cloud account,
 or API key is involved, and nothing is written to disk: "refunds" go to an in-memory list that
 vanishes when the program exits. All orders, documents, notes, and the canary marker are
 fictional. The planted instructions are toys written for this stand-in; they are not attack

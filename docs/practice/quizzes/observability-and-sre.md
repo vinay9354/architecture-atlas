@@ -7,10 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; every answer links
-to the page that covers it. The questions follow the AtlasMart Order Tracking team through the [observability](../../learn/reliability-and-operations/observability.md)
-pages: one carrier event traced across four components, an alert set that pages only on SLO burn and
-hard safety conditions, a six-engineer rotation, and the sale-day freshness incident.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions follow the
+AtlasMart Order Tracking team through the [observability](../../learn/reliability-and-operations/observability.md)
+pages: one carrier event traced across four components, an alert set that pages only on SLO burn and hard safety
+conditions, a six-engineer rotation, and the sale-day freshness incident.
 
 **Questions:** 12 (4 per level)
 

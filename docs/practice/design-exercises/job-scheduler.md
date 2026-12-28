@@ -38,15 +38,12 @@ stores one-off and recurring jobs durably, starts each one close to its due time
 any single machine or zone, never silently skips work, and tells its tenants how late it is running.
 The scheduler triggers work; the work itself runs in tenant-owned handlers.
 
-## How to use this exercise
+## Your task
 
-1. Read the requirements and scale, then close this page and design on your own for 30-45 minutes,
-   following the [twelve-step design method](../../learn/system-design/design-method.md). Do the volume arithmetic first; it
-   decides whether you need anything more exotic than one relational database.
-2. Open the hints one at a time only when stuck.
-3. Compare with the reference solution step by step; check your differences against the alternatives
-   table and decide whether you can defend them.
-4. Score yourself with the rubric, then try one extension.
+**Time:** 45 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Do the volume arithmetic first. It decides whether you need anything more exotic than one relational database.
 
 ## Requirements
 

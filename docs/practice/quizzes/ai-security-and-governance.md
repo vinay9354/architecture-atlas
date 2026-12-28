@@ -7,10 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-AtlasMart's support assistants, golden set v3, and the R-AG-01 risk entry from the [AI evaluation and safety](../../learn/generative-ai/ai-evaluation-and-safety.md) pages. Security
-questions are about defenses and design decisions only; nothing here tests framework item numbers.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
+support assistants, golden set v3, and the R-AG-01 risk entry from the [AI evaluation and
+safety](../../learn/generative-ai/ai-evaluation-and-safety.md) pages. Security questions are about defenses and design
+decisions only.
 
 **Questions:** 12 (4 per level)
 

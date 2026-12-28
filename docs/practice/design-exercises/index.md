@@ -1,28 +1,42 @@
 ---
-title: "System design exercises and the design method"
-description: "Reading about architecture is not the same as doing it: the twelve-step design method and graded design exercises with reference solutions and rubrics."
+title: Design exercises
+description: Design a system yourself against the clock, then compare your answer with a worked solution and a rubric.
 ---
 
-Reading about architecture is not the same as doing it. This section holds the twelve-step design
-method used throughout the repository and a graded set of exercises: from a URL shortener and a rate
-limiter, through data lakes and fraud detection, to landing zones, multi-tenant SaaS, enterprise RAG,
-MCP server platforms, and GPU inference clusters. Each exercise states scale, asks for decisions, and
-provides a reference solution with alternatives.
+You learn to design by designing, not by reading designs. Each exercise gives you a problem and its numbers. You work out
+an answer, and then compare it with a worked solution.
 
-## What you will learn here
+## How to work on an exercise
 
-- Apply the twelve-step design method to any problem statement
-- Estimate capacity, choose storage and messaging, and defend the choices
-- Produce context, container, and deployment diagrams for a design
-- For AI systems, decide model hosting, RAG versus fine-tuning, autonomy, and guardrails
+1. **Read the problem, the requirements and the scale.** Stop there.
+2. **Design on your own, on paper, against the clock.** Follow the [design
+   method](../../learn/system-design/design-method.md): estimate first, draw second. Write down why you chose each part.
+3. **Stuck? Open one hint.** Each hint gives away more than the one before.
+4. **Compare.** The solution is one good answer, not the only one. Where yours differs, look for your choice in the table
+   of alternatives, and check that you can say what it costs.
+5. **Score yourself with the rubric**, then try one of the extensions.
 
-**Prerequisites:** The core learning path in [Start here](../../paths.md).
+New to this? Do the [URL shortener](./url-shortener.md) first, then the [rate limiter](./rate-limiter.md).
 
-## Lessons
+## Full exercises
 
-- [Application design exercises](./application-design-exercises.md): ten end-user application design exercises, from a URL shortener to video streaming: brief, scale, dominating decisions, worked numbers, a strong answer, and a grading rubric.
-- [Infrastructure component exercises](./infrastructure-component-exercises.md): ten design exercises for the building blocks other systems stand on, from caches and locks to gateways and multi-region, with worked numbers, strong answers, and a grading rubric.
-- [Data platform exercises](./data-platform-exercises.md): ten design exercises for data platforms: data lake, warehouse, real-time analytics, log aggregation, ingestion, CDC, fraud detection, recommendations, search, and big-data processing.
-- [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md): thirteen design exercises for the platforms an enterprise runs on: landing zones, logging, DR, hybrid networks, Kubernetes, SaaS tenancy, identity, secrets, migration, monitoring, payments, CI/CD, zero trust.
-- [AI platform exercises](./ai-platform-exercises.md): eighteen design exercises for AI systems: RAG and assistants, agents, MCP and gateway platforms, evaluation, model hosting, GPU inference, multi-model AI, and AI observability.
-- [The architecture design method](../../learn/system-design/design-method.md): a twelve-step method that turns a problem statement into a defensible architecture, plus the extra decisions AI systems need, time budgets per step, and a copyable checklist.
+These take 45 to 50 minutes, and each has hints, a worked solution and a rubric.
+
+| Area | Exercises |
+|---|---|
+| Building blocks | [URL shortener](./url-shortener.md), [rate limiter](./rate-limiter.md), [distributed cache](./distributed-cache.md), [job scheduler](./job-scheduler.md) |
+| Data | [Data lake](./data-lake.md), [change data capture](./cdc-pipeline.md), [real-time analytics](./real-time-analytics.md), [recommendations](./recommendation-engine.md) |
+| Platforms | [Landing zone](./multi-account-landing-zone.md), [disaster recovery in several regions](./multi-region-disaster-recovery.md), [zero trust](./zero-trust-enterprise.md) |
+| AI | [Enterprise RAG](./enterprise-rag.md), [AI gateway](./ai-gateway.md), [MCP server platform](./mcp-server-platform.md), [GPU inference cluster](./gpu-inference-cluster.md) |
+
+## Short exercises
+
+Collections of small design questions, each with its key numbers and a strong answer:
+
+- [Applications](./application-design-exercises.md), from chat to video streaming
+- [Infrastructure components](./infrastructure-component-exercises.md), such as queues, locks and gateways
+- [Data platforms](./data-platform-exercises.md)
+- [Cloud and enterprise platforms](./cloud-and-enterprise-platform-exercises.md)
+- [AI platforms](./ai-platform-exercises.md)
+
+For complete designs with their history and failures, read the [case studies](../../case-studies/index.md).

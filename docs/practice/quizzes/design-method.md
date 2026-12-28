@@ -7,10 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use
-the AtlasMart Order Tracking System traced through all twelve steps and the AtlasMart support agent
-assistant's AI decisions; they test how to apply the method, not the order of the list by rote.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
+Order Tracking System traced through all twelve steps and the AtlasMart support agent assistant's AI decisions; they
+test how to apply the method, not the order of the list by rote.
 
 **Questions:** 12 (4 per level)
 

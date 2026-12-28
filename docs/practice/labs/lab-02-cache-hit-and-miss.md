@@ -50,12 +50,7 @@ The code uses only the standard library (`collections.OrderedDict`, `heapq`, `bi
 
 ## Cost and account warnings
 
-:::warning[Before you start]
-
-This lab runs entirely on your machine, opens no network connections, and needs no cloud
-account, API key, or payment. It writes no files.
-
-:::
+Free, and safe to run: only this machine, no network, no account. It writes no files.
 
 ## Setup
 

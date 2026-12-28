@@ -7,10 +7,10 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; every answer links
-to the page that covers it. The questions use the AtlasMart Order Tracking System that runs through
-the [security](../../learn/networking-and-security/security.md) pages (the carrier webhook path, the Tracking API, and the 32-account platform). All of them
-are defensive: they ask which control belongs where and why, never how to break something.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
+AtlasMart Order Tracking System that runs through the [security](../../learn/networking-and-security/security.md)
+pages (the carrier webhook path, the Tracking API, and the 32-account platform). All of them are defensive: they ask
+which control belongs where and why, never how to break something.
 
 **Questions:** 12 (4 per level)
 

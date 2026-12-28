@@ -31,16 +31,13 @@ identity, network, guardrails, logging, account vending for teams and tenants, a
 of the single account. The reference solution uses AWS (the provider Kalvent already runs on), with a
 note on Azure and Google Cloud equivalents. All company details and numbers are assumptions.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read only the problem statement, requirements, and scale assumptions.
-2. **Time box.** Give yourself 45 minutes and follow the twelve steps of the
-   [design method](../../learn/system-design/design-method.md). Produce at least an account count with arithmetic, an OU tree,
-   a tenant-isolation decision, a guardrail list split by type, a network sketch, a vending flow, and
-   a migration plan.
-3. **Use the hints only when stuck,** one at a time.
-4. **Then compare** with the reference solution and score yourself against the rubric. A different
-   choice with a stated reason and an honest trade-off is a strong answer.
+**Time:** 45 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: an account count with arithmetic, an OU tree, a tenant-isolation decision, a guardrail list split by
+type, a network sketch, a vending flow, and a migration plan.
 
 ## Requirements
 

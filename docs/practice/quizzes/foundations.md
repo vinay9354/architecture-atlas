@@ -7,11 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use the
-AtlasMart Order Tracking System that runs through the [foundations](../../learn/foundations/index.md) pages (the Tracking API, the Event
-Processor workers, and the Tracking Event Store); nothing here tests product names or numbers you
-would look up in practice.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
+Order Tracking System that runs through the [foundations](../../learn/foundations/index.md) pages (the Tracking API,
+the Event Processor workers, and the Tracking Event Store).
 
 **Questions:** 12 (4 per level)
 

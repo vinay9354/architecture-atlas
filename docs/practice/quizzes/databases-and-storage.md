@@ -7,10 +7,9 @@ minutes: 25-35
 checked: 2026-12-18
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to
-notice what you cannot yet explain. Every answer links to the page that covers it. Questions use the
-Tracking Event Store, the Status Cache, and AtlasMart's storage map from the [databases and storage](../../learn/data/databases.md) pages; nothing here
-tests product names, limits, or prices.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the Tracking
+Event Store, the Status Cache, and AtlasMart's storage map from the [databases and
+storage](../../learn/data/databases.md) pages.
 
 **Questions:** 12 (4 per level)
 

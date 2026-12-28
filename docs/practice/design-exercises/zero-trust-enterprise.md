@@ -31,20 +31,13 @@ Design Pellora's workforce access architecture: identities, device trust, access
 of resource, the contractor lifecycle, and the migration away from the VPN. Every company detail and
 number on this page is an assumption for this exercise.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read only the problem statement, requirements, and scale assumptions.
-2. **Time box.** Spend 45 minutes on the twelve steps of the [design method](../../learn/system-design/design-method.md).
-   Produce at least an access decision matrix (who, on which device, reaches which resource class,
-   how), a container diagram, the contractor lifecycle, the data-path arithmetic for CAD files, and a
-   failure-mode list.
-3. **Use the hints only when stuck,** one at a time.
-4. **Then compare** with the reference solution and score yourself against the rubric. A different
-   choice with a stated reason and an honest trade-off is a strong answer.
+**Time:** 45 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
 
-The application-level counterpart is [case study 15](../../case-studies/zero-trust-application-architecture.md),
-which redesigns one application's internals. This exercise is about the whole workforce reaching
-many applications it does not own, so its hard parts are devices, lifecycle, and data paths.
+Produce at least: an access decision matrix (who, on which device, reaches which resource class, how), a container
+diagram, the contractor lifecycle, the data-path arithmetic for CAD files, and a failure-mode list.
 
 ## Requirements
 
@@ -175,6 +168,10 @@ SCIM and session revocation for leavers; phased migration with the VPN shrinking
 </details>
 
 ## Reference solution
+
+The application-level counterpart is [case study 15](../../case-studies/zero-trust-application-architecture.md), which
+redesigns one application's internals. This exercise is about the whole workforce reaching many applications it does
+not own, so its hard parts are devices, lifecycle, and data paths.
 
 ### The twelve steps, briefly
 

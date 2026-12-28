@@ -33,15 +33,13 @@ right time, keep cross-service data consistent after the failover, and fail back
 one system's consistency across two live regions; here no service runs active-active, and the hard
 parts are breadth, ordering, and reconciliation.
 
-## How to use this exercise
+## Your task
 
-1. **Attempt first.** Read the problem statement, requirements, and scale assumptions only.
-2. **Time box.** 50 minutes, following the twelve steps of the [design method](../../learn/system-design/design-method.md).
-   Produce at least a tier register with reasons, the replication and standby arithmetic, a
-   recovery-wave diagram with gates, a reconciliation plan, a failback plan, and a test calendar.
-3. **Use the hints only when stuck,** one at a time.
-4. **Then compare** with the reference solution and score yourself with the rubric. A different
-   tiering with stated reasons is a strong answer; a tiering without dependency evidence is not.
+**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
+work](./index.md#how-to-work-on-an-exercise).
+
+Produce at least: a tier register with reasons, the replication and standby arithmetic, a recovery-wave diagram with
+gates, a reconciliation plan, a failback plan, and a test calendar.
 
 ## Requirements
 
@@ -177,6 +175,8 @@ re-seeding, and a calendar of drills that measures each tier.
 </details>
 
 ## Reference solution
+
+A different tiering with stated reasons is a strong answer; a tiering without dependency evidence is not.
 
 ### The twelve steps, briefly
 
