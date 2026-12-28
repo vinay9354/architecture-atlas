@@ -132,7 +132,7 @@ An assumption is a decision taken on credit. The log records what is assumed, wh
 on it, how it will be verified, and by when. Three kinds matter most to architects:
 
 - **Load and growth assumptions** (400,000 DAU, 30% growth per year): verify with analytics and
-  revisit quarterly; see [capacity estimation](../system-design/capacity-estimation.md).
+  revisit quarterly; see [capacity estimation](../system-design/capacity-estimation.mdx).
 - **Interface assumptions** ("the webhook payload includes location text"): verify by reading the
   vendor's specification and by a proof of concept, before design is fixed.
 - **Organizational assumptions** ("the order system team will add an endpoint by week 8"): these are
@@ -248,7 +248,7 @@ ordering inside it.
 | ID | Type | Statement | Owner | Response or verification | Status / review |
 |---|---|---|---|---|---|
 | A1 | Assumption | The vendor's webhook payload includes a location text field | Architect | Verify in the proof of concept by week 3 | Open |
-| A2 | Assumption | Tracking reads peak at about 210/s on a sale day (see [capacity estimation](../system-design/capacity-estimation.md)) | Architect | Load test at week 10; revisit with analytics quarterly | Open |
+| A2 | Assumption | Tracking reads peak at about 210/s on a sale day (see [capacity estimation](../system-design/capacity-estimation.mdx)) | Architect | Load test at week 10; revisit with analytics quarterly | Open |
 | A3 | Assumption | 70% of orders on mobile web means mobile web is sufficient for phase one | Product manager | Confirm with two usability tests | Open |
 | D1 | Dependency | Order system exposes an order-lookup-by-ID endpoint for the tracking service | Order system team lead | Needed week 8; promised week 7; fallback: read-only replica view | Promised |
 | D2 | Dependency | Platform team provisions the standard environment with a managed queue | Platform team | Needed week 2; standard request | Delivered |
@@ -477,7 +477,7 @@ turned the webhook payload question into a proof of concept, and made FR-4 dropp
   [Functional vs non-functional requirements](./requirements.md)
 - **After:** [Trade-offs, principles, ADRs, and architecture governance](./decisions-and-governance.md)
   — where accepted risks and verified assumptions are recorded;
-  [Capacity estimation](../system-design/capacity-estimation.md) — verifying load
+  [Capacity estimation](../system-design/capacity-estimation.mdx) — verifying load
   assumptions.
 - **Next:** [security threat modelling methods](../networking-and-security/security.md);
   [project and delivery governance in enterprise architecture](../enterprise-and-industry/enterprise-architecture-frameworks.md).

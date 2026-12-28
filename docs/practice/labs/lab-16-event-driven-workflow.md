@@ -31,7 +31,7 @@ loses one order and invents another.
 - At-least-once delivery, acknowledgments, and idempotent consumers from
   [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md).
 - Dual writes, sagas, and compensating transactions from
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md).
+  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx).
 
 ## Prerequisites
 

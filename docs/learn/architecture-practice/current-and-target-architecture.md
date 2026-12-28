@@ -574,7 +574,7 @@ webhook PoC first.
   [Constraints, assumptions, dependencies, risks, and scope](./constraints-risks-and-scope.md);
   [The C4 model](./c4-model.md)
 - **Alongside:** [Functional vs non-functional requirements](./requirements.md);
-  [Capacity estimation](../system-design/capacity-estimation.md) — the numbers on the
+  [Capacity estimation](../system-design/capacity-estimation.mdx) — the numbers on the
   To-Be arrows
 - **After:** [Trade-offs, principles, ADRs, and architecture governance](./decisions-and-governance.md)
   — recording the sourcing decision; [Integration architecture](../software-and-apis/integration.md)

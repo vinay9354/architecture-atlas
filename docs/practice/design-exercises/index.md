@@ -10,7 +10,7 @@ an answer, and then compare it with a worked solution.
 
 1. **Read the problem, the requirements and the scale.** Stop there.
 2. **Design on your own, on paper, against the clock.** Follow the [design
-   method](../../learn/system-design/design-method.md): estimate first, draw second. Write down why you chose each part.
+   method](../../learn/system-design/design-method.mdx): estimate first, draw second. Write down why you chose each part.
 3. **Stuck? Open one hint.** Each hint gives away more than the one before.
 4. **Compare.** The solution is one good answer, not the only one. Where yours differs, look for your choice in the table
    of alternatives, and check that you can say what it costs.

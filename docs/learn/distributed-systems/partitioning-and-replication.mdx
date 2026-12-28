@@ -1,0 +1,195 @@
+---
+title: Choosing how to scale
+description: How to find out what is really full, which of five ways of scaling removes that limit, and how to decide with numbers whether you need to split your data at all.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your parcel tracking service is growing by 30% a year. In a meeting, somebody says: “We need to shard the database before it is too
+late.” Everybody nods. Splitting the data over many servers would take months, and it is hard to reverse. Is it needed?
+
+“We must scale” is not yet a problem that you can solve. **Something** is full, or will be: the processors, the disk, the
+number of reads or the number of writes. Each has its own cheapest remedy, and the wrong one costs a lot and changes nothing.
+
+**Scaling** means changing a system so that it can carry more load. You can take a bigger machine (**vertical** scaling) or more
+machines (**horizontal** scaling).
+
+After this lesson you can:
+
+- name the limit first, and then choose the remedy;
+- explain why adding a web server takes minutes and adding a database server is a project;
+- calculate whether your data has to be split, and write down when to ask again.
+
+You should be able to estimate requests and storage ([Capacity estimation](../system-design/capacity-estimation.mdx)).
+
+## Does the machine own something?
+
+A web server that keeps nothing between two requests is **stateless**. Any copy of it can answer any request. Start one more, put it behind the
+[load balancer](../system-design/load-balancing.mdx), and it helps at once.
+
+A database is **stateful**: it owns data. A new, empty database server cannot answer anything. First you must decide which
+data it gets, copy it there, keep the copies equal, and send each request to the right place.
+
+So the first step is often to make more parts stateless. Put sign-in data into a shared store, files into [object
+storage](../system-design/object-storage.mdx), and results into a shared [cache](../data/caching.md). What remains
+stateful is small, and gets your full attention.
+
+## Which limit do you hit?
+
+```mermaid title="From the limit to the remedy"
+flowchart TB
+  Q{"What is full?"}
+  Q -->|"web servers"| A["Add web servers"]
+  Q -->|"the database"| T["First: fix slow queries, take a bigger machine"]
+  T -->|"still full"| K{"With what?"}
+  K -->|"the same reads again and again"| C["Cache"]
+  K -->|"many different reads"| R["Read copies"]
+  K -->|"writes or storage"| P["Split the data"]
+```
+
+| Way                       | Removes the limit of            | Does not help with                         | What you pay                                                           |
+| ------------------------- | ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------- |
+| Bigger machine            | Everything, for a while         | The loss of that one machine               | A higher price, often a restart                                        |
+| More stateless servers    | Work outside the database       | A full database; it gets even more calls   | Little                                                                 |
+| Cache                     | Repeated reads                  | Writes, and reads that are always new      | Values that may be old                                                 |
+| Read copies (**replicas**) | Reads                          | Writes: every copy has to do all of them   | Values that may be old; another server to run                          |
+| Splitting (**partitions**) | Writes and storage             | One single very busy record                | Questions and transactions over several parts become slow or impossible |
+
+Read the third column twice. The most common mistake in scaling is a remedy for a limit that you do not have. Ten more web servers in front of a full
+database make it worse.
+
+[Growing a design](../system-design/growing-a-design.mdx) shows the usual order of these steps for one service, from 1,000 to 100
+million users.
+
+## Copies and parts are two different things
+
+**Replication** keeps the same data in several places, so that you survive a failure and can read more.
+**Partitioning** puts different data in different places, so that you can write and store more. Large systems do both at once.
+
+```mermaid title="Three servers, three parts, two copies of each part"
+flowchart TB
+  A["Server 1: leads part A, copy of C"]
+  B["Server 2: leads part B, copy of A"]
+  C["Server 3: leads part C, copy of B"]
+  A -->|"changes of A"| B
+  B -->|"changes of B"| C
+  C -->|"changes of C"| A
+```
+
+Each server is the leader for one part and holds a copy of another. Writes are spread over all three. If server 2 fails, part B
+continues from the copy on server 3, and that server now has more to do.
+
+Each half of this picture has its own lessons:
+
+- Who may accept a write, and what is lost in a failure? [Choosing replication](../system-design/choosing-replication.mdx).
+- What may a reader of a copy see? [Consistency models](./consistency-models.mdx).
+- By which field do you split? [Partitioning and hot partitions](../system-design/partitioning-and-hot-partitions.mdx).
+- Which server gets which part, and what moves when you add one? [Consistent hashing](../system-design/consistent-hashing.mdx).
+
+## Worked example: does the tracking service have to split?
+
+Back to the meeting. These are the numbers of the service. The limits further down are assumptions.
+
+| Quantity                         | Today               |
+| -------------------------------- | ------------------: |
+| Writes at the busiest moment     | 70 per second       |
+| Reads at the busiest moment      | 210 per second      |
+| Data in one copy, 13 months      | 143 GB              |
+| Growth                           | 30% a year          |
+
+The team measured its database and decided what one server may carry at most: **500 writes per second** and **1 TB**. The second limit
+comes from the time that it takes to restore a backup.
+
+**When is the first limit reached?** Writes may grow 500 ÷ 70 = 7.1 times, storage 1,000 ÷ 143 = 7.0 times. At 30% a year, a factor of 7
+takes ln 7 ÷ ln 1.3 = **7.4 years**. Reads can be answered by a cache and a copy long before that.
+
+So the answer in the meeting is: not now. But write down when to ask again. For example: “if writes at the peak pass 250 per second, or if a
+restore takes longer than 45 minutes”. Such a **trigger** replaces the yearly debate with a number that you can measure.
+
+### And if a big customer changes everything?
+
+Suppose that other shops may use the service too, and the load grows 50 times.
+
+- Writes: 70 × 50 = 3,500 per second. 3,500 ÷ 500 = 7 parts.
+- Storage: 143 GB × 50 = 7.2 TB. 7.2 ÷ 1 = 7.2, so 8 parts.
+
+Storage decides: **8 parts**. Each has a leader and at least one copy, so 16 database servers instead of 2. The key would be the
+parcel number, because nearly every request asks for one parcel.
+
+Then look at what gets worse. “All parcels of carrier X that have not moved for two days” contains no parcel number, so all 8 parts must answer. If each is slow in
+1% of cases, the whole question is slow in 1 − 0.99<sup>8</sup> = 7.7% of cases. The team would keep a separate [search
+index](../system-design/search-index.mdx) for such questions.
+
+Knowing this in advance costs an afternoon. Building it seven years too early costs months.
+
+## What you give up when you split
+
+One database does many things for you without being asked. After the split, they are your job:
+
+- **Transactions over two records** may touch two servers. You need [other ways](./transactions-and-sagas.mdx) to keep them right.
+- **Unique values**, such as one account per email address, can no longer be checked in one place, unless the email is the key.
+- **Counting and sorting everything** means asking all parts and merging the answers.
+- **Changing the key later** means moving nearly all data while people use it.
+- **Every operation is multiplied:** backups, updates, alerts, and changes to the tables.
+
+Some databases do much of this themselves. They split, move and copy data without your help. The choice of the key, the busy single
+record and the slow question over all parts remain yours.
+
+### Common mistakes
+
+- **Splitting because large companies do.** They had to. Compare numbers, not names.
+- **Copies against too many writes.** Three copies mean that each write is done three times. It takes no load off the leader.
+- **Counting copies as capacity.** If one of two read copies fails, the other gets everything. Plan so that the rest can carry the load.
+- **Waiting until the disk is full.** Moving data takes extra room and extra work, just when there is none. Set the trigger at half of the limit.
+- **Never measuring the limit.** “One server can handle about 5,000 writes” from a blog is not your server, and not your queries. Test it.
+
+## Check yourself
+
+<Quiz
+  question="The leader of your database is busy with 4,000 writes per second and close to its limit. Reads are few. You add two read copies. What changes?"
+  options={[
+    {text: 'Each server now does a third of the writes.', why: 'That would be partitioning. A copy has the same data, so it must apply every write.'},
+    {
+      text: 'Nothing for the leader. All writes still go through it.',
+      correct: true,
+      why: 'Copies take reads away, and there were few. More writes need a bigger machine or a split.',
+    },
+    {text: 'Writes get faster, because copies share the work.', why: 'Copies repeat the work. If the leader waits for one of them, writes even get slower.'},
+  ]}
+/>
+
+<Quiz
+  question="Your web servers run at 90% of their processors, the database at 20%. What is the simplest step?"
+  options={[
+    {
+      text: 'Add web servers.',
+      correct: true,
+      why: 'They are the limit, and they own no data. A new one helps within minutes.',
+    },
+    {text: 'Split the database, because it will be next.', why: 'It has five times the room it needs. Solve the limit that you have, and set a trigger for the other.'},
+    {text: 'Add a cache in front of the database.', why: 'The database is not the problem. A cache helps only if it saves work in the web servers.'},
+  ]}
+/>
+
+<Quiz
+  question="Data grows by 30% a year and fills a quarter of your limit today. How long do you have, roughly?"
+  options={[
+    {text: 'About 10 years, because 300% growth at 30% a year takes 10 years.', why: 'Growth builds on growth. 1.3 × 1.3 is 1.69, not 1.6, and the difference gets bigger every year.'},
+    {text: 'About 3 years', why: 'After 3 years it has grown 1.3 × 1.3 × 1.3 = 2.2 times. Four times is needed.'},
+    {
+      text: 'A bit more than 5 years',
+      correct: true,
+      why: 'ln 4 ÷ ln 1.3 = 5.3. After five years it is 3.7 times as much. Set the trigger well before that.',
+    },
+  ]}
+/>
+
+## Sources
+
+- PostgreSQL, [High availability, load balancing, and
+  replication](https://www.postgresql.org/docs/current/high-availability.html): why copies serve reads, while one server takes
+  the writes.
+- Microsoft, [Sharding pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding): when to split data, and what
+  becomes harder.
+- Martin Kleppmann, _Designing Data-Intensive Applications_, O'Reilly, 2017, chapters 5 and 6: replication and partitioning.

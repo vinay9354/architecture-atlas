@@ -270,7 +270,7 @@ the control that catches what the upper path missed.
 ### What happened during a carrier outage (scenario)
 
 A carrier's webhook sender fails for four hours and then redelivers its backlog of 50,000 events in
-about a minute (the burst analysed on the [capacity estimation](../system-design/capacity-estimation.md)
+about a minute (the burst analysed on the [capacity estimation](../system-design/capacity-estimation.mdx)
 page). The Webhook Ingestor acknowledges and enqueues them; the queue depth peaks and drains in about
 eight minutes; deduplication discards the events that had already arrived before the outage; the
 nightly file confirms zero discrepancies. The integration design, not heroics, handled it.
@@ -426,10 +426,10 @@ with owners is the governance tool that keeps the whole thing understandable.
 
 - **Before:** [API design](./api-design.md); [The C4 model](../architecture-practice/c4-model.md)
 - **Alongside:** [Message queues and brokers](./message-queues-and-brokers.md)
-  — the transport for broker-mediated integration; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md)
+  — the transport for broker-mediated integration; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx)
   — why partial failure makes reconciliation necessary.
 - **Next:** [event-driven architecture, event sourcing, and the transactional outbox in depth](./event-driven-architecture.md);
-  [transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md);
+  [transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx);
   [enterprise architecture](../enterprise-and-industry/enterprise-architecture-frameworks.md) and
   [modernization, including strangler-fig migration](../enterprise-and-industry/legacy-modernization.md);
   [identity and access management](../networking-and-security/identity-and-access-management.md).

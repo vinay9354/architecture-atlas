@@ -15,7 +15,7 @@ checked: 2026-12-05
 
 **Kubernetes:** v1.37 documentation (checked 2026-12-05)
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [ML infrastructure](../learn/ai-and-machine-learning/ml-infrastructure.md),
 [MLOps](../learn/ai-and-machine-learning/mlops.md),
 [Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.md),
@@ -691,7 +691,7 @@ support answers on public topics; Orbitell keeps it as a later routing option.
 ## Related topics
 
 - **Before:** [ML infrastructure](../learn/ai-and-machine-learning/ml-infrastructure.md); [MLOps](../learn/ai-and-machine-learning/mlops.md); [Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.md); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.md); [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md).
-- **Alongside:** [Model serving and inference](../learn/generative-ai/model-serving.md); [Serving technologies compared](../learn/generative-ai/serving-technologies.md); [GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.md); [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [Exercise: GPU inference cluster](../practice/design-exercises/gpu-inference-cluster.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md).
+- **Alongside:** [Model serving and inference](../learn/generative-ai/model-serving.md); [Serving technologies compared](../learn/generative-ai/serving-technologies.md); [GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.md); [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [Exercise: GPU inference cluster](../practice/design-exercises/gpu-inference-cluster.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 - **Next:** [Advanced AI architectures](../learn/enterprise-and-industry/advanced-ai-architectures.md):
   mixture-of-experts and long-context serving.
 

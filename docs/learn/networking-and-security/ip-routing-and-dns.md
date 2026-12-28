@@ -31,7 +31,7 @@ After this page you should be able to:
 
 - [The C4 model](../architecture-practice/c4-model.md) — the deployment diagram is where subnets
   and zones appear.
-- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.md)
+- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx)
   — address plans are sized from instance counts.
 - Basic Linux familiarity: you have seen `ip addr`, `ping`, and `dig` or `nslookup`.
 
@@ -661,7 +661,7 @@ denies the data tier a default route, and sets DNS TTLs according to what must f
 ## Related topics
 
 - **Before:** [The C4 model](../architecture-practice/c4-model.md) (deployment view);
-  [Capacity estimation](../system-design/capacity-estimation.md) (instance counts drive
+  [Capacity estimation](../system-design/capacity-estimation.mdx) (instance counts drive
   subnet sizes).
 - **Alongside:** [Transport and application protocols](./protocols.md) (what
   runs on top of IP); [High availability design](../reliability-and-operations/high-availability.md)

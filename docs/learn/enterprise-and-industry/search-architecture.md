@@ -31,9 +31,9 @@ After this page you should be able to:
   repeating them.
 - [E-commerce architecture](./e-commerce.md) — search as a derived index of
   the catalogue, and the sale-day numbers reused here.
-- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)
   — partitions, replicas, and fan-out.
-- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.md)
+- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx)
   — peak factors and headroom.
 
 ## The problem this solves
@@ -650,7 +650,7 @@ worst-case update path against a 60-second target.
 
 ## Related topics
 
-- **Before:** [Retrieval, hybrid search, and reranking](../generative-ai/retrieval-and-reranking.md); [E-commerce architecture](./e-commerce.md); [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md); [Capacity estimation](../system-design/capacity-estimation.md)
+- **Before:** [Retrieval, hybrid search, and reranking](../generative-ai/retrieval-and-reranking.md); [E-commerce architecture](./e-commerce.md); [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx); [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [Embeddings and vector indexes](../generative-ai/embeddings-and-vector-indexes.md);
   [Enterprise applications](./enterprise-applications.md);
   [Case study 16](../../case-studies/enterprise-document-rag-with-access-control.md);

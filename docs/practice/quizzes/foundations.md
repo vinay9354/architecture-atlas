@@ -213,7 +213,7 @@ precise failure location than unit tests. What would change it: a rule-heavy cor
 
 - 10-12 explained without opening the answers: you are ready for the
   [software architecture styles](../../learn/software-and-apis/architecture-styles.md) and
-  [distributed systems](../../learn/distributed-systems/time-and-coordination.md)
+  [distributed systems](../../learn/distributed-systems/time-and-coordination.mdx)
   pages.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 05: reproduce a race condition](../labs/lab-05-race-condition.md) to make the concurrency

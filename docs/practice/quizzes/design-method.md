@@ -26,7 +26,7 @@ access patterns and the estimate, no style before the boundaries and data are kn
 are the method working: the estimate contradicts a requirement, data ownership moves a boundary,
 a cost reopens scope. A design with no loops usually means the later steps (resilience, cost)
 were not taken seriously enough to test the earlier ones.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ many services for a small team and a small system. For Order Tracking the earlie
 team and small load, so the style became one small service with an event-driven ingest path
 (a queue absorbing carrier bursts), stated with the quality attributes that chose it, usually as
 an ADR.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -57,7 +57,7 @@ before anything is built (for example accuracy on a fixed set, plus must-pass sa
 otherwise every later choice is judged against "works in the demo". At step 11 the same
 criteria become a pipeline gate run on every model, prompt, or route change, because quality can
 regress without a code change. AtlasMart agreed its gate rule before any run.
-([The architecture design method](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems))
+([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
 
 </details>
 
@@ -72,7 +72,7 @@ sources; fine-tuning adjusts weights on examples, which suits style, format, or 
 AtlasMart's gap was in facts, not behaviour: policies change, answers must cite the 6,000 support
 documents, and readers differ by access label, which retrieval can filter before ranking and
 weights cannot. The two are often combined; here fine-tuning had nothing to fix.
-([The architecture design method](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems))
+([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
 
 </details>
 
@@ -90,7 +90,7 @@ Steps 1 and 2 were budgeted at 3 + 5 = 8 minutes, so you are 4 minutes over. Ste
 contracts and style, and give steps 8 to 12 a one-minute sketch each rather than leaving any
 blank, because breadth is scored before depth. Next time, cap requirements at five FRs and three
 NFRs and say the rest aloud as assumed.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -105,7 +105,7 @@ Writes: 480,000 scan events a day ÷ 86,400 ≈ 5.6/s, about 70/s at peak. Reads
 430 GB at 13 months and the cache working set 1.8 GB. Tens of writes per second and a hot set
 that fits in memory are well within one PostgreSQL primary with a synchronous standby plus a
 Redis cache with a 30 s TTL. Step 3 shrank step 6: one of the method's loops back.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -120,7 +120,7 @@ hour ÷ 3,600 ≈ 2,408 tokens/s. Agent tasks alone: 450 × 3 × 3,000 ÷ 60 = 6
 minute. That is a provider quota to reserve through the gateway, not a GPU fleet: two GPUs for
 availability would cost 2 × 24 × 40 = 1,920 CU a day against 35.35 CU hosted. Capacity is a
 quota number at step 3, and the hosting choice at step 8 follows from it.
-([The architecture design method](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems))
+([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
 
 </details>
 
@@ -136,7 +136,7 @@ and 8 calls allow about 2.7 times the usual 3. Typical cost is 0.0057 CU a task,
 spending without bound, turn runaway behaviour into a visible failure, and give each task a
 worst-case cost the budget can plan for. They are AI cost controls attached at step 12 and
 enforced outside the model.
-([The architecture design method](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems))
+([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
 
 </details>
 
@@ -154,7 +154,7 @@ operation with an idempotency key and error cases. Step 9: ownership checked on 
 (NFR-5). Step 11: an SLI and alert for the new path. Step 12: an ADR or risk entry for the vendor
 dependency. Write "unchanged" against the others so a reviewer knows they were considered, not
 forgotten. Revisit step 3 if reschedule volume turns out material.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -171,7 +171,7 @@ so delivery (steps 8 and 10: CDNs, origin shielding, failure of an edge mid-even
 spike get most of the time. A reference architecture (the media page) is a fair start if its
 assumptions are checked. Trade-off: shallower treatment of low-risk steps. Go depth first from
 the start only when the dominating number is known before you begin.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -188,7 +188,7 @@ proposals a day). Require evidence first: approval history showing how often age
 reject small refunds, new must-pass cases (injection asking for a refund), a canary. Then bound
 it: per-day spend limit, idempotency keys, identity of the acting human recorded, kill switch.
 Trade-off: fewer clicks against an unreviewed loss. A rising override rate reverses it.
-([The architecture design method](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems))
+([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
 
 </details>
 
@@ -205,7 +205,7 @@ hour against measured per-GPU throughput; fallback can no longer be a second pro
 becomes a second self-hosted deployment, then sources only or the human queue. Cost at step 12
 rises from 35.35 to at least 1,920 CU a day before staff, accepted because the constraint
 forces it, and recorded in ADRs that supersede the hosted-API decisions.
-([The architecture design method](../../learn/system-design/design-method.md))
+([The architecture design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
@@ -214,11 +214,11 @@ forces it, and recorded in ADRs that supersede the hosted-API decisions.
 - 10-12 explained without opening the answers: run the page's timed rehearsal on a full exercise,
   the [URL shortener](../design-exercises/url-shortener.md) or the
   [rate limiter](../design-exercises/rate-limiter.md).
-- 6-9: reread the [design method](../../learn/system-design/design-method.md), copy its one-page
+- 6-9: reread the [design method](../../learn/system-design/design-method.mdx), copy its one-page
   checklist, and use it on one guided exercise from the
   [application design exercises](../design-exercises/application-design-exercises.md);
   for AI questions you missed, work one brief from the
   [AI platform exercises](../design-exercises/ai-platform-exercises.md).
 - Under 6: go back to the pages steps 2 and 3 apply,
   [functional vs non-functional requirements](../../learn/architecture-practice/requirements.md)
-  and [capacity estimation](../../learn/system-design/capacity-estimation.md), then return.
+  and [capacity estimation](../../learn/system-design/capacity-estimation.mdx), then return.

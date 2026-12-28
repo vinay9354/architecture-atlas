@@ -12,7 +12,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Every exercise is meant to be worked with the [twelve-step design method](../../learn/system-design/design-method.md): understand
+Every exercise is meant to be worked with the [twelve-step design method](../../learn/system-design/design-method.mdx): understand
 the problem, write requirements, estimate, then design boundaries, contracts, data, style, deployment,
 security, resilience, operations, and cost, recording trade-offs as you go.
 
@@ -42,8 +42,8 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   fixed slots. (2) Replication and failover semantics: what a client sees, and what is lost, when a primary
   dies. (3) Routing: smart client versus proxy tier.
 - **Read first.** [Caching architecture](../../learn/data/caching.md);
-  [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md).
 - **Status.** Full exercise: [Design a distributed cache](./distributed-cache.md).
 
@@ -83,9 +83,9 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Self-check.** (1) A holder pauses 20 s for garbage collection, another client takes the lock, then
   the first wakes and writes; what stops the write? (2) The zone holding the leader fails; how long are
   acquisitions unavailable, and what sets that time?
-- **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.md)
+- **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
   (leases, fencing, quorums, consensus);
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md);
+  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
   [Lab 05: race condition](../labs/lab-05-race-condition.md).
 - **Status.** Guided exercise (this page); full write-up not planned. Leases and fencing tokens in use
   appear in the [job scheduler exercise](./job-scheduler.md).
@@ -101,7 +101,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Decisions that dominate.** (1) Algorithm: token bucket, fixed window, or sliding window, and how each
   treats bursts. (2) Where counters live: local per instance, a shared store, or a hybrid with periodic
   synchronization. (3) Failure behavior: fail open or fail closed when the counter store is unavailable.
-- **Read first.** [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md);
+- **Read first.** [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Caching architecture](../../learn/data/caching.md);
   [API design](../../learn/software-and-apis/api-design.md).
 - **Status.** Full exercise: [Design a rate limiter](./rate-limiter.md).
@@ -184,7 +184,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   (2) The registry is down for ten minutes during a deployment; what breaks?
 - **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md);
   [Distributed system patterns](../../learn/software-and-apis/distributed-system-patterns.md);
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md);
+  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
   [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.md).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
@@ -199,7 +199,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   a time-bucketed table, or in-memory timing wheels. (2) Coordination: single leader, leased partitions with
   fencing tokens, or competing dispatchers. (3) Execution semantics: at-least-once with idempotent handlers,
   plus retry, dead-letter, and catch-up policies.
-- **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.md);
+- **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx);
   [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md).
@@ -241,7 +241,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   (2) A producer must rename a field; what sequence of releases avoids breaking 30 consumer groups?
 - **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
   [Integration architecture](../../learn/software-and-apis/integration.md);
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md);
+  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
   [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md);
   [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md).
 - **Status.** Guided exercise (this page); full write-up not planned.
@@ -280,7 +280,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Self-check.** (1) A worker dies 4 minutes into a 5-minute task; when does the task run again, and
   what makes the second run safe? (2) Which metric pages the on-call engineer, and at what threshold?
 - **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md);
+  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md).
 - **Status.** Guided exercise (this page); full write-up not planned. Scaling workers on queue signals is
@@ -345,7 +345,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   automated or human-triggered.
 - **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.md);
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Lab 09: replication lag](../labs/lab-09-replication-lag.md);
   [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md).
 - **Status.** Full exercise: [Multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md),

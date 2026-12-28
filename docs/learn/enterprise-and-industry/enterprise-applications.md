@@ -283,7 +283,7 @@ the same long-running state in ordinary code.
 Where should a workflow live? Inside one product (an ERP purchase approval): use the product's
 workflow, which knows its data and controls. Across products and departments (supplier onboarding):
 a separate engine owns the state and calls system APIs. Service-to-service with compensation: a
-[saga](../distributed-systems/transactions-and-sagas.md), better served by
+[saga](../distributed-systems/transactions-and-sagas.mdx), better served by
 durable execution. Version process definitions: instances started on version 3 finish on version 3
 unless deliberately migrated.
 

@@ -160,7 +160,7 @@ Data crosses the boundary in four ways, each with its own consistency and failur
 | API calls across the link | Live integration | Latency, availability coupling to the link |
 
 Keep **one writer per data set**; a hybrid design with writers on both sides of the link needs the
-conflict handling described in [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md).
+conflict handling described in [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx).
 
 ### Hybrid monitoring and DR
 

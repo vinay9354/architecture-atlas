@@ -138,7 +138,7 @@ inner vantage point misses (an expired certificate, a DNS error); inner vantage 
 [Kubernetes probe documentation](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)).
 A **deep** health check also tests dependencies; it is useful for a dashboard and dangerous for
 traffic decisions, because a slow shared database then marks every instance unready at once and turns
-a slowdown into an outage (the [resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.md)
+a slowdown into an outage (the [resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.mdx)
 discusses this cascade). **Uptime** is the share of checks that passed over a period; an uptime number
 is only as meaningful as the check behind it, which is why SLO-A's probe validates the payload, not
 just the status code.

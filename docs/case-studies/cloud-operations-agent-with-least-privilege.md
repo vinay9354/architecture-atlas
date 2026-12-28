@@ -14,12 +14,12 @@ checked: 2026-12-04
 > explain**, and to let a boring, deterministic executor **plan, check, run, and undo**, with a
 > human approving the exact change in between.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md),
 [Tools and actions](../learn/generative-ai/tools-and-actions.md),
 [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md),
 [Identity and access management](../learn/networking-and-security/identity-and-access-management.md),
-[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md),
+[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
 and [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md).
 [Lab 22](../practice/labs/lab-22-human-approval-for-agent-actions.md) runs the approval gate on a toy
 example. The design is **cloud-neutral**; a small equivalence table names identity and audit
@@ -404,7 +404,7 @@ Partial failure, worked: `rotate_certificate` for the public API certificate has
 (issue new certificate; store it as a new secret version; update listener A; update listener B;
 probe). Listener B's update fails twice with a provider error. Steps are idempotent and retried
 with backoff (see
-[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md));
+[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx));
 after the retries the workflow **compensates** in reverse order, saga-style: listener A back to the
 old certificate, new secret version marked unused. Clients see the old, still valid certificate
 throughout. If the executor process dies mid-way, the workflow engine resumes from the last
@@ -680,8 +680,8 @@ uses autoscaling this way; the agent covers the cases rules do not.
 
 ## Related topics
 
-- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md).
-- **Alongside:** [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [Lab 22: human approval for agent actions](../practice/labs/lab-22-human-approval-for-agent-actions.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: Kubernetes platform with GitOps](./enterprise-kubernetes-platform-with-gitops.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md).
+- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx).
+- **Alongside:** [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [Lab 22: human approval for agent actions](../practice/labs/lab-22-human-approval-for-agent-actions.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: Kubernetes platform with GitOps](./enterprise-kubernetes-platform-with-gitops.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 - **Next:** [AI evaluation](../learn/generative-ai/ai-evaluation.md);
   [AI observability](../learn/generative-ai/ai-observability.md);
   [AI safety and security](../learn/generative-ai/ai-safety-and-security.md);

@@ -606,7 +606,7 @@ orders, with the external notification charge as a major driver.
   [Compute options and sizing](../cloud-and-platforms/compute-options.md);
   [Cloud building blocks and landing zones](../cloud-and-platforms/cloud-building-blocks.md)
 - **Alongside:** [Sustainable and carbon-aware architecture](./sustainable-architecture.md);
-  [Capacity estimation](../system-design/capacity-estimation.md);
+  [Capacity estimation](../system-design/capacity-estimation.mdx);
   [Quality attributes and trade-offs](../architecture-practice/quality-attributes-and-trade-offs.md);
   [Platform engineering](../cloud-and-platforms/platform-engineering.md);
   [Infrastructure as code](../cloud-and-platforms/infrastructure-as-code.md);

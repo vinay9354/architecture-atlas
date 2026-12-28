@@ -538,7 +538,7 @@ price.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md)
   — strategies per tier, tier 1 proof for Order Tracking, backups, runbooks.
 - [Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.md)
@@ -548,7 +548,7 @@ price.
   design and game days.
 - [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md)
   — one system's active-active and single-writer split.
-- [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md)
+- [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
   — the outbox and idempotent reconciliation.
 - [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md) —
   showback by tag; [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)

@@ -480,7 +480,7 @@ to Suspended (all access denied by SCP), and close it after the retention period
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.md)
   — silo, pool, and bridge tenancy; guardrail types.
 - [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md)

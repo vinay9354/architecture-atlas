@@ -338,7 +338,7 @@ because NFR-7 is a tier 1 commitment and the evidence does not support it.
 minimum of 3 replicas that is 210 ÷ 3 = 70 reads/s per replica; at the maximum of 9 it is
 210 ÷ 9 ≈ 23.3 reads/s per replica. Nobody has measured how many reads/s one replica (1 vCPU) serves
 at 70% CPU within the p95 300 ms target, nor how fast the HPA and the cluster autoscaler react. A
-load test answers both (method on the [capacity estimation page](../system-design/capacity-estimation.md)).
+load test answers both (method on the [capacity estimation page](../system-design/capacity-estimation.mdx)).
 
 **C1, a first unit cost.** With an explicitly illustrative rate of 1 vCPU-hour = 1 CU, the API's
 production floor is 3 replicas × 1 vCPU × 24 h = 72 CU/day. Spread over 1.2 million reads/day
@@ -559,7 +559,7 @@ give neither.
   [Reliability engineering](../reliability-and-operations/reliability-engineering.md);
   [Monitoring, alerting, and on-call](../reliability-and-operations/monitoring-and-alerting.md);
   [Application security](../networking-and-security/application-security.md) — the webhook signature
-  design behind finding S1; [Design method](../system-design/design-method.md)
+  design behind finding S1; [Design method](../system-design/design-method.mdx)
 - **Next:** [AI and ML architecture](../ai-and-machine-learning/index.md), where the AI-focused lenses and
   perspectives apply; [industry-specific solution architecture](../enterprise-and-industry/industries.md),
   where industry lenses apply.

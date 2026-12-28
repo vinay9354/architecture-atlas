@@ -14,7 +14,7 @@ checked: 2026-11-27
 
 **Applies:** [Kubernetes architecture](../learn/cloud-and-platforms/kubernetes.md), [networking](../learn/cloud-and-platforms/kubernetes-networking-and-storage.md), [ecosystem tools](../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md), [supply chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.md), [compliance](../learn/networking-and-security/compliance.md), [platform engineering](../learn/cloud-and-platforms/platform-engineering.md)
 
-The case follows the [design method](../learn/system-design/design-method.md). Every number is a
+The case follows the [design method](../learn/system-design/design-method.mdx). Every number is a
 labelled Quarrin assumption or arithmetic from one, independent of AtlasMart's. For prices, quotas,
 limits, and support windows, check the provider's current documentation.
 

@@ -30,7 +30,7 @@ After this page you should be able to:
 
 - [Functional vs non-functional requirements](../architecture-practice/requirements.md)
   — performance targets are NFRs with percentiles and conditions.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the eight-step method that turns workload into
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the eight-step method that turns workload into
   numbers; this page explains the concepts that method relies on and does not repeat the method.
 
 ## The problem this solves
@@ -480,13 +480,13 @@ budget allocates the NFR across hops and shows that a utilization target is a la
 ## Related topics
 
 - **Before:** [Functional vs non-functional requirements](../architecture-practice/requirements.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [High availability design](./high-availability.md)
   — timeouts and fallbacks that bound the tail; [Caching architecture](../data/caching.md)
   — the hit rate that drives the budget; [Lab 01](../../practice/labs/lab-01-latency-and-throughput.md).
 - **Next:** [scaling and optimization techniques](./scaling-techniques.md); load,
   stress, spike, and soak testing within
-  [capacity planning and load testing](../system-design/capacity-estimation.md);
+  [capacity planning and load testing](../system-design/capacity-estimation.mdx);
   [observability and SRE practices](./observability.md);
   [distributed systems resilience mechanics](../distributed-systems/index.md).
 - **Try it:** [Latency budget calculator](../../visuals/latency-budget-calculator.mdx): split a p99 target across stages and see fan-out amplify the tail.

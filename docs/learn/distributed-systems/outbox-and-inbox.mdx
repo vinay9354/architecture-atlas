@@ -1,0 +1,174 @@
+---
+title: Outbox and inbox
+description: How a service saves a change and tells others about it without losing or inventing messages, using one extra table on each side.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A parcel is delivered. Your tracking service saves the new status in its database. Then it sends the message “delivered” to a
+queue, so that another service can inform the customer. Between the two steps, the server restarts.
+
+The database says “delivered”. The message was never sent. Nobody gets an error, and the customer hears nothing.
+
+Saving in one place and announcing it in another is called a **dual write**. The two steps cannot be one transaction, because the
+database and the queue are different systems. An **outbox** solves this with a table: the message is first saved in the
+**same database** as the change, and sent afterwards.
+
+After this lesson you can:
+
+- see a dual write in a design, and say what it can lose;
+- build an outbox, and explain why it may send a message twice;
+- choose between asking the table for new rows and reading the database log.
+
+You should know what a [queue](../system-design/queues-and-logs.mdx) is, and how a key [makes a repeat
+harmless](./idempotency-and-delivery.mdx).
+
+## Changing the order does not help
+
+| Order                    | The server stops in between                                      |
+| ------------------------ | ---------------------------------------------------------------- |
+| Save, then send          | The change exists, and nobody hears about it                     |
+| Send, then save          | Others act on something that never happened                      |
+| Send inside the transaction, before the commit | The same: the commit can still fail after sending |
+
+Trying again in the code does not help either. The program that should try again is the one that has just stopped. The memory of what
+is still to be sent must survive a crash. So it belongs in the database.
+
+## The outbox: save the message with the change
+
+```sql
+BEGIN;
+UPDATE parcel SET status = 'delivered', change_no = 8 WHERE id = 'P-17';
+INSERT INTO outbox (event_id, parcel_id, change_no, type)
+VALUES ('e-901', 'P-17', 8, 'parcel.delivered');
+COMMIT;
+```
+
+Either both rows are there or neither. A separate small program, the **relay**, reads new outbox rows, sends them to the queue and
+marks them as sent.
+
+```mermaid title="From the change to the customer"
+flowchart TB
+  S["Tracking service"] -->|"one transaction"| D[("Parcel row and outbox row")]
+  D -->|"reads new rows"| R["Relay"]
+  R -->|"sends, perhaps twice"| Q["Queue"]
+  Q -->|"delivers, perhaps twice"| N["Notification service"]
+  N -->|"one transaction"| I[("Inbox row and its own work")]
+```
+
+If the relay is down, messages wait in the table. They come late, but they come.
+
+### Why it may send twice
+
+The relay sends a message and crashes before it can mark the row. After the restart, the row still looks new, so it sends it again.
+That is on purpose. A message too many can be recognized. A missing one cannot.
+
+## The inbox: recognize what you have seen
+
+The receiver keeps a table of the messages it has handled, the **inbox**. It saves the number of the event **in the same transaction** as its
+own work:
+
+```sql
+BEGIN;
+INSERT INTO inbox (event_id) VALUES ('e-901');   -- fails if it is already there
+INSERT INTO notification (parcel_id, text) VALUES ('P-17', 'Delivered');
+COMMIT;
+```
+
+If the first statement fails, the work was done before. The receiver confirms the message and moves on.
+
+You do not always need the extra table. If the work is “set the status to delivered, unless I already have a higher change number”, then a repeat
+does no harm anyway.
+
+## How the relay finds new rows
+
+| Method                                             | Good                                              | Watch out for                                                        |
+| -------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------- |
+| **Ask the table** every second or so               | Simple, works with any database                   | A delay of up to one interval; keep an index on unsent rows          |
+| **Read the log** that the database writes for itself | Fast, no repeated questions                     | One more system to run; if it stops, the database may keep its log and fill the disk |
+
+Start with the first. It is enough for most services. The second is called **change data capture**.
+
+**Order.** Messages about one parcel should arrive in the right order, or “in transit” could follow “delivered”. The easy way is a
+single relay at a time, chosen with a [lease](../system-design/locks-and-leases.mdx). Also put the change number into the
+message, so that a receiver can ignore an older one.
+
+A trap for those who write their own: transactions do not finish in the order in which they got their row numbers. If the
+relay remembers “I have sent everything up to row 500”, then row 499 may appear a moment later and is never sent. Mark each row as sent
+instead.
+
+### Worked numbers
+
+Take 480,000 parcel events a day, 500 bytes each, and assume that you keep sent rows for 7 days, to be able to send them again. That is
+480,000 × 500 = 240 MB a day and 7 × 240 MB = 1.7 GB in the table. If the relay asks every second, a message waits half a
+second on average and one second at most. Sorting out missing messages by hand is far more expensive.
+
+## When to use it
+
+| Situation                                                        | A good fit?                                                                  |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Others must hear about each change: orders, payments, deliveries | Yes                                                                          |
+| Losing a message now and then does no harm: page views           | No. Send it directly                                                         |
+| The receiver uses the same database                              | No. One transaction is enough                                                |
+| All your data is a series of events in a log such as Kafka       | Perhaps not. If the log is written first, there is only one write            |
+| You need an answer from the other service right now              | No. An outbox is for telling, not for asking                                 |
+
+### Common mistakes
+
+- **Never cleaning up.** The table grows until it slows everything down. Delete old sent rows every day.
+- **No alarm.** If the relay stops, everything looks fine. Measure the age of the oldest unsent row.
+- **Copying the whole row into the message.** Others then depend on your column names, and personal data spreads into places
+  that nobody checks. Send a number, a type and what the receiver needs.
+- **An outbox without repeat protection at the other end.** You exchanged lost messages for double ones, and solved half of the problem.
+- **A short memory in the inbox.** If somebody replays messages from last month, their numbers must still be there.
+
+## Check yourself
+
+<Quiz
+  question="The relay has sent a message and stops before it marks the row. What happens?"
+  options={[
+    {text: 'The message is lost.', why: 'It was sent. Only the mark is missing.'},
+    {
+      text: 'The message is sent a second time after the restart.',
+      correct: true,
+      why: 'The row still looks new. That is why the receiver must recognize repeats.',
+    },
+    {text: 'The change in the database is undone.', why: 'The change and its outbox row were committed long before. The relay cannot undo them.'},
+  ]}
+/>
+
+<Quiz
+  question="A team replaces “save, then send” with “send, then save”. Did they solve the problem?"
+  options={[
+    {text: 'Yes, no message can be missing now.', why: 'None is missing, but some are false: the save may fail after the message was sent.'},
+    {text: 'Yes, if they also try the save again.', why: 'The program that should try again may be the one that crashed.'},
+    {
+      text: 'No, now others may hear about changes that never happened.',
+      correct: true,
+      why: 'Two separate writes always leave a gap. The outbox closes it by making them one write.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Which number tells you first that customers are not being informed?"
+  options={[
+    {
+      text: 'The age of the oldest unsent row in the outbox',
+      correct: true,
+      why: 'It grows as soon as the relay stops or falls behind, although every request still succeeds.',
+    },
+    {text: 'The error rate of the tracking service', why: 'The service works perfectly. It only writes to its own database.'},
+    {text: 'The number of rows in the outbox', why: 'Sent rows stay there for days, so the number is large even when all is well.'},
+  ]}
+/>
+
+## Sources
+
+- Chris Richardson, [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html): the
+  problem, the table, the two kinds of relay, and repeated messages. Checked on 28 December 2026.
+- Chris Richardson, [Pattern: Idempotent
+  consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html): the table of handled messages.
+- PostgreSQL, [Logical decoding concepts](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html): reading
+  changes from the log, and why unread changes keep it from being deleted.

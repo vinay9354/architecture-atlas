@@ -225,7 +225,7 @@ Prefer a purpose-built tool (`get_tracking`) over a general one (`run_shell`) wh
 ### Timeouts, retries, and limits
 
 Every tool call gets a **timeout** that fits inside the task's remaining budget, and retries follow the
-rules on [resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md#retries-backoff-jitter-and-retry-budgets):
+rules on [resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx#when-retries-become-an-attack):
 backoff with jitter, a retry budget, and **only for operations that are safe to repeat**. Reads are;
 writes are only with an idempotency key. Above single calls, the runtime limits the whole task (model
 calls, tool calls, tokens, wall-clock time) and detects loops; OWASP's LLM06:2026 Unbounded
@@ -293,7 +293,7 @@ may produce two different keys for the same intent.
 
 When a multi-step action fails partway (refund requested, but the customer notification failed),
 you need **compensation**, not rollback: a defined action that semantically undoes a committed step,
-as in a [saga](../distributed-systems/transactions-and-sagas.md#step-4-sagas-local-transactions-plus-compensation).
+as in a [saga](../distributed-systems/transactions-and-sagas.mdx#sagas-commit-each-step-and-know-the-way-back).
 Write each write tool's compensation down when you register it, and decide who runs it: a durable
 workflow, not the LLM loop, because compensation must run even if the model call fails.
 
@@ -554,8 +554,8 @@ failures, and an audit record for every decision.
   [Agent and multi-agent patterns](./agent-and-multi-agent-patterns.md); [Agent memory](./agent-memory.md);
   [MCP and A2A protocols](./mcp-and-a2a-protocols.md);
   [Advanced and long-running agents](./advanced-and-long-running-agents.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md);
-  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md);
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx);
+  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Lab 21](../../practice/labs/lab-21-tool-calling-agent.md); [Lab 22](../../practice/labs/lab-22-human-approval-for-agent-actions.md).
 - **Next:** [AI infrastructure and LLMOps](./ai-platforms.md);
   [AI evaluation, observability, safety, security, and governance, including red-teaming tool-using agents](./ai-evaluation-and-safety.md).

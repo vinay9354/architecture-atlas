@@ -29,9 +29,9 @@ After this page you should be able to:
 
 - [Relational databases and SQL internals](./relational-databases.md) — the
   baseline this page is compared against; the AtlasMart Tracking Event Store schema used below.
-- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)
   — partitioning strategies, hash placement, and the hypothetical 50× growth scenario reused here.
-- [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md)
+- [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx)
   — the models this page only maps onto product settings; it does not re-explain them.
 
 ## The problem this solves
@@ -131,7 +131,7 @@ several copies in different buildings, which may briefly disagree about the late
 
 ### Consistency options in NoSQL systems
 
-The [consistency models page](../distributed-systems/consistency-models.md) defines
+The [consistency models page](../distributed-systems/consistency-models.mdx) defines
 linearizable, sequential, causal, session, bounded-staleness, and eventual consistency, and explains
 quorums and conflict resolution. NoSQL products expose those models through a handful of knobs:
 
@@ -281,7 +281,7 @@ partition key has few values (status, carrier, date) inherits every hot-partitio
 
 ### Hot partitions: write sharding, salting, and adaptive capacity
 
-The [scaling page](../distributed-systems/partitioning-and-replication.md) explains why even
+The [scaling page](../distributed-systems/partitioning-and-replication.mdx) explains why even
 placement of keys does not mean even load. In a NoSQL store the symptom is **throttling**: requests
 to the hot partition are rejected or slowed while the table as a whole is far below its capacity.
 
@@ -325,7 +325,7 @@ AtlasMart's Tracking Event Store is PostgreSQL, and the
 [relational page](./relational-databases.md) shows why that is right at today's
 scale. This example is an evaluation the tracking team is asked to write for the hypothetical 50×
 marketplace scenario on the
-[scaling page](../distributed-systems/partitioning-and-replication.md): what would the read
+[scaling page](../distributed-systems/partitioning-and-replication.mdx): what would the read
 side look like in a managed key-value/document store, and where would it hurt?
 
 ### Step 1 — Access patterns
@@ -586,8 +586,8 @@ span rows, or the data fits one primary, relational is still the better answer.
 ## Related topics
 
 - **Before:** [Relational databases and SQL internals](./relational-databases.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
-  [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md)
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
+  [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx)
 - **Alongside:** [Caching architecture](./caching.md) — hot keys on the read side;
   [Advanced database architecture](./advanced-databases.md) — sharding, CDC, global
   databases; [Storage architecture](./storage.md);

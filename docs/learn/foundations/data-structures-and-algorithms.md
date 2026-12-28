@@ -28,7 +28,7 @@ After this page you should be able to:
 
 - [Computers, operating systems, and Linux for architects](./computers-and-operating-systems.md)
   — the cache hierarchy and latency ladder explain why constants and access patterns matter.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the AtlasMart volumes
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the AtlasMart volumes
   used throughout come from there.
 
 ## The problem this solves
@@ -367,7 +367,7 @@ lookup is a binary search: O(log(S × v)) for S servers with v virtual positions
 removing a server moves only the keys between it and its neighbor, roughly 1/S of them, instead of
 nearly all of them as with `hash mod N`. Lab 08 builds one; see
 [Lab 08: sharding and consistent hashing](../../practice/labs/lab-08-sharding-and-consistent-hashing.md) and
-[scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md).
+[scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx).
 
 ### Complexity summary
 
@@ -592,12 +592,12 @@ design, and a 40-service cycle check is too small to optimize.
 ## Related topics
 
 - **Before:** [Computers, operating systems, and Linux for architects](./computers-and-operating-systems.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [Relational databases and SQL internals](../data/relational-databases.md)
   — B-tree indexes in practice; [Caching architecture](../data/caching.md)
   — eviction policies; [Message queues and brokers](../software-and-apis/message-queues-and-brokers.md);
   [Programming paradigms and concurrency](./programming-paradigms-and-concurrency.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
   [Lab 08: sharding and consistent hashing](../../practice/labs/lab-08-sharding-and-consistent-hashing.md);
   [Distributed cache exercise](../../practice/design-exercises/distributed-cache.md);
   [Job scheduler exercise](../../practice/design-exercises/job-scheduler.md)

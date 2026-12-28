@@ -11,7 +11,7 @@ checked: 2026-11-21
 > the database topology, where session state lives, how deploys roll out, and which risk the company
 > knowingly keeps.
 
-The case follows the [design method](../learn/system-design/design-method.md). Every number is a
+The case follows the [design method](../learn/system-design/design-method.mdx). Every number is a
 labelled assumption or arithmetic from one; for prices, quotas, and limits check provider documentation.
 
 ## Business context and outcome
@@ -86,7 +86,7 @@ one (see [SLAs, SLOs, SLIs, and error budgets](../learn/architecture-practice/se
 ## Workload assumptions and capacity estimates
 
 All values are **Brightfold assumptions** to be replaced by measurements; the method is from
-[Capacity estimation](../learn/system-design/capacity-estimation.md).
+[Capacity estimation](../learn/system-design/capacity-estimation.mdx).
 
 | # | Assumption | Value |
 |---|---|---|
@@ -393,7 +393,7 @@ browser buffers and retries, and the server ignores older sequence numbers.
 - **Retry discipline.** Instances retry at most three times within 10 s, with exponential backoff and
   jitter, and only idempotent operations; the browser retries every 10 s with jitter. Without jitter
   the new primary meets a connection storm (see
-  [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+  [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - **Connection pools.** Pools validate connections and cap their lifetime, so links to the fenced
   primary are dropped. 9 instances × 20 = 180 reconnects: check the configured connection limit.
 - **Static stability.** The exam-week floor of 9 leaves 6 after a zone loss, exactly the 1,500/s need
@@ -516,7 +516,7 @@ dashboards but never removes running ones, or a database blip would empty the po
   and pressure moves to the database primary (writes and connections), then the read replica, then
   the session store. Levers in that order: a connection pooler, a larger primary in a planned window,
   a second read replica; sharding is not needed at the two-year horizon (see
-  [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.md)).
+  [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)).
 - **Latency budget (assumptions).** Of 400 ms p95: edge and TLS 40, application 200, session 2,
   database 60 (with the synchronous commit), the rest queueing headroom (see
   [Performance fundamentals](../learn/reliability-and-operations/performance-fundamentals.md)).
@@ -665,7 +665,7 @@ It becomes the better choice when any of these holds:
 
 Also set aside: **a managed application platform**, deferred until the monolith's slow start-up is
 fixed, and **active-active across regions**, which needs conflict handling for answers written in two
-places (see [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md)).
+places (see [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)).
 
 ## Questions for the learner
 
@@ -685,7 +685,7 @@ places (see [Consistency models, CAP, and PACELC](../learn/distributed-systems/c
 ## Related topics
 
 - **Before:** [High availability design](../learn/reliability-and-operations/high-availability.md);
-  [Capacity estimation](../learn/system-design/capacity-estimation.md);
+  [Capacity estimation](../learn/system-design/capacity-estimation.mdx);
   [The C4 model](../learn/architecture-practice/c4-model.md).
 - **Alongside:** [Network security and load balancing](../learn/networking-and-security/load-balancing-and-traffic-flow.md);
   [Networking fundamentals](../learn/networking-and-security/ip-routing-and-dns.md);

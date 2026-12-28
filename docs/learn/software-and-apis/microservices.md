@@ -130,7 +130,7 @@ coordinated release, and one service's heavy query slows the others.
 
 Without shared tables, an operation spanning services cannot be one ACID transaction; it becomes a
 **saga** of local transactions with compensating actions, with events published through a
-transactional outbox (see [transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)).
+transactional outbox (see [transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)).
 Cross-service queries use **API composition** or an event-fed read model (CQRS), described on the
 [distributed system patterns page](./distributed-system-patterns.md).
 
@@ -154,7 +154,7 @@ Rules of thumb:
 - Use **events** for facts other contexts react to ("order placed", "order shipped"), and
   **commands on a queue** for work handed to a specific service that may be done later.
 - Give every synchronous call a timeout, bounded retries with backoff, and a failure decision (see
-  [resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)).
+  [resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - Keep event-fed local copies of slowly changing data (prices, ownership) instead of calling the
   owner on every request.
 
@@ -596,8 +596,8 @@ autonomous teams and a delivery platform, choose a modular monolith.
 - **Before:** [Architecture styles](./architecture-styles.md);
   [API design: REST, GraphQL, gRPC, and async APIs](./api-design.md)
 - **Alongside:** [Distributed system patterns](./distributed-system-patterns.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md);
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx);
+  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Integration architecture](./integration.md);
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../architecture-practice/service-levels-and-recovery-objectives.md)
 - **Next:** [legacy modernization and migration, including strangler extraction](../enterprise-and-industry/legacy-modernization.md);

@@ -70,7 +70,7 @@ The peak factor is peak rate ÷ average rate over a period. Tracking reads avera
 but evening checking gives a daily peak factor of 5 (about 70/s), and the sale-day burst triples
 that to 210/s. A fleet sized for 14/s would fail every evening. Estimates state the peak factor as
 an assumption to verify, because it differs between systems and must be measured.
-([Capacity estimation](../../learn/system-design/capacity-estimation.md))
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
 
 </details>
 
@@ -132,7 +132,7 @@ are in flight at 50 ms average latency?
 = 270 ÷ 210 ≈ 1.3, so 2. The fleet still runs at least 3, one per zone, because NFR-2's zone
 survival sets the floor, not load. In flight: L = 270 × 0.05 = 13.5 requests, about 4.5 per
 instance across three, well inside a pool of 32 threads per instance.
-([Capacity estimation](../../learn/system-design/capacity-estimation.md))
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
 
 </details>
 
@@ -183,7 +183,7 @@ rows (tens per second, far from a single primary's ceiling), reads are cacheable
 rebalancing, and operations, and is among the hardest moves to reverse. Trade-off: a single
 primary with a synchronous standby. What would change it: measured write rates or data size
 approaching a single node's limits after cheaper moves (indexes, partitioning, replicas).
-([Capacity estimation](../../learn/system-design/capacity-estimation.md))
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
 
 </details>
 
@@ -206,7 +206,7 @@ p95 and p99 still hold at a higher target after service times were reduced.
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: move on to observability and SRE, then size a system
-  of your own with the spreadsheet lab on the [capacity estimation](../../learn/system-design/capacity-estimation.md)
+  of your own with the spreadsheet lab on the [capacity estimation](../../learn/system-design/capacity-estimation.mdx)
   page.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 01](../labs/lab-01-latency-and-throughput.md) to watch Little's Law and queueing hold in a

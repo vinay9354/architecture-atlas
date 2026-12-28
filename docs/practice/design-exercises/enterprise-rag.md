@@ -46,7 +46,7 @@ OpenTelemetry pipeline, and an internal model gateway (assumption).
 
 **Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
 work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
-systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems).
 
 Produce at least: a token and chunk estimate, peak questions per second, a container diagram, the permission model
 (how a chunk gets its allowed principals and how a user's principals are resolved), the query path with its timeouts
@@ -571,7 +571,7 @@ and its replica is priced separately.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps and the AI decisions used
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps and the AI decisions used
   above; [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md#enterprise-identity)
   — the enterprise identity brief whose numbers this exercise reuses.
 - [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md) — the support assistant, the

@@ -33,9 +33,9 @@ After this page you should be able to:
 - [Message queues and brokers](./message-queues-and-brokers.md) — producers, consumers, acks,
   delivery guarantees, and the queue-versus-log distinction this page builds on. It is not repeated
   here.
-- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)
   — partition keys, hot keys, and leader-follower replication in general.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the arithmetic
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the arithmetic
   style used in the worked example.
 
 ## The problem this solves
@@ -144,7 +144,7 @@ Rules that follow from the structure:
   a new partition, so for a while a key's old records are in one partition and its new ones in
   another. Size the partition count for growth up front, as the worked example does.
 - **Keys with skew produce hot partitions.** The mitigations (salting, isolating a key, filtering
-  bots) are on the [scaling page](../distributed-systems/partitioning-and-replication.md);
+  bots) are on the [scaling page](../distributed-systems/partitioning-and-replication.mdx);
   here the symptom is lag on one partition while the others are idle.
 - **A null key spreads records** across partitions for balance, at the cost of any ordering, so it
   suits only consumers with no per-entity order or per-key state.
@@ -307,7 +307,7 @@ topic's key.
 The default in a log-based pipeline is **at-least-once**: producers retry after timeouts, consumers
 commit after processing, and a crash anywhere produces duplicates downstream. The general argument
 for why exactly-once *delivery* is impossible between independent systems is on the
-[transactions and delivery guarantees page](../distributed-systems/transactions-and-sagas.md);
+[transactions and delivery guarantees page](../distributed-systems/transactions-and-sagas.mdx);
 here is what Kafka adds and where it stops.
 
 **Figure 4 — Where Kafka's exactly-once boundary sits.** Inside the box, a read-process-write cycle
@@ -636,11 +636,11 @@ exactly-once inside the log; anything outside it still needs event IDs and idemp
 ## Related topics
 
 - **Before:** [Message queues and brokers](./message-queues-and-brokers.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [Messaging technologies compared](./messaging-technologies-compared.md) — products
   that implement logs, queues, and buses; [Event-driven architecture](./event-driven-architecture.md)
-  — event design, schemas, and the outbox; [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  — event design, schemas, and the outbox; [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — why exactly-once ends at the system edge; [Batch, streaming, ETL/ELT, and pipelines](../data/data-pipelines.md)
   — the pipelines that consume these topics; [Advanced database architecture](../data/advanced-databases.md)
   — CDC from the database side; [Monitoring, alerting, and on-call](../reliability-and-operations/monitoring-and-alerting.md)

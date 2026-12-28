@@ -20,7 +20,7 @@ The case applies [AI evaluation](../learn/generative-ai/ai-evaluation.md),
 [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md),
 [RAG platform components](../learn/generative-ai/rag-platform-components.md), and
 [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md), following the
-[design method](../learn/system-design/design-method.md). Every number is a labelled
+[design method](../learn/system-design/design-method.mdx). Every number is a labelled
 **Quillmark assumption** (Q-n) or arithmetic from one; token rates and cost units are illustrative,
 never prices. No product is named.
 

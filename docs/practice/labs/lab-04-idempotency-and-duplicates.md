@@ -26,12 +26,12 @@ application logic, that rejects the duplicate.
 
 - At-least-once delivery, idempotent consumers, the inbox table, and why exactly-once *processing* is
   built rather than given
-  ([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md)).
+  ([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)).
 - Idempotency keys on non-idempotent API operations, replayed responses, and rejecting a reused key
   with a different request
   ([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.md)).
 - Timeouts and retries: a timeout tells the client nothing about whether the server acted
-  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - Using a primary key or UNIQUE constraint as the arbiter
   ([Relational databases and SQL internals](../../learn/data/relational-databases.md)).
 

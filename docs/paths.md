@@ -17,7 +17,7 @@ You are new to architecture, possibly new to parts of software engineering, and 
 3. [Architecture quality attributes and trade-offs](./learn/architecture-practice/quality-attributes-and-trade-offs.md)
 4. [The C4 model: how to communicate software architecture](./learn/architecture-practice/c4-model.md),
    then [diagram tools](./learn/architecture-practice/diagram-tools.md)
-5. [How to estimate load, throughput, storage, and capacity](./learn/system-design/capacity-estimation.md)
+5. [How to estimate load, throughput, storage, and capacity](./learn/system-design/capacity-estimation.mdx)
 
 **Stage 1b — From business problem to scope**
 
@@ -52,8 +52,8 @@ You are new to architecture, possibly new to parts of software engineering, and 
 21. [Integration architecture](./learn/software-and-apis/integration.md)
 22. [Caching architecture](./learn/data/caching.md)
 23. [Message queues and brokers](./learn/software-and-apis/message-queues-and-brokers.md)
-24. [Distributed systems fundamentals, time, and coordination](./learn/distributed-systems/time-and-coordination.md)
-25. [Consistency models, CAP, and PACELC](./learn/distributed-systems/consistency-models.md)
+24. [Distributed systems fundamentals, time, and coordination](./learn/distributed-systems/time-and-coordination.mdx)
+25. [Consistency models, CAP, and PACELC](./learn/distributed-systems/consistency-models.mdx)
     with [Lab 09: replication lag](./practice/labs/lab-09-replication-lag.md)
 26. [High availability design](./learn/reliability-and-operations/high-availability.md)
 27. [Security principles and threat modeling](./learn/networking-and-security/threat-modeling.md),
@@ -64,7 +64,7 @@ You are new to architecture, possibly new to parts of software engineering, and 
 
 **Stage 4 — Practice**
 
-29. Read [the architecture design method](./learn/system-design/design-method.md), then attempt the
+29. Read [the architecture design method](./learn/system-design/design-method.mdx), then attempt the
     [URL shortener](./practice/design-exercises/url-shortener.md) and
     [rate limiter](./practice/design-exercises/rate-limiter.md) exercises
 30. [Case study 01: Highly available three-tier web application](./case-studies/highly-available-three-tier-web-application.md)
@@ -84,11 +84,11 @@ and [ADRs and architecture governance](./learn/architecture-practice/decisions-a
 
 **Stage 2 — Distributed systems and data**
 
-- [Distributed systems fundamentals, time, and coordination](./learn/distributed-systems/time-and-coordination.md)
-  → [Consistency models, CAP, and PACELC](./learn/distributed-systems/consistency-models.md) →
-  [Transactions, sagas, and delivery guarantees](./learn/distributed-systems/transactions-and-sagas.md) →
-  [Resilience mechanics](./learn/distributed-systems/timeouts-retries-and-backpressure.md) →
-  [Scaling, partitioning, and replication](./learn/distributed-systems/partitioning-and-replication.md),
+- [Distributed systems fundamentals, time, and coordination](./learn/distributed-systems/time-and-coordination.mdx)
+  → [Consistency models, CAP, and PACELC](./learn/distributed-systems/consistency-models.mdx) →
+  [Transactions, sagas, and delivery guarantees](./learn/distributed-systems/transactions-and-sagas.mdx) →
+  [Resilience mechanics](./learn/distributed-systems/timeouts-retries-and-backpressure.mdx) →
+  [Scaling, partitioning, and replication](./learn/distributed-systems/partitioning-and-replication.mdx),
   with Labs [03](./practice/labs/lab-03-queue-retries-and-dead-letter.md), [04](./practice/labs/lab-04-idempotency-and-duplicates.md),
   [08](./practice/labs/lab-08-sharding-and-consistent-hashing.md), and [09](./practice/labs/lab-09-replication-lag.md)
 - [Relational internals](./learn/data/relational-databases.md)
@@ -167,7 +167,7 @@ and [ADRs and architecture governance](./learn/architecture-practice/decisions-a
 
 - [Distributed cache](./practice/design-exercises/distributed-cache.md) and
   [job scheduler](./practice/design-exercises/job-scheduler.md) exercises, using the
-  [design method](./learn/system-design/design-method.md)
+  [design method](./learn/system-design/design-method.mdx)
 - [Multi-account landing zone](./practice/design-exercises/multi-account-landing-zone.md) and
   [zero-trust enterprise](./practice/design-exercises/zero-trust-enterprise.md) exercises; the other
   [cloud and enterprise platform exercises](./practice/design-exercises/cloud-and-enterprise-platform-exercises.md)
@@ -266,7 +266,7 @@ sections, with their topic lists:
 
 ## How the paths map to the design method
 
-Every path ends in the twelve-step [design method](./learn/system-design/design-method.md). The
+Every path ends in the twelve-step [design method](./learn/system-design/design-method.mdx). The
 Stage 1 pages cover steps 1-3 (understand the problem, gather requirements, estimate load) and the
 communication skill (C4) you need for every later step.
 

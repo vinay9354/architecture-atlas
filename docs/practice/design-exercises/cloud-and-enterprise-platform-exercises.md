@@ -12,7 +12,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.md). Platform designs reward three
+Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx). Platform designs reward three
 habits more than application designs do:
 
 - **Name the tenants of the platform.** A landing zone, a Kubernetes platform, or a secrets service has
@@ -108,7 +108,7 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   works.
 - **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.md);
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md);
   [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md);
   [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.md) (recovery when the cause is
@@ -473,7 +473,7 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. Capture times out for 200 orders: what state is each in, and how does each reach a final one?
     2. The settlement total differs from the ledger: what is the first query you run?
-- **Read first.** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md);
+- **Read first.** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
   [Lab 04: idempotency](../labs/lab-04-idempotency-and-duplicates.md);
   [Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.md);
   [Case study 05: payment and order workflow](../../case-studies/payment-and-order-saga-with-idempotency.md);

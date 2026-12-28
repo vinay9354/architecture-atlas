@@ -32,7 +32,7 @@ After this page you should be able to:
   — distributed and edge deployment models, and why the data plane must outlive the control plane.
 - [Hybrid and multi-cloud architecture](./hybrid-and-multi-cloud.md)
   — AtlasMart's "edge hybrid" decision for its distribution centre.
-- [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md)
+- [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx)
   — conflict detection, last-write-wins, and the G-counter and OR-set CRDTs this page applies.
 - [IoT and industrial](./iot-and-industrial.md) — device identity,
   provisioning, device management, and store-and-forward, which this page links rather than repeats.
@@ -261,11 +261,11 @@ reflects, for example `{cloud: 4, edge: 2}`. Compare two copies element by eleme
 | Some entries larger in A, others in B | **Concurrent**: neither saw the other's change | Merge by rule |
 
 Version vectors are vector clocks applied per record; the mechanics are on
-[distributed systems fundamentals](../distributed-systems/time-and-coordination.md).
+[distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx).
 
 **2. Can the merge be mechanical?** For some data types, yes. A **CRDT** is a data type whose merge
 is commutative, associative, and idempotent, so replicas converge whatever the order or repetition of
-messages. The [consistency page](../distributed-systems/consistency-models.md) builds
+messages. The [consistency page](../distributed-systems/consistency-models.mdx) builds
 a G-counter and an OR-set. Edge designs use the ideas even without a CRDT library:
 
 - **Record deltas, not absolute values.** "Picked 2 at location A-12-03" merges by addition; "location
@@ -660,7 +660,7 @@ set by how fast the warehouse system accepts the backlog.
 
 ## Related topics
 
-- **Before:** [Cloud service and deployment models](../cloud-and-platforms/cloud-service-models.md); [Hybrid and multi-cloud architecture](./hybrid-and-multi-cloud.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md); [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md)
+- **Before:** [Cloud service and deployment models](../cloud-and-platforms/cloud-service-models.md); [Hybrid and multi-cloud architecture](./hybrid-and-multi-cloud.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx); [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md)
 - **Alongside:** [Real-time systems](./real-time-systems.md) (deadlines that force local processing); [IoT and industrial](./iot-and-industrial.md); [Case study 12](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md); [Case study 11](../../case-studies/enterprise-kubernetes-platform-with-gitops.md); [Lab 13: GitOps reconciliation](../../practice/labs/lab-13-gitops-reconciliation.md); [Hybrid connectivity and VPNs](../networking-and-security/hybrid-connectivity.md); [Caching architecture](../data/caching.md)
 - **Next:** [Advanced AI architectures](./advanced-ai-architectures.md) (small models at the edge); [Cyber resilience](./cyber-resilience.md) (sites that must recover on their own); [Privacy-preserving computing](./privacy-preserving-computing.md)
 

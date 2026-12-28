@@ -31,7 +31,7 @@ to explain, from what you saw, what each of those objects promises and where the
 - NetworkPolicy default deny and allow rules, the cluster DNS
   ([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.md)).
 - Liveness versus readiness, and graceful shutdown
-  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - Zones as failure domains ([High availability design](../../learn/reliability-and-operations/high-availability.md)).
 
 ## Prerequisites

@@ -29,7 +29,7 @@ After this page you should be able to:
   guarantees and idempotent consumers, which pipelines reuse at every hop.
 - [Relational databases and SQL internals](./relational-databases.md)
   — transactions, the write-ahead log, and schema migration.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the arithmetic used
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the arithmetic used
   for the batch window below.
 
 ## The problem this solves
@@ -613,7 +613,7 @@ analytics.
 
 - **Before:** [Message queues and brokers](../software-and-apis/message-queues-and-brokers.md);
   [Relational databases and SQL internals](./relational-databases.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [Big data processing engines and table formats](./processing-engines-and-table-formats.md)
   — the engines and atomic commits this page relies on;
   [Warehouses, lakes, lakehouses, and data mesh](./warehouses-lakes-and-lakehouses.md) — the
@@ -624,7 +624,7 @@ analytics.
   transaction logs and CDC on the source side;
   [Event streaming and log-based architecture](../software-and-apis/event-streaming.md)
   — partitions, offsets, and retention on the event log;
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — effectively-once processing;
   [Sustainable and carbon-aware architecture](../reliability-and-operations/sustainable-architecture.md)
   — scheduling the batch window.

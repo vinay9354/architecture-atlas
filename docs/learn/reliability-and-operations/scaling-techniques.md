@@ -28,7 +28,7 @@ After this page you should be able to:
 
 - [Performance fundamentals and Little's Law](./performance-fundamentals.md) —
   percentiles, utilization, queueing, and L = λ × W, used throughout.
-- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.md) — where the
+- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx) — where the
   NFR-4 design peak (210 reads/s, 70 events/s) comes from.
 - [Caching architecture](../data/caching.md) and
   [Relational databases and SQL internals](../data/relational-databases.md)
@@ -120,7 +120,7 @@ where it is taught in depth.
 
 | Technique | When it helps | What it costs | How you measure it | Go deeper |
 |---|---|---|---|---|
-| Horizontal scaling | Stateless tiers whose CPU or memory is the bottleneck; also for availability | More instances, more connections to shared stores, state must live elsewhere | Throughput per instance stays flat as instances grow; CPU per instance falls | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md#stateless-and-stateful-scaling); [compute autoscaling](../cloud-and-platforms/compute-options.md#instance-groups-and-autoscaling) |
+| Horizontal scaling | Stateless tiers whose CPU or memory is the bottleneck; also for availability | More instances, more connections to shared stores, state must live elsewhere | Throughput per instance stays flat as instances grow; CPU per instance falls | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx#does-the-machine-own-something); [compute autoscaling](../cloud-and-platforms/compute-options.md#instance-groups-and-autoscaling) |
 | Vertical scaling | Stateful stores (a database primary) and single-threaded hot spots; quick relief | Cost rises faster than capacity at the top sizes; a ceiling; often a restart | Utilization of the bottleneck resource drops; latency at the same load drops | [Compute options and sizing](../cloud-and-platforms/compute-options.md) |
 | Load balancing | Spreading requests across instances and zones; removing failed instances | A component to run; health-check design; sticky sessions undo the spread | Requests and CPU per instance are even; error rate during instance failure | [Load balancing](../networking-and-security/load-balancing-and-traffic-flow.md#l4-and-l7-load-balancing-reverse-and-forward-proxies) |
 
@@ -199,10 +199,10 @@ related rows in one query or in a batch.
 | Technique | When it helps | What it costs | How you measure it | Go deeper |
 |---|---|---|---|---|
 | Partitioning (inside one database) | Very large tables with time-based retention or queries that touch one range | Partition key in queries; planning and maintenance | Partitions pruned per query; time to drop old data | [Declarative partitioning](../data/advanced-databases.md#declarative-partitioning-inside-one-server) |
-| Sharding (across databases) | Write throughput or data size beyond one primary, after cheaper options | Cross-shard queries and transactions, rebalancing, hot shards, operations | Per-shard load spread; cross-shard query share | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md); [Lab 08](../../practice/labs/lab-08-sharding-and-consistent-hashing.md) |
-| Read replicas | Read-heavy loads and reports that can tolerate seconds of lag | Replication lag and read-your-writes surprises; more servers | Replica lag; primary read share before and after | [Replication topologies](../distributed-systems/partitioning-and-replication.md#replication-topologies); [Lab 09](../../practice/labs/lab-09-replication-lag.md) |
+| Sharding (across databases) | Write throughput or data size beyond one primary, after cheaper options | Cross-shard queries and transactions, rebalancing, hot shards, operations | Per-shard load spread; cross-shard query share | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx); [Lab 08](../../practice/labs/lab-08-sharding-and-consistent-hashing.md) |
+| Read replicas | Read-heavy loads and reports that can tolerate seconds of lag | Replication lag and read-your-writes surprises; more servers | Replica lag; primary read share before and after | [Replication topologies](../system-design/choosing-replication.mdx); [Lab 09](../../practice/labs/lab-09-replication-lag.md) |
 
-These are the most expensive moves to reverse. The [scaling page's worked example](../distributed-systems/partitioning-and-replication.md#worked-example-when-does-atlasmart-partition-the-tracking-event-store)
+These are the most expensive moves to reverse. The [scaling page's worked example](../distributed-systems/partitioning-and-replication.mdx#worked-example-does-the-tracking-service-have-to-split)
 shows AtlasMart's Event Store staying on one primary for years.
 
 ### Runtime: garbage collection, memory, and CPU profiling
@@ -231,7 +231,7 @@ are **illustrative test results**, to be replaced by a real test.
 | SO-6 | Feed page time on the primary: offset at mean depth (60,000 rows); keyset | 450 ms; 6 ms |
 | SO-7 | Reads that run SQL once the cache is in front (status misses plus timelines) | 35%; mean hold 8 ms, p99 40 ms |
 | SO-8 | Primary database size | 8 vCPU, working set cached |
-| SO-9 | Order-to-owner mappings cached for 24 hours; views per in-transit order per day | 4 ([capacity page](../system-design/capacity-estimation.md#step-1-workload)), so 3 of 4 hit |
+| SO-9 | Order-to-owner mappings cached for 24 hours; views per in-transit order per day | 4 ([capacity page](../system-design/capacity-estimation.mdx#step-1-write-down-the-assumptions)), so 3 of 4 hit |
 
 ### Step 1 — Measure
 
@@ -334,7 +334,7 @@ longer than the deletion path takes. Re-run (illustrative): p95 **205 ms**, p99 
 - **More API instances:** API CPU was 31%; the bottleneck was elsewhere.
 - **A bigger database:** 88% CPU came from one access pattern; a larger instance would have hidden
   it for one season at a higher monthly cost.
-- **Sharding or a CDN:** the Event Store is small ([scaling page](../distributed-systems/partitioning-and-replication.md#part-1-today-a-single-primary-is-fine-for-years)),
+- **Sharding or a CDN:** the Event Store is small ([scaling page](../distributed-systems/partitioning-and-replication.mdx#worked-example-does-the-tracking-service-have-to-split)),
   and tracking responses are private per customer (NFR-5), so not CDN-cacheable.
 - **Kept for later:** moving the reconciliation feed to the read replica (seconds of lag are fine
   for reconciliation), and micro-batching the Event Processor's writes (up to 20 events or 50 ms
@@ -405,7 +405,7 @@ techniques end to end.
   gains at linear cost. Re-baseline after every change.
 - **Reliability:** each technique adds a failure mode: caches go cold, replicas lag, CDNs serve
   stale or wrong content, batches fail as a unit, queues back up. Plan the degraded mode with the
-  optimization ([resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)).
+  optimization ([resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - **Cost:** compare cost per request before and after. In the worked example the three fixes added
   one index and one cache key family; the rejected options (a bigger database, more instances)
   would each have added a monthly cost without meeting the target
@@ -668,12 +668,12 @@ ownership mapping took p95 from 1,240 ms to 205 ms without one new server.
 ## Related topics
 
 - **Before:** [Performance fundamentals and Little's Law](./performance-fundamentals.md);
-  [Capacity estimation](../system-design/capacity-estimation.md);
+  [Capacity estimation](../system-design/capacity-estimation.mdx);
   [Caching architecture](../data/caching.md);
   [Relational databases and SQL internals](../data/relational-databases.md)
 - **Alongside:** [Advanced database architecture](../data/advanced-databases.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
-  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md);
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
+  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx);
   [API design](../software-and-apis/api-design.md);
   [Lab 01: latency and throughput](../../practice/labs/lab-01-latency-and-throughput.md);
   [Lab 06: indexing and query plans](../../practice/labs/lab-06-indexing-and-query-plans.md)

@@ -30,7 +30,7 @@ After this page you should be able to:
 
 - [Computers, operating systems, and Linux for architects](../foundations/computers-and-operating-systems.md)
   — vCPUs, hardware threads, cgroups, and the per-request CPU figure this page reuses.
-- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.md)
+- [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx)
   — the source of AtlasMart's 210 reads/s and 70 events/s design peak.
 - [Cloud service and deployment models](./cloud-service-models.md) — IaaS, PaaS, FaaS,
   and CaaS, which this page turns into concrete compute choices.
@@ -262,7 +262,7 @@ differently: AWS Lambda **provisioned concurrency**, Cloud Run **minimum instanc
 
 **Concurrency.** The number of sandboxes busy at once follows Little's Law: concurrency = arrival
 rate × average duration. AtlasMart's 70 events/s at a 20 ms processing time
-([capacity page](../system-design/capacity-estimation.md)) would need only
+([capacity page](../system-design/capacity-estimation.mdx)) would need only
 70 × 0.02 = 1.4 concurrent executions on average. The danger is the other direction: a carrier
 backlog of 833 events/s at the same duration is about 17 concurrent executions, each opening its own
 database connection. Providers cap concurrency per account and region (a quota; check the current
@@ -349,7 +349,7 @@ CPU stays under 70%) once availability and Kubernetes overhead are included?
 
 | Input | Value | Basis |
 |---|---|---|
-| Design peak | 210 reads/s, 70 events/s | NFR-4; [capacity estimation](../system-design/capacity-estimation.md) |
+| Design peak | 210 reads/s, 70 events/s | NFR-4; [capacity estimation](../system-design/capacity-estimation.mdx) |
 | Tracking API CPU per request | 4.7 ms | Derived on the [Linux page](../foundations/computers-and-operating-systems.md) from 300 requests/s at 70% of 2 vCPUs |
 | Tracking API memory | 2 worker processes × about 180 MB resident, 1 GiB limit | Linux page assumptions |
 | Webhook Ingestor CPU per webhook | 2 ms (verify signature, enqueue) | New assumption for this page |
@@ -671,7 +671,7 @@ it confirms six 4-vCPU nodes, provided the Tracking API requests 1 vCPU rather t
 ## Related topics
 
 - **Before:** [Computers, operating systems, and Linux for architects](../foundations/computers-and-operating-systems.md);
-  [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.md);
+  [How to estimate load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx);
   [Cloud service and deployment models](./cloud-service-models.md)
 - **Alongside:** [Containers and images](./containers-and-images.md);
   [Kubernetes architecture and workloads](./kubernetes.md)

@@ -13,9 +13,9 @@ one change, an agent moving a delivery date from 12 Nov to 14 Nov, through a lea
 asynchronous followers (N = 3), then places four reads at times you choose. Switch the read policy
 (leader only, any replica, read-your-writes with a session token, or a quorum of R and W) and
 watch which reads return the old value. It supports
-[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md)
+[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)
 and the replication section of
-[Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.md).
+[Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx).
 
 :::info[About this visualization]
 
@@ -103,7 +103,7 @@ else branch.
   nodes have *applied* it; real synchronous replication often waits only for receipt (about one
   round trip), which is faster.
 - **Quorum reads are shown in the worst case**, and the latency column assumes the nearest R nodes
-  answer. Read repair, sloppy quorums, and failed partial writes (Step 5 of the consistency page)
+  answer. Read repair, sloppy quorums, and failed partial writes
   are not modelled.
 - **Read-your-writes forwards; it never waits.** Waiting for the follower to catch up, the other
   mechanism on the page, would trade latency instead of a leader round trip.
@@ -160,11 +160,11 @@ leader reads fix both for this client, at a round trip per forwarded read.
 
 ## Related pages
 
-- [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md)
+- [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)
   — the models, CAP stated correctly, PACELC, and quorums and their limits.
-- [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)
   — replication topologies and replication lag.
-- [Distributed systems fundamentals, time, and coordination](../learn/distributed-systems/time-and-coordination.md)
+- [Distributed systems fundamentals, time, and coordination](../learn/distributed-systems/time-and-coordination.mdx)
   — quorums, the zone-partition example, and why a timeout is a guess.
 - [Lab 09: eventual consistency and replication lag](../practice/labs/lab-09-replication-lag.md) — the same
   read policies with random lag and a lag spike.

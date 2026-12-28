@@ -32,7 +32,7 @@ After this page you should be able to:
 - [Cloud cost models and FinOps](../reliability-and-operations/cloud-cost.md) — cost
   units, commitments versus on-demand, and unit economics.
 - Helpful: [Network security, load balancing, and traffic flow](../networking-and-security/load-balancing-and-traffic-flow.md#private-networking-and-private-endpoints)
-  for private endpoints, and [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)
+  for private endpoints, and [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)
   for timeouts, retries, and circuit breakers.
 
 ## The problem this solves
@@ -437,7 +437,7 @@ set against the proposed replacement before the gateway switches.
 - **Logging everything.** Full prompts with supervisor-only chunks land in a widely readable log.
   Prevent: log metadata and chunk ids by default; full prompts only in a restricted, short-retention store.
 - **Retry storms.** Rate-limit errors trigger retries at every layer. Prevent: one retry layer, at the
-  gateway, with a budget ([retry amplification](../distributed-systems/timeouts-retries-and-backpressure.md#retry-amplification-across-layers)).
+  gateway, with a budget ([retry amplification](../distributed-systems/timeouts-retries-and-backpressure.mdx#when-retries-become-an-attack)).
 
 ## Security considerations
 
@@ -614,7 +614,7 @@ roughly halves cost if escalation stays near 30%, and clear triggers for revisit
 - **Alongside:** [Prompt and context engineering](./prompt-and-context-engineering.md);
   [RAG platform components](./rag-platform-components.md) — where the gateway
   sits in a RAG platform; [Trade-offs, principles, ADRs, and architecture governance](../architecture-practice/decisions-and-governance.md);
-  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md);
+  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Data security and privacy](../networking-and-security/data-security-and-privacy.md).
 - **Next:** [agent runtimes and tool authorization](./agents.md);
   [GPU serving, self-hosting, and LLMOps](./ai-platforms.md);

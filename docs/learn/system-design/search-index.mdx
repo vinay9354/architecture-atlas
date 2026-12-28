@@ -136,7 +136,7 @@ flowchart TB
 Four decisions make this reliable:
 
 1. **Save the change and a note about it in one transaction.** Then no change can get lost between the two. This is the
-   outbox pattern, explained in [transactions and sagas](../distributed-systems/transactions-and-sagas.md).
+   outbox pattern, explained in [outbox and inbox](../distributed-systems/outbox-and-inbox.mdx).
 2. **Let the note say what changed, not how.** The indexer reads the current recipe from the database. A note that
    arrives twice does no harm.
 3. **Send a version number.** Two indexers may handle the same recipe at once, and the older text could arrive last.

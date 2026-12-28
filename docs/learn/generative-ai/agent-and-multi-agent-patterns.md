@@ -430,7 +430,7 @@ Customer-facing support adds handoff to human agents as a first-class path
   shorten it but never reduce cost.
 - **Reliability:** more agents mean more partial failures; make writes idempotent and resumable, and
   hand long work to a durable workflow engine
-  ([Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)).
+  ([Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)).
 - **Cost:** cost scales with model calls per task; at AtlasMart's 3,000 tasks a day each extra call
   is 9 million input and 0.6 million output tokens, 5.7 CU a day. Count calls per pattern before
   building it, and trace them per task ([Lab 23](../../practice/labs/lab-23-agent-traces-tokens-and-cost.md)).

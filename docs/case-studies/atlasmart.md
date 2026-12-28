@@ -21,7 +21,7 @@ numbers are their own and are not listed here.
 
 | Figure | Value | Owner |
 |---|---|---|
-| Daily active users | 400,000; 2,000,000 registered customers | [Capacity estimation](../learn/system-design/capacity-estimation.md) |
+| Daily active users | 400,000; 2,000,000 registered customers | [Capacity estimation](../learn/system-design/capacity-estimation.mdx) |
 | Orders | 60,000 a day (15% of DAU), 5-day average transit, 300,000 in transit at any time | Capacity estimation |
 | Orders placed on phones | 70%; in phase one all of it mobile web. Once the app exists, 40% of DAU and orders are in the app (AP-1, 160,000 users) and 30% stay on mobile web | [What does a Solutions Architect do?](../learn/architecture-practice/the-solutions-architect-role.md) (70%); [Application architecture](../learn/software-and-apis/web-mobile-and-saas-applications.md) (split) |
 | Carriers | 12, reached through one logistics vendor's webhook API (C-1) | [Constraints and assumptions](../learn/architecture-practice/constraints-risks-and-scope.md) |
@@ -46,7 +46,7 @@ FR-1 to FR-5 and NFR-1 to NFR-8 on
 
 ## Capacity basis
 
-All from [Capacity estimation](../learn/system-design/capacity-estimation.md) unless noted.
+All from [Capacity estimation](../learn/system-design/capacity-estimation.mdx) unless noted.
 
 | Figure | Value |
 |---|---|
@@ -80,7 +80,7 @@ Every lesson uses the value below.
 |---|---|---|
 | Cost unit | 1 vCPU-hour = 1 CU (illustrative, not a provider price) | Cloud cost models and FinOps |
 | Hours in a month | 730 (8,760 ÷ 12) for always-on resources; 30 days for daily volumes. SLO and error-budget pages keep 30-day (720-hour) windows on purpose | Cloud cost models and FinOps |
-| AI decisions in the design method | Evaluation at step 2 (and 11), inference capacity 3 (and 8), RAG and retrieval permissions 6 (and 9), model selection and hosting 8, autonomy, tools, and guardrails 9, fallback 10, cost controls 12 | [Design method](../learn/system-design/design-method.md) (Figure 3) |
+| AI decisions in the design method | Evaluation at step 2 (and 11), inference capacity 3 (and 8), RAG and retrieval permissions 6 (and 9), model selection and hosting 8, autonomy, tools, and guardrails 9, fallback 10, cost controls 12 | [Design method](../learn/system-design/design-method.mdx) |
 | Maturity labels (emerging architectures) | Established (widely used, patterns documented), Maturing (in production, practices settling), Emerging (early or research); each page's own dated judgment | [Edge and distributed cloud](../learn/enterprise-and-industry/edge-and-distributed-cloud.md) |
 
 ## Assumptions owned by other pages

@@ -13,7 +13,7 @@ checked: 2026-12-12
 > class where each event lives and for how long, and makes the audit trail provable in front of a
 > regulator, while keeping personal data in the logs under control.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Security operations](../learn/networking-and-security/security-operations.md),
 [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md),
 [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),

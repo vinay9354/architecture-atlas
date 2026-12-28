@@ -25,7 +25,7 @@ After this page you should be able to:
 
 ## Prerequisites
 
-- [Capacity estimation](../system-design/capacity-estimation.md) — the storage-growth
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the storage-growth
   arithmetic (writes × size × copies × retention) that this page extends with tiers and lifecycle.
 - [Relational databases and SQL internals](./relational-databases.md) — the
   write-ahead log and the Tracking Event Store whose volumes and backups appear below.
@@ -304,7 +304,7 @@ Names checked against the linked provider pages on 2026-11-27; details differ, s
 ## Worked example: AtlasMart's storage map
 
 AtlasMart runs in one EU region with three zones (C-4: EU customer data stays in the EU). Existing
-facts come from the [capacity](../system-design/capacity-estimation.md),
+facts come from the [capacity](../system-design/capacity-estimation.mdx),
 [FinOps](../reliability-and-operations/cloud-cost.md),
 [landing zone](../cloud-and-platforms/cloud-building-blocks.md), and
 [DR](../reliability-and-operations/disaster-recovery.md) pages. The clickstream and
@@ -589,7 +589,7 @@ dominated by a year of logs and database headroom, and every dataset carries a r
 
 ## Related topics
 
-- **Before:** [Capacity estimation](../system-design/capacity-estimation.md);
+- **Before:** [Capacity estimation](../system-design/capacity-estimation.mdx);
   [Relational databases and SQL internals](./relational-databases.md)
 - **Alongside:** [Caching architecture](./caching.md) — memory as the fastest tier;
   [Disaster recovery strategies](../reliability-and-operations/disaster-recovery.md)
@@ -597,7 +597,7 @@ dominated by a year of logs and database headroom, and every dataset carries a r
   — classification, KMS, retention; [Cloud cost models and FinOps](../reliability-and-operations/cloud-cost.md)
   — storage cost levers; [Containers and images](../cloud-and-platforms/containers-and-images.md)
   — content-addressed layers; [Kubernetes networking, storage, and service mesh](../cloud-and-platforms/kubernetes-networking-and-storage.md)
-  — persistent volumes; [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
+  — persistent volumes; [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
   [Warehouses, lakes, lakehouses, and data mesh](./warehouses-lakes-and-lakehouses.md);
   [Big data processing engines and table formats](./processing-engines-and-table-formats.md);
   [Advanced database architecture](./advanced-databases.md).

@@ -446,7 +446,7 @@ change, so check each provider's current documentation.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Case study 15: Zero-trust application architecture](../../case-studies/zero-trust-application-architecture.md)
   — one application's internals rather than the whole workforce.
 - [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md)

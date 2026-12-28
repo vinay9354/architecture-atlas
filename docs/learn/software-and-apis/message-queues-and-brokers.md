@@ -27,7 +27,7 @@ After this page you should be able to:
 
 ## Prerequisites
 
-- [Capacity estimation](../system-design/capacity-estimation.md) — the event rates and
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the event rates and
   the backlog scenario used below.
 - [Relational databases and SQL internals](../data/relational-databases.md)
   — the unique constraint that makes the consumer idempotent.
@@ -268,7 +268,7 @@ the caller can wait minutes; for interactive request paths a direct call with a 
 The Webhook Ingestor receives carrier scan events, verifies the signature (NFR-5), validates the
 payload, and publishes a message to the Event Queue. The Event Processor consumes it, stores the
 event, updates the shipment status, and triggers notifications. Numbers are the assumptions from
-the [capacity page](../system-design/capacity-estimation.md).
+the [capacity page](../system-design/capacity-estimation.mdx).
 
 **Figure 3 — Normal path and a duplicate.** The first delivery's ack is lost; the redelivered
 message is detected by the unique constraint on the carrier event ID.
@@ -508,10 +508,10 @@ and throughput; the consumer-side design does not.
 
 ## Related topics
 
-- **Before:** [Capacity estimation](../system-design/capacity-estimation.md);
+- **Before:** [Capacity estimation](../system-design/capacity-estimation.mdx);
   [Relational databases and SQL internals](../data/relational-databases.md)
 - **Alongside:** [Integration architecture](./integration.md)
-  — brokers as integration middleware; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md)
+  — brokers as integration middleware; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx)
   — partial failure, which is the root of redelivery; [API design](./api-design.md)
   — webhooks and idempotency keys on the producer side; [High availability design](../reliability-and-operations/high-availability.md)
   — the broker as a replicated dependency.

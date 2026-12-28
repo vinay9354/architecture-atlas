@@ -26,10 +26,10 @@ predict database load and average latency.
 
 - Cache-aside, TTL, delete-on-write invalidation, LRU eviction, stampedes, and hot keys from
   [Caching architecture](../../learn/data/caching.md).
-- Working set and read rate from [Capacity estimation](../../learn/system-design/capacity-estimation.md).
+- Working set and read rate from [Capacity estimation](../../learn/system-design/capacity-estimation.mdx).
 - Average latency as a weighted mix of fast and slow paths from
   [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md).
-- Bounded staleness from [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md).
+- Bounded staleness from [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx).
 
 ## Prerequisites
 

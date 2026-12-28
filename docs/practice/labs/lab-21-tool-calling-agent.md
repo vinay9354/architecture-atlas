@@ -37,7 +37,7 @@ behaving well.
 - Function calling and indirect prompt injection from
   [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md#function-and-tool-calling).
 - Timeouts and bounded retries from
-  [Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.md).
+  [Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 
 ## Prerequisites
 

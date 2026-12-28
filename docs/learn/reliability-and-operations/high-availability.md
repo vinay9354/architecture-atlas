@@ -31,7 +31,7 @@ After this page you should be able to:
   — the "nines" table and the serial/parallel composition rules are introduced there.
 - [The C4 model](../architecture-practice/c4-model.md) — the deployment diagram is where
   availability design is drawn.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the minimum instance
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the minimum instance
   count is set by availability, and N−1 instances must carry the peak.
 
 ## The problem this solves
@@ -612,9 +612,9 @@ by removing one serial dependency and adding one fallback, not by adding instanc
 ## Related topics
 
 - **Before:** [Quality attributes and trade-offs](../architecture-practice/quality-attributes-and-trade-offs.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../architecture-practice/service-levels-and-recovery-objectives.md)
-  — the budget this page spends; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md)
+  — the budget this page spends; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx)
   — leases, fencing, and split brain in depth; [Caching architecture](../data/caching.md)
   — the cache fallback used in the worked example; [Networking fundamentals](../networking-and-security/ip-routing-and-dns.md)
   — DNS and TTLs.

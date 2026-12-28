@@ -33,7 +33,7 @@ After this page you should be able to:
   are the measurable form of the NFRs written there.
 - [Quality attributes and trade-offs](./quality-attributes-and-trade-offs.md) — availability versus
   cost is the trade-off this page quantifies.
-- [Estimating load, throughput, storage, and capacity](../system-design/capacity-estimation.md)
+- [Estimating load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx)
   — request counts feed the request-based error budget.
 
 ## The problem this solves
@@ -560,7 +560,7 @@ the critical path are architecture work, not operations work.
 
 - **Before:** [Functional vs non-functional requirements](./requirements.md);
   [Quality attributes and trade-offs](./quality-attributes-and-trade-offs.md)
-- **Alongside:** [Estimating load, throughput, storage, and capacity](../system-design/capacity-estimation.md)
+- **Alongside:** [Estimating load, throughput, storage, and capacity](../system-design/capacity-estimation.mdx)
   — request counts for the budget; [High availability design](../reliability-and-operations/high-availability.md)
   — the redundancy that buys the nines; [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md)
   — percentiles and tail latency behind latency SLIs.

@@ -23,7 +23,7 @@ will equal the number of clients: Little's Law, measured rather than quoted.
   ([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md)).
 - Percentiles (p50, p95, p99) and why the tail grows faster than the median under load.
 - Saturation and queueing: what a capacity ceiling looks like in measurements.
-- Per-instance capacity as an input to [capacity estimation](../../learn/system-design/capacity-estimation.md).
+- Per-instance capacity as an input to [capacity estimation](../../learn/system-design/capacity-estimation.mdx).
 
 ## Prerequisites
 
@@ -228,4 +228,4 @@ the tail grows faster than the median, and throughput × mean latency equals cli
 | [Python `http.client` documentation](https://docs.python.org/3/library/http.client.html) | Official documentation | 2026-11-15 |
 | Jeffrey Dean and Luiz André Barroso, ["The Tail at Scale"](https://cacm.acm.org/research/the-tail-at-scale/), Communications of the ACM 56(2), 2013 | Paper (tail latency) | 2026-11-15 |
 | [The Site Reliability Workbook: Managing Load](https://sre.google/workbook/managing-load/) — Google | Book chapter (free online) | 2026-11-15 |
-| [Capacity estimation](../../learn/system-design/capacity-estimation.md) — this site | Topic page (Little's Law section) | 2026-11-15 |
+| [Capacity estimation](../../learn/system-design/capacity-estimation.mdx) — this site | Topic page (Little's Law section) | 2026-11-15 |

@@ -25,7 +25,7 @@ After this page you should be able to:
 
 ## Prerequisites
 
-- [Capacity estimation](../system-design/capacity-estimation.md) — the read rate and
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the read rate and
   working-set size that justify the cache.
 - [Relational databases and SQL internals](./relational-databases.md) — the system of
   record the cache protects.
@@ -236,7 +236,7 @@ never reusing a name.
 The Tracking API serves "where is my parcel" reads at up to 210 per second (NFR-4). The source is the
 `shipments` row in the Event Store described on the
 [relational databases page](./relational-databases.md). All numbers are assumptions
-from the [capacity page](../system-design/capacity-estimation.md).
+from the [capacity page](../system-design/capacity-estimation.mdx).
 
 ### Pattern and TTL
 
@@ -481,7 +481,7 @@ becoming a database outage.
 
 ## Related topics
 
-- **Before:** [Capacity estimation](../system-design/capacity-estimation.md);
+- **Before:** [Capacity estimation](../system-design/capacity-estimation.mdx);
   [Relational databases and SQL internals](./relational-databases.md)
 - **Alongside:** [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md)
   — tail latency and the concurrency limit; [High availability design](../reliability-and-operations/high-availability.md)

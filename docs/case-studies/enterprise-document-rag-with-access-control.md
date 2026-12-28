@@ -11,7 +11,7 @@ checked: 2026-12-04
 > lawyer ever receives a sentence from a matter they are walled off from, including in the minute
 > after the wall goes up, and proving afterwards who was shown what.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md),
 [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md),
 [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md),

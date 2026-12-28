@@ -14,12 +14,12 @@ checked: 2026-12-05
 > that is allowed to see that data, counted against a budget, and recorded, without pretending that
 > two different models are interchangeable.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md) (the model
 gateway, routing, cascades, fallback, version pinning),
 [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md),
 [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md),
-[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md),
+[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
 and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md). No provider
 or model is named: "Provider A", "B", and "C" stand for hosted LLM APIs with the properties stated.
 Every number is a labelled **Veridane assumption** or arithmetic from one; token rates and cost
@@ -691,7 +691,7 @@ evaluation logic beside it anyway.
 
 ## Related topics
 
-- **Before:** [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md); [Caching architecture](../learn/data/caching.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
+- **Before:** [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
 - **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI observability](../learn/generative-ai/ai-observability.md); [AI safety and security](../learn/generative-ai/ai-safety-and-security.md); [Exercise: design an AI gateway](../practice/design-exercises/ai-gateway.md); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
 - **Next:** [Case study 14: enterprise API platform with authentication, quotas, and developer onboarding](./enterprise-api-platform.md).
 

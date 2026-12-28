@@ -485,15 +485,15 @@ hash of the code, which spreads load evenly because codes are random.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
-- [Capacity estimation](../../learn/system-design/capacity-estimation.md) — its lab hint uses
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
+- [Capacity estimation](../../learn/system-design/capacity-estimation.mdx) — its lab hint uses
   the same 10 million links a month.
 - [Caching architecture](../../learn/data/caching.md) — cache-aside, negative
   caching, hot keys.
 - [API design](../../learn/software-and-apis/api-design.md) —
   idempotency keys and status codes.
 - [Rate limiter exercise](./rate-limiter.md) — protects creation and the `404` path.
-- [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx)
   — partitioning by hashed key when the store outgrows one node.
 - **Next:** [application design exercises collection](./application-design-exercises.md);
   [security architecture](../../learn/networking-and-security/security.md).

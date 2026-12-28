@@ -193,7 +193,7 @@ silence:
 - **Work inside the planner.** If it charges members itself, one slow member delays the whole plan. It should only add rows.
 - **A lease shorter than the job.** A second worker starts while the first is still busy.
 - **Trying again at once, forever.** Wait longer after each failure, and stop after a set number of attempts. [Timeouts,
-  retries and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md) explains how.
+  retries and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx) explains how.
 - **Using the clock of each worker.** Clocks differ. Let the database decide what is due, as `now()` does above.
 
 To practice, [design a job scheduler](../../practice/design-exercises/job-scheduler.md) of your own.

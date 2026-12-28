@@ -1,0 +1,231 @@
+---
+title: Capacity estimation
+description: How to turn "a few hundred thousand customers" into requests per second, gigabytes and a number of servers in ten minutes, worked through once from start to finish.
+level: beginner
+minutes: 25
+checked: 2026-11-15
+---
+
+You plan a page where customers of an online shop can follow their parcels. In the first meeting, one person wants a
+database spread over twelve servers, “because we have two million customers”. Another says that a laptop could do it.
+
+Who is right? You can find out in ten minutes with a pencil. And the answer decides nearly everything that follows: how
+many servers, which database, what it costs.
+
+**Capacity estimation** means calculating what a system needs from a few written assumptions about how it will be used.
+It is deliberately rough. If your result is within a factor of two or three of the truth, it has done its job, because the
+choice between one server and twelve does not depend on 10%.
+
+After this lesson you can:
+
+- turn users into requests per second, and an average into a peak;
+- estimate storage without forgetting the copies;
+- decide how many servers you need, and say which assumption matters most.
+
+You only need multiplication and division.
+
+## The way through
+
+```mermaid title="From people to machines"
+flowchart TB
+  A["What do people do, how often, how much data?"] -->|"÷ 86,400 seconds in a day"| B["Average per second"]
+  B -->|"× peak factor"| C["Peak per second"]
+  C -->|"× size of an answer"| D["Network"]
+  C -->|"÷ what one server can do"| E["Servers"]
+  A -->|"× size × copies × time kept"| F["Storage"]
+```
+
+We walk through it once, with the parcel page of a fictional shop. All its numbers come from [one
+sheet](../../case-studies/atlasmart.md).
+
+## Step 1: write down the assumptions
+
+Everything else is calculated from this table. Mark where each number comes from, because the weak ones are the first to be
+replaced by measurements.
+
+| Assumption                                  |     Value | Where it comes from            |
+| ------------------------------------------- | --------: | ------------------------------ |
+| Customers who visit on a normal day         |   400,000 | Website statistics             |
+| Orders a day                                |    60,000 | Sales reports                  |
+| Days until a parcel arrives                 |         5 | Carriers                       |
+| Looks at the page, for each parcel and day  |         4 | A guess                        |
+| Scans of a parcel on its way                |         8 | Carriers                       |
+| Size of the page's data                     |      4 KB | Measured in a first version    |
+| Size of one stored scan                     | 500 bytes | Planned table                  |
+
+The two million **registered** customers are not in the table. Most of them do nothing today. The first trap of every
+estimate is to count people who are not there.
+
+## Step 2: from a day to a second
+
+**Reading.** 60,000 orders a day × 5 days = 300,000 parcels are on their way at any time. Each is looked at 4 times a day:
+300,000 × 4 = 1.2 million a day. A day has 86,400 seconds, so that is 1,200,000 ÷ 86,400 = **13.9 reads per second**.
+
+**Writing.** 60,000 × 8 = 480,000 scans a day, or **5.6 writes per second**.
+
+In your head, use 100,000 seconds for a day. 1.2 million ÷ 100,000 = 12. That is close enough to know that it is not 12,000.
+
+## Step 3: from the average to the peak
+
+Nobody looks for a parcel at four in the morning. Many do so in the evening. A system that can handle the average fails every
+evening at seven.
+
+The **peak factor** says how many times higher the busiest moment is than the average. For a new service you must guess,
+and 2 to 5 is a common range for a day. A big sale comes on top.
+
+| | Average | Evening, × 5 | Evening on a sale day, × 3 more |
+| --- | ---: | ---: | ---: |
+| Reads per second | 13.9 | 70 | **210** |
+
+For the scans, the shop assumes a factor of 4 for the day and again 3 for the sale: 5.6 × 4 × 3 = 67, rounded to **70
+writes per second**.
+
+These two numbers, 210 and 70, are what you design for. They are also what you test before the first sale.
+
+## Step 4: storage, with everything that multiplies it
+
+One day of scans is 480,000 × 500 bytes = 240 MB. That sounds like nothing. But data is never stored just once:
+
+| Step                                                        | Calculation         |     Result |
+| ----------------------------------------------------------- | ------------------- | ---------: |
+| Raw data a day                                              | 480,000 × 500 bytes |     240 MB |
+| Three copies: database, second server, backup               | × 3                 |     720 MB |
+| Indexes, which are extra data to find rows faster (assumed half) | × 1.5          | 1.08 GB    |
+| Kept for 13 months, about 395 days                          | × 395               | about 430 GB |
+
+The result is nearly 1,800 times the first number. **Copies, indexes and the time that you keep data** decide storage, not the
+size of one record. The time is also the easiest to change. Ask who really needs 13 months.
+
+Add growth. At 30% a year, plan for about 600 GB at the end of the second year.
+
+## Step 5: network
+
+At the peak, 210 answers of 4 KB leave each second: 840 KB per second. Networks are measured in **bits**, and a byte has 8,
+so that is 6.7 megabits per second. Any server can do that.
+
+Now compare: if each page had a photo of 500 KB, it would be 840 megabits per second. Always check which part is heavy. It is usually
+pictures and video, and they belong in a [content delivery network](./content-delivery-network.mdx).
+
+## Step 6: servers
+
+You need one more number: what can one server do? It must come from a test, not from a table on the internet. Assume that a test of
+the first version showed 300 requests per second, with a 70% busy processor.
+
+- **For the load:** 210 ÷ 300 = 0.7. One server is enough.
+- **For failures:** if it breaks, everything is down. The shop's cloud region has three separate data centers, and it runs one
+  server in each. So it takes **three**.
+
+Load needs one, safety needs three. This is typical of small and medium systems. Check the bad day too: if one of three fails, the
+other two get 105 requests per second each. That is fine.
+
+Why stop at 70% busy? Because waiting times rise steeply when a server gets close to 100%. [Scaling laws and
+queues](../reliability-and-operations/scaling-laws-and-queues.mdx) shows the curve.
+
+## Step 7: does it make sense?
+
+Check with **Little's law**: requests inside the system = requests per second × seconds that each one takes. If an answer takes 50 ms,
+210 × 0.05 = 10.5 requests are being worked on at the same moment, on all servers together. A normal server handles dozens at once. No problem.
+
+The same formula finds limits. A server with 50 workers, each busy for 200 ms with a request, can finish at most 50 ÷ 0.2 = 250 requests per second. If
+your peak is 400, you know today what would break.
+
+## What the numbers decided
+
+| Question from the meeting        | Answer                                                              | Because of                        |
+| -------------------------------- | ------------------------------------------------------------------- | --------------------------------- |
+| A database on twelve servers?    | No. One database, with a second server ready to take over           | 70 writes per second, 143 GB per copy |
+| How many web servers?            | Three small ones                                                    | Safety, not load                  |
+| Is a cache useful?               | Yes, but for the sale, not for a normal day                         | 210 reads per second at the peak  |
+| What must we find out first?     | How often people really look at the page                            | It was a guess, and all reads depend on it |
+
+The most useful result is often that a system is **small**. It saves you from building for a problem that you do not have.
+
+## Which assumption matters most?
+
+Double each assumption in turn, and look at what changes. Twice as many looks per parcel means 420 reads per second and still three servers.
+Twice the size of a scan means 860 GB. Neither changes the design. That is a good sign: your decision survives a wrong guess.
+
+If one assumption does change the design, measure it before you build. This is the real purpose of the exercise: it tells you
+**what you need to know**.
+
+After launch, replace the guesses with measurements. Then the estimate becomes a plan that you update a few times a year.
+
+### Common mistakes
+
+- **Using the average.** It hides the evening, the sale and the moment after a push message to all users.
+- **Many decimals.** 13.888 reads per second from a guess of “4” is false precision. Round, and say “about”.
+- **Assuming an even spread.** 210 reads per second may include 150 for one parcel that is in the news. See [hot
+  keys](./cache-tiers-and-hot-keys.mdx).
+- **Bits and bytes mixed up.** That is a factor of 8, enough to order the wrong thing.
+- **Numbers without a source.** Six months later, nobody knows whether “4” was measured or invented.
+
+## Your turn
+
+A service shortens links. People create 10 million links a month. Each link is opened 100 times on average, soon after it is
+created. One link needs 500 bytes, and you keep three copies for five years. The peak factor is 3. Estimate writes, reads and storage before you
+open the solution.
+
+<details>
+<summary>One solution</summary>
+
+A month of 30 days has about 2.6 million seconds.
+
+- **Writes:** 10 million ÷ 2.6 million = about 4 per second.
+- **Reads:** 100 times as many, about 390 per second on average, and about 1,200 at the peak.
+- **Storage:** 10 million × 500 bytes = 5 GB a month. Times 3 copies = 15 GB. Times 60 months = 900 GB. Indexes come on top.
+
+So the writes are tiny, and the design is all about reading fast. A cache will help more than anything else. The [URL shortener
+exercise](../../practice/design-exercises/url-shortener.md) continues from here.
+
+</details>
+
+Now do it for a system that you know, in a spreadsheet. Type only the assumptions. Let formulas calculate the rest, so that you
+can change one number and see what happens.
+
+## Check yourself
+
+<Quiz
+  question="A service gets 2 million requests a day, with a peak factor of 4. What should it be able to handle?"
+  options={[
+    {text: 'About 23 requests per second', why: 'That is the average: 2,000,000 ÷ 86,400. The peak is four times as high.'},
+    {
+      text: 'About 93 requests per second',
+      correct: true,
+      why: '2,000,000 ÷ 86,400 = 23, and 23 × 4 is about 93. Then add room, so that servers are not completely busy.',
+    },
+    {text: 'About 2,300 requests per second', why: 'Check the size: 2 million a day sounds like a lot, but a day has 86,400 seconds.'},
+  ]}
+/>
+
+<Quiz
+  question="Sensors send 200 messages of 1 KB per second. You keep 90 days, in 3 copies, with 30% extra for indexes. How much storage is that?"
+  options={[
+    {text: 'About 1.6 TB', why: 'That is the raw data: 200 × 86,400 × 90 = 1.56 billion KB. The copies and indexes are missing.'},
+    {text: 'About 70 GB', why: 'That is one day with copies and indexes. You keep 90 of them.'},
+    {
+      text: 'About 6 TB',
+      correct: true,
+      why: '17.3 GB a day × 3 × 1.3 = 67 GB a day, and 67 GB × 90 = 6.1 TB. The multipliers make it four times larger.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="One server could handle the peak of the parcel page. Why are there three?"
+  options={[
+    {
+      text: 'So that the service survives the loss of a server or a data center.',
+      correct: true,
+      why: 'In small systems, safety decides the number of servers. Always calculate both, and take the larger number.',
+    },
+    {text: 'Because each can only be 70% busy.', why: 'One server at 70% can do 300 requests per second, more than the 210 that are needed.'},
+    {text: 'Because traffic will grow by 30% a year.', why: 'Next year it is 273 per second. One server could still handle that.'},
+  ]}
+/>
+
+## Sources
+
+- John Little, [A Proof for the Queuing Formula: L = λW](https://doi.org/10.1287/opre.9.3.383), 1961: Little's law.
+- Google, [The Site Reliability Workbook: Managing Load](https://sre.google/workbook/managing-load/): planning for peaks, and
+  adding servers automatically.
+- Martin Kleppmann, _Designing Data-Intensive Applications_, O'Reilly, 2017, chapter 1: describing load with numbers.

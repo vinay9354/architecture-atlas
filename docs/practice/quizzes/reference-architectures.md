@@ -227,7 +227,7 @@ adapting costs design time up front, against inheriting a mismatch that surfaces
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready to run a review; try the
-  [design method](../../learn/system-design/design-method.md) next.
+  [design method](../../learn/system-design/design-method.mdx) next.
 - 6-9: reread the pages linked in the answers you missed, then do the in-page labs: the
   vendor-neutral review on [Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md),
   the one-hour gap review on [Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.md),

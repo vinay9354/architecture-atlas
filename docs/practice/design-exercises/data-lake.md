@@ -541,7 +541,7 @@ its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliab
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md)
   — the medallion layers and data products in general.
 - [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md)

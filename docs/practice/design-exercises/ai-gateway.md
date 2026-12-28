@@ -39,7 +39,7 @@ own their use cases and evaluation sets.
 
 **Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
 work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
-systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems).
 
 Produce at least: busiest-hour tokens per minute in total and per team, the sum of team limits against the provider
 quota you need, a monthly budget for three teams, the budget enforcement design and its worst-case overshoot, the
@@ -483,7 +483,7 @@ rates are not calibrated against each other; recompute with real prices using th
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above;
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above;
   [Rate limiter exercise](./rate-limiter.md) — token buckets and distributed counters.
 - [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md) — the
   original model gateway, cascades, fallback, and version pinning;

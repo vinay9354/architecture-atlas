@@ -245,7 +245,7 @@ same engine as a managed service (replatform), or a different engine (re-archite
 procedures, and queries are converted, and behaviour differences in types, collation, and transactions
 are tested). Data moves by a bulk copy followed by **change data capture** so the target stays current
 until cutover; replication mechanics are on the
-[scaling, partitioning, and replication page](../distributed-systems/partitioning-and-replication.md).
+[scaling, partitioning, and replication page](../distributed-systems/partitioning-and-replication.mdx).
 Shared databases with several applications writing to them are the hardest case: they tie those
 applications into one move group, or they need an ownership split first.
 
@@ -609,7 +609,7 @@ alone in wave 8.
   [Hybrid connectivity and VPNs](../networking-and-security/hybrid-connectivity.md)
 - **Alongside:** [Distributed system patterns](../software-and-apis/distributed-system-patterns.md)
   — strangler fig and anti-corruption layer in depth; [Integration architecture](../software-and-apis/integration.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
   [Cloud building blocks and landing zones](../cloud-and-platforms/cloud-building-blocks.md);
   [Cloud adoption frameworks](../cloud-and-platforms/cloud-adoption-frameworks.md);
   [Hybrid and multi-cloud architecture](./hybrid-and-multi-cloud.md);

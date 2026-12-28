@@ -347,7 +347,7 @@ How to read it: **failover** moves traffic to another copy of the same model (re
 provider deployment) and should be invisible to users; **fallback** changes the model, so it must be
 in the evaluation set and meet the same residency rules, or it quietly lowers quality or breaks a
 constraint. Retries need budgets, because a retried call repeats its token cost
-([resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md#retries-backoff-jitter-and-retry-budgets)).
+([resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx#when-retries-become-an-attack)).
 A stream already in progress cannot fail over transparently: restart it and tell the client, or fail.
 
 **Rate limits and quotas** for LLMs count **tokens per minute** as well as requests, because one

@@ -31,7 +31,7 @@ After this page you should be able to:
 - [Relational databases and SQL internals](./relational-databases.md) — B-tree
   indexes, plans, the WAL, synchronous standby, in-server partitioning, and pool sizing by Little's
   Law. This page builds on all of them and does not repeat them.
-- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)
   — partition strategies, partition-key choice, rebalancing, and replication topologies in the
   distributed sense.
 - [Disaster recovery strategies](../reliability-and-operations/disaster-recovery.md)
@@ -152,7 +152,7 @@ by events, or an analytics job, never a cross-database join on the hot path.
 
 **Sharding** spreads one dataset across servers. The shard key, rebalancing, hot keys, and
 scatter-gather are covered in depth on the
-[scaling, partitioning, and replication page](../distributed-systems/partitioning-and-replication.md);
+[scaling, partitioning, and replication page](../distributed-systems/partitioning-and-replication.mdx);
 at the database level the decisions that remain are who routes (the application through a directory,
 a proxy, or a database extension that distributes tables) and what you give up: foreign keys and
 unique constraints across shards, cross-shard transactions (two-phase commit or sagas), global
@@ -193,7 +193,7 @@ options are:
 **Consistency** follows the choice: a single primary gives read-your-writes on the primary only; any
 replica or CDC consumer is eventually consistent; geo-partitioned and distributed SQL designs give
 strong consistency within a range or row's home and make you pay for it across regions. The
-[consistency models page](../distributed-systems/consistency-models.md) has the
+[consistency models page](../distributed-systems/consistency-models.mdx) has the
 vocabulary for writing this down per read path.
 
 ### Transaction logs and change data capture
@@ -292,7 +292,7 @@ database-architecture consequences follow:
 
 ### Step 1 — Size today, and why it shrinks
 
-The [capacity page](../system-design/capacity-estimation.md) sized the store at about
+The [capacity page](../system-design/capacity-estimation.mdx) sized the store at about
 **430 GB** across three copies (primary, synchronous standby, backups) at 13 months: 240 MB of
 events a day × 1.5 index overhead × 3 copies × 13 months, or about 143 GB per copy. The
 [data security page](../networking-and-security/data-security-and-privacy.md) later set tracking
@@ -426,7 +426,7 @@ transaction-mode rules (the Event Processor's per-message transaction already fi
 ### Step 4 — When to consider sharding
 
 Using the triggers from the
-[scaling page](../distributed-systems/partitioning-and-replication.md#part-1-today-a-single-primary-is-fine-for-years)
+[scaling page](../distributed-systems/partitioning-and-replication.mdx#worked-example-does-the-tracking-service-have-to-split)
 and its per-group limit of 500 writes/s (an assumption there), plus the DR page's 200 MB/s restore
 throughput (an assumption there), at 30% yearly growth:
 
@@ -594,7 +594,7 @@ cuts server connections from 125 to 30, and sharding stays years away.
 ## Related topics
 
 - **Before:** [Relational databases and SQL internals](./relational-databases.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
   [Disaster recovery strategies](../reliability-and-operations/disaster-recovery.md)
 - **Alongside:** [NoSQL databases](./nosql-databases.md); [Storage architecture](./storage.md);
   [Caching architecture](./caching.md);

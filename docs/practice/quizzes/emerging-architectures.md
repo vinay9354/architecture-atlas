@@ -225,7 +225,7 @@ watch for autonomy creep (near-instant approvals) either way.
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready for the
-  [design method](../../learn/system-design/design-method.md) and the
+  [design method](../../learn/system-design/design-method.mdx) and the
   [system design exercises](../design-exercises/application-design-exercises.md).
 - 6-9: reread the pages linked in the answers you missed, then run their in-page labs (the floor
   resync script on [Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.md)

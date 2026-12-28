@@ -27,7 +27,7 @@ After this page you should be able to:
 
 - [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md)
   — utilization, saturation, and service time are used throughout.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the AtlasMart load
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the AtlasMart load
   numbers and the per-instance capacity assumption come from there.
 
 ## The problem this solves
@@ -387,7 +387,7 @@ Some work runs far better on specialized hardware than on general cores:
 |---|---|---|
 | Instance shape | 2 vCPUs, 1 GiB memory limit, one container | New assumption for this page |
 | Process model | 2 worker processes (one per vCPU), each an async event loop | New assumption for this page |
-| Measured capacity | 300 requests/s at 70% CPU, p95 under 200 ms | [Capacity estimation](../system-design/capacity-estimation.md) (labelled assumption there) |
+| Measured capacity | 300 requests/s at 70% CPU, p95 under 200 ms | [Capacity estimation](../system-design/capacity-estimation.mdx) (labelled assumption there) |
 | Average latency | 50 ms; cache hit 80% at about 3 ms, miss about 40 ms in the database | [Performance fundamentals](../reliability-and-operations/performance-fundamentals.md) |
 | Response size | 4 KB | Capacity estimation |
 | Memory per worker process | about 180 MB resident at steady state | New assumption for this page |
@@ -597,7 +597,7 @@ Linux tools confirms that in minutes.
 ## Related topics
 
 - **Before:** [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [Programming fundamentals, data structures, and algorithms](./data-structures-and-algorithms.md)
   — access patterns and complexity; [Programming paradigms and concurrency](./programming-paradigms-and-concurrency.md)
   — threads, locks, and async in code; [Relational databases and SQL internals](../data/relational-databases.md)

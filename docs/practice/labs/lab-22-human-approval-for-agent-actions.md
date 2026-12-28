@@ -36,7 +36,7 @@ deletion, or rewrite.
   [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.md); what an agent is
   from [Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md).
 - Idempotency keys and retries after a lost response from
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
   and [Lab 04](./lab-04-idempotency-and-duplicates.md).
 - Separation of duties, least privilege, and audit from
   [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md)

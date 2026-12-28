@@ -1,0 +1,199 @@
+---
+title: What makes a distributed system different
+description: Why a program on several machines can fail halfway, why no answer is not the same as "no", and which tool solves which part of the problem.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+Your shop asks a payment service to charge a customer 40 euros. Two seconds pass and no answer comes. Was the customer
+charged?
+
+Inside one program this question does not exist. A function returns, or it raises an error, or the whole program stops.
+Between two machines there is a fourth possibility: **you do not know**.
+
+A **distributed system** is a group of programs on separate machines that work together by sending messages over a network.
+Each machine is called a **node**. To the user, the group should look like one system. Most of what is hard about it
+follows from one fact: a part of the system can fail while the rest keeps running. This is called **partial failure**.
+
+After this lesson you can:
+
+- list what may have happened when a request gets no answer, and react safely;
+- say what several machines take away from you that one program has for free;
+- pick the right tool, and the right lesson, for each of these problems.
+
+You need no special knowledge, only a rough idea of [how one computer calls another](../networking-and-security/opening-a-web-page.mdx).
+
+## No answer is not a “no”
+
+Follow the payment request on its way. It can go wrong at several points, and your shop sees the same thing each time.
+
+```mermaid title="Four stories that look the same to the shop"
+flowchart TB
+  S["Shop: no answer after 2 seconds"]
+  S -->|"maybe"| A["The request was lost on the way"]
+  S -->|"maybe"| B["The service crashed before the charge"]
+  S -->|"maybe"| C["The service is slow and will charge later"]
+  S -->|"maybe"| D["The charge worked, the answer was lost"]
+  A --> N["Not charged"]
+  B --> N
+  C --> L["Not charged yet"]
+  D --> Y["Charged"]
+```
+
+A **timeout** is a limit on how long you wait. When it runs out, it tells you something about your patience. It tells you
+nothing about the payment.
+
+So a remote call has three results, not two: it worked, it failed, or it is **unknown**. Many bugs come from code that
+treats unknown as failed:
+
+- “It failed, so I send it again.” In the fourth story, the customer pays twice.
+- “It failed, so I cancel the order.” In the fourth story, the customer pays and gets nothing.
+
+The safe reaction is to make repeating harmless. The shop gives each payment its own number and sends the same number
+every time. The service recognizes it and charges once. [Idempotency and delivery guarantees](./idempotency-and-delivery.mdx)
+shows how to build this.
+
+Some errors are clear. If the connection is refused, the request never arrived, and you may repeat it without
+thinking twice. Keep such cases apart from a timeout in your code.
+
+## Four things you lose
+
+One program on one machine gives you four things for free. Several machines take them away.
+
+| One machine                                | Several machines                                         | What follows                                               |
+| ------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------------- |
+| It runs or it does not                     | Some nodes fail while others run                         | You must work, or stop safely, with some of them missing   |
+| A call always arrives, once and in order   | Messages can be late, lost, repeated or out of order     | Silence proves nothing                                     |
+| One clock                                  | Every node has its own clock, and they drift apart       | A time stamp does not prove which event came first         |
+| One memory                                 | Each node has its own copy of the data                   | Copies can disagree                                        |
+
+None of this is rare once you have enough machines. Assume that each machine works 99.9% of the time and that they fail
+independently. Among 1,000 machines, one is then down on average at any moment. All of them work at the same time in only
+0.999<sup>1000</sup> = 37% of the moments. For a large system, “something is broken” is the normal state.
+
+It also hits small systems, through their dependencies. Suppose one page needs ten services, each of which works 99.9% of
+the time. All ten work together in 0.999<sup>10</sup> = 99.0% of cases. That is about 7 hours of trouble in a month
+instead of 43 minutes.
+
+## Which tool solves which problem
+
+People have found good answers to each of these questions. You will rarely build them yourself, but you must know which one
+you need.
+
+| The question                                       | The tool                                          | Lesson                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Is that node still alive?                          | Heartbeats and timeouts; always a guess           | [Failure detection](./failure-detection-and-membership.mdx)                                 |
+| Which event came first?                            | Counters that travel with the messages            | [Logical and hybrid clocks](./logical-and-hybrid-clocks.mdx)                                |
+| How do I make sure that only one node does the job? | A lock that expires, with a rising number        | [Locks and leases](../system-design/locks-and-leases.mdx)                                   |
+| How can a read find the newest copy?               | Ask enough copies that reads and writes overlap   | [Leaderless replication](./leaderless-replication.mdx)                                      |
+| How do nodes agree on one order?                   | A majority must confirm each step                 | [Consensus with Raft](./consensus-with-raft.mdx)                                            |
+| What if the network splits?                        | Choose: refuse, or answer and repair later        | [Network partitions and CAP](./network-partitions-and-cap.mdx)                              |
+| What may a reader see?                             | A promise that you choose for each read           | [Consistency models](./consistency-models.mdx)                                              |
+| How long do I wait, and do I ask again?            | Timeouts, retries, circuit breakers               | [Timeouts and retries](./timeouts-retries-and-backpressure.mdx)                             |
+
+One simple answer is missing from the table, because it is so easy to forget: let **one** node decide. If all changes to one
+parcel go through one row in one database, that database puts them in order. You need no special clock and no vote.
+
+## Worked example: one zone is cut off
+
+Cloud providers divide a region into **zones**, separate data centers that should not fail together. A parcel tracking
+service runs in three of them. The database has its main copy in zone A and a second copy in zone B. Each zone has servers
+that answer users, and a cache that keeps results for 30 seconds. One worker sends a daily summary. It holds a lease,
+which is a lock that expires after 15 seconds unless it is renewed. These numbers are assumptions.
+
+Now zone C loses its connection to A and B, but users on the internet can still reach it. Nothing in zone C has crashed.
+Go through it piece by piece and ask two questions: what does this piece see, and what should it do?
+
+| Piece in zone C      | What it sees                              | What it should do                                                                                             |
+| -------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Servers for users    | The cache answers, the database does not  | Answer from the cache. For everything else, return an error quickly instead of waiting                        |
+| Cache                | Nobody tells it about changes any more    | Drop entries after 30 seconds. With a limit of a day, users would see old data for a day                      |
+| Load balancer        | The health check in zone C fails          | Send users to zones A and B                                                                                   |
+| Worker with the lease | It cannot renew                          | Stop working. After 15 seconds, a worker in A or B takes over                                                 |
+
+Zones A and B are two of three, a majority, so they carry on. Zone C must not accept changes, because it cannot know whether
+the others have replaced it.
+
+This little table is a design tool. Make one for each important failure of your own system. An empty cell is a
+question that you would otherwise answer at night, during the incident.
+
+## Do you need several machines at all?
+
+A single machine with a backup has none of these problems. It is the right choice more often than people think.
+
+| Several machines help when                                      | One machine is enough when                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| The work or the data does not fit on one                        | It fits, with room to grow                                       |
+| The service must survive the loss of a machine or a data center | A short outage and a restore are acceptable                      |
+| Users are far apart and distance makes it slow                  | Most users are in one part of the world                          |
+
+You pay with extra messages, extra copies, more kinds of failure and harder testing. Every call that you move from inside a
+program to the network gets a third result that somebody has to handle.
+
+### Common mistakes
+
+- **Treating a remote call like a function.** It looks the same in the code. It takes far longer, and it can
+  end without a result.
+- **No timeout.** Without a limit, one silent service can keep your own servers waiting until they have no room for other users.
+- **Measuring a duration with the normal clock.** That clock is corrected now and then and can jump backwards. Programming
+  languages offer a **monotonic clock** that only moves forward. Use it for “how long did this take?”
+- **Sorting events by the time of different machines.** An answer may then appear above its question.
+- **Putting all copies in one place.** Three copies behind the same switch or power supply fail together. Things that can fail
+  from one cause form a **fault domain**. Spread copies over several.
+- **Testing only the happy path.** Cut the connection in a test, delay an answer, and stop a node halfway. These cases
+  will come in any case.
+
+## Check yourself
+
+<Quiz
+  question="Your service asks another one to send a parcel label by email. The call times out after 3 seconds. What do you know?"
+  options={[
+    {text: 'The email was not sent.', why: 'It may have been sent, and only the answer was lost or late.'},
+    {
+      text: 'Nothing about the email, only that no answer came in time.',
+      correct: true,
+      why: 'A timeout measures your waiting. The request may have been lost, may still be running, or may be finished.',
+    },
+    {
+      text: 'The other service has crashed.',
+      why: 'A slow service or a broken network path looks exactly the same from your side.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A page needs 20 services to answer. Each works 99.9% of the time, independently. How often does the page work?"
+  options={[
+    {
+      text: 'About 98% of the time.',
+      correct: true,
+      why: '0.999 multiplied by itself 20 times is 0.980. Each service that must work takes away a little.',
+    },
+    {text: '99.9% of the time, like each service.', why: 'That would be true for one service. Here all 20 must work at the same moment.'},
+    {text: 'More than 99.9%, because there are 20 of them.', why: 'More copies of the same service help. More services that are all needed make it worse.'},
+  ]}
+/>
+
+<Quiz
+  question="Two servers write events to one list. Event X has the time 10:00:00.100, event Y has 10:00:00.120. They come from different servers. Which happened first?"
+  options={[
+    {text: 'X, because its time is earlier.', why: 'The clocks of two servers easily differ by more than 20 milliseconds.'},
+    {text: 'Y, because its message arrived later.', why: 'You do not know the order of arrival, and messages can overtake each other.'},
+    {
+      text: 'You cannot tell from these times.',
+      correct: true,
+      why: 'The difference is smaller than the possible error of the clocks. You need a counter, or one place that puts them in order.',
+    },
+  ]}
+/>
+
+**Explain it to a colleague.** Why is “try again” a dangerous answer to a timeout, and what makes it safe?
+
+## Sources
+
+- Jacob Gabrielson, [Challenges with distributed
+  systems](https://builder.aws.com/content/3F08f7GPFiZMCgXD8gny6OjxR0Z/challenges-with-distributed-systems), Amazon
+  Builders' Library: the steps of a request that can each fail, and the unknown result. Checked on 28 December 2026.
+- Martin Kleppmann, _Designing Data-Intensive Applications_, O'Reilly, 2017, chapter 8: partial failure, unreliable networks
+  and unreliable clocks.

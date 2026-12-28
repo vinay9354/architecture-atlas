@@ -13,12 +13,12 @@ checked: 2026-12-12
 > so that a safety alert never queues behind a marketing campaign and nobody gets the same text
 > fourteen times.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md),
 [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md),
 [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),
-[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md),
-[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md),
+[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
+[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
 and [Transport and application protocols](../learn/networking-and-security/protocols.md).
 Every number is a labelled **Cindral assumption** (CD-n) or arithmetic from one. Video and voice
 are out of scope: real-time media is on [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.md).
@@ -417,7 +417,7 @@ sender that crashes after taking a lease leaves it to expire. The one window no 
 **after the provider accepts and before the record says so**: a retry then sends twice. Where a
 provider accepts a client reference or idempotency key, Cindral passes the notification id; where
 it does not, the lane decides (ADR-02). This is the at-least-once trade-off from the
-[delivery guarantees page](../learn/distributed-systems/transactions-and-sagas.md#step-5-delivery-guarantees-and-the-truth-about-exactly-once),
+[delivery guarantees page](../learn/distributed-systems/idempotency-and-delivery.mdx),
 with the duplicate landing on a phone rather than in a table.
 
 **Ordering per order.** The topic is keyed by order id, so one orchestrator task sees an order's
@@ -621,8 +621,8 @@ notes.
 
 ## Related topics
 
-- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md); [Transport and application protocols](../learn/networking-and-security/protocols.md).
-- **Alongside:** [Lab 03: queue retries and dead letters](../practice/labs/lab-03-queue-retries-and-dead-letter.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Messaging technologies compared](../learn/software-and-apis/messaging-technologies-compared.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Application design exercises](../practice/design-exercises/application-design-exercises.md#notification-service) (notification service and real-time messaging briefs); [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.md) (WebRTC and real-time media); [Case study 13](./real-time-fraud-detection-pipeline.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
+- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Transport and application protocols](../learn/networking-and-security/protocols.md).
+- **Alongside:** [Lab 03: queue retries and dead letters](../practice/labs/lab-03-queue-retries-and-dead-letter.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Messaging technologies compared](../learn/software-and-apis/messaging-technologies-compared.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Application design exercises](../practice/design-exercises/application-design-exercises.md#notification-service) (notification service and real-time messaging briefs); [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.md) (WebRTC and real-time media); [Case study 13](./real-time-fraud-detection-pipeline.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
 - **Next:** [real-time systems](../learn/enterprise-and-industry/real-time-systems.md);
   [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md).
 

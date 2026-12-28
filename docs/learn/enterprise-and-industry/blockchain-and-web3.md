@@ -35,7 +35,7 @@ After this page you should be able to:
 
 ## Prerequisites
 
-- [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.md#step-5-reach-consensus-when-order-matters)
+- [Distributed systems fundamentals, time, and coordination](../distributed-systems/consensus-with-raft.mdx)
   — quorums and consensus, which ledgers extend to untrusted participants.
 - [Data security and privacy](../networking-and-security/data-security-and-privacy.md) — hashing,
   signatures, key management, and erasure duties.
@@ -636,7 +636,7 @@ builds a shared registry first and records the triggers that would justify a per
 
 ## Related topics
 
-- **Before:** [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.md); [Data security and privacy](../networking-and-security/data-security-and-privacy.md); [Identity and access management](../networking-and-security/identity-and-access-management.md); [Integration architecture](../software-and-apis/integration.md)
+- **Before:** [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.mdx); [Data security and privacy](../networking-and-security/data-security-and-privacy.md); [Identity and access management](../networking-and-security/identity-and-access-management.md); [Integration architecture](../software-and-apis/integration.md)
 - **Alongside:** [Banking and finance](./banking-and-finance.md) (ledgers and reconciliation); [Logistics and supply chain](./logistics-and-supply-chain.md); [Case study 07](../../case-studies/centralized-logging-and-security-monitoring.md) (signed hash chains); [Lab 22](../../practice/labs/lab-22-human-approval-for-agent-actions.md) (hash-chained audit log); [Trade-offs, principles, ADRs, and architecture governance](../architecture-practice/decisions-and-governance.md)
 - **Next:** [Privacy-preserving computing](./privacy-preserving-computing.md); [Cyber resilience](./cyber-resilience.md)
 

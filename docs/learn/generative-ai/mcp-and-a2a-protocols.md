@@ -488,7 +488,7 @@ read-only enterprise MCP server.
 - **Performance:** OAuth discovery happens once per token; cache `tools/list` for `ttlMs` (privately
   when it varies by caller). A gateway adds one hop.
 - **Reliability:** timeouts on every tool call, retries only where safe, idempotency keys on writes
-  ([Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)).
+  ([Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
   A broken Streamable HTTP stream loses the request (reissue with a new id); A2A push can duplicate.
 - **Cost:** tool schemas are paid in input tokens on every model call; rate limits per user and per
   client cap runaway loops (OWASP LLM06). Trace context can travel in `_meta` (`traceparent`) so one

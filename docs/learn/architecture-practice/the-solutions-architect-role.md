@@ -187,7 +187,7 @@ service with its own event store, fed by webhooks, decoupled from the order syst
 **Communicate.** A one-page context diagram for the support head and sponsor; container and deployment
 diagrams and an API contract for the delivery team; a data-flow and trust-boundary diagram for
 security (carrier webhooks are untrusted input); a cost estimate for finance (small: tens of requests
-per second, see the [capacity estimation page](../system-design/capacity-estimation.md)
+per second, see the [capacity estimation page](../system-design/capacity-estimation.mdx)
 which uses this same scenario).
 
 **Validate.** A two-day spike confirms the carriers' webhooks deliver within seconds and that signature
@@ -270,7 +270,7 @@ matter most:
 
 - **Estimate before you design.** Order-of-magnitude numbers for users, request rates, data volume,
   and growth decide more than any pattern does. See
-  [capacity estimation](../system-design/capacity-estimation.md).
+  [capacity estimation](../system-design/capacity-estimation.mdx).
 - **Make the nines explicit.** Every extra nine of availability costs money and complexity. Tie each
   target to a business consequence. See
   [quality attributes and trade-offs](./quality-attributes-and-trade-offs.md).

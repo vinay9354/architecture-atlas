@@ -15,7 +15,7 @@ checked: 2026-12-05
 
 **NIST AI RMF:** 1.0 (January 2023), revision announced (checked 2026-12-05)
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md),
 [AI safety and security](../learn/generative-ai/ai-safety-and-security.md),
 [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.md),

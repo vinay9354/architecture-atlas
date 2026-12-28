@@ -13,7 +13,7 @@ checked: 2026-12-04
 > account, only within limits a person agreed to, that every action can be proven afterwards, and
 > that a customer who needs a human reaches one without repeating their story.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md),
 [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md),
 [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md),
@@ -690,7 +690,7 @@ in language, where certification of every path matters more than coverage.
 ## Related topics
 
 - **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Lab 22: Add human approval before an agent performs a simulated write action](../practice/labs/lab-22-human-approval-for-agent-actions.md).
-- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [Agent memory](../learn/generative-ai/agent-memory.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md); [Application security](../learn/networking-and-security/application-security.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md).
+- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [Agent memory](../learn/generative-ai/agent-memory.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md); [Application security](../learn/networking-and-security/application-security.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md).
 - **Next:** [AI platform and LLMOps](../learn/generative-ai/ai-platforms.md);
   [AI evaluation](../learn/generative-ai/ai-evaluation.md);
   [AI observability](../learn/generative-ai/ai-observability.md);

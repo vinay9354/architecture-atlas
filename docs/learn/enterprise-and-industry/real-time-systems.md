@@ -32,7 +32,7 @@ After this page you should be able to:
   TCP, TLS, HTTP/2 and HTTP/3, and where WebSocket sits.
 - [Event streaming and log-based architecture](../software-and-apis/event-streaming.md)
   — partitions, consumer lag, and stateful stream processing.
-- [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md)
+- [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx)
   — load shedding and backpressure in request paths.
 
 ## The problem this solves
@@ -213,7 +213,7 @@ compares the first three:
 Policies 3 and 4 suit state; business events that must not be skipped (a delivery confirmation)
 use a bounded buffer plus resume by sequence, never silent drops. Between services, backpressure
 propagates through bounded queues and flow control (the Reactive Streams specification defines a
-standard for it on the JVM), as on the [resilience page](../distributed-systems/timeouts-retries-and-backpressure.md).
+standard for it on the JVM), as on the [resilience page](../distributed-systems/timeouts-retries-and-backpressure.mdx).
 
 ### In-memory processing and its durability
 
@@ -643,8 +643,8 @@ clients are. For AtlasMart, coalescing alone turns a 30-node fleet into 6.
 
 ## Related topics
 
-- **Before:** [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md); [Transport and application protocols](../networking-and-security/protocols.md); [Event streaming and log-based architecture](../software-and-apis/event-streaming.md); [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)
-- **Alongside:** [Case study 06: notification platform](../../case-studies/real-time-notification-and-event-platform.md); [Case study 13: fraud detection](../../case-studies/real-time-fraud-detection-pipeline.md); [Case study 04: flash sale](../../case-studies/e-commerce-with-flash-sale-traffic.md); [Edge and distributed cloud](./edge-and-distributed-cloud.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md); [Media and streaming](./media-and-streaming.md) (WebRTC and live video)
+- **Before:** [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md); [Transport and application protocols](../networking-and-security/protocols.md); [Event streaming and log-based architecture](../software-and-apis/event-streaming.md); [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)
+- **Alongside:** [Case study 06: notification platform](../../case-studies/real-time-notification-and-event-platform.md); [Case study 13: fraud detection](../../case-studies/real-time-fraud-detection-pipeline.md); [Case study 04: flash sale](../../case-studies/e-commerce-with-flash-sale-traffic.md); [Edge and distributed cloud](./edge-and-distributed-cloud.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx); [Media and streaming](./media-and-streaming.md) (WebRTC and live video)
 - **Next:** [Scaling and optimization techniques](../reliability-and-operations/scaling-techniques.md); [Search architecture](./search-architecture.md); [Application design exercises](../../practice/design-exercises/application-design-exercises.md) (real-time messaging brief)
 
 ## References

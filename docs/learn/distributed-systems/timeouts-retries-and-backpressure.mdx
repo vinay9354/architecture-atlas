@@ -1,0 +1,201 @@
+---
+title: Timeouts and retries
+description: How long to wait for another service, when to ask again, and how to keep friendly retries from turning a short problem into a long outage.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A database normally answers in 40 milliseconds. Today it needs 2 seconds. It has not crashed, and every monitor shows it
+as “up”. Half a second later, your whole website stops responding, including pages that do not need the database.
+
+What happened? Each request that waits holds a worker. Say that a server has 32 workers and gets 70 requests per second.
+With an answer after 40 ms, fewer than 3 workers are busy with the database at a time. With 2 seconds, 70 × 2 = 140 would
+be needed. All 32 are taken after 32 ÷ 70 = 0.46 seconds.
+
+**A slow service is often more dangerous than a dead one**, because everybody waits for it. Two simple settings decide how this
+ends. A **timeout** is the longest time you wait for an answer. A **retry** is asking again after a failure. Both help when chosen
+with care, and both can cause the outage that they should prevent.
+
+After this lesson you can:
+
+- choose a timeout from measurements and from the time your own caller gives you;
+- calculate how much extra load retries create in the worst case;
+- set up retries that help in a short failure and stay harmless in a long one.
+
+You should know that a timeout [does not tell you whether the work was done](./time-and-coordination.mdx).
+
+## Always set a timeout
+
+Many libraries wait very long if you say nothing. The popular Python library Requests waits without any limit. So the first
+rule is simple: **every call over a network gets a timeout that you chose.**
+
+A good value lies between two limits.
+
+**Not too short: look at the healthy service.** Measure how long it takes when all is well, at the busiest time. If 99.9% of answers
+arrive within 200 ms, a timeout of 250 ms cuts off fewer than 1 healthy request in 1,000. A timeout of 100 ms might cut off many, and each
+of them is an error that you made yourself.
+
+**Not too long: look at your own caller.** Somebody waits for you too. If the user's request is dropped after 700 ms, it makes
+no sense to wait 5 seconds for the database.
+
+### Timeouts get shorter on the way down
+
+Plan from the outside to the inside. Assume that the gateway, the server at the entrance, waits 700 ms. Your service wants to answer after
+650 ms at the latest, with a proper message, before the gateway gives up.
+
+| What your service does            | Longest time | Sum so far |
+| --------------------------------- | -----------: | ---------: |
+| Its own work                      |        30 ms |      30 ms |
+| Ask the cache, or give up         |        50 ms |      80 ms |
+| Ask the database, first try       |       250 ms |     330 ms |
+| Short pause                       |        50 ms |     380 ms |
+| Ask the database, second try      |       250 ms |     630 ms |
+
+It fits, with 20 ms to spare. A third try would not. With the [latency budget calculator](../../visuals/latency-budget-calculator.mdx)
+you can try this with your own numbers.
+
+If an inner timeout is longer than the outer one, the caller is gone while the work goes on. The caller may even ask
+again, and then the same work runs twice. Two things help:
+
+- **Send the remaining time along.** Each service subtracts what it has used. This is called a **deadline**.
+- **Stop the work, not only the waiting.** In PostgreSQL, the setting `statement_timeout` ends a query that runs too long.
+
+## Ask again, but only when it can help
+
+Some failures are gone a moment later: a lost connection, or a server that is just restarting. Asking again hides them from the user.
+Before you retry, answer two questions.
+
+| Question                         | Retry                                                    | Do not retry                                           |
+| -------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| Can the same request succeed later? | Timeout, lost connection, “temporarily unavailable” (503) | Wrong input (400), no permission (403), not found (404) |
+| Is it safe to do it twice?       | Reading, or a change that carries a [key](./idempotency-and-delivery.mdx) | “Charge 40 euros” without a key                       |
+
+### Wait a little longer each time, and add chance
+
+If a service is overloaded, asking again at once makes it worse. So pauses grow: up to 100 ms, then 200, then 400, up to a limit. This is
+called **exponential backoff**.
+
+That is not enough. Suppose that 1,000 clients lose their connection in the same moment. All wait exactly 200 ms, and then
+1,000 requests arrive in the same millisecond. The service falls over again, and all of them wait for exactly 400 ms.
+
+So let chance decide: each client waits a **random** time between 0 and 200 ms. The same 1,000 requests now arrive
+at about 5 per millisecond. This randomness is called **jitter**. It is also useful for anything that runs on a schedule, such
+as a job that a thousand machines would start at midnight.
+
+## When retries become an attack
+
+Each layer of your system may retry. That looks careful, and it multiplies.
+
+```mermaid title="Three layers with three tries each"
+flowchart TB
+  U["One click"] -->|"up to 3 tries"| B["Web page: 3 requests"]
+  B -->|"each up to 3 tries"| G["Gateway: 9 requests"]
+  G -->|"each up to 3 tries"| S["Service: 27 requests"]
+  S -->|"all of them"| D["A database that is already in trouble"]
+```
+
+With three layers it is 3 × 3 × 3 = 27 calls for one click, and with five layers 243. This happens exactly when the
+database can handle less than usual. The cause may be gone after a minute, while the retries keep it down. This is a
+**retry storm**. [Load shedding](../system-design/load-shedding-and-backpressure.mdx) describes the other side: how the
+overloaded service can defend itself.
+
+Three rules prevent it:
+
+1. **Retry in one layer only.** Usually that is the one directly above the failing service. The other layers pass the
+   error on.
+2. **Limit the tries for each request.** Two or three in total are enough. If they all fail, more will not help.
+3. **Limit the retries for all requests together.** This is a **retry budget**: retries may be at most 10% of the normal requests.
+   A simple way is a jar of tokens. Each normal request adds a tenth of a token, each retry takes a whole one. If the jar is empty,
+   you do not retry.
+
+The third rule makes the difference. Take 210 requests per second and a database that is completely down:
+
+| Policy                              | Calls per second to the database |
+| ----------------------------------- | -------------------------------: |
+| Three layers with three tries each  |                 210 × 27 = 5,670 |
+| One layer with three tries          |                    210 × 3 = 630 |
+| One layer with a budget of 10%      |                  210 × 1.1 = 231 |
+
+With a few single failures, a budget is never used up, and every retry goes through. Google describes the same two limits for its own
+services: three tries for each request, and 10% for each client.
+
+## Choosing
+
+| Situation                                              | Timeout                                   | Retry                                                   |
+| ------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------- |
+| A user waits, reading data                             | Slightly above the slowest healthy answers | Once, if the time allows                               |
+| A user waits, changing data                            | The same                                  | Once, only with a key                                   |
+| A background job                                       | Longer                                    | More often, with long pauses; then [set it aside](../system-design/queues-and-logs.mdx) |
+| The caller above you already retries                   | As above                                  | None. Pass the error on                                 |
+| The service says “too busy, come back in 30 seconds”   | As above                                  | Not before that time                                    |
+
+The price of a short timeout is a few errors for healthy requests. The price of a retry is extra load at the worst time. And for a failure that
+lasts minutes, neither is enough. Then you need to [stop calling for a while](./circuit-breakers-and-bulkheads.mdx).
+
+### Common mistakes
+
+- **Hidden retries.** Database drivers, cloud libraries and gateways often retry without telling you. Find out who does before you
+  add your own.
+- **One timeout for connecting and answering.** Making a connection inside a data center takes a few milliseconds. If it does not work
+  quickly, it will not work. Give it its own short limit.
+- **A timeout copied from another service.** 250 ms can be generous for a cache and impossible for a report.
+- **Testing only with errors.** Errors come back fast. Add 2 seconds of delay in a test, and see what happens to your workers.
+- **Not counting.** Measure how many answers needed a second try. This number goes up before users notice anything.
+
+To see retries at work in code, with and without randomness, use the [lab on queue
+retries](../../practice/labs/lab-03-queue-retries-and-dead-letter.md).
+
+## Check yourself
+
+<Quiz
+  question="A service answers 99.9% of requests within 180 ms. Your handler has 400 ms left. Which plan fits?"
+  options={[
+    {text: 'Two tries of 250 ms each', why: 'Together that is 500 ms. Your caller has given up before the second one ends.'},
+    {
+      text: 'Two tries of 185 ms, with a pause of up to 30 ms',
+      correct: true,
+      why: '185 + 30 + 185 = 400 ms, and 185 ms is just above the slowest healthy answers. It is tight, but it fits.',
+    },
+    {text: 'Four tries of 100 ms each', why: 'Many healthy answers take longer than 100 ms. You would cut them off and create extra load.'},
+  ]}
+/>
+
+<Quiz
+  question="Four layers make up to two tries each. How many calls can one click cause at the bottom, and what do you change first?"
+  options={[
+    {text: '8 calls; add longer pauses in each layer.', why: 'The layers multiply instead of adding up. Pauses spread the calls but do not make them fewer.'},
+    {text: '16 calls; let only the top layer retry.', why: 'The number is right. But a retry at the top repeats all the work in between.'},
+    {
+      text: '16 calls; let only the layer above the failing service retry.',
+      correct: true,
+      why: '2 × 2 × 2 × 2 = 16. That layer knows best whether the error will pass, and it repeats the least work.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="What does jitter do for a service that is coming back after a failure?"
+  options={[
+    {
+      text: 'It spreads the same number of retries over time.',
+      correct: true,
+      why: 'Clients that failed together would otherwise come back together. The peak goes down, the total stays the same.',
+    },
+    {text: 'It reduces the number of retries.', why: 'That is the job of a limit or a budget. Jitter only changes when they arrive.'},
+    {text: 'It lets important clients go first.', why: 'Chance does not know who is important.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Marc Brooker, [Timeouts, retries, and backoff with
+  jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter), Amazon
+  Builders' Library: a timeout from measured percentiles, retrying in one layer, tokens for retries, and jitter.
+- Google, [Site Reliability Engineering: Handling Overload](https://sre.google/sre-book/handling-overload/): three tries for each
+  request and the 10% budget.
+- Requests, [Timeouts](https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts): no limit unless you set one.
+- PostgreSQL, [Client connection defaults](https://www.postgresql.org/docs/current/runtime-config-client.html):
+  `statement_timeout`.

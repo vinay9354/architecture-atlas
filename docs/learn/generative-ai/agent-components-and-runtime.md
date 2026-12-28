@@ -420,7 +420,7 @@ is central or a sidecar, whether approvals are shared or per product, and how fa
 - **Tool results treated as instructions.** Detect: tool calls that follow text from a KB article or
   ticket. Prevent: results quoted as data, approvals for writes, guardrails on tool results.
 - **Unbounded retries inside the loop.** Prevent: retry budgets in the gateway, loop detection in
-  the orchestrator ([resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)).
+  the orchestrator ([resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
 
 ## Security considerations
 

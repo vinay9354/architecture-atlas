@@ -22,7 +22,7 @@ a single hot key.
 ## Concepts practiced
 
 - Hash partitioning and why `hash mod N` makes resizing expensive
-  ([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md)).
+  ([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx)).
 - Consistent hashing, virtual nodes, and rendezvous (highest random weight) hashing, the placement
   choices behind the [distributed cache exercise](../design-exercises/distributed-cache.md).
 - Measuring load spread with max/mean and the coefficient of variation.
@@ -315,4 +315,4 @@ node to 1.3× the mean read load while its key count stays at 1.08×.
 | [Python `hashlib` documentation](https://docs.python.org/3/library/hashlib.html) and [`bisect` documentation](https://docs.python.org/3/library/bisect.html) | Official documentation | 2026-11-20 |
 | [Python command line and environment: `PYTHONHASHSEED`](https://docs.python.org/3/using/cmdline.html) | Official documentation (hash randomization) | 2026-11-20 |
 | Martin Kleppmann, *Designing Data-Intensive Applications*, O'Reilly, 2017, chapter 6 (Partitioning) | Book | 2026-11-20 |
-| [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md) — this site | Topic page | 2026-11-20 |
+| [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx) — this site | Topic page | 2026-11-20 |

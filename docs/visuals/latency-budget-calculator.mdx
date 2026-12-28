@@ -14,7 +14,7 @@ so each team knows its share and you can see what a retry or a fan-out costs bef
 This calculator supports
 [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.md)
 (the latency budget and fan-out sections) and
-[Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md)
+[Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
 (timeouts that fit inside the budget).
 
 :::info[About this visualization]
@@ -140,8 +140,7 @@ xychart-beta
 ```
 
 How to read it: both bars stay under the 800 ms target, but the retry uses most of the headroom
-that the normal path leaves. The resilience page's own worst case is 655 ms because it also lets
-the cache call run to its 50 ms timeout; set stage 3 to 50 ms in the calculator to reproduce it.
+that the normal path leaves.
 
 **Fan-out at p = 1% per call** (performance and scaling pages):
 
@@ -157,13 +156,13 @@ the cache call run to its 50 ms timeout; set stage 3 to 50 ms in the calculator 
 
 - [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.md)
   — the latency budget worked example, percentiles, and the fan-out table.
-- [Capacity estimation](../learn/system-design/capacity-estimation.md) — the design peak and
+- [Capacity estimation](../learn/system-design/capacity-estimation.mdx) — the design peak and
   utilization targets behind the numbers.
-- [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md)
+- [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
   — outside-in timeouts, one retry layer, and retry budgets.
 - [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../learn/architecture-practice/service-levels-and-recovery-objectives.md)
   — SLO-L, the latency objective this budget serves.
-- [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)
   — the scatter-gather agent search used in the fan-out preset.
 - [Lab 01: measure latency and throughput](../practice/labs/lab-01-latency-and-throughput.md) — measure
   percentiles and see the tail grow under load.

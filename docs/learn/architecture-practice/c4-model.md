@@ -495,7 +495,7 @@ Diagrams are both a security tool and a security risk.
 The Container and Deployment diagrams are where performance and reliability decisions should be
 visible: the cache, the queue that absorbs bursts, the replicas, the zones. A useful review
 technique is to annotate the Container diagram with the capacity numbers from the
-[estimation page](../system-design/capacity-estimation.md) (requests per second on
+[estimation page](../system-design/capacity-estimation.mdx) (requests per second on
 each arrow, data volume on each store) and then walk each failure: "what happens if this box is
 gone?" A diagram that cannot answer that question is missing a level.
 
@@ -562,7 +562,7 @@ legend, and lives as code in the repository so it stays true.
 - **Before:** [What does a Solutions Architect do?](./the-solutions-architect-role.md)
 - **Alongside:** [Quality attributes and trade-offs](./quality-attributes-and-trade-offs.md) — the
   decisions the diagrams make visible.
-- **Next:** [Capacity estimation](../system-design/capacity-estimation.md) — the
+- **Next:** [Capacity estimation](../system-design/capacity-estimation.mdx) — the
   numbers to annotate on the arrows; [diagram tools](./diagram-tools.md);
   [trade-offs, principles, ADRs, and governance](./decisions-and-governance.md);
   [architecture styles](../software-and-apis/architecture-styles.md);

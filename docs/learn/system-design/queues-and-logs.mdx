@@ -90,7 +90,7 @@ Both have the same consequence. A message can be processed twice. The worker may
 before it confirms. The queue cannot know that, so it hands the message out again. This is called **at-least-once
 delivery**, and your consumer has to cope with it. Writing the same preview twice is harmless. Charging a card twice is
 not, so such a consumer first checks whether it has already handled that message. [Transactions and
-sagas](../distributed-systems/transactions-and-sagas.md) shows how to do that safely.
+sagas](../distributed-systems/transactions-and-sagas.mdx) shows how to do that safely.
 
 ## Lag tells you how far behind you are
 
@@ -164,7 +164,7 @@ Messages fail for two very different reasons.
 
 **The problem goes away.** The image store was restarting. Trying again later works. Wait longer after each failure, and
 add a random amount, so that thousands of failed messages do not return in the same second. [Timeouts, retries and
-backpressure](../distributed-systems/timeouts-retries-and-backpressure.md) explains why the randomness matters.
+backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx) explains why the randomness matters.
 
 **The problem stays.** The file is damaged, or your code has a bug. No number of attempts will help. Such a message is
 called a **poison message**.

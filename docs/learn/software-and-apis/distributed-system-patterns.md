@@ -103,7 +103,7 @@ Patterns marked **(deep)** are developed below on this page; the rest link to th
 |---|---|---|---|---|
 | CQRS | One model cannot serve both consistent writes and very different queries well | Separate the write model from one or more read models | Read lag; two models to keep in sync | **(deep)** Step 2, worked example |
 | Event Sourcing | Current-state rows lose history and the reasons for change | Store the events as the source of truth; derive state by replay | Schema evolution of events; replay time; harder queries | **(deep)** Step 2 |
-| Saga | A business operation spans services and cannot use one transaction | A sequence of local transactions with compensations | Intermediate states are visible; compensation logic | [Transactions and sagas](../distributed-systems/transactions-and-sagas.md) |
+| Saga | A business operation spans services and cannot use one transaction | A sequence of local transactions with compensations | Intermediate states are visible; compensation logic | [Transactions and sagas](../distributed-systems/transactions-and-sagas.mdx) |
 | Strangler Fig | Replacing a legacy system in one cutover is too risky | Intercept, then move capabilities one at a time | Running two systems; an interception layer | **(deep)** Step 3, worked example |
 | Anti-Corruption Layer | A foreign model leaks into yours through an integration | A translation boundary owned by your side | One more component; mappings to maintain | **(deep)** Step 3; [Integration](./integration.md) |
 | API Composition | A query needs data owned by several services | A composer calls each and joins in memory | Latency of the slowest call; partial failure | **(deep)** Step 4 |
@@ -112,23 +112,23 @@ Patterns marked **(deep)** are developed below on this page; the rest link to th
 | Publish-Subscribe | Many consumers need the same event without the producer knowing them | Topics with independent subscriptions | Invisible coupling to event schemas | [Message queues and brokers](./message-queues-and-brokers.md) |
 | Competing Consumers | One consumer cannot keep up | Several consumers share one queue | Ordering across consumers is lost unless partitioned | **(deep)** Step 5; Lab 03 |
 | Claim Check | Payloads too large or sensitive for the broker | Store the payload, send a reference | A second store; orphaned payloads | **(deep)** Step 5 |
-| Outbox | Writing to a database and publishing a message cannot be atomic | Write the message to a table in the same transaction; relay it | A relay process; at-least-once delivery | [Transactions and sagas](../distributed-systems/transactions-and-sagas.md) |
-| Inbox | Redelivered messages cause duplicate effects | Record processed message ids in the consumer's transaction | A table that grows; retention policy | [Transactions and sagas](../distributed-systems/transactions-and-sagas.md); Lab 04 |
+| Outbox | Writing to a database and publishing a message cannot be atomic | Write the message to a table in the same transaction; relay it | A relay process; at-least-once delivery | [Transactions and sagas](../distributed-systems/transactions-and-sagas.mdx) |
+| Inbox | Redelivered messages cause duplicate effects | Record processed message ids in the consumer's transaction | A table that grows; retention policy | [Transactions and sagas](../distributed-systems/transactions-and-sagas.mdx); Lab 04 |
 | Sidecar | Cross-cutting concerns duplicated in every service and language | A helper process beside each instance | Extra process per instance; another hop | **(deep)** Step 6 |
 | Ambassador | Outbound calls need retries, routing, and credentials consistently | A client-side proxy sidecar for outbound traffic | Hidden retries; debugging through a proxy | **(deep)** Step 6 |
-| Retry | Transient failures fail requests that would succeed a moment later | Repeat with backoff and jitter, within a budget | Load amplification; duplicates if not idempotent | [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md) |
-| Circuit Breaker | Calls to a failing dependency waste resources and time | Stop calling for a period after repeated failures | Tuning thresholds; fallback behaviour | [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md) |
-| Bulkhead | One slow dependency exhausts shared threads or connections | Separate pools per dependency or tenant | Lower utilization; pool sizing | [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md) |
+| Retry | Transient failures fail requests that would succeed a moment later | Repeat with backoff and jitter, within a budget | Load amplification; duplicates if not idempotent | [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx) |
+| Circuit Breaker | Calls to a failing dependency waste resources and time | Stop calling for a period after repeated failures | Tuning thresholds; fallback behaviour | [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx) |
+| Bulkhead | One slow dependency exhausts shared threads or connections | Separate pools per dependency or tenant | Lower utilization; pool sizing | [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx) |
 | Cache-Aside | Repeated reads of slow data | Application reads cache, fills on miss | Staleness; stampedes | [Caching architecture](../data/caching.md) |
 | Read-Through | Every caller repeats cache-loading logic | The cache loads from the store on a miss | Cache becomes a critical dependency | [Caching architecture](../data/caching.md) |
 | Write-Through | Cache and store drift after writes | Write to cache and store together | Write latency; caching data never read | [Caching architecture](../data/caching.md) |
 | Write-Behind | Write latency or write volume to the store is too high | Write to cache; flush to the store later | Data loss window if the cache fails | [Caching architecture](../data/caching.md) |
-| Leader Election | Exactly one instance must do some work | Instances compete for a lease; the holder acts | Failover delay; fencing needed | [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md) |
+| Leader Election | Exactly one instance must do some work | Instances compete for a lease; the holder acts | Failover delay; fencing needed | [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx) |
 | Health Endpoint Monitoring | Load balancers and operators cannot tell whether an instance works | Expose liveness and readiness endpoints; probe them | False positives; cascading removal | **(deep)** Step 6 |
 | Priority Queue | Urgent work waits behind bulk work | Separate queues or priorities with weighted consumers | Starvation of low priority | **(deep)** Step 5 |
 | Scheduler-Agent-Supervisor | A multi-step remote workflow can stall or fail midway | Scheduler drives steps, agents do them, supervisor recovers | A durable state store; three roles to run | **(deep)** Step 6 |
-| Sharded Services | One instance or database cannot hold the data or load | Partition by key across independent shards | Hot shards; cross-shard queries; resharding | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md) |
-| Multi-Region Replication | One region is a single point of failure or too far from users | Replicate data and services across regions | Replication lag; conflict handling; cost | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md) |
+| Sharded Services | One instance or database cannot hold the data or load | Partition by key across independent shards | Hot shards; cross-shard queries; resharding | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx) |
+| Multi-Region Replication | One region is a single point of failure or too far from users | Replicate data and services across regions | Replication lag; conflict handling; cost | [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx) |
 
 ### Step 2 — CQRS and event sourcing, and why they get confused
 
@@ -258,7 +258,7 @@ lifecycle rule that deletes payloads whose messages were never processed.
 
 **Priority queue.** When urgent and bulk work share a queue, urgent work waits behind the bulk.
 After a carrier outage, the redelivered backlog (the 50,000-event burst on the
-[capacity page](../system-design/capacity-estimation.md)) and the nightly
+[capacity page](../system-design/capacity-estimation.mdx)) and the nightly
 reconciliation inserts should not delay live scans that drive out-for-delivery notifications.
 AtlasMart uses two queues, live and backfill, with consumers that always drain live first and give
 backfill a guaranteed minimum share so it cannot starve. Separate queues are simpler to observe than
@@ -315,7 +315,7 @@ deadline); a **supervisor** periodically scans the state store for steps past th
 retries, compensates, or escalates. AtlasMart's FR-4 reschedule fits: the scheduler records the
 request, an agent calls the carrier's reschedule API, and the supervisor finds requests with no
 carrier confirmation by their deadline and either retries or tells the customer it failed. Only one
-supervisor may act at a time, so it holds a lease ([leader election](../distributed-systems/time-and-coordination.md)).
+supervisor may act at a time, so it holds a lease ([leader election](../distributed-systems/time-and-coordination.mdx)).
 Workflow engines package these three roles; the pattern explains what they are doing for you.
 
 ## Worked example: AtlasMart agent read model and retiring the nightly file
@@ -548,9 +548,9 @@ advance. Every pattern's cost belongs in the design review next to its benefit.
 - **Before:** [Application design patterns](./application-design-patterns.md);
   [Message queues and brokers](./message-queues-and-brokers.md)
 - **Alongside:** [Microservices architecture](./microservices.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md);
-  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx);
+  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx);
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
   [Caching architecture](../data/caching.md)
 - **Next:** [event-driven architecture](./event-driven-architecture.md);
   [legacy modernization and migration](../enterprise-and-industry/legacy-modernization.md);

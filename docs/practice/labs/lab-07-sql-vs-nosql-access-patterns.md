@@ -33,9 +33,9 @@ the speed of any database product.
 - Normalization, composite indexes, and reading a query plan from
   [Relational databases and SQL internals](../../learn/data/relational-databases.md).
 - Hash placement and hot partitions from
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md).
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx).
 - Eventual consistency and read-your-writes from
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md).
+  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx).
 
 ## Prerequisites
 

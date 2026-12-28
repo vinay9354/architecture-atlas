@@ -42,7 +42,7 @@ own it, with the ML team (2 ML engineers) owning model choice and evaluation.
 
 **Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
 work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
-systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems).
 
 Produce at least: peak tokens per second, GPUs needed in symbols and in one illustrative instantiation, the KV-cache
 memory check, a container diagram, the request path with fallback, an autoscaling signal and cold-start plan, and a
@@ -485,7 +485,7 @@ volume growth that fills GPUs around the clock, for example batch workloads in t
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.md)
   — memory budgets, the memory-bound decode argument, sharing and scheduling GPUs;
   [Model serving and inference](../../learn/generative-ai/model-serving.md) —

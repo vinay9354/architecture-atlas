@@ -323,7 +323,7 @@ Some processes outlive any request or job: supplier onboarding (documents, check
 a contract) takes days. Model them as a **workflow**: a persisted state machine per instance, steps
 run as idempotent jobs, timers ("remind after three days"), and compensations. A few fit in a table
 and a scheduler; many justify a **durable workflow engine** that persists every step and resumes
-after crashes ([transactions page](../distributed-systems/transactions-and-sagas.md),
+after crashes ([transactions page](../distributed-systems/transactions-and-sagas.mdx),
 [event-driven architecture](./event-driven-architecture.md)). The user sees
 a status page, not a spinner.
 

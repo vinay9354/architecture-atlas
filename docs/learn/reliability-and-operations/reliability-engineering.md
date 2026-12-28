@@ -29,7 +29,7 @@ After this page you should be able to:
 
 - [High availability design](./high-availability.md) — redundancy, fault domains, failover, and
   the availability arithmetic this page extends to k-out-of-n and common causes.
-- [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md)
+- [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx)
   — the per-call mechanisms (retries, breakers, bulkheads) that this page only names.
 - [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../architecture-practice/service-levels-and-recovery-objectives.md)
   — the SLO definitions, budget arithmetic, burn rates, and budget policy used here.
@@ -262,7 +262,7 @@ is what the fault tree models. Decide which question the RBD answers before trus
 | Account and region | Credentials, quotas, regional events | Account boundaries, multi-region |
 
 Retries, circuit breakers, and bulkheads are covered in depth, with AtlasMart's settings, on the
-[resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.md).
+[resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.mdx).
 Here they are three entries in the containment table: **retries** absorb transient faults but must be
 budgeted and confined to one layer; **circuit breakers** stop calls to a dependency that is failing;
 **bulkheads** give each dependency its own bounded pool. Cells, shuffle sharding, and blast-radius
@@ -613,7 +613,7 @@ and two silent failures ahead of adding replicas, and turned them into a game-da
 ## Related topics
 
 - **Before:** [High availability design](./high-availability.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md);
+  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx);
   [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../architecture-practice/service-levels-and-recovery-objectives.md)
 - **Alongside:** [Advanced resilience and failure containment](./failure-containment.md)
   — blast radius, cascades, split brain, recovery sequencing; [Disaster recovery strategies](./disaster-recovery.md);

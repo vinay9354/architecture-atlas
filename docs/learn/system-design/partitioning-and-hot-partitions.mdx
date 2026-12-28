@@ -23,7 +23,7 @@ After this lesson you can:
 - find a hot partition, and pick a fix that matches its cause.
 
 You should already know what an index is ([Relational databases](../data/relational-databases.md)). If you are not sure
-that you have outgrown one server, do the arithmetic first ([Capacity estimation](./capacity-estimation.md)). A larger
+that you have outgrown one server, do the arithmetic first ([Capacity estimation](./capacity-estimation.mdx)). A larger
 server, a cache or a [read copy](./choosing-replication.mdx) is less work than partitioning.
 
 ## Two ways to split: by range or by hash
@@ -145,7 +145,7 @@ message ID instead of picking it at random, you can still find a single message 
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | More storage and more writes per second    | Every query must be designed around the key                                  |
 | A failure affects one part of the data     | More servers, so some failure happens more often                             |
-| Smaller parts to back up and restore       | A change across two partitions needs [a transaction protocol or a saga](../distributed-systems/transactions-and-sagas.md) |
+| Smaller parts to back up and restore       | A change across two partitions needs [a transaction protocol or a saga](../distributed-systems/transactions-and-sagas.mdx) |
 | Room to grow by adding servers             | Changing the key later means copying all the data                            |
 
 ### Common mistakes

@@ -497,7 +497,7 @@ No GPU is in the base design; optional GPU training for embeddings would add its
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Data lake exercise](./data-lake.md) — Silver, pseudonymization, and the erasure ledger this design
   builds on; [Data platform exercises](./data-platform-exercises.md) — the brief this exercise expands.
 - [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md) — collaborative

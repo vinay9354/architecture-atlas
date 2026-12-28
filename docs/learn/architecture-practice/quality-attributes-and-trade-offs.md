@@ -410,7 +410,7 @@ Cost is the attribute that every other attribute trades against. Three patterns:
   under 300 ms requires attacking every slow dependency and often redundancy of requests.
 - **Over-provisioning is the default failure.** Without targets, teams buy headroom "to be safe";
   with targets, headroom is a decision. The
-  [capacity estimation](../system-design/capacity-estimation.md) page shows how to size
+  [capacity estimation](../system-design/capacity-estimation.mdx) page shows how to size
   it.
 
 ## Hands-on lab: a trade-off matrix for a real decision
@@ -483,10 +483,10 @@ trade-off matrix makes the choice visible, an ADR records it, and fitness functi
 
 - **Before:** [Functional vs non-functional requirements](./requirements.md)
 - **Next:** [The C4 model](./c4-model.md) to communicate the design;
-  [Capacity estimation](../system-design/capacity-estimation.md) to size it.
+  [Capacity estimation](../system-design/capacity-estimation.mdx) to size it.
 - **Deeper:** [SLAs, SLOs, SLIs, and error budgets](./service-levels-and-recovery-objectives.md);
   [trade-offs, principles, ADRs, and governance](./decisions-and-governance.md);
-  [consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md);
+  [consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx);
   [high availability design](../reliability-and-operations/high-availability.md).
 
 ## References

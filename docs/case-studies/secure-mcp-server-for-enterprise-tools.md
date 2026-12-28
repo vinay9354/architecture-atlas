@@ -15,12 +15,12 @@ checked: 2026-12-04
 
 **MCP revision:** 2026-07-28 (checked 2026-12-04)
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md),
 [Tools and actions](../learn/generative-ai/tools-and-actions.md),
 [Identity and access management](../learn/networking-and-security/identity-and-access-management.md),
 [Application security](../learn/networking-and-security/application-security.md), and
-[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md).
+[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 Every protocol statement below comes from the **MCP specification revision 2026-07-28**, read on
 2026-12-04 (transports, authorization, server features, caching, and the security best practices
 page); details that changed from the previous revision 2025-11-25 are called out. Every number is a
@@ -694,7 +694,7 @@ specification says stdio servers take credentials from the environment rather th
 ## Related topics
 
 - **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Application security](../learn/networking-and-security/application-security.md); [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.md); [API design](../learn/software-and-apis/api-design.md).
-- **Alongside:** [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Lab 21: tool-calling agent](../practice/labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../practice/design-exercises/mcp-server-platform.md); [Case study 20: cloud operations agent](./cloud-operations-agent-with-least-privilege.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md).
+- **Alongside:** [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Lab 21: tool-calling agent](../practice/labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../practice/design-exercises/mcp-server-platform.md); [Case study 20: cloud operations agent](./cloud-operations-agent-with-least-privilege.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md).
 - **Next:** [AI platform and gateways](../learn/generative-ai/ai-platforms.md);
   [AI observability](../learn/generative-ai/ai-observability.md);
   [AI safety and security](../learn/generative-ai/ai-safety-and-security.md).

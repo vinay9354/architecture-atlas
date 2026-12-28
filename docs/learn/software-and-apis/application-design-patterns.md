@@ -236,7 +236,7 @@ class MeteredChannel:                    # Decorator: records outcome and durati
 The order of decorators is a design decision: `MeteredChannel(RetryingChannel(sms))` measures the
 whole retried call; `RetryingChannel(MeteredChannel(sms))` measures each attempt. Write the order down
 where the objects are wired. The retry count of 3 and the 0.2 s base delay are illustrative
-assumptions; the [resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.md)
+assumptions; the [resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.mdx)
 covers how to choose them. Retrying a send is only safe because each notification carries an
 idempotency key derived from shipment and transition.
 
@@ -295,7 +295,7 @@ FR-3 notifications fire on entry to OutForDelivery and Delivered.
 
 **Architectural echo:** a workflow engine or saga orchestrator is this state machine made durable,
 with timers and compensations on transitions. It also makes the ordering design on the
-[distributed systems fundamentals page](../distributed-systems/time-and-coordination.md)
+[distributed systems fundamentals page](../distributed-systems/time-and-coordination.mdx)
 work: order comes from legal transitions, not timestamps.
 
 #### Chain of Responsibility: webhook validation
@@ -383,7 +383,7 @@ uow.outbox.add(...)`. Tests substitute in-memory repositories and a fake unit of
 machine and dedupe rules run in milliseconds without PostgreSQL.
 
 **Architectural echo:** the Unit of Work is exactly as big as one database transaction, which is
-why the [transactional outbox](../distributed-systems/transactions-and-sagas.md)
+why the [transactional outbox](../distributed-systems/transactions-and-sagas.mdx)
 works (event and state change share a commit) and why a business operation spanning two services
 cannot have one; it needs a saga. A repository is the seam along which a service boundary is later
 cut: if only the repository touches the table, only one service needs to own it.
@@ -417,7 +417,7 @@ and one **composition root** builds the graph at start-up (shown in the worked e
 execution order, and substituting a fake means patching a global. The guarantee is also weaker than
 it looks: a "singleton" scheduler in the Notification Worker is one per *process*, and AtlasMart runs
 two worker instances, so there are two. Exactly-one across a cluster needs a lease and fencing token through
-[leader election](../distributed-systems/time-and-coordination.md),
+[leader election](../distributed-systems/time-and-coordination.mdx),
 not a class. When one instance per process is genuinely right (a connection pool), create it once in
 the composition root and inject it.
 
@@ -597,7 +597,7 @@ transaction behind the outbox), and the echo tells you when a pattern has outgro
 - **Alongside:** [Distributed system patterns](./distributed-system-patterns.md) (the system-scale
   echoes); [Architecture styles](./architecture-styles.md) (ports and adapters);
   [Integration architecture](./integration.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   (the outbox the Unit of Work enables).
 - **Next:** [Microservices architecture](./microservices.md) — bounded contexts decide
   where repositories and adapters become service boundaries;

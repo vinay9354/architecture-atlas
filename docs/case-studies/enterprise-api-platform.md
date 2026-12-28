@@ -12,7 +12,7 @@ checked: 2026-12-12
 > without breaking the businesses built on them. This case builds one platform for all three, then
 > breaks its most central component, the gateway, to see what the design really depends on.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [API design](../learn/software-and-apis/api-design.md),
 [Identity and access management](../learn/networking-and-security/identity-and-access-management.md),
 the [rate limiter exercise](../practice/design-exercises/rate-limiter.md), and
@@ -443,7 +443,7 @@ backend second by second; quota is the commercial allowance.
 against a 1,500/s partner budget on the accounts service (assumption): oversold **3.5×**, normal
 because partners rarely peak together. C-3 is protected by an **adaptive concurrency limit** per
 backend route at the gateway, shedding by priority class as backend latency rises (see
-[resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+[resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 
 ## Security and trust boundaries
 
@@ -658,8 +658,8 @@ on FAPI conformance, mTLS passthrough, residency (C-6), and exit cost (see
 
 ## Related topics
 
-- **Before:** [API design: REST, GraphQL, gRPC, and async APIs](../learn/software-and-apis/api-design.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md).
-- **Alongside:** [Integration architecture](../learn/software-and-apis/integration.md); [Application security](../learn/networking-and-security/application-security.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Microservices architecture](../learn/software-and-apis/microservices.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.md); [Case study 13: real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Capacity estimation](../learn/system-design/capacity-estimation.md).
+- **Before:** [API design: REST, GraphQL, gRPC, and async APIs](../learn/software-and-apis/api-design.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Alongside:** [Integration architecture](../learn/software-and-apis/integration.md); [Application security](../learn/networking-and-security/application-security.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Microservices architecture](../learn/software-and-apis/microservices.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.md); [Case study 13: real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Capacity estimation](../learn/system-design/capacity-estimation.mdx).
 - **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md);
   [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md);
   [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.md).

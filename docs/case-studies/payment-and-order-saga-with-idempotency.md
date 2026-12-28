@@ -13,10 +13,10 @@ checked: 2026-12-12
 > saga with idempotency keys at every boundary, an explicit state for "we do not know yet", and a
 > daily reconciliation that proves no customer was charged twice and no seller paid for nothing.
 
-**Applies:** [transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md), [resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md), [message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md), [event-driven architecture](../learn/software-and-apis/event-driven-architecture.md), [API design](../learn/software-and-apis/api-design.md), [relational databases](../learn/data/relational-databases.md)
+**Applies:** [transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx), [resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx), [message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md), [event-driven architecture](../learn/software-and-apis/event-driven-architecture.md), [API design](../learn/software-and-apis/api-design.md), [relational databases](../learn/data/relational-databases.md)
 
 The saga mechanics (compensation, pivot, outbox, inbox) are taught on the
-[transactions page](../learn/distributed-systems/transactions-and-sagas.md), whose
+[transactions page](../learn/distributed-systems/transactions-and-sagas.mdx), whose
 AtlasMart checkout is a four-step, single-merchant saga. This case adds what real marketplaces need:
 several sellers per order, a final amount that differs from the authorized one, refunds, unknown
 payment outcomes, and settlement reconciliation. Double-entry ledgers are taught on
@@ -606,9 +606,9 @@ builds. **Option A: capture at checkout** wins when prices are fixed and fulfilm
 
 ## Related topics
 
-- **Before:** [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md);
+- **Before:** [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx);
   [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md);
-  [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md);
+  [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [API design](../learn/software-and-apis/api-design.md)
 - **Alongside:** [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md);
   [Lab 16: event-driven workflow](../practice/labs/lab-16-event-driven-workflow.md);

@@ -1,0 +1,190 @@
+---
+title: Circuit breakers and bulkheads
+description: How to keep one slow service from taking down everything that calls it, by stopping calls for a while, limiting what each one may use, and having a second-best answer.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your product page shows the price, the stock and a list of recommendations. The recommendation service is having a bad day and
+takes 10 seconds for each answer. Nobody needs recommendations to buy a kettle. Still, your shop is down, because every worker
+waits for them.
+
+Good [timeouts and few retries](./timeouts-retries-and-backpressure.mdx) limit how long each request waits. Three more tools stop
+one bad service from pulling down its neighbors:
+
+- A **bulkhead** limits how much of your server one service may use.
+- A **circuit breaker** stops calling a service that keeps failing, and tests now and then whether it is back.
+- A **fallback** is what you answer instead.
+
+After this lesson you can:
+
+- set a limit for each service that you depend on;
+- choose the settings of a circuit breaker, and spot defaults that do not protect you;
+- decide whether to answer with less, or to refuse quickly.
+
+## Bulkheads: one leak, one flooded room
+
+A ship is divided by walls. If water gets in, it fills one room, and the ship stays afloat. In a server, the walls are
+limits on simultaneous calls.
+
+Suppose that a server has 32 workers. The database may have at most 10 calls open at a time, the recommendation service at most 5.
+A sixth request that wants recommendations does not wait in line. It gets the fallback at once.
+
+```mermaid title="Each service gets a limited share"
+flowchart TB
+  R["Requests: 32 workers"] -->|"at most 10 at a time"| D["Database"]
+  R -->|"at most 5 at a time"| E["Recommendations: slow today"]
+  R -->|"no place free"| F["Fallback: page without recommendations"]
+```
+
+However slow the recommendations are, they block 5 workers, and 27 are left. Without the limit, they would take all 32.
+
+**How large should the limit be?** Multiply the calls per second by the time of one call. This is [Little's
+law](../reliability-and-operations/scaling-laws-and-queues.mdx). With 70 calls per second of 40 ms each, 70 × 0.04 = 2.8 calls
+are open on average. A limit of 10 leaves room for busy moments and still protects you.
+
+## Circuit breakers: stop asking for a while
+
+With a bulkhead and a timeout of 250 ms, a dead service still costs every user up to 250 ms, and it still gets your
+calls while it tries to recover. If the last 20 calls failed, the next one will most likely fail too. So stop asking.
+
+A circuit breaker sits in front of one service and counts what happens. It has three states.
+
+```mermaid title="The three states of a circuit breaker"
+stateDiagram-v2
+  direction TB
+  [*] --> Closed
+  Closed --> Open: half of the last calls failed or were slow
+  Open --> HalfOpen: 5 seconds are over
+  HalfOpen --> Closed: the test calls work
+  HalfOpen --> Open: a test call fails
+```
+
+- **Closed:** everything flows, as in a closed electric circuit. The breaker counts failures.
+- **Open:** no call goes out. Every request gets the fallback at once. The service can recover in peace.
+- **Half-open:** a few test calls go out. If they work, traffic returns. If not, the breaker waits again.
+
+### The settings, and a trap in the defaults
+
+| Setting                         | Too low                               | Too high                                      | Example for a busy service |
+| ------------------------------- | ------------------------------------- | --------------------------------------------- | -------------------------- |
+| Share of failures that opens it | It opens because of normal noise      | Users suffer for a long time                  | 50%                        |
+| Calls it must see first         | Two unlucky calls open it             | It never opens for a service with few calls   | 20 calls                   |
+| A call counts as slow after     | Healthy calls count as failures       | A slow service never opens it                 | 250 ms                     |
+| Time it stays open              | Test calls disturb the recovery       | You use the fallback longer than needed       | 5 seconds                  |
+| Test calls                      | One lucky call closes it              | Testing takes long                            | 3 calls                    |
+
+The example values are assumptions to start from. Now compare them with a real library. In Resilience4j, widely used in Java, a
+call counts as slow only after **60 seconds** by default, and the breaker needs **100 calls** before it decides. Remember the
+database that answers after 2 seconds. With these defaults, not one of its calls counts as slow. Your workers are full, and the breaker
+is happy. So choose at least the limit for slow calls yourself, or make sure that your timeout turns slow calls into errors.
+
+### Worked example: how fast does it react?
+
+A server sends 70 calls per second to a database with a limit of 10 open calls and a timeout of 250 ms. The database becomes slow.
+
+1. The 10 places are taken at once. Each is free again after 250 ms, so 10 ÷ 0.25 = 40 calls per second are tried. The other 30
+   per second get the fallback immediately.
+2. All 40 end with a timeout. The breaker needs 20 calls to decide, which takes about 20 ÷ 40 = 0.5 seconds, plus the 250 ms until
+   the first timeout.
+3. After less than a second, the breaker opens. From now on, no worker waits.
+
+The bulkhead protects you from the first moment. The breaker then removes the waiting, and the load on the database.
+
+## What do you answer instead?
+
+Without a fallback, a breaker only turns slow errors into fast ones. That already helps, but often you can do better.
+
+| Request                     | Good answer when the service is down                                    | Bad answer                                    |
+| --------------------------- | ----------------------------------------------------------------------- | --------------------------------------------- |
+| Recommendations             | Leave them out, or show the bestsellers                                 | An error page                                 |
+| Status of a parcel          | The last known status, “as of 14:05”                                    | An old status without a time                  |
+| Price on the product page   | The price from a few minutes ago; check again when the customer pays    | No price                                      |
+| Paying                      | “This is not possible right now. You were not charged.”                 | “Thank you”, and hope                         |
+| May this user see this file? | No                                                                     | Yes, because the check does not answer        |
+
+The first three show **graceful degradation**: less, but useful. The last two **fail fast**: a clear no is better than a guess. A
+security check is never skipped because the service behind it is down.
+
+A fallback is code that almost never runs. So it is probably broken when you need it, unless you test it. Switch a service off
+on purpose from time to time. Also check that the fallback does not move the problem: if a cache fails and everybody goes to the
+database, the database may be the next to fall.
+
+## When to use which
+
+| Tool             | Use it when                                                  | It costs                                                     |
+| ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| Timeout          | Always                                                       | A few healthy requests cut off                               |
+| Bulkhead         | A server calls two or more services                          | Unused places in quiet times                                 |
+| Circuit breaker  | Failures last seconds or minutes, and you have many calls    | Settings to choose and watch; it can open without good reason |
+| Fallback         | A smaller answer is still useful                             | Code to write and test, sometimes extra storage              |
+
+There is a debate about breakers. An engineer at Amazon warns that they add a second mode of operation that is hard to test, and that they can make recovery slower. He
+prefers a [budget for retries](./timeouts-retries-and-backpressure.mdx). Without a useful fallback, that is a good reason to start with
+timeouts, bulkheads and a budget, and to add a breaker only if you still miss it.
+
+### Common mistakes
+
+- **One breaker for a service with many parts.** If one of ten database partitions fails, one shared breaker closes off all ten.
+  Use one for each part that can fail alone.
+- **Counting “not found” as a failure.** The service answered correctly. Count timeouts, lost connections and server errors.
+- **A waiting line in front of the bulkhead.** Then requests wait there instead. Keep it very short, or leave it out.
+- **Health checks that ask other services.** The load balancer then removes all your healthy servers because the database is slow.
+  [Load balancing](../system-design/load-balancing.mdx) explains what a check should ask.
+- **An open breaker that nobody sees.** Users get a fallback, no error appears, and it goes on for weeks. Send an alert when a breaker
+  opens.
+
+## Check yourself
+
+<Quiz
+  question="A breaker counts only errors. A service starts to answer correctly, but after 8 seconds instead of 50 ms. You have no timeout. What happens?"
+  options={[
+    {text: 'The breaker opens, because the service is in trouble.', why: 'It sees only successful calls. Nothing tells it that they are slow.'},
+    {
+      text: 'The breaker stays closed, and your workers fill up.',
+      correct: true,
+      why: 'Slowness is what spreads. Set a timeout, or let slow calls count as failures.',
+    },
+    {text: 'The breaker goes to half-open and tests.', why: 'It goes there only from the open state, after some time.'},
+  ]}
+/>
+
+<Quiz
+  question="You call a service 100 times per second, and each call takes 50 ms. Which limit for open calls is reasonable?"
+  options={[
+    {text: '5, because that is the average need.', why: 'The average is 100 × 0.05 = 5. Half of the time you need more, and would refuse healthy requests.'},
+    {text: '100, one for each call per second.', why: 'If the service becomes slow, 100 workers get stuck before the limit helps.'},
+    {
+      text: 'About 15, a few times the average.',
+      correct: true,
+      why: 'It leaves room for normal ups and downs, and stops a slow service early.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The service that checks permissions does not answer. What should a request for a private document get?"
+  options={[
+    {
+      text: 'A quick refusal with a clear message',
+      correct: true,
+      why: 'You do not know whether the user may see it. A wrong yes cannot be taken back.',
+    },
+    {text: 'The document, with a note that the check was skipped', why: 'Then an attacker only has to slow down the permission service.'},
+    {text: 'A loading sign until the service is back', why: 'The request holds a worker, and the user learns nothing.'},
+  ]}
+/>
+
+## Sources
+
+- Martin Fowler, [CircuitBreaker](https://martinfowler.com/bliki/CircuitBreaker.html): the three states, what to count, and watching the
+  breaker. Checked on 28 December 2026.
+- Resilience4j, [CircuitBreaker](https://resilience4j.readme.io/docs/circuitbreaker): the default settings. Checked on 28 December
+  2026.
+- Marc Brooker, [Timeouts, retries, and backoff with
+  jitter](https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter), Amazon
+  Builders' Library: the case against breakers. Checked on 28 December 2026.
+- Google, [Site Reliability Engineering: Addressing Cascading
+  Failures](https://sre.google/sre-book/addressing-cascading-failures/): how one slow service spreads, and testing the smaller answer.
+- Michael Nygard, _Release It!_, second edition, Pragmatic Bookshelf, 2018: circuit breakers, bulkheads and failing fast.

@@ -25,7 +25,7 @@ converse does not hold: a smaller number does not prove causation, and two event
 concurrent. A vector clock keeps one counter per node, so comparing two vectors tells you
 "before", "after", or "concurrent"; that is what lets a replicated store detect conflicting writes
 instead of silently overwriting one.
-([Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.md))
+([Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx))
 
 </details>
 
@@ -40,7 +40,7 @@ linearizability: each operation appears to take effect at one instant between it
 end, so once anyone reads a value no later read returns an older one. Serializability is about
 concurrent transactions not interfering; it makes no recency promise. The combination,
 serializable and respecting real time, is strict serializability.
-([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md))
+([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx))
 
 </details>
 
@@ -55,7 +55,7 @@ sender cannot tell that from the work never happening. Effectively-once is eithe
 delivery plus idempotent processing (an idempotency key recorded atomically with the effect), or
 transactional processing inside one system, where input position, state change, and output commit
 together. Both stop at the system's edge, and deduplication windows are finite.
-([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md))
+([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx))
 
 </details>
 
@@ -70,7 +70,7 @@ quota, regardless of current health (429 with a retry-after hint). Load shedding
 overloaded server itself from its own state (in-flight count, queue age, deadline), rejecting
 cheaply and lowest priority first. Every client can be within its quota while the sum still
 exceeds capacity; only shedding keeps the server at the throughput it can sustain.
-([Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.md))
+([Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx))
 
 </details>
 
@@ -89,7 +89,7 @@ the webhook, queue, processor, and commit path has 60 − 30 = 30 s at p99. Hot 
 serializes reservations, so 1 ÷ 0.005 s = 200 reservations per second at most. Split the stock into
 several rows and reserve from any row with stock (escrow): each decrement stays linearizable within
 its row and the global "never below zero" invariant holds.
-([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md))
+([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx))
 
 </details>
 
@@ -106,7 +106,7 @@ connections. Per instance, 10 connections held for 2 s complete 10 ÷ 2 = 5 quer
 arrive, so all 32 workers block in about 32 ÷ 70 ≈ 0.5 s and cache-only requests starve too. With
 the bulkhead, 10 permits held at most 0.25 s complete at most 10 ÷ 0.25 = 40 attempts/s; the other
 ~30 requests/s go straight to the fallback, and only about 12-13 of 32 workers are busy.
-([Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.md))
+([Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx))
 
 </details>
 
@@ -121,7 +121,7 @@ Mod-N on groups moves N ÷ (N + 1) = 8 ÷ 9 ≈ 89% of keys, about 0.89 × 7.2 �
 serving production traffic. With 64 fixed partitions only the partition-to-group map changes:
 64 ÷ 9 ≈ 7.1 partitions per group, so about 7 whole partitions move, 7 ÷ 64 ≈ 11% of the data,
 roughly 0.8 TB per copy. The modulus never changes; only the directory does.
-([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md))
+([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx))
 
 </details>
 
@@ -139,7 +139,7 @@ invalidations, so it serves stale data until the 30 s TTL expires, which is acce
 because the TTL is short. Notification Worker in C: it cannot renew, so the lease lapses after 15 s;
 a worker in A or B acquires it with a higher fencing token, and C's worker is fenced when it
 returns. The majority side keeps the primary and keeps making progress.
-([Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.md))
+([Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx))
 
 </details>
 
@@ -158,7 +158,7 @@ through the orchestrator's outbox, with a business idempotency key (order ID plu
 the email provider and recorded by the loyalty service's inbox. No automatic compensation after the
 pivot; failures retry, then alert. Trade-off: points and email may lag the order. What would change
 it: points that must be spent in the same checkout.
-([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md))
+([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx))
 
 </details>
 
@@ -175,7 +175,7 @@ that counts timeouts and slow calls; its own bulkhead so it cannot take Event St
 workers; and a designed fallback that returns the status without the estimate, labelled. Readiness
 never checks the shared service. Trade-off: some responses lack the estimate. What would change it:
 an estimate that gates an action.
-([Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.md))
+([Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx))
 
 </details>
 
@@ -191,7 +191,7 @@ it is at least that new, otherwise it reads the primary. Reads from the synchron
 need commits to wait for apply, which costs commit latency. Tokens are client input, so validate or
 sign them and cap waits. Trade-off: token plumbing in the console and the API. What would change it:
 a need for recency across all users, which is linearizability, not a session guarantee.
-([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md))
+([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx))
 
 </details>
 
@@ -207,7 +207,7 @@ one primary for years (10× takes about 8.8 years at 30% growth), and read growt
 the hottest patterns (one shipment's view and ordered appends) want shipment ID. Record triggers
 instead: write rate near measured primary capacity, restore time near the 1-hour RTO, multi-region
 writes. Keep the plan ready: shipment ID with 64 fixed partitions. Trade-off: one larger primary.
-([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md))
+([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx))
 
 </details>
 
@@ -220,7 +220,7 @@ writes. Keep the plan ready: shipment ID with 64 fixed partitions. Trade-off: on
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md) and
   [Lab 09: replication lag](../labs/lab-09-replication-lag.md).
 - Under 6: start again from
-  [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.md),
+  [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx),
   and do [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md) and
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md) rather
   than reading only.

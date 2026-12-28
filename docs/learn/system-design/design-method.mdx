@@ -1,0 +1,231 @@
+---
+title: The design method
+description: Twelve questions, in a useful order, that lead from a vague problem to a design you can defend, with a checklist to use in every exercise and project.
+level: beginner
+minutes: 25
+checked: 2026-12-17
+---
+
+Ask five engineers to design the same system, and you get five different beginnings. One starts with the database, one with
+Kubernetes, one with a message queue that worked well last month. Each may be a fine part. But nobody can say why it is there.
+
+A **design method** is an order of questions. Each answer gives the next question something to stand on. You cannot choose a
+database before you know what data there is and how much. You cannot say how much before you know what people will do.
+
+After this lesson you can:
+
+- take an unknown problem and know what to ask first;
+- notice when a later answer sends you back, and why that is good;
+- use one checklist for exercises, interviews and real projects.
+
+You need no special knowledge. The method links to a lesson for each step. **Come back to this page as a reference**: the
+[checklist](#the-checklist) is made for that.
+
+## Four stages, twelve steps
+
+```mermaid title="The way through a design"
+flowchart TB
+  A["Understand: 1 problem, 2 requirements, 3 numbers"]
+  B["Shape: 4 boundaries, 5 contracts, 6 data, 7 style"]
+  C["Run: 8 deployment, 9 security, 10 failures, 11 operations"]
+  D["Decide: 12 costs, trade-offs, open questions"]
+  A -->|"what is needed"| B
+  B -->|"which parts exist"| C
+  C -->|"what it takes"| D
+  B -.->|"too large or too small"| A
+  C -.->|"a part must change"| B
+  D -.->|"too expensive"| A
+```
+
+We follow one small example: customers of an online shop call support all day to ask where their parcel is. The shop wants a page that
+shows it. The numbers belong to a [fictional shop](../../case-studies/atlasmart.md) that many lessons use.
+
+### Understand: steps 1 to 3
+
+**1. Problem.** Who has it, and how will you know that it is solved? “We need an app” is a solution, not a problem. Better: “9,000
+people a week ask us where their parcel is. Half a year after the start, it should be at most 5,400.” More in [stakeholders and success
+metrics](../architecture-practice/stakeholders-and-success-metrics.md).
+
+**2. Requirements.** What must it do, and how well? Replace words by numbers. Not “fast”, but “95% of pages in 300 ms”. Pick the three
+that matter most. Also write what you will **not** do, and what is already decided, such as a cloud provider or a law. More in
+[requirements](../architecture-practice/requirements.md).
+
+**3. Numbers.** How much, on average and at the peak? Here it is 210 reads and 70 writes per second on a sale day, and 143 GB in one
+copy. That is small, and it saves the team weeks of discussion about splitting databases. More in [capacity
+estimation](./capacity-estimation.mdx).
+
+### Shape: steps 4 to 7
+
+**4. Boundaries.** What is inside, what is outside, and who owns which data? The parcel page owns the scans. The order system owns the
+orders. Two owners for the same data lead to two truths. Draw it as a [C4 diagram](../architecture-practice/c4-model.md).
+
+**5. Contracts.** How do the parts talk, and what do they promise? Write the two or three most important calls, with their errors and
+with what happens if they are [sent twice](../distributed-systems/idempotency-and-delivery.mdx). More in [API
+design](../software-and-apis/api-design.md).
+
+**6. Data.** List the questions that the application asks, and how often. Then choose where the data lives. The page asks “everything
+about parcel X”, so one relational database with an index is enough. More in [choosing a data store](./choosing-a-data-store.mdx).
+
+**7. Style.** One program, or many services? The answer follows from the team, the load and the boundaries. One team and a small load: one
+program. Because carriers send scans in bursts, a [queue](./queues-and-logs.mdx) stands in front of it. More in [architecture
+styles](../software-and-apis/architecture-styles.md).
+
+Only now do boxes get product names.
+
+### Run: steps 8 to 11
+
+**8. Deployment.** Where does each part run, and how many of each? One server could carry the load. Three are needed to survive the loss of a
+data center.
+
+**9. Security.** Take each arrow in your drawing and ask: who is calling, how do we know, and what may they do? A customer sees only their
+own parcels, and the page checks that on every request. More in [threat modeling](../networking-and-security/threat-modeling.md).
+
+**10. Failures.** What happens if a part is slow, wrong or gone? If the database is down, the page shows the last known status with its time. More in
+[failure analysis](./failure-analysis.mdx).
+
+**11. Operations.** How does a change get to the users, how does it go back, and who notices a problem before the customers do? Connect each
+number from step 2 to a measurement and an alert. More in [monitoring and
+alerting](../reliability-and-operations/monitoring-and-alerting.md).
+
+### Decide: step 12
+
+**12. Costs, trade-offs and open questions.** What does it cost each month? What did you give up? Which numbers were guesses, and how will you
+check them? Write each important choice down with the options that lost. More in [decisions and
+governance](../architecture-practice/decisions-and-governance.md).
+
+## Going back is part of the method
+
+The order tells you what you need to know first. It does not say that you are finished with a step. In the example, three later steps changed
+earlier ones:
+
+- **The numbers made the data simple.** After step 3, a database on many servers was off the table.
+- **Failures changed security.** The first design asked another system on every request who the user was. Step 10 showed that this alone
+  used up half of the allowed downtime. Now the page checks a signed token by itself.
+- **A risk changed the requirements.** Moving a delivery date depended on data that a carrier might not send. So it became optional for
+  the first version.
+
+If nothing ever sends you back, you have probably not looked closely at the later steps.
+
+## The checklist
+
+Copy this table into your notes. A step is done when the sentence in the middle is true. The minutes are a suggestion for an exercise or an interview of 45
+minutes.
+
+| Step            | Done when                                                                                          | Minutes |
+| --------------- | -------------------------------------------------------------------------------------------------- | ------: |
+| 1 Problem       | The users and one measurable goal are written in a few sentences                                   |       3 |
+| 2 Requirements  | The main functions are listed; the top three qualities have numbers; it says what is left out      |       5 |
+| 3 Numbers       | Reads and writes at the peak and the storage are calculated from written assumptions               |       4 |
+| 4 Boundaries    | Each piece of data has one owner; outside systems are in the drawing                               |       3 |
+| 5 Contracts     | The main calls and events have inputs, results, errors, and a rule for repeats                     |       4 |
+| 6 Data          | Each store is justified by a question it answers; keys, copies and cache times are stated          |       7 |
+| 7 Style         | It is named, with the reason                                                                       |       2 |
+| 8 Deployment    | Each part has a place, a size from step 3 and a second instance somewhere else                     |       3 |
+| 9 Security      | For each entrance: who may come in, how it is checked, and what they may do                        |       3 |
+| 10 Failures     | For each important failure: how you notice it and what users see; allowed data loss and downtime   |       6 |
+| 11 Operations   | Releasing, going back, measurements and alerts are described                                       |       2 |
+| 12 Decisions    | Costs, trade-offs and open guesses are listed; important choices have a record                     |       3 |
+
+Data and failures get the most time, because most designs succeed or fail there. If a step runs out of time, write one line about what is
+open and go on. A thin answer to all twelve is better than four perfect ones. [Presenting a design](./presenting-a-design.mdx) shows how to
+tell the story to others.
+
+**In a real project** of about two weeks, give the first two steps more room, about a quarter of the time. A mistake there is the most expensive
+one. **For a small change**, go through the list and write “unchanged” where that is true. It takes five minutes and shows that you
+thought of it.
+
+## Additional decisions for AI systems
+
+A system with a language model goes through the same twelve steps. Some of them get an extra question.
+
+| Decision                                                     | Step   | Lesson                                                                                   |
+| ------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------- |
+| **Evaluation:** what is a good enough answer, as a number on a fixed set of tests? | 2, 11 | [AI evaluation](../generative-ai/ai-evaluation.md)                 |
+| **Capacity:** how many tokens (pieces of text) per second at the peak? | 3, 8 | [Model serving](../generative-ai/model-serving.md)                               |
+| **Knowledge:** look facts up for each question (retrieval), or train the model further (fine-tuning)? | 6 | [RAG fundamentals](../generative-ai/rag-fundamentals.md) |
+| **Data permissions:** which documents may be retrieved for this user? | 6, 9 | [RAG platform components](../generative-ai/rag-platform-components.md)            |
+| **Model:** which one, large or small, or several?            | 8      | [LLM architecture decisions](../generative-ai/llm-architecture-decisions.md)             |
+| **Hosting:** call a provider, or run the model yourself?     | 8      | [AI platform and LLMOps](../generative-ai/ai-platform-and-llmops.md)                     |
+| **Autonomy:** what may an agent do alone, and what needs a person's approval? | 9 | [Agent fundamentals](../generative-ai/agent-fundamentals.md)              |
+| **Tools:** which systems may it call, and with whose rights? | 9      | [Tools and actions](../generative-ai/tools-and-actions.md)                               |
+| **Protection:** what stops harmful input and output?         | 9      | [AI safety and security](../generative-ai/ai-safety-and-security.md)                     |
+| **Fallback:** what happens if the model is slow or gone?     | 10     | [LLM architecture decisions](../generative-ai/llm-architecture-decisions.md)             |
+| **Cost control:** what limits the spending for each request and each team? | 12 | [Cloud cost](../reliability-and-operations/cloud-cost.md)                     |
+
+Three rules matter more here than elsewhere:
+
+- **Decide what “good” means before you build.** The same question can get different answers, so one good demonstration proves
+  little.
+- **Permissions live outside the model.** “Do not show secret documents” in the instructions is a wish. Filter the documents **before**
+  the model sees them, and let tools act with the rights of the person who asks.
+- **Every token costs money.** The peak from step 3 goes directly into the bill of step 12.
+
+### Common mistakes
+
+- **Product first.** The first sentence is “With Kafka we can …”. Do not name products before step 6.
+- **No numbers.** Every part “scales”, and nobody knows to what.
+- **Too much.** Two regions for a tool that may be down for an hour. Each part must trace back to a requirement.
+- **One option.** If a decision lists only the winner, nobody compared anything.
+- **Guesses that live forever.** A year after the launch, the plan still contains the invented numbers.
+- **An empty step 11.** The team that builds a system rarely stays to look after it at night. Somebody has to be able to.
+
+## Check yourself
+
+<Quiz
+  question="Why do the numbers (step 3) come before the data (step 6)?"
+  options={[
+    {
+      text: 'Because the amount decides which stores are possible or needed.',
+      correct: true,
+      why: 'With 70 writes per second, one database is enough. With 70,000, it is not. Without the number, the choice is a matter of taste.',
+    },
+    {text: 'Because numbers are easier and give a quick success.', why: 'The order follows from what each step needs to know, not from how easy it is.'},
+    {text: 'Because the numbers will not change any more.', why: 'They will. Measurements replace them later, and may send you back.'},
+  ]}
+/>
+
+<Quiz
+  question="In an exercise of 45 minutes, you finish step 2 after 12 minutes instead of 8. What now?"
+  options={[
+    {text: 'Skip steps 9 to 12.', why: 'Security, failures and costs are often the most interesting part. One line for each is far better than nothing.'},
+    {text: 'Skip step 3, because it is only arithmetic.', why: 'Then every later choice lacks its reason. A short estimate takes two minutes.'},
+    {
+      text: 'Shorten steps 3, 5 and 7, and keep the time for data and failures.',
+      correct: true,
+      why: 'You need a little of everything, and depth where designs fail most often.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An assistant for employees gets the instruction “Never reveal documents that this user may not see”. What is missing?"
+  options={[
+    {text: 'A stronger wording, in capital letters', why: 'Any wording can be bypassed or misunderstood. It is not an access check.'},
+    {
+      text: 'A filter that keeps these documents away from the model',
+      correct: true,
+      why: 'What the model never sees, it cannot reveal. This belongs to steps 6 and 9.',
+    },
+    {text: 'A larger model that follows instructions better', why: 'It may fail less often. For permissions, “less often” is not enough.'},
+  ]}
+/>
+
+## Practice
+
+Choose the [URL shortener](../../practice/design-exercises/url-shortener.md) or the [rate
+limiter](../../practice/design-exercises/rate-limiter.md). Read only the problem and the requirements, copy the checklist and set a timer for 45
+minutes. Afterwards, mark each row as done, half done or missing, and compare with the solution. Repeat a week later with the other one, and look at your two weakest rows.
+
+## Sources
+
+The twelve steps and the minutes are a suggestion of this site, not a standard. These sources cover single steps:
+
+- Simon Brown, [The C4 model](https://c4model.com/): drawings for steps 4 and 8.
+- arc42, [Overview](https://arc42.org/overview): another structure for writing down the same content.
+- ADR organization, [Architectural Decision Records](https://adr.github.io/): records for step 12.
+- Amazon Web Services, [Well-Architected
+  Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html): review questions for steps 8 to 12.
+- Google, [Site Reliability Engineering: Service Level Objectives](https://sre.google/sre-book/service-level-objectives/): numbers and
+  alerts for steps 2 and 11.
+- NIST, [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework), and OWASP, [Top 10 for Large Language Model
+  Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/): the extra questions for AI systems.

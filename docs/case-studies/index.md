@@ -9,7 +9,7 @@ progressive C4 diagrams, request and data flows, security boundaries, reliabilit
 cost model, risks, Architecture Decision Records, and at least one plausible alternative with the
 conditions under which it would be the better choice. Every case ends with a challenge for you.
 
-Case studies follow the twelve-step [design method](../learn/system-design/design-method.md).
+Case studies follow the twelve-step [design method](../learn/system-design/design-method.mdx).
 
 ## Case studies
 

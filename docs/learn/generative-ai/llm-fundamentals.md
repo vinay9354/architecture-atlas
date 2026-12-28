@@ -436,7 +436,7 @@ The fundamentals surface as concrete components in any production LLM feature:
 - **Throughput** is bounded by provider quotas in requests and tokens per minute per model and region;
   plan from peak tokens per minute.
 - **Reliability:** rate-limit and overload errors are normal under load; use timeouts, backoff with
-  jitter, and a retry budget ([Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)).
+  jitter, and a retry budget ([Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - **Cost** = input tokens × input rate + output tokens × output rate over every call, including
   retries, evaluation runs, and hidden reasoning tokens; report cost per answered question
   ([Cloud cost models and FinOps](../reliability-and-operations/cloud-cost.md)).

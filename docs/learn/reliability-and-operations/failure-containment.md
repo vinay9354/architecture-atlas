@@ -33,9 +33,9 @@ After this page you should be able to:
   stability at overview depth; this page goes deeper.
 - [Reliability engineering](./reliability-engineering.md) — FMEA, fault trees, containment boundaries,
   and self-healing; this page designs the modes that FMEA asked for.
-- [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md)
+- [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx)
   — per-call mechanisms, retry amplification, and AtlasMart's last-known-good fallback.
-- [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.md)
+- [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.mdx)
   — leases, fencing tokens, quorums, and the zone-partition example.
 
 ## The problem this solves
@@ -190,7 +190,7 @@ large services use the technique for multi-tenant isolation.
 
 ### Step 3 — Cascading failure and the metastable trap
 
-The [resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.md)
+The [resilience mechanics page](../distributed-systems/timeouts-retries-and-backpressure.mdx)
 shows a cascade inside one service. At system level the same loop has a worse property: it can keep
 running after its cause is gone.
 
@@ -236,7 +236,7 @@ describe the same loop from production experience.
 ### Step 4 — Partitions and consistency during failover
 
 During a **partition**, each side must decide whether to keep accepting writes. The rule from the
-[fundamentals page](../distributed-systems/time-and-coordination.md)
+[fundamentals page](../distributed-systems/time-and-coordination.mdx)
 holds: only the side that can prove a majority may write; the minority serves reads it can label as
 possibly stale, or refuses. The harder question is what data the **new** authority has after a
 failover, and what everyone else still believes:
@@ -249,7 +249,7 @@ failover, and what everyone else still believes:
 
 The asynchronous row has a subtle trap. If the old primary had assigned sequence numbers 1,040 to
 1,042 that never shipped, the new primary assigns 1,040 again to a different event. A client using the
-monotonic-read rule from the [consistency page](../distributed-systems/consistency-models.md)
+monotonic-read rule from the [consistency page](../distributed-systems/consistency-models.mdx)
 then rejects real updates as "older". Stamping writes with an **epoch** that increases at every
 failover (sequence numbers compared as epoch first) removes the ambiguity.
 
@@ -611,10 +611,10 @@ a seven-step recovery that ends in reconciliation.
 
 - **Before:** [High availability design](./high-availability.md);
   [Reliability engineering](./reliability-engineering.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md);
-  [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.md)
+  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx);
+  [Distributed systems fundamentals, time, and coordination](../distributed-systems/time-and-coordination.mdx)
 - **Alongside:** [Disaster recovery strategies](./disaster-recovery.md) — regional failover
-  and reconciliation; [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md);
+  and reconciliation; [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx);
   [Cloud building blocks and landing zones](../cloud-and-platforms/cloud-building-blocks.md)
   — the hub dependency; [Incident management and SRE practices](./incidents-and-sre.md);
   [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md).

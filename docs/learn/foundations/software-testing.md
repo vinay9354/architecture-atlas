@@ -29,7 +29,7 @@ After this page you should be able to:
   dependency injection and ports are what make fast, isolated tests possible.
 - [Functional vs non-functional requirements](../architecture-practice/requirements.md)
   — acceptance criteria and NFRs are the things tests verify.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the load numbers the
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the load numbers the
   performance tests use.
 
 ## The problem this solves
@@ -343,7 +343,7 @@ about 15 minutes: 2 + 8 + 3 = 13 minutes for gates 1 to 3, with 2 minutes of sla
 
 ### Performance tests and the NFR each verifies
 
-Numbers come from the [capacity page](../system-design/capacity-estimation.md): design
+Numbers come from the [capacity page](../system-design/capacity-estimation.mdx): design
 peak 210 reads/s and 70 events/s, daily peak 70 reads/s and about 22 events/s, year-two 270 reads/s
 and 90 events/s, and a measured per-instance capacity of 300 req/s at 70% CPU.
 
@@ -524,7 +524,7 @@ proves.
 
 - **Before:** [Software design principles and clean code](./software-design-principles.md);
   [Functional vs non-functional requirements](../architecture-practice/requirements.md)
-- **Alongside:** [Capacity estimation](../system-design/capacity-estimation.md) — the
+- **Alongside:** [Capacity estimation](../system-design/capacity-estimation.mdx) — the
   load numbers; [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md)
   — percentiles and open-loop load; [API design](../software-and-apis/api-design.md)
   — the contract being tested; [Programming paradigms and concurrency](./programming-paradigms-and-concurrency.md)
@@ -532,7 +532,7 @@ proves.
   — budgets for risky experiments.
 - **Next:** [Microservices architecture](../software-and-apis/microservices.md)
   (testing across services);
-  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)
+  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)
   (what chaos experiments exercise).
 
 ## References

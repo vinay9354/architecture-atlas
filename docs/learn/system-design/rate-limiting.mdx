@@ -190,7 +190,7 @@ the task of [load shedding](./load-shedding-and-backpressure.mdx).
 - **Limiting too late.** If a request is refused after it was checked, parsed and looked up in the database, most of the
   cost is already paid. Do it as early as you know the client.
 - **Letting your own services retry at once.** They receive 429 too. Let them wait, with a delay that grows and varies.
-  See [Timeouts, retries and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md).
+  See [Timeouts, retries and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx).
 
 ## Check yourself
 

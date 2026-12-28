@@ -13,7 +13,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.md). Data designs reward
+Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx). Data designs reward
 three habits more than application designs do:
 
 - **Rank the sources twice.** Once by bytes, once by sensitivity. The source that dominates storage
@@ -269,7 +269,7 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
     2. What evidence shows why one payment was declined six months ago?
 - **Read first.** [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md);
   [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md);
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md);
+  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
   [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.md#fraud-and-financial-crime-controls)
   (fraud and financial-crime controls).
 - **Status.** Guided exercise (this page). Worked end to end in
@@ -392,7 +392,7 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
     2. How do you show analytics that v2 differs from v1 only because of the 20-minute rule?
 - **Read first.** [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md);
   [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md).
 - **Status.** Guided exercise (this page); full write-up not planned.
 

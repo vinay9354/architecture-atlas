@@ -13,7 +13,7 @@ checked: 2026-12-05
 > a skipped lockout step can injure someone, many manuals are 25-year-old scans, technicians often
 > work where there is no signal, and partners may only see the product lines they are certified for.
 
-The case follows the [design method](../learn/system-design/design-method.md) and builds on
+The case follows the [design method](../learn/system-design/design-method.mdx) and builds on
 [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md),
 [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.md),
 [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md),

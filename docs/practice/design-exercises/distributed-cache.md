@@ -75,7 +75,7 @@ Write the estimate down before you draw anything.
 
 **Stated assumptions.** The cache is sized for AtlasMart's whole platform in year three, which is far
 larger than the Tracking API alone (its Status Cache needs only about 1.8 GB, as the
-[capacity page](../../learn/system-design/capacity-estimation.md) shows). All figures below are
+[capacity page](../../learn/system-design/capacity-estimation.mdx) shows). All figures below are
 exercise assumptions, not measurements.
 
 | Assumption | Value |
@@ -157,7 +157,7 @@ keys. Sampled LRU per node, mandatory TTLs, and 12 nodes sized for zone loss.
 
 ## Reference solution
 
-The walk-through follows the [design method](../../learn/system-design/design-method.md); each step is brief, and the depth
+The walk-through follows the [design method](../../learn/system-design/design-method.mdx); each step is brief, and the depth
 goes where the decisions are.
 
 ### Step 1 — Business problem and outcome
@@ -377,7 +377,7 @@ the epoch, and publishes the map. Because a node stops serving as soon as its ow
 and promotion happens no earlier than 5 s, an old primary that was merely cut off has stopped accepting
 writes before its replica takes over. The coordinator's majority quorum means a minority-side coordinator
 member cannot publish a map, so there is no split-brain map. This is the lease-and-fencing pattern from
-the [distributed systems fundamentals page](../../learn/distributed-systems/time-and-coordination.md),
+the [distributed systems fundamentals page](../../learn/distributed-systems/time-and-coordination.mdx),
 with the epoch acting as the fencing token.
 
 **What clients see during failover.** For the roughly 5-6 s between the crash and the new map, requests
@@ -512,11 +512,11 @@ for zone loss with 12 nodes; sampled LRU with per-namespace quotas.
 
 - **Before:** [Caching architecture](../../learn/data/caching.md) — patterns,
   TTLs, eviction, stampedes, and the AtlasMart Status Cache;
-  [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.md)
-  — leases, fencing, quorums, gossip; [Capacity estimation](../../learn/system-design/capacity-estimation.md);
-  [Design method](../../learn/system-design/design-method.md).
-- **Alongside:** [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md);
+  [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
+  — leases, fencing, quorums, gossip; [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
+  [Design method](../../learn/system-design/design-method.mdx).
+- **Alongside:** [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
+  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md);
   [High availability design](../../learn/reliability-and-operations/high-availability.md);
   [Rate limiter exercise](./rate-limiter.md); [Job scheduler exercise](./job-scheduler.md);

@@ -24,7 +24,7 @@ leader.
 ## Concepts practiced
 
 - Replication lag, eventual consistency, and stale reads
-  ([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md)).
+  ([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx)).
 - Session guarantees: read-your-writes and monotonic reads, and why they are separate properties.
 - Log positions (log sequence numbers) as the token that makes read-your-writes checkable, as in a
   write-ahead log ([Relational databases and SQL internals](../../learn/data/relational-databases.md)).
@@ -327,4 +327,4 @@ position keeps zero violations by falling back to the leader 297 times.
 | [PostgreSQL documentation: Hot Standby](https://www.postgresql.org/docs/current/hot-standby.html) | Official documentation (reads on replicas) | 2026-11-20 |
 | [PostgreSQL documentation: System Administration Functions](https://www.postgresql.org/docs/current/functions-admin.html) (`pg_last_wal_replay_lsn`) | Official documentation (applied log position) | 2026-11-20 |
 | Martin Kleppmann, *Designing Data-Intensive Applications*, O'Reilly, 2017, chapter 5 (Replication) | Book | 2026-11-20 |
-| [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.md) — this site | Topic page | 2026-11-20 |
+| [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx) — this site | Topic page | 2026-11-20 |

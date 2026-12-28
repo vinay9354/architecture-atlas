@@ -166,7 +166,7 @@ properties matter to the architect. **Sampling rate**: vibration for bearing dia
 thousands of samples per second, temperature needs one per second or less. **Calibration and units**:
 a value without unit and calibration date cannot be compared across machines. **Time**: stamp at the
 source with a synchronized clock (NTP, or PTP where sub-millisecond accuracy matters); receive time is
-not event time ([time and coordination](../distributed-systems/time-and-coordination.md)).
+not event time ([time and coordination](../distributed-systems/time-and-coordination.mdx)).
 
 Device messages come in four kinds, and each wants a different handling rule:
 

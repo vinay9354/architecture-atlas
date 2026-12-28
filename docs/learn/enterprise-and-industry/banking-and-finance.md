@@ -27,7 +27,7 @@ After this page you should be able to:
 
 ## Prerequisites
 
-- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — ACID, sagas, the outbox, idempotent consumers, and why exactly-once is built, not given.
 - [Relational databases and SQL internals](../data/relational-databases.md)
   — constraints, isolation, and locking, which a ledger leans on.
@@ -345,7 +345,7 @@ spending. Common choices:
 - **Consensus-replicated (distributed SQL) storage across three zones or regions:** RPO 0 and
   automatic failover, for a quorum round trip on every write.
 - **Partition by account or customer,** so a failure or hot spot affects a slice of customers
-  ([Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)).
+  ([Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)).
 
 Never let two regions write one account's balance independently (last-write-wins on money is a
 loss). DR tests must end with a ledger that sums to zero and reconciles before payments restart
@@ -644,7 +644,7 @@ settlement account, liquidity, unknown outcomes, and reconciling against the old
 
 ## Related topics
 
-- **Before:** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md);
+- **Before:** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx);
   [Relational databases and SQL internals](../data/relational-databases.md);
   [Integration architecture](../software-and-apis/integration.md);
   [Compliance and regulatory frameworks](../networking-and-security/compliance.md)

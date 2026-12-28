@@ -1,0 +1,249 @@
+---
+title: Consistency models
+description: What a reader may see when data has several copies, from "always the newest value" to "sooner or later", and how to choose the weakest promise that is still correct.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import ConsistencyTimeline from '@site/src/viz/ConsistencyTimelineOnDemand';
+
+You change the delivery date of a parcel from 12 to 14 November and press “Save”. The page reloads and shows 12 November.
+Did the save fail? You save again. Now it shows 14. You reload once more, and it is back to 12.
+
+Nothing is broken. The data has several copies. Your change went to one of them, and each time you read, a different copy
+may answer. Some of them have not heard the news yet.
+
+A **consistency model** is a promise about which values a read may return when data has copies. A strong promise means no
+surprises, but the copies must talk to each other before they answer. A weak promise lets any copy answer at once.
+
+After this lesson you can:
+
+- name what went wrong when a user sees old data, and the promise that prevents it;
+- choose, for each read, the weakest promise that is still correct;
+- ask the right question when somebody says “our database is strongly consistent”.
+
+You should already know how a [leader and its followers](../system-design/choosing-replication.mdx) work.
+
+## Where old values come from
+
+The leader takes your change, says “saved”, and sends the change to its followers. The time until a follower has it is the
+**replication lag**. It is often a few milliseconds. After a restart, or during a long query on the follower, it can be
+minutes. A cache is also a copy, and its lag is the time until its entries expire.
+
+```mermaid title="Your own change is missing"
+sequenceDiagram
+  participant U as You
+  participant L as Leader
+  participant F as Follower
+  U->>L: save 14 Nov
+  L-->>U: saved, change number 1042
+  U->>F: read the date
+  F-->>U: 12 Nov (has changes up to 1039)
+  L->>F: changes 1040 to 1042
+  U->>F: read, I need change 1042
+  F-->>U: 14 Nov
+```
+
+The last two steps show one possible fix. Your browser remembers the number of your change and asks for an answer that is at
+least that new.
+
+## The promises, from strong to weak
+
+### Linearizable: as if there were one copy
+
+**Linearizable** means that the data behaves like a single copy. As soon as one reader has seen the new value, no later read
+by anyone returns the old one.
+
+You need it when a decision depends on the value: is this user name free, is there one ticket left, who holds the lock?
+You get it by reading and writing at one leader (as long as there is really only one), or through
+[consensus](./consensus-with-raft.mdx).
+
+A close relative is **sequential** consistency. Everyone sees all changes in the same order, but perhaps late.
+
+### Causal: an answer never comes before its question
+
+**Causal** consistency only protects the order that has a meaning. If Ben answers Ana's message, nobody sees the answer
+without the question. Two messages that have nothing to do with each other may appear in any order. [Logical
+clocks](./logical-and-hybrid-clocks.mdx) are one way to keep track.
+
+### Four promises to one user
+
+Most people do not notice whether they are a second behind the rest of the world. They notice when the system contradicts what
+**they** just saw. The **session guarantees** cover only one user's own visit, so they are cheap.
+
+| Promise             | What it prevents                                              | How to keep it                                                       |
+| ------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Read your writes    | You save, reload and see the old value                        | Read from the leader for a while, or send the change number along    |
+| Monotonic reads     | A status jumps back from “out for delivery” to “in transit”   | Stay with one copy, or refuse an answer older than the last one      |
+| Monotonic writes    | Your first edit arrives late and overwrites your second       | Number the edits, or send them all to one leader                     |
+| Writes follow reads | Your reply is visible before the message it answers           | Store with the reply which message it needs                          |
+
+A system that is causal keeps all four.
+
+### Bounded staleness and eventual: sooner or later
+
+**Bounded staleness** limits the age: “never more than 30 seconds old”. A cache whose entries expire after 30 seconds gives
+you about that. It says nothing about the order, so a value may still jump back within those 30 seconds.
+
+**Eventual** consistency promises only that the copies become equal at some point after the changes stop. It does not say when.
+That is the least you should accept, not a design. Add a limit for the age, and the session guarantees that your users need.
+
+```mermaid title="Each promise includes the ones below it"
+flowchart TB
+  L["Linearizable: like one copy"] -->|"includes"| S["Sequential: one order, maybe late"]
+  S -->|"includes"| C["Causal: cause before effect"]
+  C -->|"includes"| G["The four session guarantees"]
+```
+
+The top two need the copies to agree. If the network splits, the smaller side must refuse or wait. The lower two can keep
+working on both sides, as long as each user stays with the same copies. [Network partitions and
+CAP](./network-partitions-and-cap.mdx) explains that choice.
+
+## Try it yourself: predict first
+
+One change is written at 0 ms. Follower 1 has it after 50 ms, follower 2 after 500 ms. Then four reads follow, at 30, 100,
+300 and 800 ms. Predict before you switch.
+
+1. **Any replica.** Which of the four reads are old? Does the value ever jump back?
+2. **Read-your-writes token.** What changes for the person who wrote? Then set “Who reads” to another client. What changes for
+   them?
+3. **Leader only.** All reads are correct. What does it cost? Then raise the cross-zone round trip to 60 ms, as if the leader
+   were in another region.
+4. **Partition.** Let the network split right after the write. Compare “Leader only” with “Any replica”.
+
+<details>
+<summary>What you should see</summary>
+
+1. The reads at 30 ms and 300 ms are old. The read at 100 ms already saw the new value, so the one at 300 ms jumps back.
+2. The writer gets four correct answers. Two of them take a detour to the leader. The other client still sees both old values,
+   because the promise was only made to the writer.
+3. Every read pays the trip to the leader: 2 ms in the first case, 60 ms in the second. That is the everyday price, with no
+   failure at all.
+4. “Leader only” returns errors. “Any replica” always answers, and every answer is old.
+
+</details>
+
+<ConsistencyTimeline>
+
+The timeline shows one leader and two followers in three zones. A delivery date changes from 12 to 14 November at 0 ms.
+Follower 1 receives the change after 50 ms, follower 2 after 500 ms. A client reads at 30, 100, 300 and 800 ms.
+
+If any replica may answer, the first two reads go to follower 1 and return 12 and then 14 November. The last two go to
+follower 2 and return 12 and then 14. With a token for the writer's own change, the follower passes the request on to the leader
+whenever it is behind, and the writer always sees 14. If only the leader may answer, all reads are correct, and each costs one trip to
+another zone.
+
+</ConsistencyTimeline>
+
+The same tool with all its settings, including quorums, has [its own page](../../visuals/consistency-timeline.mdx). If you
+prefer code, try the [lab on replication lag](../../practice/labs/lab-09-replication-lag.md).
+
+## One product, four different promises
+
+A shop does not need one model. It needs one for each read. Ask: **what is the worst thing that happens if this value is old?**
+
+| Read                                         | If it is old                                    | Weakest correct promise                | How                                                                           |
+| -------------------------------------------- | ----------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
+| “Only 3 left” on the product page            | The number is off by one or two                 | Eventual, a few seconds old            | A cache                                                                       |
+| A customer follows a parcel                  | Fine for a minute, but it must not jump back    | Bounded staleness and monotonic reads  | A cache for 30 seconds. The page ignores answers with a lower change number   |
+| Support changes the delivery date and reloads | The person believes that saving failed         | Read your writes                       | This person's reads go to the leader                                          |
+| Reserve the last item at checkout            | Two customers buy the same item                 | Linearizable, for each item            | One statement at the leader, see below                                        |
+
+The first and the last row read the same number. The product page may be wrong, **because** checkout checks again.
+
+### Reserving the last item
+
+```sql
+UPDATE stock
+SET    available = available - 1
+WHERE  item = :item AND available >= 1;
+-- 1 row changed: reserved. 0 rows changed: sold out.
+```
+
+The check and the change happen in one step, at one place, so two buyers cannot both get the last item. There are two limits
+to know:
+
+- **Speed.** All buyers of one item wait in one line. If each holds the row for 5 ms (an assumption), at most 1 ÷ 0.005 = 200
+  reservations per second are possible for this item. If you need more, split the stock into several rows and reserve from any
+  row that still has some.
+- **Failover.** If the leader dies and an asynchronous follower takes over, the last reservations may be missing, and you
+  sell them twice. For this table, let the leader wait for a follower.
+
+## “Strongly consistent” is not a clear answer
+
+The term has no fixed meaning. Some use it for linearizable, others for “reads go to the leader”. So ask: **if I write and
+somebody else reads right after my confirmation, can they get the old value?**
+
+Two traps show why the question matters:
+
+- **A synchronous follower can still give old answers.** In PostgreSQL, a leader with a synchronous follower normally waits until the
+  follower has **stored** the change, not until it has **applied** it. A query on the follower can miss it. The setting
+  `synchronous_commit = remote_apply` waits for that too, and makes each commit slower.
+- **The C in ACID is something else.** There, consistency means that a transaction keeps the rules of your data, such as “no
+  negative stock”. It says nothing about copies. How transactions on one database disturb each other is the subject of
+  [isolation](../data/isolation-and-mvcc.mdx).
+
+### Common mistakes
+
+- **Reading from a follower right after saving.** The user sees the old value and saves again. Send reads after a write to the
+  leader, or use the change number.
+- **A different follower for each request.** Values then jump back and forth. Keep a user on one copy.
+- **Not measuring the lag.** A follower that is ten minutes behind still answers politely. Set an alert, and take it out of use
+  above a limit.
+- **Old permissions.** You remove somebody's access, but a cache still says “allowed”. For important actions, ask the source.
+- **Testing on one machine.** The lag is almost zero there, so everything works. Add an artificial delay in your tests.
+- **The strongest promise for everything.** Every read then waits for one leader, and one leader failure stops even the pages that
+  could have shown a value from a minute ago.
+
+## Check yourself
+
+<Quiz
+  question="A customer refreshes the parcel page. First it says “delivered”, then “out for delivery”. Which promise is missing?"
+  options={[
+    {text: 'Read your writes', why: 'The customer wrote nothing. This promise only covers your own changes.'},
+    {
+      text: 'Monotonic reads',
+      correct: true,
+      why: 'Having seen a newer value, a reader must not get an older one afterwards. Stay with one copy, or refuse lower change numbers.',
+    },
+    {text: 'Bounded staleness', why: 'Both answers may be younger than the limit. A limit on the age does not stop a value from jumping back.'},
+  ]}
+/>
+
+<Quiz
+  question="You give support staff “read your writes” by sending a change number along. A customer looks at the same parcel one second later. What do they see?"
+  options={[
+    {
+      text: 'Perhaps the old date.',
+      correct: true,
+      why: 'The promise covers only the person who carries the number. Everyone else gets what their copy has.',
+    },
+    {text: 'Always the new date, because the change is saved.', why: 'It is saved at the leader. The copy that answers the customer may not have it yet.'},
+    {text: 'An error, because the copies disagree.', why: 'A copy does not know that it is behind. It simply answers.'},
+  ]}
+/>
+
+<Quiz
+  question="Which of these really needs a linearizable read?"
+  options={[
+    {text: 'The number of likes under a photo', why: 'Nobody is harmed if the number is a few seconds old.'},
+    {text: 'The list of your own last orders', why: 'You must see the order you just placed. For that, read your writes is enough.'},
+    {
+      text: 'Checking that a user name is still free before you give it away',
+      correct: true,
+      why: 'Two people could otherwise get the same name. The check and the write must also happen in one step.',
+    },
+  ]}
+/>
+
+## Sources
+
+- Jepsen, [Consistency models](https://jepsen.io/consistency/models): what each model promises, which one includes which, and
+  which can stay available during a partition. Checked on 28 December 2026.
+- Maurice Herlihy and Jeannette Wing, [Linearizability: A Correctness Condition for Concurrent
+  Objects](https://cs.brown.edu/~mph/HerlihyW90/p463-herlihy.pdf), 1990.
+- PostgreSQL, [Log-shipping standby servers](https://www.postgresql.org/docs/current/warm-standby.html): what a synchronous
+  commit waits for, and `remote_apply`. Checked on 28 December 2026.
+- Martin Kleppmann, _Designing Data-Intensive Applications_, O'Reilly, 2017, chapters 5 and 9: replication lag, session
+  guarantees and linearizability.

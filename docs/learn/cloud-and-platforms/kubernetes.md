@@ -33,7 +33,7 @@ After this page you should be able to:
 - [Computers, operating systems, and Linux for architects](../foundations/computers-and-operating-systems.md)
   — cgroups and the out-of-memory killer enforce requests and limits.
 - [High availability design](../reliability-and-operations/high-availability.md) and
-  [capacity estimation](../system-design/capacity-estimation.md) — zones, N+1, health
+  [capacity estimation](../system-design/capacity-estimation.mdx) — zones, N+1, health
   checks, and load figures; Pod sizing comes from [Compute options and sizing](./compute-options.md).
 
 ## The problem this solves
@@ -666,7 +666,7 @@ fits in the zones that remain, as the AtlasMart Tracking API arithmetic shows.
   [High availability design](../reliability-and-operations/high-availability.md)
 - **Alongside:** [Kubernetes networking, storage, and service mesh](./kubernetes-networking-and-storage.md);
   [Cloud-native ecosystem tools](./cloud-native-ecosystem-tools.md); [Identity and access management](../networking-and-security/identity-and-access-management.md);
-  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md); [Lab 12](../../practice/labs/lab-12-local-kubernetes-deployment.md)
+  [Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx); [Lab 12](../../practice/labs/lab-12-local-kubernetes-deployment.md)
 - **Next:** [reliability engineering and game days](../reliability-and-operations/reliability-engineering.md);
   [disaster recovery](../reliability-and-operations/disaster-recovery.md);
   [observability and SRE](../reliability-and-operations/observability.md);

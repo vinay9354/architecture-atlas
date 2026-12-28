@@ -12,7 +12,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.md).
+Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx).
 
 - **Pick one, set a timer.** Spend 45-60 minutes on your own design before looking at any reference
   solution, then compare. Comparing your own attempt teaches more than reading a finished answer.
@@ -43,7 +43,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   with encoding, or pre-allocated ranges, and how unpredictable the codes must be. (2) The redirect read
   path: cache placement, permanent versus temporary redirects, and how a disabled link is purged from
   caches. (3) Click analytics kept off the redirect path: an asynchronous event pipeline with aggregation.
-- **Read first.** [Capacity estimation](../../learn/system-design/capacity-estimation.md);
+- **Read first.** [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
   [Caching architecture](../../learn/data/caching.md);
   [API design](../../learn/software-and-apis/api-design.md);
   [Transport and application protocols](../../learn/networking-and-security/protocols.md) (HTTP
@@ -133,7 +133,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   18:00:05 wait in your design? (2) The SMS provider times out after possibly accepting a message; what
   does your service do next, and why?
 - **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md);
+  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
   [Integration architecture](../../learn/software-and-apis/integration.md);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md);
   [Case study 06: real-time notification and event platform](../../case-studies/real-time-notification-and-event-platform.md).
@@ -184,7 +184,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   receives the two messages the agent sent while they reconnected. (2) How does a client know message 41 is
   missing when message 42 arrives?
 - **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.md);
-  [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.md)
+  [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
   (ordering); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
   [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md).
 - **Status.** Guided exercise (this page); full write-up not planned. Connection gateways and registries
@@ -230,7 +230,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   fix on their behalf?
 - **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md);
   [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Storage architecture](../../learn/data/storage.md);
   [Application security](../../learn/networking-and-security/application-security.md).
 - **Status.** Guided exercise (this page); full write-up not planned.
@@ -270,8 +270,8 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   what happens when a follower opens the feed? (2) A post is removed for breaking the rules; how long
   until it disappears from every feed?
 - **Read first.** [Caching architecture](../../learn/data/caching.md);
-  [Capacity estimation](../../learn/system-design/capacity-estimation.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [NoSQL databases](../../learn/data/nosql-databases.md).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
@@ -310,7 +310,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   stock. (2) Which number would make you split the index into several shards?
 - **Read first.** [Relational databases and SQL internals](../../learn/data/relational-databases.md)
   (why the database is not the search engine); [Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.md);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Search architecture](../../learn/enterprise-and-industry/search-architecture.md);
   [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md).
 - **Status.** Guided exercise (this page); full write-up not planned. AtlasMart's search tier is worked
@@ -355,7 +355,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   stops it, and where does that check run?
 - **Read first.** [Caching architecture](../../learn/data/caching.md) (CDN and HTTP
   caching); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Capacity estimation](../../learn/system-design/capacity-estimation.md);
+  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
   [Storage architecture](../../learn/data/storage.md);
   [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md).
 - **Status.** Guided exercise (this page); full write-up not planned. Media storage tiers and origin
@@ -443,7 +443,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   many gateway nodes do you need, and which resource limits each one?
 - **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.md);
   [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md);
+  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md);
   [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md).
 - **Status.** Guided exercise (this page); full write-up not planned. AtlasMart's live tracking push and

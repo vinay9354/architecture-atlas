@@ -511,12 +511,12 @@ overshoot for a few seconds is harmless, and regions stay independent.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [API design](../../learn/software-and-apis/api-design.md)
   — where the AtlasMart limits were set, and the problem details format.
-- [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.md)
+- [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
   — clock skew and why one clock decides.
-- [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md)
+- [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
   — the client side of `429` and `Retry-After`.
 - [Lab 05: reproduce a race condition and fix it](../labs/lab-05-race-condition.md) — the lost
   update of Figure 2 in runnable form.

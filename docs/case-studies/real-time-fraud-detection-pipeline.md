@@ -12,11 +12,11 @@ checked: 2026-11-27
 > when scoring fails for each kind of merchant, and closes the loop with labels that arrive weeks
 > after the decision.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md),
 [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),
 [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.md),
-[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md),
+[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
 and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md). Every number
 is a labelled **Halvane assumption** or arithmetic from one; no rule, threshold, score, or rate comes
 from any real company. Machine learning is at definition depth only ([machine learning](../learn/ai-and-machine-learning/index.md) and [AI platforms](../learn/generative-ai/ai-platforms.md) go deeper).
@@ -292,7 +292,7 @@ their primary.
 Summed step p99s overstate the end-to-end p99, so NFR-1's 100 ms has margin. Inner deadlines add
 to 40 + 50 + 15 = 105 ms, inside the caller's 150 ms, so normally the scoring service answers
 "unscored" itself before the caller gives up (see
-[timeouts from the caller's budget](../learn/distributed-systems/timeouts-retries-and-backpressure.md#timeouts-from-percentiles-and-the-callers-budget)).
+[timeouts from the caller's budget](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx#timeouts-get-shorter-on-the-way-down)).
 **No retries fit in the budget.**
 
 ### Happy path: an authorization scored within budget
@@ -433,7 +433,7 @@ The processor's own state is exactly-once (its checkpoint captures state and inp
 together), but the **external** online store is outside that checkpoint, so writes to it are
 at-least-once. Absolute values with a version (a lower version is ignored) turn that into an
 effectively-once result, the first route on the
-[delivery guarantees page](../learn/distributed-systems/transactions-and-sagas.md#step-5-delivery-guarantees-and-the-truth-about-exactly-once).
+[delivery guarantees page](../learn/distributed-systems/idempotency-and-delivery.mdx).
 Relay duplicates are dropped earlier by keyed state on `authorization_id`, kept 24 hours.
 
 **Figure 7 — From authorization event to online feature.** Each stage removes duplicates or disorder.
@@ -688,7 +688,7 @@ model, so cross-network signal is added while policy, explanation, and fallback 
 
 ## Related topics
 
-- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
+- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
 - **Alongside:** [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md); [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.md); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Case study 12: data lakehouse with batch and streaming ingestion](./data-lakehouse-with-batch-and-streaming-ingestion.md); [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md); [Exercise: real-time analytics](../practice/design-exercises/real-time-analytics.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
 - **Next:** [ML lifecycle](../learn/ai-and-machine-learning/ml-lifecycle.md); [MLOps](../learn/ai-and-machine-learning/mlops.md); [Model serving and inference](../learn/generative-ai/model-serving.md); [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI observability](../learn/generative-ai/ai-observability.md); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.md).
 

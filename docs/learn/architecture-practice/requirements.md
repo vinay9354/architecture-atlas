@@ -194,7 +194,7 @@ after one requirements workshop.
   the 99th, measured at the API gateway, at peak load.
 - NFR-4 Scale: the service handles 210 tracking reads per second and 70 scan events per second (the
   estimated peak with a sale-day burst) with CPU utilization under 70%. See the
-  [capacity estimation](../system-design/capacity-estimation.md) page for how these
+  [capacity estimation](../system-design/capacity-estimation.mdx) page for how these
   numbers were derived.
 - NFR-5 Security: tracking data is visible only to the owning customer and authorized agents; every
   carrier webhook is signature-verified; all access by agents is logged with agent identity and
@@ -303,7 +303,7 @@ failover, and testing it regularly. Moving p95 latency from 800 ms to 300 ms may
 data denormalization, or moving compute closer to users. Each NFR target should therefore come with a
 rough cost of meeting it, so the business can decide whether the outcome justifies it. The
 [quality attributes page](./quality-attributes-and-trade-offs.md) quantifies availability targets;
-the [capacity estimation page](../system-design/capacity-estimation.md) shows how scale
+the [capacity estimation page](../system-design/capacity-estimation.mdx) shows how scale
 targets become instance counts and storage.
 
 ## Hands-on lab: rewrite vague requirements
@@ -400,7 +400,7 @@ Vague adjectives and solutions disguised as requirements are the two mistakes to
 - **Before:** [What does a Solutions Architect do?](./the-solutions-architect-role.md)
 - **Next:** [Quality attributes and trade-offs](./quality-attributes-and-trade-offs.md) — the catalog
   of attributes and how to resolve conflicts between them.
-- **Then:** [Capacity estimation](../system-design/capacity-estimation.md) — turning
+- **Then:** [Capacity estimation](../system-design/capacity-estimation.mdx) — turning
   scale requirements into numbers.
 - **Adjacent:** [stakeholders and success metrics](./stakeholders-and-success-metrics.md);
   [constraints, assumptions, and scope](./constraints-risks-and-scope.md);

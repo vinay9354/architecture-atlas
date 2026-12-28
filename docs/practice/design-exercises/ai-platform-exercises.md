@@ -13,8 +13,8 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.md) and its
-[additional decisions for AI systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems). AI
+Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx) and its
+[additional decisions for AI systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems). AI
 designs reward four habits more than other designs do:
 
 - **Count tokens before servers.** Calls a day × input and output tokens per call gives the bill,

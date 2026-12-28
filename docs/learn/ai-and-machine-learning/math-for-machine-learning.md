@@ -601,7 +601,7 @@ choose the training loss deliberately.
   and the algorithms these formulas train; [Neural networks and deep learning](./deep-learning.md)
   — backpropagation, which computes gradients through many layers; [MLOps](./mlops.md) — drift
   monitoring with distribution statistics; [ML infrastructure](./ml-infrastructure.md);
-  [Capacity estimation](../system-design/capacity-estimation.md) — percentiles and load
+  [Capacity estimation](../system-design/capacity-estimation.mdx) — percentiles and load
   arithmetic.
 - **Next:** [embeddings and vector search](../generative-ai/rag.md);
   [AI evaluation metrics](../generative-ai/ai-evaluation-and-safety.md).

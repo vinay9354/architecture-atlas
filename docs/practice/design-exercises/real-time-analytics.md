@@ -493,7 +493,7 @@ the data (the newest window's watermark), not from the query time (FR-5).
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above.
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Data platform exercises](./data-platform-exercises.md) — the collection; the
   [CDC pipeline exercise](./cdc-pipeline.md) produces `order-events`, and the
   [data lake exercise](./data-lake.md) designs the nightly path.
@@ -505,7 +505,7 @@ the data (the newest window's watermark), not from the query time (FR-5).
   — grains, aggregates, and dashboards.
 - [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md)
   — partitions, offsets, and replay.
-- [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.md)
+- [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
   — clocks and why event time is hard.
 - [Caching architecture](../../learn/data/caching.md) — request coalescing and
   hot keys.

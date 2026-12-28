@@ -169,7 +169,7 @@ collector options; they change between versions.
 The architecture consequence is that **a pause is indistinguishable from a network partition** to
 everyone else. A process paused longer than its queue visibility timeout, lease, or health-check
 interval comes back to find its message redelivered, its lease granted to another node, or its
-traffic drained. The [distributed systems page](../distributed-systems/time-and-coordination.md)
+traffic drained. The [distributed systems page](../distributed-systems/time-and-coordination.mdx)
 shows why fencing tokens exist for exactly this case. Two practical rules follow: set memory limits
 with headroom for the collector (a container killed for exceeding its limit is a crash, not a
 slowdown), and compare worst observed pauses against every timeout that assumes the process is
@@ -596,12 +596,12 @@ check in the database fixes it without holding anything during a pause.
   [Programming fundamentals, data structures, and algorithms](./data-structures-and-algorithms.md)
 - **Alongside:** [Relational databases and SQL internals](../data/relational-databases.md)
   — isolation and row locks; [Message queues and brokers](../software-and-apis/message-queues-and-brokers.md)
-  — redelivery and ordering; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md)
+  — redelivery and ordering; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx)
   — leases and fencing tokens; [Software design principles and clean code](./software-design-principles.md)
   — immutability and pure functions; [Performance fundamentals and Little's Law](../reliability-and-operations/performance-fundamentals.md)
   — concurrency as requests in flight.
-- **Next:** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md).
+- **Next:** [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx);
+  [Resilience mechanics: timeouts, retries, and backpressure](../distributed-systems/timeouts-retries-and-backpressure.mdx).
 
 ## References
 

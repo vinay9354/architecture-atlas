@@ -44,7 +44,7 @@ owns it; product teams own their servers.
 
 **Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
 work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
-systems](../../learn/system-design/design-method.md#additional-decisions-for-ai-systems).
+systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems).
 
 Produce at least: calls per second at peak, the tool-definition token arithmetic, a container diagram, the
 publish-and-review workflow, the call path with every authorization check, the scope model, a deprecation rule, a
@@ -461,7 +461,7 @@ prices change the ratio: recompute with the
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.md) — the twelve steps used above;
+- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above;
   [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md#enterprise-identity)
   — the identity brief whose numbers this exercise reuses.
 - [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md) — the protocol, OAuth flow, and

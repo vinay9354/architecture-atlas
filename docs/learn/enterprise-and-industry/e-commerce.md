@@ -28,9 +28,9 @@ After this page you should be able to:
 
 - [Microservices architecture](../software-and-apis/microservices.md) — bounded
   contexts and AtlasMart's order-domain context map, which this page extends to the whole shop.
-- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — the orchestrated checkout saga, compensations, and idempotency keys.
-- [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md)
+- [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx)
   — the linearizable per-SKU decrement used for reservations.
 - [Caching architecture](../data/caching.md) — cache-aside, TTLs, and
   stampedes, which product pages lean on.
@@ -198,7 +198,7 @@ architecture in general is on the [search architecture page](./search-architectu
 A cart is a small document keyed by cart id (and customer id once signed in) with lines of SKU and
 quantity; it holds neither price nor stock. A key-value or document store with a TTL of weeks suits
 it. **Merging** at sign-in unions the guest and saved carts, taking the larger quantity (an
-application-level merge, as on the [consistency page](../distributed-systems/consistency-models.md)).
+application-level merge, as on the [consistency page](../distributed-systems/consistency-models.mdx)).
 Every change and view re-prices the whole cart, so cart volume sets pricing's load.
 
 ### Pricing and promotions
@@ -233,7 +233,7 @@ queryable record per SKU; how the rule applies to a given promotion is for couns
 Checkout turns a cart into an order across contexts while the customer waits, so it is
 **orchestrated**: a checkout orchestrator holds a state machine per session, calls each owner with an
 idempotency key, and compensates on failure (step order and compensations are on the
-[transactions page](../distributed-systems/transactions-and-sagas.md)).
+[transactions page](../distributed-systems/transactions-and-sagas.mdx)).
 
 ```mermaid title="Checkout session states"
 stateDiagram-v2
@@ -344,8 +344,8 @@ product pages cache HTML briefly and fetch price and stock hints separately; sea
 recommendations scale out; the buying path is sized for its own, much smaller, peak. **Peak
 readiness** is a programme: forecast per path, load test with margin, pre-scale what cannot
 autoscale fast (databases, search replicas), freeze risky changes, rehearse degraded modes, and staff
-a war room with go/no-go criteria (see the [estimation page](../system-design/capacity-estimation.md)
-and the [resilience page](../distributed-systems/timeouts-retries-and-backpressure.md)).
+a war room with go/no-go criteria (see the [estimation page](../system-design/capacity-estimation.mdx)
+and the [resilience page](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
 
 ## Worked example: AtlasMart's commerce platform on sale day
 
@@ -374,7 +374,7 @@ numbered E-1 to E-13; others are cited to the page that set them.
 Peak factors come from the pages that set them: search ×5 daily and ×3 on sale day
 ([application design exercises](../../practice/design-exercises/application-design-exercises.md)),
 product views ×4 and ×3 ([recommendation exercise](../../practice/design-exercises/recommendation-engine.md)),
-checkout ×20 the average on sale day ([transactions page](../distributed-systems/transactions-and-sagas.md)).
+checkout ×20 the average on sale day ([transactions page](../distributed-systems/transactions-and-sagas.mdx)).
 
 | Path | Daily volume | Average | Sale-day peak | Readiness test (×1.5) |
 |---|---|---|---|---|
@@ -657,8 +657,8 @@ that take orders.
 
 ## Related topics
 
-- **Before:** [Microservices architecture](../software-and-apis/microservices.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.md); [Caching architecture](../data/caching.md)
-- **Alongside:** [Case study 04: flash-sale traffic](../../case-studies/e-commerce-with-flash-sale-traffic.md); [Case study 05: payment and order saga](../../case-studies/payment-and-order-saga-with-idempotency.md); [Case study 06: notification platform](../../case-studies/real-time-notification-and-event-platform.md); [Event-driven architecture](../software-and-apis/event-driven-architecture.md); [Recommendation engine exercise](../../practice/design-exercises/recommendation-engine.md); [Retrieval, hybrid search, and reranking](../generative-ai/retrieval-and-reranking.md); [Capacity estimation](../system-design/capacity-estimation.md); [Compliance and regulatory frameworks](../networking-and-security/compliance.md); [Logistics and supply chain](./logistics-and-supply-chain.md); [Banking and finance](./banking-and-finance.md)
+- **Before:** [Microservices architecture](../software-and-apis/microservices.md); [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx); [Consistency models, CAP, and PACELC](../distributed-systems/consistency-models.mdx); [Caching architecture](../data/caching.md)
+- **Alongside:** [Case study 04: flash-sale traffic](../../case-studies/e-commerce-with-flash-sale-traffic.md); [Case study 05: payment and order saga](../../case-studies/payment-and-order-saga-with-idempotency.md); [Case study 06: notification platform](../../case-studies/real-time-notification-and-event-platform.md); [Event-driven architecture](../software-and-apis/event-driven-architecture.md); [Recommendation engine exercise](../../practice/design-exercises/recommendation-engine.md); [Retrieval, hybrid search, and reranking](../generative-ai/retrieval-and-reranking.md); [Capacity estimation](../system-design/capacity-estimation.mdx); [Compliance and regulatory frameworks](../networking-and-security/compliance.md); [Logistics and supply chain](./logistics-and-supply-chain.md); [Banking and finance](./banking-and-finance.md)
 - **Next:** [search architecture](./search-architecture.md);
   [application architecture for web, mobile, and SaaS](../software-and-apis/web-mobile-and-saas-applications.md);
   [scaling and optimization techniques](../reliability-and-operations/scaling-techniques.md).

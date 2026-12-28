@@ -232,6 +232,6 @@ a human queue. Trade-off: approval effort; autonomy rises only with evaluation e
   each before reading its strong answer, and score it with the collection's grading rubric (for
   example, the
   [application rubric](../design-exercises/application-design-exercises.md#how-to-grade-your-answer)).
-- Under 6: work through the [design method](../../learn/system-design/design-method.md) first, then
+- Under 6: work through the [design method](../../learn/system-design/design-method.mdx) first, then
   return to the [rate limiter](../design-exercises/rate-limiter.md) full exercise and do its
   arithmetic by hand before drawing anything.

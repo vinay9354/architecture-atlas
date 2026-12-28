@@ -26,7 +26,7 @@ failing dependency, and why a visibility timeout shorter than the processing tim
   dead-letter queues
   ([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md)).
 - Retries with exponential backoff and full jitter, retry synchronization, and retry amplification
-  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - At-least-once delivery and why a handler can run twice for one message (Lab 04 shows how to make
   that harmless).
 - Percentiles of time-to-process, from [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md).

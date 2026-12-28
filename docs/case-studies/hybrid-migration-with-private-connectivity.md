@@ -11,7 +11,7 @@ checked: 2026-11-27
 > the hard parts are not the virtual machines but the link the floor now depends on, the names the
 > scanners resolve, and the moment after which going back costs more than going forward.
 
-The case follows the [design method](../learn/system-design/design-method.md) and uses AtlasMart
+The case follows the [design method](../learn/system-design/design-method.mdx) and uses AtlasMart
 itself: values from [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.md) and
 [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.md)
 are reused unchanged; new numbers are labelled assumptions (W-A*n*). Check provider documentation for
@@ -685,7 +685,7 @@ would need two writers on one stock ledger.
   [Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.md);
   [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md);
   [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.md);
-  [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.md);
+  [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx);
   [Cloud and enterprise platform exercises](../practice/design-exercises/cloud-and-enterprise-platform-exercises.md)
   (hybrid network and cloud migration briefs).
 - **Next:** [CDC and low-downtime database migration in depth](../learn/data/advanced-databases.md);

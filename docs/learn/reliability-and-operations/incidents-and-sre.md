@@ -248,7 +248,7 @@ completed actions after a quarter is a warning sign.
 ### Step 7 — Capacity and configuration management
 
 **Capacity management** forecasts demand (growth plus known events), keeps headroom, and proves it with
-load tests (method on the [capacity estimation](../system-design/capacity-estimation.md)
+load tests (method on the [capacity estimation](../system-design/capacity-estimation.mdx)
 page); operationally it adds a capacity review before planned peaks, including burst scenarios.
 
 **Configuration management** keeps every system's desired configuration known, versioned, and

@@ -1,0 +1,223 @@
+---
+title: Transactions across services
+description: What to do when one business step touches several databases, why asking everyone to commit together can block them all, and how a saga cleans up after itself.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A customer presses “Order”. Your shop must reserve the item, reserve the money on the card, create the order and tell the
+warehouse. The item is reserved and the money too, but then the order service does not answer. Now a customer has money blocked for
+an order that does not exist.
+
+In one database you would use a **transaction**: a group of changes that all happen or all do not. Here the data lives in four
+places, and one of them belongs to a payment company. No database can wrap them all.
+
+There are two ways out. **Two-phase commit** makes all places commit together. A **saga** lets each place commit alone, and if
+something fails later, it reverses the earlier steps with new steps.
+
+After this lesson you can:
+
+- explain why two-phase commit can block everybody, and where it is still the right tool;
+- design a saga: the order of steps, the way back, and the point after which there is no way back;
+- say what other users may see while a saga is running.
+
+You should know what a transaction does in one database ([Relational databases](../data/relational-databases.md)), and how to [make
+a repeated request harmless](./idempotency-and-delivery.mdx).
+
+## First, try to avoid the problem
+
+If the data can live in one database, one ordinary transaction is the simplest correct answer. Two services that must
+always change together are perhaps one service. Everything below is work that you only do when the data really belongs to
+different owners.
+
+## Two-phase commit: everybody promises, then everybody commits
+
+One program, the **coordinator**, leads. The databases that take part are the **participants**.
+
+1. **Prepare.** The coordinator asks each participant: “Can you commit?” A participant does the work, saves it, keeps the rows
+   locked, and answers yes. That yes is a promise. From now on it may not change its mind.
+2. **Commit.** If all say yes, the coordinator writes “commit” in its own log and tells everybody. If one says no, it tells
+   everybody to undo.
+
+The weak moment lies between the promise and the decision.
+
+```mermaid title="The coordinator crashes at the worst moment"
+sequenceDiagram
+  participant C as Coordinator
+  participant A as Stock database
+  participant B as Order database
+  C->>A: can you commit?
+  A-->>C: yes, rows are locked
+  C->>B: can you commit?
+  B-->>C: yes, rows are locked
+  Note over C: writes “commit”, then crashes
+  Note over A,B: May not commit, may not undo. Rows stay locked.
+  Note over C: restarts and reads its log
+  C->>A: commit
+  C->>B: commit
+```
+
+Why can the stock database not decide alone? If it commits, the other one may have said no. If it undoes, the coordinator
+may have decided to commit. So it waits, and everyone who needs these rows waits as well. The protocol is correct, but it
+**blocks**.
+
+There is a second price. All participants must work at the same time. If each of three is available 99.9% of the time, all three
+are available in only 0.999<sup>3</sup> = 99.7% of the time.
+
+A variant with a third phase avoids the blocking, but only if messages are never later than a known limit. Real networks do not
+promise that. When one splits, half of the participants may commit while the other half undoes.
+
+**Where it works well:** inside one product. Google's Spanner uses two-phase commit when a transaction touches several parts of the
+data. Each part, and the decision too, is stored by a [majority of servers](./consensus-with-raft.mdx). So one crashed server does not lose
+the decision. **Where it does not:** between services of different teams, across companies, and for rows that many
+people need. PostgreSQL has a command for the prepare step, and its documentation says that you should probably not use it unless
+you are writing a transaction manager.
+
+## Sagas: commit each step, and know the way back
+
+A **saga** splits the operation into small transactions, each in one service. For each step that can be reversed, you write a
+**compensation**: a new step that cancels its effect. If step 3 fails, you run the compensation of step 2 and then of step 1.
+
+```mermaid title="An order as a saga"
+flowchart TB
+  S1["1. Reserve the item"] -->|"reserved"| S2["2. Reserve the money"]
+  S1 -->|"sold out"| R["Order refused"]
+  S2 -->|"approved"| S3["3. Create the order (no way back after this)"]
+  S2 -->|"declined"| C1["Release the item"]
+  S3 -->|"created"| S4["4. Tell the warehouse, repeat until it works"]
+  S3 -->|"fails for 5 minutes"| C2["Release the money"]
+  C2 -->|"then"| C1
+  C1 -->|"then"| R
+```
+
+### A compensation is not an undo
+
+It does not erase what happened. It adds something that makes up for it. You release a reservation, refund a payment, or
+send a correction after a wrong email. Somebody may have seen the first state, and the record stays. Three rules for every
+compensation:
+
+- **It can be repeated.** It may be sent twice, like any message.
+- **It must succeed in the end.** Repeat it. If it still fails, alert a person. Never drop it silently.
+- **It may arrive first.** “Release” can overtake a slow “reserve”. So the stock service remembers the release and refuses the
+  late reservation.
+
+### Finding the point of no return
+
+Sort your steps into three kinds, in this order:
+
+1. **Steps with a way back.** Start with those that fail often and are cheap to reverse. Here that is the item, then the money.
+2. **The pivot.** Once this step works, the saga will be finished, whatever happens. Here the order is created and the customer
+   reads “Order confirmed”.
+3. **Steps that only need repeating.** The warehouse may be slow, but it is no reason to cancel a confirmed order.
+
+Why is the pivot not the payment? A reserved amount can be released, and the customer has not been promised anything yet. A confirmed order is
+a promise. If something goes wrong after that, the company cancels it as a business decision, with an apology.
+
+### Time limits have to fit into each other
+
+Suppose that a reserved item is released after 15 minutes, and that you try to create the order for up to 5 minutes. These are
+assumptions. The first limit must be longer than everything up to the pivot. If the reservation ended after 4 minutes, somebody
+else could buy the item, and you would then confirm an order that you cannot deliver.
+
+### A timeout is not a “no”
+
+Step 2 gets no answer from the payment company. If you treat that as “declined”, an amount may stay blocked on the card that nobody
+ever releases. Ask again with the same key until the answer is clear, and only then go forward or back.
+
+## Who leads the saga?
+
+|                              | Each service reacts to the one before (**choreography**) | One program leads (**orchestration**)                  |
+| ---------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| How it works                 | “Item reserved” is an event; the payment service listens | It sends “reserve the item” and waits for the result   |
+| “Where is order 123?”        | Search in several services                               | Look in one table                                      |
+| Time limits and the way back | Each service must know its part                          | In one place                                           |
+| Fits                         | Two or three steps that rarely change                    | Four or more steps, branches, time limits              |
+
+An orchestrator must survive its own crash. It writes each step to its database **before** it sends the next request. After a
+restart, it reads the table and repeats the current request with the same key. To store the step and send the message
+reliably, use an [outbox](./outbox-and-inbox.mdx).
+
+## What others see in the meantime
+
+A transaction in one database can hide unfinished work. A saga cannot, because each step is saved at once. Somebody may see an item as sold
+out, although its order fails a minute later. Plan for it:
+
+- **Mark unfinished records.** The order has the status “pending” until the pivot. Others then know that it may change.
+- **Save changes, not results.** “Minus 1” and “plus 1” can happen in any order. “Set the stock to 7” overwrites the work of
+  others.
+- **Check again before the pivot.** Has the price changed since the first step?
+- **Tell the user the truth.** Show “We are confirming your payment”, not a spinner without an end.
+
+## Choosing
+
+| Your situation                                              | A good fit                                | Price                                                       |
+| ----------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| All data can be in one database                             | One transaction                           | The parts share a database                                  |
+| Several parts of one distributed database                   | Two-phase commit, done by the product     | More messages for each commit                               |
+| Several services or companies                               | A saga                                    | Compensations to write and test; unfinished states visible  |
+| One change, and others only need to hear about it           | An [outbox](./outbox-and-inbox.mdx), no saga | A small process that sends the messages                  |
+
+### Common mistakes
+
+- **No time limit for a step.** One lost answer, and the saga waits forever. Measure the age of the oldest unfinished one.
+- **Compensations that nobody tested.** They run rarely, and always on a bad day. Make each step fail in a test.
+- **Reversing after the pivot.** The customer has a confirmation and suddenly no order.
+- **A forgotten prepared transaction.** After a crash of the coordinator, it keeps its locks in the database. Watch for them.
+- **Everything in the orchestrator.** It should know the order of the steps, not the rules for prices or stock.
+
+## Check yourself
+
+<Quiz
+  question="In two-phase commit, a participant has said yes, and the coordinator crashes. What may the participant do?"
+  options={[
+    {text: 'Undo its work after a while, to free the rows.', why: 'The coordinator may already have decided to commit, and another participant may have done so.'},
+    {text: 'Commit, because it said yes.', why: 'Another participant may have said no. Then the decision is to undo.'},
+    {
+      text: 'Wait, and keep the rows locked.',
+      correct: true,
+      why: 'Its yes was a promise. Only the coordinator knows the decision, so everybody waits until it is back.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A trip saga books a hotel (free to cancel), then a flight (cannot be cancelled), then sends the documents. Where is the pivot?"
+  options={[
+    {text: 'The hotel, because it comes first.', why: 'The hotel can be cancelled for free, so there is still a way back.'},
+    {
+      text: 'The flight.',
+      correct: true,
+      why: 'Before it, everything can be reversed. After it, only the documents are missing, and sending them can be repeated until it works.',
+    },
+    {text: 'The documents, because they are the last step.', why: 'If sending them fails, you repeat it. You do not give up a flight for that.'},
+  ]}
+/>
+
+<Quiz
+  question="“Reserve money” times out. What should the saga do next?"
+  options={[
+    {
+      text: 'Send the same request with the same key again.',
+      correct: true,
+      why: 'The result is unknown. The key makes the repeat harmless, and the answer tells you which way to go.',
+    },
+    {text: 'Release the item and refuse the order.', why: 'If the money was reserved after all, it stays blocked and nobody knows about it.'},
+    {text: 'Go on, because the money is probably reserved.', why: 'If it was not, you deliver something that nobody pays for.'},
+  ]}
+/>
+
+## Sources
+
+- Hector Garcia-Molina and Kenneth Salem, [Sagas](https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf), 1987: the
+  original idea of steps and compensations.
+- Chris Richardson, [Pattern: Saga](https://microservices.io/patterns/data/saga.html): choreography, orchestration and the missing
+  isolation. Checked on 28 December 2026.
+- Philip Bernstein, Vassos Hadzilacos and Nathan Goodman, [Concurrency Control and Recovery in Database
+  Systems](https://www.microsoft.com/en-us/research/people/philbe/book/), 1987, chapter 7: two-phase and three-phase commit, and
+  blocking.
+- Google Cloud, [Life of Spanner reads and
+  writes](https://docs.cloud.google.com/spanner/docs/whitepapers/life-of-reads-and-writes): two-phase commit between groups of servers.
+  Checked on 28 December 2026.
+- PostgreSQL, [PREPARE TRANSACTION](https://www.postgresql.org/docs/current/sql-prepare-transaction.html): locks and the warning.
+  Checked on 28 December 2026.

@@ -13,12 +13,12 @@ checked: 2026-12-12
 > serve them, makes the order of admission fair, and guarantees that no jacket is sold twice and no
 > card is charged twice.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies the
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies the
 everyday reference architecture from [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.md),
-[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md),
-[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md),
+[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx),
+[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
 [Caching architecture](../learn/data/caching.md), and
-[Capacity estimation](../learn/system-design/capacity-estimation.md) without repeating them.
+[Capacity estimation](../learn/system-design/capacity-estimation.mdx) without repeating them.
 [Case study 10](./multi-region-disaster-recovery.md) runs a waiting room across two regions for
 ticket on-sales; this case stays in one region and goes deeper on admission rate, stock, bots, and
 peak operations. Every number is a labelled **Brisklow assumption** (B-1 to B-17) or arithmetic
@@ -403,7 +403,7 @@ order per hold, which with the PSP idempotency key gives NFR-2.
 token or a second hold for the account), then
 `UPDATE drop_sku SET available = available - 1 WHERE drop_id = ? AND sku = ? AND available >= 1`.
 If no row is updated, the transaction rolls back and the customer sees "size sold out". The
-decrement is linearizable per SKU on the primary ([consistency page](../learn/distributed-systems/consistency-models.md)),
+decrement is linearizable per SKU on the primary ([consistency page](../learn/distributed-systems/consistency-models.mdx)),
 and failover goes only to the synchronous standby, so no acknowledged hold is lost (NFR-10).
 **Expiry** is a job every 5 s: `UPDATE hold SET status = 'expired' ... WHERE expires_at < now() AND
 status = 'held' RETURNING sku`, then increments `available` for each returned SKU in the same
@@ -485,7 +485,7 @@ pseudonymous account ids only.
   cache keys ignore cookies on these paths; request coalescing at the CDN sends at most one origin
   fetch per edge location per TTL ([caching architecture](../learn/data/caching.md)).
 - **Admit, do not autoscale, at T0:** origin capacity is pre-scaled to 12 instances and the
-  admission rate keeps load under it ([resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+  admission rate keeps load under it ([resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - **At 10× the crowd** (1,200,000 visitors) the edge carries about 180,000 req/s (a CDN contract
   question) and joins 6,500/s (7 queue instances); the origin is unchanged: the queue gets longer.
 - **At 10× the stock**, admission could rise to 62/s before the origin binds; beyond that, add shop
@@ -515,7 +515,7 @@ Before each drop (and fully before the first redesigned one), in a production-li
 5. **Integration check:** a few real sandbox authorizations at a rate the PSP has agreed to.
 
 Synthetic users must use test accounts, and the CDN provider usually needs notice of a load test.
-See [capacity estimation](../learn/system-design/capacity-estimation.md) and
+See [capacity estimation](../learn/system-design/capacity-estimation.mdx) and
 [testing strategies](../learn/foundations/software-testing.md).
 
 ### Go/no-go runbook
@@ -654,8 +654,8 @@ and limit machinery.
 
 ## Related topics
 
-- **Before:** [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.md); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md); [Caching architecture](../learn/data/caching.md).
-- **Alongside:** [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md) (a two-region waiting room); [Case study 05: payment and order saga](./payment-and-order-saga-with-idempotency.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md); [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.md); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Exercise: design a distributed cache](../practice/design-exercises/distributed-cache.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Lab 05: race condition](../practice/labs/lab-05-race-condition.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
+- **Before:** [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.md); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.md).
+- **Alongside:** [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md) (a two-region waiting room); [Case study 05: payment and order saga](./payment-and-order-saga-with-idempotency.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.md); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Exercise: design a distributed cache](../practice/design-exercises/distributed-cache.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Lab 05: race condition](../practice/labs/lab-05-race-condition.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
 - **Next:** [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md);
   [edge and distributed cloud](../learn/enterprise-and-industry/edge-and-distributed-cloud.md).
 

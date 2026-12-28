@@ -32,7 +32,7 @@ After this page you should be able to:
 
 - [Functional vs non-functional requirements](../architecture-practice/requirements.md)
   — durability (NFR-7) and latency (NFR-3) decide most of the choices here.
-- [Capacity estimation](../system-design/capacity-estimation.md) — the write rate,
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — the write rate,
   storage growth, and connection counts used below come from that page.
 
 ## The problem this solves
@@ -377,7 +377,7 @@ Schemas change for the life of the system. The rules that keep changes safe:
 
 The Tracking Event Store from the [C4 container diagram](../architecture-practice/c4-model.md) is
 a PostgreSQL database holding every carrier scan and the current status of each shipment. The numbers
-are the assumptions from the [capacity page](../system-design/capacity-estimation.md).
+are the assumptions from the [capacity page](../system-design/capacity-estimation.mdx).
 
 ### Schema
 
@@ -688,11 +688,11 @@ expand-migrate-contract.
 ## Related topics
 
 - **Before:** [Functional vs non-functional requirements](../architecture-practice/requirements.md);
-  [Capacity estimation](../system-design/capacity-estimation.md)
+  [Capacity estimation](../system-design/capacity-estimation.mdx)
 - **Alongside:** [Caching architecture](./caching.md) — the Status Cache in front of this
   database; [Message queues and brokers](../software-and-apis/message-queues-and-brokers.md) —
   the idempotent consumer that writes to it; [High availability design](../reliability-and-operations/high-availability.md)
-  — zone placement and failover arithmetic; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md)
+  — zone placement and failover arithmetic; [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx)
   — split brain and fencing.
 - **Next:** [NoSQL databases](./nosql-databases.md);
   [advanced database architecture: sharding, CDC, global databases](./advanced-databases.md);

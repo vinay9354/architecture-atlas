@@ -446,7 +446,7 @@ Component choices are compared on [Agent components and runtime](./agent-compone
 - **Performance:** latency grows with *sequential* model calls; three calls at a few seconds each is
   noticeable, so ask for independent reads in one call and stream progress to the user.
 - **Reliability:** tools fail; use timeouts, retries only for idempotent reads, and idempotency keys
-  for writes ([Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.md)).
+  for writes ([Resilience mechanics](../distributed-systems/timeouts-retries-and-backpressure.mdx)).
   If the model gateway is down, fall back to the plain RAG answer path and let the human use their tools.
 - **Cost:** cost per task, not per call, is the unit; at AtlasMart it is about 3.1 times a RAG
   answer, and the routing decision matters more than any prompt tweak. Report the share of tasks that
@@ -610,7 +610,7 @@ about 64% more than the RAG assistant, against about 212% for routing everything
   [Advanced and long-running agents](./advanced-and-long-running-agents.md);
   [Lab 21](../../practice/labs/lab-21-tool-calling-agent.md); [Lab 22](../../practice/labs/lab-22-human-approval-for-agent-actions.md);
   [Lab 23](../../practice/labs/lab-23-agent-traces-tokens-and-cost.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
 - **Next:** [AI infrastructure and LLMOps](./ai-platforms.md);
   [AI evaluation, observability, safety, security, and governance](./ai-evaluation-and-safety.md);
   [advanced AI architectures](../enterprise-and-industry/advanced-ai-architectures.md).

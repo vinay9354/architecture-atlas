@@ -13,7 +13,7 @@ checked: 2026-12-04
 > cannot be steered by text planted in those sources, and never send anything to a client without a
 > person signing it off.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md), [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md),
 [Tools and actions](../learn/generative-ai/tools-and-actions.md), and [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md).
 Every number is a labelled **Sablewood assumption** (SW-n) or arithmetic from one. Token rates and
@@ -502,7 +502,7 @@ protocol between them would add hops without adding a trust boundary.
 
 Retries are a mechanism for **transient infrastructure faults**, never for a model's judgement: an
 answer the critic dislikes is a finding, not a retry (see
-[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.md)).
+[Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 Because there are no external side effects, recovery never needs compensation; the only writes are
 claims and ledger entries, both idempotent by id.
 
@@ -651,7 +651,7 @@ quarterly updates and moves a brief type to it once its plans stop varying.
 
 ## Related topics
 
-- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md).
+- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx).
 - **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 20: cloud operations agent with least privilege](./cloud-operations-agent-with-least-privilege.md); [Application security](../learn/networking-and-security/application-security.md).
 - **Next:** [AI infrastructure and LLMOps](../learn/generative-ai/ai-platforms.md);
   [AI evaluation, observability, safety and security, governance](../learn/generative-ai/ai-evaluation-and-safety.md);

@@ -87,7 +87,7 @@ Do the volume arithmetic first. It decides whether you need anything more exotic
 
 ## Scale assumptions
 
-**Stated assumptions** (AtlasMart figures from the [capacity page](../../learn/system-design/capacity-estimation.md)
+**Stated assumptions** (AtlasMart figures from the [capacity page](../../learn/system-design/capacity-estimation.mdx)
 plus new, labelled assumptions):
 
 | Job source | Kind | Created per day | Runs per day | Basis |
@@ -160,7 +160,7 @@ policy per schedule; IANA time zones with explicit gap and overlap rules; start 
 
 ## Reference solution
 
-The walk-through follows the [design method](../../learn/system-design/design-method.md); each step is brief, and depth goes where
+The walk-through follows the [design method](../../learn/system-design/design-method.mdx); each step is brief, and depth goes where
 the decisions are.
 
 ### Step 1 — Business problem and outcome
@@ -233,7 +233,7 @@ time and the store's rows say exactly what was due, claimed, running, or done.
 
 Handlers must treat **(job_id, nominal_time)** as the idempotency key for their side effects; for a
 reminder, the key is passed on to the Notification Provider, the same approach the
-[fundamentals page](../../learn/distributed-systems/time-and-coordination.md) uses
+[fundamentals page](../../learn/distributed-systems/time-and-coordination.mdx) uses
 for tracking notifications.
 
 ### Step 6 — Data model, storage, and the due-time index
@@ -572,12 +572,12 @@ only with explicit gap and overlap policies.
 
 ## Related topics
 
-- **Before:** [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.md)
+- **Before:** [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
   — leases, fencing tokens, clock skew; [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
   [Relational databases and SQL internals](../../learn/data/relational-databases.md);
-  [Capacity estimation](../../learn/system-design/capacity-estimation.md); [Design method](../../learn/system-design/design-method.md).
-- **Alongside:** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.md);
-  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.md);
+  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx); [Design method](../../learn/system-design/design-method.mdx).
+- **Alongside:** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
+  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md);
   [Lab 05: race condition](../labs/lab-05-race-condition.md);

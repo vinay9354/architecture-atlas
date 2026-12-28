@@ -14,7 +14,7 @@ checked: 2026-12-12
 
 **Applies:** [identity and access management](../learn/networking-and-security/identity-and-access-management.md), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.md), [advanced database architecture](../learn/data/advanced-databases.md), [advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md), [cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md)
 
-The case follows the [design method](../learn/system-design/design-method.md).
+The case follows the [design method](../learn/system-design/design-method.mdx).
 [Application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md)
 covers the topic in general; this page covers the tenancy decisions only. Tenant isolation for
 **AI workloads** (prompts, vector indexes, model quotas) is the subject of
@@ -650,7 +650,7 @@ evidence (RLS, tests, audits) in place of dedicated resources; at Tessaline the 
 
 ## Related topics
 
-- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md); [Advanced database architecture](../learn/data/advanced-databases.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.md).
+- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md); [Advanced database architecture](../learn/data/advanced-databases.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 - **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md#step-2-bound-the-blast-radius-zones-cells-and-shuffle-sharding); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Exercise: rate limiter](../practice/design-exercises/rate-limiter.md); [Case study 25: production AI platform with tenant isolation](./production-ai-platform-with-governance.md); [Case study 14: enterprise API platform](./enterprise-api-platform.md); [Case study 02: monolith to modular monolith and microservices](./monolith-to-modular-monolith-and-microservices.md).
 - **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md);
   [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md).

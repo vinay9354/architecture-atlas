@@ -28,7 +28,7 @@ After this page you should be able to:
 
 - [Message queues and brokers](./message-queues-and-brokers.md) — brokers, acknowledgments,
   at-least-once delivery, and idempotent consumers. This page assumes all of it.
-- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — the dual-write problem, sagas, compensation, and the inbox. This page builds on them rather
   than repeating them.
 
@@ -292,14 +292,14 @@ also enforce a deadline per step and answer "where is order 123?".
 | Favor when | Two or three steps, independent teams, mostly fan-out | Four or more steps, branches, deadlines, compensations |
 
 Real systems mix them: an orchestrated core flow inside one team, choreographed fan-out of its
-integration events to everyone else. The [transactions page](../distributed-systems/transactions-and-sagas.md)
+integration events to everyone else. The [transactions page](../distributed-systems/transactions-and-sagas.mdx)
 covers saga step design (pivot, compensations, isolation countermeasures) for either style.
 
 ### Step 9 — Publishing reliably: CDC and the transactional outbox
 
 A service that writes to its database and then publishes to a broker has a **dual write**: a crash
 between the two loses the event, and publishing first risks announcing a change that then rolls back
-(the [transactions page](../distributed-systems/transactions-and-sagas.md)
+(the [transactions page](../distributed-systems/transactions-and-sagas.mdx)
 explains both cases). Two mechanisms avoid it.
 
 **Change data capture as an event source.** CDC reads the database's own change log (in PostgreSQL,
@@ -637,7 +637,7 @@ outbox written in the business transaction and relayed by polling or CDC.
 ## Related topics
 
 - **Before:** [Message queues and brokers](./message-queues-and-brokers.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
 - **Alongside:** [Event streaming and log-based architecture](./event-streaming.md)
   — partitions, offsets, retention, and consumer lag; [Messaging technologies compared](./messaging-technologies-compared.md);
   [Distributed system patterns](./distributed-system-patterns.md) — CQRS and

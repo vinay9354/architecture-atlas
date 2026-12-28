@@ -110,7 +110,7 @@ Something like: "The tracking service handles 210 tracking reads per second and 
 per second with CPU utilization under 70% and p95 latency within the NFR-3 target." The numbers
 come from the capacity estimate (DAU, orders per day, views per order, peak factor, sale-day
 burst), not from preference.
-([Capacity estimation](../../learn/system-design/capacity-estimation.md))
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
 
 </details>
 
@@ -197,7 +197,7 @@ carry the peak, and name the requirement that forces it.
 NFR-2 (99.9% monthly) requires surviving a zone failure, the platform standard is three zones, and
 N+1 means the instances that remain after a failure must still carry the peak under the
 utilization target. The footprint is set by availability, not load.
-([Capacity estimation](../../learn/system-design/capacity-estimation.md))
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
 
 </details>
 
@@ -213,7 +213,7 @@ State the uncertainty explicitly: design for a peak factor of 3-5 with autoscali
 shedding of non-critical work) above the tested point. Put the shedding thresholds and the
 launch-day on-call plan in the requirements, and measure the actual peak so the next estimate
 replaces the guess.
-([Capacity estimation](../../learn/system-design/capacity-estimation.md) and
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx) and
 [SLOs and error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.md))
 
 </details>

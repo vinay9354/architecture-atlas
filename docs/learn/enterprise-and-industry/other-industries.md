@@ -28,9 +28,9 @@ After this page you should be able to:
   — every sketch starts from NFRs.
 - [Integration architecture](../software-and-apis/integration.md) — most
   industries are defined by the external systems they must integrate with.
-- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+- [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — holds, confirmations, and compensation.
-- [Capacity estimation](../system-design/capacity-estimation.md) — Little's Law and
+- [Capacity estimation](../system-design/capacity-estimation.mdx) — Little's Law and
   peak factors.
 
 ## The problem this solves
@@ -122,7 +122,7 @@ through charging and mediation to billing.*
   long-running workflow across catalog, inventory, network provisioning, charging, and billing, with
   partial failures. It needs an orchestrator with compensation and a reconciliation job, not a chain of
   synchronous calls. Charging adds money correctness under real-time latency.
-- **Apply:** [sagas](../distributed-systems/transactions-and-sagas.md);
+- **Apply:** [sagas](../distributed-systems/transactions-and-sagas.mdx);
   [event streaming](../software-and-apis/event-streaming.md);
   [case study 17](../../case-studies/customer-support-assistant-with-human-handoff.md)
   (a mobile operator's assistant changing plans only through approved actions).
@@ -142,7 +142,7 @@ through charging and mediation to billing.*
 - **Apply:** [case study 1](../../case-studies/highly-available-three-tier-web-application.md)
   (a course site that failed in exam week);
   [case study 3](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md)
-  (multi-tenant SaaS isolation); [Capacity estimation](../system-design/capacity-estimation.md).
+  (multi-tenant SaaS isolation); [Capacity estimation](../system-design/capacity-estimation.mdx).
 
 ### Gaming
 
@@ -345,7 +345,7 @@ in IT can issue control commands directly.*
   elsewhere, so partitioning by fixed grid creates hot partitions; adaptive cells or space-filling
   curves help. Swapped latitude and longitude, or mixed coordinate reference systems (CRSs), produce silently wrong maps; validate
   CRS at ingestion.
-- **Apply:** [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md);
+- **Apply:** [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx);
   [logistics and supply chain](./logistics-and-supply-chain.md) (live location);
   [case study 12](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md).
 
@@ -657,7 +657,7 @@ truth, clock, and cost of holding.
 
 - **Before:** [Functional vs non-functional requirements](../architecture-practice/requirements.md);
   [Integration architecture](../software-and-apis/integration.md);
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
 - **Alongside:** the other industry pages linked under "What it is";
   [case study 10](../../case-studies/multi-region-disaster-recovery.md) (seat ledger,
   fenced failover); [Lab 05](../../practice/labs/lab-05-race-condition.md) (race conditions)

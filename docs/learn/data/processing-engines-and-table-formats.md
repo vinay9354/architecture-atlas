@@ -29,7 +29,7 @@ After this page you should be able to:
 
 - [Batch, streaming, ETL/ELT, and pipelines](./data-pipelines.md) — the
   pipelines these engines execute, and the late-data rule reused below.
-- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)
+- [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)
   — partition keys, hot keys, and salting in databases.
 - [Message queues and brokers](../software-and-apis/message-queues-and-brokers.md) — delivery
   guarantees and why "exactly-once" needs care.
@@ -259,7 +259,7 @@ in the order to try them:
 2. **Adaptive skew handling** in the engine, which splits an oversized partition in a join.
 3. **Salting** for aggregations: aggregate by `(key, salt)` with `salt` in `0..k-1`, then aggregate
    the partial results by `key`. The same technique as salting a hot database key on the
-   [scaling page](../distributed-systems/partitioning-and-replication.md).
+   [scaling page](../distributed-systems/partitioning-and-replication.mdx).
 4. **Isolating known hot keys**: process them on a separate path with more parallelism.
 
 ### Time in streams: event time, windows, watermarks
@@ -319,7 +319,7 @@ It does not cover:
   aborted.
 
 The end-to-end guarantee is therefore a property of the whole path, as the
-[transactions page](../distributed-systems/transactions-and-sagas.md) argues for
+[transactions page](../distributed-systems/transactions-and-sagas.mdx) argues for
 services: effectively-once is built from replay, idempotency, and atomic commits at every boundary.
 
 ## Worked example: AtlasMart's clickstream into hourly session aggregates
@@ -604,16 +604,16 @@ cooperating sinks; duplicates in the input and side effects in user code remain 
 ## Related topics
 
 - **Before:** [Batch, streaming, ETL/ELT, and pipelines](./data-pipelines.md);
-  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.md)
+  [Scaling, partitioning, and replication](../distributed-systems/partitioning-and-replication.mdx)
 - **Alongside:** [Warehouses, lakes, lakehouses, and data mesh](./warehouses-lakes-and-lakehouses.md)
   — where these tables sit in the medallion layers;
   [Event streaming and log-based architecture](../software-and-apis/event-streaming.md)
   — partitions, offsets, and the source side of replay;
   [Storage architecture](./storage.md) — object storage
   behavior under the table formats;
-  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.md)
+  [Transactions, sagas, and delivery guarantees](../distributed-systems/transactions-and-sagas.mdx)
   — effectively-once across services;
-  [Distributed systems fundamentals](../distributed-systems/time-and-coordination.md)
+  [Distributed systems fundamentals](../distributed-systems/time-and-coordination.mdx)
   — clocks and why event time is uncertain. Applied in the
   [real-time analytics exercise](../../practice/design-exercises/real-time-analytics.md).
 - **Next:** [distributed training data and feature pipelines for machine learning](../ai-and-machine-learning/ml-lifecycle.md).

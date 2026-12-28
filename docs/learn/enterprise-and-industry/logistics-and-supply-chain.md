@@ -283,7 +283,7 @@ Stock has several numbers per SKU and location, and confusing them causes overse
 **ATP** answers "how much can I promise, by when?": today it is available minus safety stock; for a
 later date it adds scheduled receipts that become sellable by then (after receiving and put-away,
 the dock-to-stock time) and subtracts commitments due before it. Reservations must be atomic per SKU,
-as AtlasMart's conditional decrement on the [consistency page](../distributed-systems/consistency-models.md)
+as AtlasMart's conditional decrement on the [consistency page](../distributed-systems/consistency-models.mdx)
 shows. The WMS and the inventory service drift (miscounts, damage found at pick), so cycle-count
 results flow back as adjustment events and a daily reconciliation compares the two.
 
@@ -629,7 +629,7 @@ distributions, sharing the ETA model's skeleton.
   [Event-driven architecture](../software-and-apis/event-driven-architecture.md);
   [API design](../software-and-apis/api-design.md)
 - **Alongside:** [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md)
-  (the WMS move); [Consistency models](../distributed-systems/consistency-models.md)
+  (the WMS move); [Consistency models](../distributed-systems/consistency-models.mdx)
   (reservations); [ML lifecycle](../ai-and-machine-learning/ml-lifecycle.md) (ETA model);
   [IoT and industrial](./iot-and-industrial.md); [Case study 15](../../case-studies/zero-trust-application-architecture.md)
   (zero trust)

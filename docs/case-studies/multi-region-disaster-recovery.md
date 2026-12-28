@@ -12,7 +12,7 @@ checked: 2026-11-27
 > exactly one writer (the seat ledger and payments), then designs the failover, fencing, failback,
 > and cost of each.
 
-The case follows the [design method](../learn/system-design/design-method.md) and applies
+The case follows the [design method](../learn/system-design/design-method.mdx) and applies
 [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md),
 [High availability design](../learn/reliability-and-operations/high-availability.md), and
 [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md)
@@ -155,7 +155,7 @@ the fan is told "yours". The only choices are *where* the coordination happens (
 everything, or one writer per partition) and *what the fan sees while it is impossible*
 (sales pause). Options C and D are the two honest answers; the PACELC reading is PC/EC for the
 ledger and PA/EL for everything around it (see
-[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md)).
+[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)).
 
 ## Chosen architecture and rationale
 
@@ -444,7 +444,7 @@ ON ticket (event_id, seat_id) WHERE status = 'valid';
   best-available requests take different seats instead of waiting, which is what keeps 1,000 holds/s
   from serializing on the front rows.
 - **General admission** areas are counters, not seats; they use the conditional decrement from the
-  [consistency page](../learn/distributed-systems/consistency-models.md#inventory-reservation-at-checkout-linearizable-per-sku-decrements),
+  [consistency page](../learn/distributed-systems/consistency-models.mdx#reserving-the-last-item),
   split into several rows per area to avoid one hot row.
 - **Seat lifecycle.** `available` → `held` (holder, expiry, epoch) → `sold`, with `held` →
   `available` on expiry and `sold` → `available` on refund; no path skips `held`. A hold lost in a
@@ -689,8 +689,8 @@ work for reserved seats, where each seat is unique.
 
 ## Related topics
 
-- **Before:** [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md); [High availability design](../learn/reliability-and-operations/high-availability.md); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md); [Case study 01](./highly-available-three-tier-web-application.md) (the single-region baseline).
-- **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md); [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.md); [Reliability engineering](../learn/reliability-and-operations/reliability-engineering.md) (game days); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Exercise: multi-region disaster recovery](../practice/design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
+- **Before:** [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md); [High availability design](../learn/reliability-and-operations/high-availability.md); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Case study 01](./highly-available-three-tier-web-application.md) (the single-region baseline).
+- **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md); [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Reliability engineering](../learn/reliability-and-operations/reliability-engineering.md) (game days); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Exercise: multi-region disaster recovery](../practice/design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
 - **Next:** [NoSQL and multi-region data stores](../learn/data/nosql-databases.md);
   [event-driven architecture](../learn/software-and-apis/event-driven-architecture.md).
 

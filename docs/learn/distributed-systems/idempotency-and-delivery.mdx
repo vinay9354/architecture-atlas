@@ -1,0 +1,207 @@
+---
+title: Idempotency and delivery guarantees
+description: How to make a repeated request or message harmless, where to store the key that recognizes a repeat, and what "exactly once" can honestly mean.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A customer presses “Pay”. The phone loses its connection for a moment, so the app sends the request again. Now your server has
+the same payment twice. Does the customer pay 40 euros or 80?
+
+You cannot prevent the second request. The app did the right thing: it had no answer, and [no answer does not mean
+no](./time-and-coordination.mdx). So the server must be able to receive the same request twice and charge once.
+
+An operation is **idempotent** if doing it several times has the same effect as doing it once. A light switch with “on” and
+“off” is idempotent: press “on” five times and the light is on. A single button that flips the light is not.
+
+After this lesson you can:
+
+- make a request that changes something safe to repeat;
+- choose the key that recognizes a repeat, and store it in the right place;
+- see through a promise of “exactly once”.
+
+You should know what a database transaction is ([Relational databases](../data/relational-databases.md)).
+
+## Lost or doubled: you choose
+
+Think of a worker that takes a message from a queue, does the work and then confirms. A crash can come at any point, so the
+order of the last two steps decides what goes wrong.
+
+| Order                    | A crash in between means          | Name              | Good for                                   |
+| ------------------------ | --------------------------------- | ----------------- | ------------------------------------------ |
+| Confirm, then work       | The message is gone, work not done | **At most once**  | Measurements that are replaced every second |
+| Work, then confirm       | The message comes again           | **At least once** | Everything that matters                    |
+
+What about **exactly once**? Between two separate systems, no order of steps gives you that. The confirmation can always get
+lost after the work is done. The sender then cannot tell “done” from “never arrived”, and must either repeat or give up.
+
+There is a way out. Let the message arrive twice, and make the second time do nothing. **At least once plus idempotent
+work has the effect of exactly once.**
+
+```mermaid title="The same payment arrives twice"
+sequenceDiagram
+  participant A as App
+  participant S as Payment server
+  participant D as Database
+  A->>S: pay 40, key 7f3a
+  S->>D: save key 7f3a and the payment together
+  S--xA: “paid” gets lost
+  A->>S: pay 40, key 7f3a again
+  S->>D: save key 7f3a
+  D-->>S: refused, this key exists
+  S-->>A: “paid”, the stored answer
+```
+
+## Three ways to make repeating harmless
+
+**1. Say what the result should be, not what to add.** “Set the status to delivered” can be repeated. “Add 1 to the counter”
+cannot. If old messages may arrive late, add a condition: change the status only if the message has a higher number than the
+last one.
+
+**2. Remember the key.** Give each operation a unique key and store it with the effect. If the key is already there, skip the
+work.
+
+**3. Pass the key on.** If the effect happens in somebody else's system, such as a payment provider, send your key along and let
+them recognize the repeat.
+
+### The key and the effect belong in one transaction
+
+This is where most homemade solutions fail. Look at two steps that are separate:
+
+1. Charge the customer.
+2. Store the key as “done”.
+
+A crash between them leaves a charge without a key, and the repeat charges again. The other order is no better: a key without a
+charge means that the repeat is skipped, and nobody ever pays. So both go into one transaction:
+
+```sql
+BEGIN;
+INSERT INTO payment_request (customer_id, request_key, amount)
+VALUES (:customer, :key, 40.00);      -- a unique rule on (customer_id, request_key)
+UPDATE account SET balance = balance - 40.00 WHERE customer_id = :customer;
+COMMIT;
+```
+
+If the key exists, the first statement fails and nothing is changed. The database also settles the case that both requests
+arrive in the same millisecond: one waits for the other, and then fails.
+
+### Choosing the key
+
+- **The key names the intention, not the attempt.** Create it when the customer opens the payment page, and reuse it for each
+  repeat. An app that makes a new key for each attempt has no protection at all.
+- **Do not compute it from the content.** Two orders for the same coffee on the same day may both be meant.
+- **Do not use the number that the queue gave the message.** If the sender crashes and creates the message again, it gets
+  another number. Use the number of the order or the event.
+- **Store it for each customer.** Otherwise one customer who guesses a key could see another one's answer.
+
+### What to answer the second time
+
+Return the answer of the first time. An error such as “already exists” confuses the caller, who does not know whether that was
+its own request. If the same key comes with **different** content, that is a mistake in the caller. Refuse it.
+
+## In practice: Stripe's payment API
+
+Stripe, a payment service, shows these rules in a public API. In version 1:
+
+- The caller sends the header `Idempotency-Key` with a value of up to 255 characters. Stripe suggests a random one.
+- It stores the status and the content of the first answer, and returns the same for a repeat, even if the first answer was
+  a server error with status 500.
+- If the content differs from the first request, the repeat gets an error.
+- A key can be removed once it is at least 24 hours old. After that, the same key counts as new.
+
+The last point matters for you. Suppose your queue retries for three days. On day two, the key may be forgotten, and the customer
+is charged again. **Keep keys longer than the longest time after which a repeat can come.** Think of messages that were set aside
+and are replayed by hand, and of a restored backup.
+
+## What “exactly once” means in a product
+
+Some message systems advertise it, and they are not lying. Kafka, for example, can read a message, write a result and save its
+position in one transaction, because all three are **in Kafka**. If the worker crashes, none of it counts, and it starts again.
+
+The promise ends at the edge of that system. If your worker also sends an email, the transaction cannot take the email back.
+The repeat sends another one.
+
+```mermaid title="Where the promise ends"
+flowchart TB
+  subgraph K["Inside one system: one transaction"]
+    I["Read message"] --> W["Write result"] --> P["Save position"]
+  end
+  W -->|"outside: may happen twice"| E["Email service"]
+```
+
+So ask of every effect: **is it in the same transaction, or does it have a key?** If neither is possible, as with many email
+services, decide which mistake you prefer. For a receipt, two copies are better than none.
+
+## Which way fits?
+
+| Effect                                              | A good way                                               | Price                                                     |
+| --------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
+| Set a value in your own database                    | A change with a condition                                | Nearly nothing                                            |
+| Add, subtract or create in your own database        | A key in the same transaction                            | One more row, kept for days or weeks                      |
+| A call to a partner who accepts keys                | Pass the key on                                          | You depend on how long they keep it                       |
+| A call to a partner who does not                    | Store “started” first; after a crash, ask before repeating | More code, and sometimes a person has to look           |
+| Losing one does no harm                             | At most once, no key                                     | Now and then something is missing                         |
+
+### Common mistakes
+
+- **Look first, then insert.** Two requests look at the same time, both find nothing, and both insert. Only a unique rule in the
+  database prevents this.
+- **Keys in a cache.** The cache drops a key when it is full or restarts, and nobody notices until a customer pays twice.
+- **Treating a timeout as “declined”.** Ask again with the same key until you get a clear answer.
+- **Expecting order.** None of these guarantees says that messages arrive in the order in which they were sent.
+- **Never testing it.** Send every message twice in a test, and once more after the worker was stopped halfway. The [lab on
+  idempotency](../../practice/labs/lab-04-idempotency-and-duplicates.md) does this in Python.
+
+## Check yourself
+
+<Quiz
+  question="Your code charges the card, and then writes the key to a table in a separate step. What can go wrong?"
+  options={[
+    {text: 'Nothing, because the key is stored.', why: 'It is only stored if the program lives long enough to do so.'},
+    {
+      text: 'A crash between the steps, and the repeat charges again.',
+      correct: true,
+      why: 'The charge exists and the key does not. Store both in one transaction, or pass the key to the payment provider.',
+    },
+    {text: 'The customer is never charged.', why: 'That would happen in the other order: key first, and a crash before the charge.'},
+  ]}
+/>
+
+<Quiz
+  question="An app creates a new random key each time it sends a payment request, also when it repeats one. What is the result?"
+  options={[
+    {
+      text: 'A repeat looks like a new payment.',
+      correct: true,
+      why: 'The key must stay the same for all attempts of one payment. Create it once, before the first attempt.',
+    },
+    {text: 'Better protection, because no key is used twice.', why: 'Using the key twice is the whole point. It is how the server recognizes the repeat.'},
+    {text: 'An error, because the content is the same.', why: 'Servers compare the content only for a key they know.'},
+  ]}
+/>
+
+<Quiz
+  question="Your message system promises “exactly once”. Your worker reads a message and sends a text message to a phone. How many can the customer get?"
+  options={[
+    {text: 'Exactly one, as promised.', why: 'The promise covers what happens inside the message system. The text message is outside.'},
+    {text: 'None or one, but never two.', why: 'That would be “at most once”. The system repeats after a crash.'},
+    {
+      text: 'One, and in rare cases two.',
+      correct: true,
+      why: 'If the worker crashes after sending and before saving its position, the message is processed again. A key at the text service would prevent it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Stripe, [Idempotent requests](https://docs.stripe.com/api/idempotent_requests): the header, the stored answer, different
+  content and the 24 hours.
+- Amazon Builders' Library, [Making retries safe with idempotent
+  APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/): keys chosen by the caller, one
+  transaction for key and effect, and what to answer to a repeat.
+- Confluent, [Message delivery guarantees for Apache Kafka](https://docs.confluent.io/kafka/design/delivery-semantics.html):
+  the three guarantees, and transactions inside Kafka.

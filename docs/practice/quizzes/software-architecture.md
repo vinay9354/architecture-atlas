@@ -209,7 +209,7 @@ read-your-latest.
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready for the
-  [distributed systems](../../learn/distributed-systems/time-and-coordination.md)
+  [distributed systems](../../learn/distributed-systems/time-and-coordination.mdx)
   and [application and API architecture](../../learn/software-and-apis/web-mobile-and-saas-applications.md)
   pages.
 - 6-9: reread the pages linked in the answers you missed, then do

@@ -680,7 +680,7 @@ against reality, make diagrams accessible, and choose two or three tools per aud
 - **Alongside:** [Trade-offs, principles, ADRs, and architecture governance](./decisions-and-governance.md);
   [DevOps lifecycle and source control](../cloud-and-platforms/devops-lifecycle-and-source-control.md);
   [Enterprise architecture practice](../enterprise-and-industry/enterprise-architecture-practice.md)
-- **Next:** [Capacity estimation](../system-design/capacity-estimation.md);
+- **Next:** [Capacity estimation](../system-design/capacity-estimation.mdx);
   [Security principles and threat modeling](../networking-and-security/threat-modeling.md)
 
 ## References

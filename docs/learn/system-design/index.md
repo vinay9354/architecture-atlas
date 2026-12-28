@@ -6,8 +6,8 @@ description: How to turn a vague problem into a design you can defend, the build
 "Design a service that shortens links." There is no single right answer, but there are good and bad ways to reach one.
 This area teaches a way of working, and the parts that most designs are made of.
 
-**Start with the method.** [The design method](./design-method.md) takes you from the problem to a design, and
-[capacity estimation](./capacity-estimation.md) tells you how big it has to be. [Failure
+**Start with the method.** [The design method](./design-method.mdx) takes you from the problem to a design, and
+[capacity estimation](./capacity-estimation.mdx) tells you how big it has to be. [Failure
 analysis](./failure-analysis.mdx) finds the weak points, and [presenting a design](./presenting-a-design.mdx) helps you
 compare options and explain your choice, also in an interview.
 
