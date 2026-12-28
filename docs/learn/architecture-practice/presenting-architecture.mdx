@@ -1,0 +1,254 @@
+---
+title: Presenting architecture to people who decide
+description: Explain one architecture decision to executives, reviewers and engineers, write a proposal that gets an answer, and handle hard questions honestly.
+level: beginner
+minutes: 18
+checked: 2026-12-28
+---
+
+You have twenty minutes with the directors of a theater chain. The ticket shop fails whenever a famous show goes on
+sale, and you know how to fix it. You open with a diagram of fourteen boxes. After ten minutes someone asks, "So is this
+about the website?" The meeting ends with "interesting, let's discuss it again next month".
+
+Nothing was wrong with the design. The audience never heard which decision they had to make, what it would cost, or what
+would happen if they did nothing.
+
+**Presenting architecture** means giving each audience what it needs to do its part: to decide, to challenge, or to
+build. The design stays the same. What you say first, how deep you go and which picture you show all change.
+
+After this lesson you can:
+
+- open with the decision, and support it in layers;
+- tell the same proposal to executives, reviewers and engineers;
+- write a short proposal and answer difficult questions without bluffing.
+
+You only need a design or decision to talk about. How to record one is covered in [Decisions and
+governance](./decisions-and-governance.md).
+
+## Start with the answer
+
+Engineers often tell the story in the order in which they lived it: the background, the research, the options, and at
+last the conclusion. Listeners must then keep everything in mind without knowing what it is for.
+
+Turn it around. Barbara Minto's **pyramid principle** puts one main point at the top and groups the ideas that support
+it below.
+
+```mermaid title="One message, supported in layers"
+flowchart TB
+  A["Decision: add a waiting room and a second database server before May"]
+  A -->|because| B["Failures cost about 120,000 a year"]
+  A -->|because| C["It is the cheapest option that works in time"]
+  A -->|because| D["The risk is small and reversible"]
+  B -->|shown by| B1["Three failures last year"]
+  C -->|shown by| C1["Three options compared"]
+  D -->|shown by| D1["Load test and way back"]
+```
+
+People can stop you at any level. If the directors agree after the first sentence and three reasons, the meeting is a
+success, even if nobody saw your load test. If they doubt one reason, you go down exactly there.
+
+## Three audiences, one design
+
+| Audience                  | Their question                                       | Show them                                         | Leave out                                    |
+| ------------------------- | ---------------------------------------------------- | ------------------------------------------------- | -------------------------------------------- |
+| Executives                | Why now, what does it cost, what is the risk?        | The decision, money, dates, what if we wait       | Product names, protocols                     |
+| Reviewers and other teams | Will it work, and what does it do to us?             | Options, reasons, failures, security, open points | Long background that they know already       |
+| Engineers who will build  | What do I build, and which rules must I keep?        | Borders between parts, contracts, first step      | Selling the idea again                       |
+
+Gregor Hohpe describes the architect's job as riding an elevator between a company's penthouse and its engine room. His
+point is that a message passed from floor to floor changes on the way. So go yourself, and keep the message the same on
+each floor. If you promise the directors "no more failures" and tell the engineers "fewer failures", one of them has
+been misled.
+
+### For executives: money, risk and time
+
+Translate each technical point into something they are responsible for.
+
+| Instead of                                     | Say                                                                     |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| "The primary database is a single point of failure" | "One machine can stop all ticket sales. It did so three times last year" |
+| "We need to pay down technical debt"           | "Each change to the seat plan takes three weeks. After this it takes one" |
+| "It will be more scalable"                     | "It handles twice the demand of last year's biggest sale"               |
+
+Now the numbers for the theater. All are assumptions for this example, in dollars.
+
+- Three failures a year of about two hours, at 20,000 lost profit per hour: 3 × 2 × 20,000 = **120,000 a year**.
+- The change costs 90,000 once and 2,000 a month to run. Over three years: 90,000 + 36 × 2,000 = **162,000**.
+- You expect it to prevent two of three failures: 2 × 2 × 20,000 = 80,000 a year, or **240,000** in three years.
+- Difference over three years: 240,000 − 162,000 = **78,000 in favor**.
+
+Notice the third line. Promising that all failures will disappear would give a better number and a worse reputation. Say
+where each number comes from and which one you trust least. Here that is the lost profit per hour, because some
+customers come back later and buy anyway. If half of them do, the benefit is 120,000 and the change does not pay for
+itself in three years. The directors should hear that from you.
+
+### For reviewers: invite the attack
+
+A review is cheap when it finds a problem before anyone has built it. Send the document some days before the meeting, or
+begin with silent reading. Amazon describes a version of this: meetings start with everyone quietly reading a memo of up
+to six pages, instead of watching slides.
+
+Then ask for something specific. "Any comments?" brings opinions about names. Better:
+
+- "What fails first if twice as many people arrive as we expect?"
+- "Which of your systems does this affect that we did not list?"
+- "Which option did we dismiss too quickly?"
+
+Write each objection down, with a name and what will happen next. You do not need to agree with everybody. You need to
+show that every serious point got an answer.
+
+### For engineers: the reasons travel with the rules
+
+The people who build the system will meet cases that you did not foresee. If they know only the rule "the shop never
+calls the accounting system directly", they will break it on the first bad day. If they know the reason, "because
+accounting is closed for maintenance on Sunday nights, and sales must go on", they can solve the new case themselves.
+
+## A proposal that can be answered
+
+Many proposals fail because they contain no question. Put this on the first page, in this order:
+
+1. **Decision needed**, from whom and by when.
+2. **Problem**, with a number and the consequence of waiting.
+3. **Recommendation** in two or three sentences.
+4. **Cost and time**, as a range, with the largest uncertainty.
+5. **Options that lost**, each with one honest reason. Always include "do nothing".
+6. **Risks**, and what you will do about each.
+7. **First step**, small enough to start next week, and the point at which you would stop.
+
+For the theater, the opening could be:
+
+```text title="Opening of the proposal"
+Decision needed by 15 March, from the operations director:
+approve 90,000 to prepare the ticket shop for the May sale.
+
+The shop failed at three large sales last year, for about two hours each.
+We estimate the lost profit at 120,000. The next large sale is on 12 May.
+
+We recommend a waiting room, which lets visitors in at a speed the shop can
+handle, and a second database server that takes over if the first one fails.
+We expect this to prevent two of three such failures.
+
+If we wait, the May sale runs on the same system as last year.
+```
+
+A manager can answer that with yes, no or one good question. Details follow on later pages, for readers who want them.
+For large projects, one author's account of design documents at Google suggests roughly 10 to 20 pages, and one to three
+for a small change.
+
+## One picture, one message
+
+- **Draw for the point you are making.** To show what a failure does, draw the path of one ticket and mark where it
+  breaks. The complete system diagram answers a different question.
+- **Give it a title that says something.** "The shop today: one database for everything" beats "Architecture overview".
+- **Label the arrows.** "Sends the order" says more than a line. If you use colors or line styles, explain them, and do
+  not let color alone carry the meaning.
+- **Show today and tomorrow in the same layout.** The audience then sees only the difference.
+
+The [C4 model](./c4-model.md) helps to choose the level of detail. Directors rarely need more than its first level.
+
+## When the questions get hard
+
+**You do not know.** Say so: "I don't know. Ana will measure it, and you will have the answer on Thursday." A guess that
+turns out wrong costs more trust than a gap.
+
+**"Can we have it for half the money?"** Do not shave numbers. Offer a smaller promise: "For 45,000 we can build the
+waiting room. Then sales will not collapse under load, but a broken server will still stop them."
+
+**"Why not simply use product X?"** If you compared it, give the reason in one sentence. If you did not, thank the
+person and check. Sometimes X is better.
+
+**Two people argue about a detail.** Write it down, name who will settle it, and go back to the decision: "Does this
+change whether we go ahead?"
+
+End by saying the result aloud: what was decided, by whom, and the next step. Send the same sentences in writing the
+same day. People leave one meeting with different memories of it.
+
+### Common mistakes
+
+- **Surprising people in the meeting.** Talk to the most affected person before. A large meeting is a poor place to
+  learn that your plan breaks someone's system.
+- **Hiding the weak spot.** Somebody finds it, and then doubts the rest. Name it first, with your plan.
+- **One set of slides for everyone.** It bores half of the room and loses the other half.
+- **Showing how much you worked.** The analysis belongs in the appendix. The result belongs on page one.
+
+## Check yourself
+
+<Quiz
+  question="You have five minutes with the finance director about a database change. What comes first?"
+  options={[
+    {
+      text: 'How the current database works, so that the problem is clear.',
+      why: 'The director does not yet know why the explanation matters, and may run out of time before the decision.',
+    },
+    {
+      text: 'The three products you compared, and their features.',
+      why: 'That is supporting evidence. It is useful only if someone questions the recommendation.',
+    },
+    {
+      text: 'What you ask for, what it costs and what it prevents.',
+      correct: true,
+      why: 'This is the part the director must decide on. Everything else can follow if asked.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your estimate of the benefit depends on a number that you are unsure about. What do you do?"
+  options={[
+    {
+      text: 'Show the result with the number, and say what changes if it is wrong.',
+      correct: true,
+      why: 'The decision makers can then judge the risk, and will trust your other numbers more.',
+    },
+    {
+      text: 'Leave the calculation out, because it could be attacked.',
+      why: 'Then nobody can compare the cost with a benefit, and the decision becomes a matter of taste.',
+    },
+    {
+      text: 'Choose a careful value and present it as a fact.',
+      why: 'A careful guess is still a guess. If it is questioned, the whole proposal looks less honest.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A reviewer finds a real weakness in your design during the review. How should you see this?"
+  options={[
+    {
+      text: 'As a sign that the document was sent out too early.',
+      why: 'Early is the point. Later, the same weakness would cost much more to fix.',
+    },
+    {
+      text: 'As the review doing its job. Record it, and say how it will be handled.',
+      correct: true,
+      why: 'Finding problems while they are cheap is the reason to hold a review.',
+    },
+    {
+      text: 'As something to discuss alone afterwards, to keep the meeting short.',
+      why: 'Others may be affected or know a solution. At least record it openly with an owner.',
+    },
+  ]}
+/>
+
+## Practice
+
+Take a technical decision that you know, and write only its first page with the seven points above. Give it to someone
+outside your team for two minutes. Then ask: what is to be decided, what does it cost, and what happens if we do
+nothing? Rewrite the parts that the reader could not answer.
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Barbara Minto, [The Minto Pyramid Principle](https://www.barbaraminto.com/): one main point, with grouped ideas below.
+- Gregor Hohpe, [The Architect Elevator](https://martinfowler.com/articles/architect-elevator.html), martinfowler.com,
+  2017: talking to all levels of a company.
+- Malte Ubl, [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/): content, length
+  and review of design documents.
+- Amazon, [2017 letter to shareholders](https://www.aboutamazon.com/news/company-news/2017-letter-to-shareholders):
+  memos of six pages, read in silence at the start of a meeting.
+- Simon Brown, [C4 model: notation](https://c4model.com/diagrams/notation): titles, labels and keys for diagrams.
+- Google, [Technical Writing: illustrating](https://developers.google.com/tech-writing/two/illustrations): one idea in
+  each drawing.
+- W3C, [Understanding use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html): not relying on color
+  alone.

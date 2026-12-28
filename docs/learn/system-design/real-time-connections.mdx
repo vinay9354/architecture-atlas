@@ -1,0 +1,268 @@
+---
+title: Real-time connections
+description: How a server can tell clients about news at once, when to use polling, server-sent events or WebSocket, and what changes with 100,000 open connections.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+It is the last minute of a football match, and 100,000 people have your score page open. A goal falls. The server knows
+it at once, but the browsers do not. On the web, a server answers questions; it does not call you. So how does the new
+score get onto 100,000 screens?
+
+A **real-time connection** is a way for a server to send news to a client as soon as it happens, without waiting for a
+fresh question. There are three common ways to do it. They differ in who may talk, and in what happens when the line
+drops.
+
+After this lesson you can:
+
+- choose between polling, server-sent events and WebSocket for a feature;
+- estimate the load of each one for your number of users;
+- plan for dropped connections, restarts and slow phones before they surprise you.
+
+You should know that a server handles requests and responses:
+[what happens when you open a web page](../networking-and-security/opening-a-web-page.mdx) explains it.
+
+## Three ways to get the news
+
+### Polling: ask again and again
+
+With **polling**, the client asks "anything new?" every few seconds. It is an ordinary request, so everything you
+already have works: caches, load balancers, logs.
+
+The price is waste. If 100,000 clients ask every 5 seconds, that is 20,000 requests per second. In a match with three
+goals, almost every answer is "nothing new". And the news is still late: 2.5 seconds on average, 5 at worst.
+
+**Long polling** improves this. The server does not answer "nothing new". It holds the request open until there is news,
+or until a time limit passes, and then the client asks again. News arrives almost at once. But each message still needs
+a whole request, and the server holds an open request for every client.
+
+### Server-sent events: one long answer
+
+With **server-sent events (SSE)**, the client makes one request and the server never finishes its answer. It adds a few
+lines whenever something happens. This is what travels:
+
+```text
+id: 42
+event: goal
+data: {"home": 2, "away": 1}
+```
+
+An empty line ends each message. In the browser, very little code is needed:
+
+```js
+const scores = new EventSource('/matches/17/events');
+scores.addEventListener('goal', (e) => show(JSON.parse(e.data)));
+```
+
+The best part is what happens when the connection drops. The browser connects again by itself and sends the last `id` it
+saw in a header called `Last-Event-ID`. The server can then send what was missed. The news flows only one way, from
+server to client. If the client wants to say something, it sends a normal request.
+
+### WebSocket: both sides may talk
+
+A **WebSocket** begins as an HTTP request and then changes into a two-way channel. Both sides can send messages at any
+time, as text or as binary data. That fits a chat, a game or a shared document, where the client talks as much as the
+server.
+
+You also take on more work. After the change it is no longer HTTP. The browser does not reconnect for you, and there is
+no built-in way to ask for missed messages. Your proxies must allow the change as well.
+
+## Which one fits?
+
+| Question                   | Polling                                | Server-sent events                 | WebSocket                     |
+| -------------------------- | -------------------------------------- | ---------------------------------- | ----------------------------- |
+| Who can send at any time?  | Only the client                        | Only the server                    | Both                          |
+| How late is the news?      | Up to one interval                     | As long as it takes to travel      | As long as it takes to travel |
+| After a dropped connection | Nothing special, just ask again        | The browser reconnects and resumes | You build it                  |
+| Load while nothing happens | A request per client per interval      | An open connection per client      | An open connection per client |
+| Good for                   | Order status, reports, small audiences | Scores, prices, progress, notices  | Chat, games, shared editing   |
+
+Start at the left and move right only when you must. If news may be 30 seconds old, polling is fine, and by far the
+simplest. If only the server talks, choose SSE. Choose WebSocket when the client also sends often, or needs binary data.
+
+Use HTTP/2 or HTTP/3 for SSE. Over HTTP/1.1, a browser opens only six connections to one site, across all tabs. Six open
+tabs would use them all, and the seventh page would not load. A newer option, WebTransport, sends data over HTTP/3. It
+has worked in the current versions of all major browsers since March 2026. Older browsers do not have it, so you still
+need a fallback.
+
+A page or app that is closed cannot hold a connection. To reach someone then, use the notification service of the phone
+or browser. See [notification delivery](./notification-delivery.mdx).
+
+## From one server to 100,000 connections
+
+An open connection belongs to one server. That changes the design. When a goal falls, the program that knows about it
+has no connection to any viewer. The servers that hold connections must be told.
+
+```mermaid title="One event reaches every viewer"
+flowchart TB
+  src["Match service<br/>knows about the goal"] -->|publishes once| bus["Message channel<br/>for match 17"]
+  bus -->|one copy each| g1["Gateway 1"]
+  bus --> g2["Gateway 2"]
+  bus --> g3["Gateways 3 to 5"]
+  g1 -->|20,000 copies| c1["Viewers"]
+  g2 -->|20,000 copies| c2["Viewers"]
+  g3 -->|60,000 copies| c3["Viewers"]
+```
+
+A **gateway** here is a server whose only job is to hold connections. Each gateway subscribes to the matches that its
+own viewers are watching. The match service publishes a goal once, and does not need to know who is watching or where.
+
+Slack has described the same shape for its chat. Channel servers each look after a share of the channels, and gateway
+servers hold the WebSocket connections of the users. A message goes to every gateway that has someone in that channel,
+and the gateway passes it on. In 2023 Slack reported tens of millions of connected clients, and delivery around the
+world in half a second.
+
+### The numbers for the match
+
+These are assumptions, to show the reasoning: 100,000 viewers, five gateways, and 20 kilobytes of memory for each open
+connection.
+
+- **Connections:** 100,000 ÷ 5 = 20,000 on each gateway. That is 20,000 × 20 KB = 400 MB of memory on each.
+- **One goal:** 100,000 messages must leave at the same moment, 20,000 from each gateway. The busy moment is the goal,
+  not the number of open connections.
+- **One gateway fails:** its 20,000 viewers move to the other four. Each of those gets 5,000 more and holds 25,000.
+  Leave room for that.
+
+Measure the memory and the sending speed of your own gateways. They depend heavily on the software.
+
+## The four things that go wrong
+
+### Everybody reconnects at once
+
+When a gateway fails, 20,000 clients notice within a second. If all of them reconnect at once, the other gateways face
+20,000 handshakes and login checks per second, and may fail as well. So each client should first wait a random time.
+Spread over 60 seconds, it is about 333 per second. If the attempt fails, the client waits longer before the next one.
+
+You cause the same thing yourself with every release, because a restart closes all connections of that server. Close
+them in small groups over a few minutes. The message "please reconnect" is gentler than a sudden stop.
+
+### Quiet connections are cut
+
+Many proxies close connections on which nothing happens. nginx does so after 60 seconds by default, and so does an AWS
+Application Load Balancer. Send a small sign of life more often than that. For SSE, the standard suggests a comment line
+about every 15 seconds. For WebSocket, use its built-in ping and pong messages. They also tell the server that a client
+is gone, which a phone in a tunnel never announces.
+
+Also check that no proxy collects your answer before passing it on. With
+[buffering turned on](./reverse-proxy-and-api-gateway.mdx), messages arrive late, or many at a time.
+
+### Messages are missed
+
+Between the drop and the new connection, a goal may fall. Number the messages. When a client returns, it says "I have
+everything up to 42" and gets the rest. If it was away too long and you no longer have the old ones, send the complete
+current state instead.
+
+The first load of a page has the same gap. Load the score together with its message number, and then subscribe from that
+number. Otherwise a goal between the two steps is lost.
+
+### One slow phone fills your memory
+
+A phone on a weak network reads slowly, and its messages wait in the memory of the gateway. If prices change ten times a
+second, that queue grows for as long as the phone stays slow. Decide in advance:
+
+- **For values where only the latest counts,** such as a score or a price, keep one waiting message per client and
+  replace it.
+- **For messages that all count,** such as a chat, allow a fixed number. Beyond that, close the connection. The client
+  returns and asks for what it missed.
+
+[Load shedding and backpressure](./load-shedding-and-backpressure.mdx) explains the general idea.
+
+## Keep strangers out
+
+- **Check who is connecting,** at the start, as for any request. A WebSocket also needs a check of the `Origin` header.
+  Browsers let any website open a WebSocket to your server, and may send your user's cookies along.
+- **Check every subscription.** A valid login does not mean that this person may follow this channel.
+- **End connections when the login ends.** A connection can stay open for days. Without a limit, someone who lost access
+  this morning still receives messages tonight.
+
+## Common mistakes
+
+- **Choosing WebSocket because it sounds faster.** For news in one direction, SSE is as quick, and it reconnects by
+  itself.
+- **Holding connections in the same servers that do the work.** Then every release of your application disconnects
+  everyone. Give connections their own small servers, which you rarely have to change.
+- **Using the connection as the only copy of the data.** It is a way to deliver news. Save the message first and send it
+  second, so that a client can always ask for it.
+- **Testing with ten clients.** The problems come with a crowd. Test with a realistic number of open connections, and
+  stop one gateway during the test.
+
+## Check yourself
+
+<Quiz
+  question="A page shows the progress of a video upload that is processed on the server. The user only watches. What fits best?"
+  options={[
+    {
+      text: 'WebSocket, because the display must be live.',
+      why: 'It would work, but the client has nothing to say. You would have to build reconnecting yourself, for no gain.',
+    },
+    {
+      text: 'Server-sent events.',
+      correct: true,
+      why: 'News flows in one direction only. The browser reconnects by itself and can continue where it stopped.',
+    },
+    {
+      text: 'Polling ten times a second, because it is the simplest.',
+      why: 'Polling is a fair choice every few seconds. Ten times a second it creates far more load than one open connection.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your chat works in tests with one server. With two servers, some users do not see each other’s messages. Why?"
+  options={[
+    {
+      text: 'The load balancer loses some of the messages.',
+      why: 'It passes on what it receives. The message did reach a server, just not the one that holds the other user’s connection.',
+    },
+    {
+      text: 'WebSocket allows only one server for each site.',
+      why: 'There is no such rule. Large chat systems use many servers for their connections.',
+    },
+    {
+      text: 'Each server only knows its own connections.',
+      correct: true,
+      why: 'A message that arrives at server 1 must also reach server 2. A shared message channel between the servers does that.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="After a release, all 100,000 clients reconnect in the same second and the system goes down. What helps most?"
+  options={[
+    {
+      text: 'Close connections in groups, and let each client wait a random time before it reconnects.',
+      correct: true,
+      why: 'The same work is spread over minutes. The random wait also protects you in a real failure, when you cannot plan the groups.',
+    },
+    {
+      text: 'Let clients retry every second until it works.',
+      why: 'They would all come back together, again and again, and keep the servers down.',
+    },
+    {
+      text: 'Give each gateway more memory.',
+      why: 'Memory is used by open connections. Here the problem is the number of handshakes and login checks in one second.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- WHATWG, [HTML standard: Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html): the
+  message format, reconnecting, `Last-Event-ID` and the comment every 15 seconds.
+- MDN, [EventSource](https://developer.mozilla.org/en-US/docs/Web/API/EventSource): the limit of six connections without
+  HTTP/2.
+- IETF, [RFC 6455: The WebSocket Protocol](https://www.rfc-editor.org/rfc/rfc6455): the upgrade, ping and pong, checking
+  the origin, and random waiting before reconnecting.
+- IETF, [RFC 6202: Long Polling and Streaming](https://www.rfc-editor.org/rfc/rfc6202): how long polling works and what
+  it costs.
+- MDN, [WebTransport](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport): browser support.
+- nginx, [WebSocket proxying](https://nginx.org/en/docs/http/websocket.html): passing the upgrade on, and the 60-second
+  limit.
+- Amazon Web Services,
+  [Application Load Balancer attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html):
+  the idle timeout.
+- Slack, [Real-time messaging](https://slack.engineering/real-time-messaging/), 2023: channel servers and gateway
+  servers.

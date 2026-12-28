@@ -1,5 +1,6 @@
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import leanMetadata from './plugins/lean-metadata';
 import redirects from './plugins/redirects';
 import remarkHeadingIds from './plugins/remark-heading-ids';
 import remarkMermaid from './plugins/remark-mermaid';
@@ -49,6 +50,7 @@ const config: Config = {
   ],
 
   plugins: [
+    leanMetadata,
     redirects,
     // Docusaurus shares code used by half of all pages. On a small site that rounds down to one page, which
     // would send every lesson's visuals to every reader.

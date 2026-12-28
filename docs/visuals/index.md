@@ -1,32 +1,64 @@
 ---
-title: "Interactive visualizations"
-description: "Small, tested, in-browser models for ideas that are easier to understand by changing a number and watching the result."
+title: Visuals
+description: Simulators and step-by-step players for ideas that are easier to understand when you change something and watch what happens.
 ---
 
-Some architecture ideas only click when you change an input and watch the effect: fan-out turning a
-rare slow call into a common slow request, a small cache absorbing most of the reads, a read landing
-on a replica that has not caught up yet. Each visualization here is a small model of one such idea,
-built to support specific topic pages.
+Predict first, then change a setting and watch. That is the fastest way to find out whether you have understood an idea.
 
-All of them follow the same rules:
+Every visual runs in your browser and sends nothing anywhere. It works with a keyboard and says what it leaves out. If
+you prefer to read, each page has the same content as text. The numbers are models, not benchmarks: to measure real
+systems, use the [labs](../practice/labs/index.md).
 
-- **Simulated data only.** Defaults come from the AtlasMart examples on the linked pages and are
-  labelled as assumptions.
-- **Nothing leaves your browser.** No accounts, no network calls, no storage, no tracking.
-- **Keyboard and screen-reader friendly.** Native controls with labels; results are announced; colour
-  never carries meaning on its own; nothing moves unless you ask.
-- **Works without JavaScript.** Every page has a static worked example computed from the defaults,
-  the formulas, and a list of what the model simplifies.
-- **Tested numbers.** Each model's calculations are checked by automated tests.
+## Simulators
 
-| Visualization | Question it answers | Supports |
-|---|---|---|
-| [Latency budget calculator](./latency-budget-calculator.mdx) | Will this request path meet its latency target, and what does fan-out do to the tail? | [Performance fundamentals](../learn/reliability-and-operations/performance-fundamentals.md), [timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.md) |
-| [Cache hit/miss explorer](./cache-hit-miss-explorer.mdx) | How do key skew, cache size, and TTL change hit ratio, latency, and database load? | [Caching architecture](../learn/data/caching.md) |
-| [Consistency timeline](./consistency-timeline.mdx) | Which reads see the latest write, and what happens in a partition? | [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.md) |
-| [RAG pipeline explorer](./rag-pipeline-explorer.mdx) | How do chunking and retrieval settings change the context that reaches the model? | [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md), [chunking](../learn/generative-ai/document-ingestion-and-chunking.md) |
-| [Agent trace viewer](./agent-trace-viewer.mdx) | What actually happened inside an agent run, and where did the time, tokens, and cost go? | [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md), [AI observability](../learn/generative-ai/ai-observability.md) |
-| [Raft simulator](../learn/distributed-systems/consensus-with-raft.mdx) | Can a cluster still accept writes after a failure? | [Consensus with Raft](../learn/distributed-systems/consensus-with-raft.mdx) |
+### Request path and load
 
-Each is a model, not a benchmark: use it to build intuition, then measure your own system. The
-[labs](../practice/labs/index.md) do the measuring.
+| Simulator | The question it answers |
+|---|---|
+| [Latency budget calculator](./latency-budget-calculator.mdx) | Will this request path meet its target, and what does calling many services at once do? |
+| [Load balancer](../learn/system-design/load-balancing.mdx) | Why does one slow server hurt everyone, and which way of choosing servers avoids it? |
+| [Rate limiter](../learn/system-design/rate-limiting.mdx) | Which requests get through a limit, and where does a simple counter let too many pass? |
+| [Scaling curves](../learn/reliability-and-operations/scaling-laws-and-queues.mdx) | Why do servers get slow before they are full, and why does adding workers stop helping? |
+| [Queue lag](../learn/system-design/queues-and-logs.mdx) | How long does a queue need to recover from a burst, and where do broken messages go? |
+| [Cache hits and misses](./cache-hit-miss-explorer.mdx) | How do popularity, cache size and time to live change the load on the database? |
+
+### Data on many machines
+
+| Simulator | The question it answers |
+|---|---|
+| [Raft](../learn/distributed-systems/consensus-with-raft.mdx) | Can a cluster still accept writes after a failure? |
+| [Refuse or answer?](../learn/distributed-systems/network-partitions-and-cap.mdx) | What does each choice cost while the network is split? |
+| [Consistency timeline](./consistency-timeline.mdx) | Which reads see the latest write? |
+| [Hash ring](../learn/system-design/consistent-hashing.mdx) | How many keys move when a server is added or removed? |
+| [Two transactions](../learn/data/isolation-and-mvcc.mdx) | What can go wrong when two transactions work on the same rows? |
+| [Bloom filter](../learn/system-design/approximate-counting.mdx) | How can a tiny filter know what it has not seen? |
+
+### Platforms and growth
+
+| Simulator | The question it answers |
+|---|---|
+| [Pod scheduler](../learn/cloud-and-platforms/kubernetes-scheduling.mdx) | Where does Kubernetes put a pod, and why does one stay pending? |
+| [Autoscaler](../learn/cloud-and-platforms/autoscaling.mdx) | Why does new capacity arrive after the traffic does? |
+| [One service, five sizes](../learn/system-design/growing-a-design.mdx) | What has to change between 1,000 and 100 million users? |
+
+### AI systems
+
+| Simulator | The question it answers |
+|---|---|
+| [RAG pipeline](./rag-pipeline-explorer.mdx) | How do cutting and ranking documents change what the model sees? |
+| [Agent trace viewer](./agent-trace-viewer.mdx) | What happened inside an agent run, and where did time and cost go? |
+
+## Step by step
+
+These players show one event from start to end, one step at a time.
+
+- [Opening a web page](../learn/networking-and-security/opening-a-web-page.mdx)
+- [Looking up a name](../learn/networking-and-security/how-dns-works.mdx)
+- [Connecting with TCP and TLS](../learn/networking-and-security/how-tcp-works.mdx)
+- [Electing a leader, and saving one write](../learn/distributed-systems/consensus-with-raft.mdx)
+- [Finding out that a server is gone](../learn/distributed-systems/failure-detection-and-membership.mdx)
+- [Repairing a copy that missed a write](../learn/distributed-systems/leaderless-replication.mdx)
+- [Two workers and one lease](../learn/system-design/locks-and-leases.mdx)
+- [Filling a social feed](../learn/system-design/fan-out-on-write-or-read.mdx)
+- [One write in an LSM tree](../learn/data/storage-engines.mdx)
+- [A Kubernetes controller at work](../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx)

@@ -1,0 +1,214 @@
+---
+title: Failure detection and membership
+description: How servers decide that another server is gone when silence proves nothing, how to choose a timeout, and how gossip keeps a list of members up to date.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {gossipMembership} from '@site/src/viz/scenarios/gossip-membership';
+
+Server A sends a request to server B and hears nothing. Is B dead? Is it slow? Did the network lose the request, or the
+answer? From where A stands, all four look exactly the same: silence.
+
+Still, somebody has to decide. If B is dead, its work must move to another server, and quickly. If B is only slow, moving
+its work causes trouble for nothing, or even two servers doing the same job.
+
+**Failure detection** is the way servers decide that another server has probably stopped. **Membership** is the shared
+list of who is in the group right now. The word “probably” is the heart of this lesson. A detector can be fast or
+careful, but it can never be certain.
+
+After this lesson you can:
+
+- choose a timeout, and say what it costs to choose too short or too long;
+- explain how a detector can adapt to the network;
+- describe how hundreds of servers keep a member list without a central server.
+
+You should already know that messages can be [lost or delayed](./network-partitions-and-cap.mdx).
+
+## Heartbeats and a timeout
+
+The simplest detector is a **heartbeat**: B sends “I am here” every second. If A hears nothing for a set time, the
+**timeout**, it treats B as dead.
+
+The whole difficulty is in that one number. Suppose that B sends a heartbeat every second. Sometimes it freezes for 4
+seconds, because the program cleans up its memory or the machine is overloaded. These numbers are assumptions.
+
+| Timeout | B crashes. How long until A acts?  | B freezes for 4 seconds             |
+| ------: | ---------------------------------- | ----------------------------------- |
+|     2 s | About 2 s                          | Wrongly declared dead               |
+|     5 s | About 5 s                          | Probably fine, but it is very close |
+|    30 s | About 30 s of failed requests      | Fine                                |
+
+There is no right value, only a trade: **a short timeout makes false alarms, a long one makes long outages.** So ask
+which mistake is worse for the action that follows.
+
+- **Sending requests to another server** is cheap and easy to undo. Use a short timeout.
+- **Copying a terabyte of data to replace the server** is expensive. Wait for minutes.
+- **Choosing a new leader** is somewhere in between. It must also be safe when the old one is still alive; see [locks and
+  leases](../system-design/locks-and-leases.mdx).
+
+Kubernetes, which runs programs on a group of machines, works in such stages. Each machine renews a small record every 10
+seconds. After 50 seconds without news, the machine is marked as unknown and gets no new work. Its programs are normally
+given another 5 minutes before they are replaced elsewhere. So by default, about 6 minutes can pass between a crash and the
+replacement. That is careful on purpose.
+
+## A detector that adapts
+
+A fixed timeout has to fit the worst day. In a calm network it is needlessly slow.
+
+The **phi accrual** detector does it differently. It does not say “dead” or “alive”. It gives a level of suspicion that
+grows with every moment of silence. It remembers the recent gaps between heartbeats and asks: compared with these gaps,
+how unusual is it to wait this long?
+
+The answer is a number called **phi**. At phi 1, about 1 in 10 heartbeats arrive this late. So if you gave up now, you
+would be wrong about 1 time in 10. At phi 2 it is 1 in 100, at phi 3 it is 1 in 1,000, and so on. Each program sets its
+own limit.
+
+Here is what that means for heartbeats that arrive once per second on average. The times assume that the gaps follow a
+normal distribution, as in the original paper.
+
+| Phi reached | Calm network, gaps vary by 0.1 s | Busy network, gaps vary by 0.5 s |
+| ----------: | -------------------------------: | -------------------------------: |
+|           1 |                    after 1.1 s   |                    after 1.6 s   |
+|           3 |                    after 1.3 s   |                    after 2.5 s   |
+|           8 |                    after 1.6 s   |                    after 3.8 s   |
+
+The limit stays the same, and the waiting time follows the network. The database Cassandra uses a version of this, with a
+default limit of 8. Real gaps have more extreme values than a normal distribution, so do not read phi 8 as an exact
+chance.
+
+An application can also use two limits. At a low one it stops sending new work. At a high one it gives the server's work
+to others.
+
+## Many servers: do not let everyone watch everyone
+
+In a group of 500, imagine that each server sends a heartbeat to all others every second. That is 500 × 499 = 249,500
+messages per second, only to say “I am here”. Twice the servers means four times the messages.
+
+You could let one server watch everyone. Then who watches the watcher? For a small group, a [consensus](./consensus-with-raft.mdx)
+cluster is a good answer: it keeps the list, and every server reports to it. For large groups there is another way.
+
+**SWIM** is a method in which each server checks only **one** random other server per round. In a group of 500, that is
+about 500 pings and 500 answers per round. Since everyone picks at random, a dead server is soon picked by somebody. On
+average the first one notices after about 1.6 rounds, whether the group has 50 members or 5,000.
+
+The news then travels as **gossip**: each server adds it to messages that it sends anyway, and those who hear it do the
+same. Like a rumor, it reaches everyone after a few rounds.
+
+<FlowPlayer scenario={gossipMembership} />
+
+Two ideas in this method prevent false alarms. Asking others rules out a broken path between two servers. The step
+“suspected” gives a slow server time to object.
+
+A third problem was found later, in practice. Sometimes the **checking** server is the sick one. It is overloaded, handles
+answers too late, and accuses healthy members. Engineers at HashiCorp built an extension called Lifeguard: a server that
+misses many answers first doubts itself and waits longer. HashiCorp's Consul, which many teams use to keep track of their
+services, includes it.
+
+### What gossip does not promise
+
+Gossip spreads fast, but not to everyone at the same moment. For a short time, two servers have different lists. If the
+network splits, each side will declare the other side dead, and both are sure.
+
+So use a gossip list for **hints**: where to send a request, which server to try first. Do not use it to decide who is
+**allowed** to do something, such as writing as the leader. That needs a majority.
+
+## Which one do you need?
+
+| Situation                                             | A good fit                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| A load balancer with 20 servers behind it             | [Health checks](../system-design/load-balancing.mdx) with a fixed timeout |
+| A program that must run exactly once                  | A lease in a consensus store, not a detector alone            |
+| A database with nodes on a network of changing speed  | An adaptive detector such as phi accrual                      |
+| Hundreds or thousands of servers that need a list     | Gossip in the style of SWIM, from a ready-made library        |
+
+### Common mistakes
+
+- **One missed heartbeat means dead.** One lost message is normal. Allow for several.
+- **A heartbeat from a thread that does nothing else.** It keeps saying “I am here” while the real work is stuck. Check
+  something that proves that work gets done.
+- **The same timeout everywhere.** Between continents, one round trip can take 200 ms. A limit that suits one data center
+  is too short there.
+- **Replacing many servers at once.** If half of your servers seem dead in the same minute, the network is a more likely
+  cause. Moving all their work at once can overload the rest. Limit how many are replaced at a time.
+- **Letting a removed server come back unnoticed.** It may still hold old data and old rights. Make it join again as a new
+  member.
+
+## Check yourself
+
+<Quiz
+  question="You lower a heartbeat timeout from 10 seconds to 2 seconds. What do you get?"
+  options={[
+    {
+      text: 'Faster detection, and more healthy servers declared dead.',
+      correct: true,
+      why: 'Both change together. Every pause of more than 2 seconds now looks like a crash.',
+    },
+    {
+      text: 'Faster detection and fewer mistakes, because the information is fresher.',
+      why: 'The information is not better. You only give up earlier, so short pauses are mistaken for crashes.',
+    },
+    {
+      text: 'Fewer false alarms, because problems are found sooner.',
+      why: 'A shorter timeout has the opposite effect. Fewer false alarms need more patience.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="In SWIM, why does A ask C and D to ping B before it suspects B?"
+  options={[
+    {
+      text: 'Because three servers form a majority that can declare B dead.',
+      why: 'There is no vote. A only collects better evidence, and B may still object later.',
+    },
+    {
+      text: 'Because C and D may have a more recent member list.',
+      why: 'The lists are not the point here. The question is whether B can be reached at all.',
+    },
+    {
+      text: 'Because perhaps only the path between A and B is broken.',
+      correct: true,
+      why: 'C and D use other paths. If one of them reaches B, then B is alive and A was wrong to worry.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The network splits a gossip group into two halves. Ten minutes later, what does each half believe?"
+  options={[
+    {
+      text: 'Both halves know that the network is split, and wait.',
+      why: 'No server can see a split. Each one only notices that some members do not answer.',
+    },
+    {
+      text: 'Each half believes that the other half is dead.',
+      correct: true,
+      why: 'Silence looks the same as a crash. That is why such a list must never decide who may write.',
+    },
+    {
+      text: 'The smaller half stops, because it has no majority.',
+      why: 'That is what a consensus system does. Plain gossip has no majority rule, so both halves carry on.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Abhinandan Das, Indranil Gupta and Ashish Motivala, [SWIM: Scalable Weakly-consistent Infection-style Process Group
+  Membership Protocol](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf), 2002. The method in sections
+  3 and 4, the time to detection in section 5.2.
+- Naohiro Hayashibara and others, [The ϕ Accrual Failure
+  Detector](https://oneofus.la/have-emacs-will-hack/files/HDY04.pdf), 2004.
+- Armon Dadgar, James Phillips and Jon Currey, [Lifeguard: Local Health Awareness for More Accurate Failure
+  Detection](https://arxiv.org/abs/1707.00788), 2018, and HashiCorp, [Gossip in
+  Consul](https://developer.hashicorp.com/consul/docs/concept/gossip).
+- Apache Cassandra, [Dynamo: failure detection](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html)
+  and [phi_convict_threshold](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html).
+- Kubernetes, [Node status](https://kubernetes.io/docs/reference/node/node-status/) and [taints and
+  tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/): the 10 seconds, 50 seconds
+  and 5 minutes.

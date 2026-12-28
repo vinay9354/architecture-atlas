@@ -1,0 +1,235 @@
+---
+title: Partitioning and hot partitions
+description: How to split data over many servers, how to choose the key that decides where each record lives, and what to do when one partition gets too much traffic.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+You run a chat app. All messages are in one database on one server. It has worked for years, but now the disk is almost
+full and the server cannot keep up with new messages. You already bought the biggest machine that makes sense.
+
+**Partitioning** means splitting one set of data into parts, so that each record lives in exactly one part and the parts
+can live on different servers. A part is called a **partition** or a shard. Ten servers can then store and write about
+ten times as much, **if** the work is spread evenly.
+
+That “if” is the subject of this lesson. One field of each record, the **partition key**, decides which partition the
+record goes to. A good key spreads the work. A bad key sends it all to one server while nine others wait.
+
+After this lesson you can:
+
+- choose a partition key from the questions your application asks;
+- say when to split by range and when by hash;
+- find a hot partition, and pick a fix that matches its cause.
+
+You should already know what an index is ([Relational databases](../data/relational-databases.md)). If you are not sure
+that you have outgrown one server, do the arithmetic first ([Capacity estimation](./capacity-estimation.md)). A larger
+server, a cache or a [read copy](./choosing-replication.mdx) is less work than partitioning.
+
+## Two ways to split: by range or by hash
+
+**By range.** Each partition holds a continuous piece of the sorted keys, such as A to F, G to M and so on. Neighbors
+stay together. “All orders from March” reads one place.
+
+**By hash.** A hash function turns the key into a number that looks random, and the number decides the partition.
+Neighbors are scattered, so the load is even. But “all orders from March” must now ask every partition.
+
+```mermaid title="Today’s records, split by range or by hash"
+flowchart TB
+  N["New records, all with today's date"] -->|"by range of date"| R["The last partition gets every write"]
+  N -->|"by hash of a record ID"| H["Each partition gets an equal share"]
+  R --> R2["Reading one day: 1 partition"]
+  H --> H2["Reading one day: all partitions"]
+```
+
+The left path has a famous trap. If the key only grows, such as a time or a counter, all new records go to the end of
+the last range. You have many servers, and one does all the writing. The documentation of Google's Spanner and Bigtable
+warns about exactly this. Bigtable advises putting a value with many variations, such as a user ID, in front of the time.
+
+Hashing a time does not always help either. If the key is only the **date**, all records of a day have the same key, so
+they still land in one partition.
+
+Many databases combine both ways with a key of two parts. The first part is hashed and picks the partition. The second
+part sorts the records inside it. With `(channel, time)`, the messages of one channel are together and in order, and
+different channels are spread out.
+
+Which server holds which partition is a separate question. See [Consistent hashing](./consistent-hashing.mdx).
+
+## Choosing the key: start with the questions
+
+Do not look at the data first. Look at what the application asks most often. For the chat app:
+
+| Question                                | How often            |
+| --------------------------------------- | -------------------- |
+| Show the latest 50 messages of a channel | Very often           |
+| Save a new message in a channel         | Very often           |
+| Show everything one user wrote          | Rarely               |
+| Delete messages older than a year       | Once a day           |
+
+Now test each candidate against four checks:
+
+1. **Can the frequent questions be answered by one partition?**
+2. **Are there many different values?** A status with four values gives at most four busy partitions.
+3. **How large is the largest value?** Check the biggest customer or channel, not the average.
+4. **Does the load move with time?** Something that is always “now” is always hot.
+
+| Key                   | Latest messages of a channel        | Verdict                                                      |
+| --------------------- | ----------------------------------- | ------------------------------------------------------------ |
+| Day                   | One partition                       | All of today's traffic goes to one place                     |
+| Message ID            | Must ask every partition            | Even, but the main question is expensive                     |
+| User                  | Must ask every member's partition   | Fits the rare question, not the frequent one                 |
+| Channel               | One partition                       | Good, but a channel can grow without end                     |
+| Channel and time slot | One partition, sometimes a few more | Good, and every partition has a limit                        |
+
+Discord went through this with its messages. It first used the channel as the key in the database Cassandra. Some
+partitions grew past 100 MB, which slowed down maintenance, and a partition cannot be spread over servers. It then added
+a time slot of about 10 days to the key, which kept partitions under that size. The price: in a quiet channel, one
+request may have to look in several slots.
+
+### The questions that do not fit the key
+
+Some questions will not contain the key. “Everything one user wrote” has to ask all partitions and merge the answers. As
+the number of partitions grows, so does the chance that one of them is slow. If each answers late 1% of the time, a
+question to 100 partitions is late in 1 − 0.99<sup>100</sup> = 63% of cases. See [Tail
+latency](../reliability-and-operations/tail-latency.mdx).
+
+For a rare question that may be fine. For a frequent one, keep a second copy of the data with another key, for example
+messages by user. You pay with extra storage and writes, and the copy may be a little behind.
+
+## When one partition gets hot
+
+A **hot partition** gets so much more traffic than the others that it reaches its limit while the rest are idle. Adding
+servers does not help, because the work does not move to them.
+
+The limit is real and often written down. In Amazon's DynamoDB, one partition delivers at most 1,000 write units and
+3,000 read units per second. A write unit is one write of up to 1 KB. A table may allow far more in total and still
+reject requests to one busy key.
+
+First find out **what** is hot. The fix depends on it:
+
+```mermaid title="From a hot partition to a fix"
+flowchart TB
+  H["One partition is at its limit"] --> Q{"Is one single key hot?"}
+  Q -->|"no, many keys together"| S["Split the partition in two"]
+  Q -->|"yes"| W{"Reads or writes?"}
+  W -->|"reads"| C["Cache, or merge equal requests"]
+  W -->|"writes"| K["Spread the key over several"]
+```
+
+**Split the partition.** If many normal keys happen to share a partition, cut it in the middle and move one half. Several
+databases do this alone. CockroachDB considers a split when a range gets more than 2,500 queries per second, by default.
+It does not split if the load would stay on one side, as with one hot key.
+
+**Reduce the reads.** Discord describes a big announcement: thousands of people open the same channel at once. It put a
+service in front of the database. If many users ask for the same row at the same moment, the service asks the database
+once and gives everyone the answer. [Cache tiers and hot keys](./cache-tiers-and-hot-keys.mdx) covers this and other ways.
+
+**Spread the key.** Add a small number to the key, so that one logical key becomes several real ones.
+
+### Worked example: spreading a hot key
+
+During a live event, one channel gets 3,500 messages of under 1 KB per second. The channel's current time slot is one
+key, and one partition takes 1,000 writes per second. (The traffic is an assumption.)
+
+- You need at least 3,500 ÷ 1,000 = 3.5, so 4 keys. That gives 875 writes per second each, with little room.
+- With 8 keys, `event#1` to `event#8`, each gets about 438. That leaves room for a peak of twice the size.
+- To show the latest 50 messages, you must read up to 50 from each of the 8 keys, merge 400 and show 50. Every read now
+  costs eight.
+
+So spread only the keys that need it, and keep the number as small as you can. If you calculate the added number from the
+message ID instead of picking it at random, you can still find a single message directly.
+
+## What partitioning costs
+
+| You gain                                   | You pay                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| More storage and more writes per second    | Every query must be designed around the key                                  |
+| A failure affects one part of the data     | More servers, so some failure happens more often                             |
+| Smaller parts to back up and restore       | A change across two partitions needs [a transaction protocol or a saga](../distributed-systems/transactions-and-sagas.md) |
+| Room to grow by adding servers             | Changing the key later means copying all the data                            |
+
+### Common mistakes
+
+- **Choosing the key from the data model.** The primary key of the old table is often the wrong partition key. Start from
+  the questions.
+- **Looking at averages.** An average of 100 writes per second per partition can hide one with 3,000. Watch the busiest
+  partition, not only the total.
+- **Using a counter or a time as the first part of a range key.** All new records then go to one place.
+- **Forgetting the largest customer.** One customer with 40% of the data makes “customer” a bad key, or needs partitions
+  of its own.
+- **Partitioning too early.** At a few hundred requests per second, you get all the costs and none of the gains.
+
+## Check yourself
+
+<Quiz
+  question="A sensor service stores readings by range, with the time of the reading as the key. It has 20 servers. What will you see?"
+  options={[
+    {
+      text: 'All servers are equally busy, because there are many different times.',
+      why: 'Many values are not enough. New readings all have the newest time, so they belong to the last range.',
+    },
+    {
+      text: 'One server takes nearly all the writes.',
+      correct: true,
+      why: 'Every new reading goes to the end of the sorted keys. Put the sensor ID in front of the time to spread the writes.',
+    },
+    {
+      text: 'Reading one hour of data must ask all 20 servers.',
+      why: 'That would happen with a hash of the reading ID. With ranges of time, one hour sits together.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="One product goes viral. Its partition, split by hash of the product ID, is overloaded with reads. Which change helps?"
+  options={[
+    {
+      text: 'Add ten more servers and partitions.',
+      why: 'The product still has one key and one home. More partitions move other products away, but not this traffic.',
+    },
+    {
+      text: 'Use a better hash function.',
+      why: 'Every hash function sends equal keys to the same place. It cannot divide one key.',
+    },
+    {
+      text: 'Put a cache in front of the reads.',
+      correct: true,
+      why: 'All the requests want the same record, so a copy outside the database can answer most of them.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You sell software to companies. Which check tells you most about whether “company” is a good partition key?"
+  options={[
+    {
+      text: 'The share of data and traffic of the largest company.',
+      correct: true,
+      why: 'A company cannot be larger than its partition can handle. If one has 40% of the load, the key fails there first.',
+    },
+    {
+      text: 'The average number of records per company.',
+      why: 'The average hides exactly the case that hurts. A few large companies can overload their partitions.',
+    },
+    {
+      text: 'Whether company is already the primary key of a table.',
+      why: 'That describes how the data was modeled, not how it is used or how even the load will be.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon Web Services, DynamoDB: [partition limits](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html),
+  [adding a number to a hot key](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html)
+  and [good and bad keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-uniform-load.html).
+- Google Cloud, [Bigtable schema design](https://cloud.google.com/bigtable/docs/schema-design) and [Spanner schema
+  design](https://cloud.google.com/spanner/docs/schema-design): keys that only grow.
+- Discord, [How Discord Stores Billions of
+  Messages](https://discord.com/blog/how-discord-stores-billions-of-messages), 2017, and [How Discord Stores Trillions of
+  Messages](https://discord.com/blog/how-discord-stores-trillions-of-messages), 2023: the key, the time slots and the
+  merged requests.
+- Cockroach Labs, [Load-based splitting](https://www.cockroachlabs.com/docs/stable/load-based-splitting): the default
+  threshold and when a split does not help.

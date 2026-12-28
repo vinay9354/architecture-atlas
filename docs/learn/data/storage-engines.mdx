@@ -1,0 +1,245 @@
+---
+title: How databases store data on disk
+description: Why some databases change pages in place and others only write new files, and what each choice costs in writes, reads and space.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {lsmWritePath} from '@site/src/viz/scenarios/lsm-write-path';
+
+You save one row of 200 bytes. The database answers "done". What did it write to the disk? It must have written
+something, or a power cut would lose your row. But rows live in sorted structures so that they can be found again, and
+putting one small row in the right place of a huge sorted structure is slow.
+
+A **storage engine** is the part of a database that decides how data is laid out on disk and in memory. Almost every
+database you will meet uses one of two designs. A **B-tree** finds the right place and changes it. An **LSM tree**
+(log-structured merge tree) writes new files only, and tidies up later.
+
+After this lesson you can:
+
+- explain why both designs write a log first, and what that log promises;
+- estimate how many bytes reach the disk for each byte you save;
+- decide which design fits a workload, and recognize when it is falling behind.
+
+You should already know what a database index is. If not, read about [relational
+databases](./relational-databases.md) first.
+
+## A log makes a small write safe
+
+Both designs start in the same way. Before the engine changes its data files, it adds a short description of the change
+to the end of one file, the **write-ahead log**. Then it waits until the disk confirms that the log is stored. Only then
+does it answer "done".
+
+This works because adding to the end of a file is the cheapest thing a disk can do. The slow work, putting the change
+in its proper place, can now happen later. If the machine crashes first, the engine reads the log at the next start and
+repeats the changes that are missing.
+
+One wait can also cover many clients. When 50 small transactions finish at about the same moment, a single confirmed
+write of the log can make all 50 safe.
+
+**Check what "done" means in your database.** PostgreSQL waits for its log by default. Cassandra does not: by default a
+node answers at once and saves its log to disk every 10 seconds. A node that crashes can lose those last seconds, and
+relies on the copies on other nodes.
+
+## A B-tree changes pages in place
+
+A B-tree cuts data into **pages** of a fixed size. In PostgreSQL a page is normally 8 kB. The lowest pages, the leaves,
+hold the keys in order. The pages above them only say which page to visit next.
+
+In PostgreSQL the leaves of an index point to the rows, which live in separate, unsorted pages. Some other databases put
+the rows into the leaves themselves.
+
+```mermaid title="Finding key 42 in a B-tree"
+flowchart TB
+    R["Root page<br/>1 to 49, 50 to 99"]
+    A["Page<br/>1 to 24, 25 to 49"]
+    B["Page<br/>50 to 74, 75 to 99"]
+    L1["Leaf<br/>1 to 24"]
+    L2["Leaf<br/>25 to 49<br/>42 is here"]
+    L3["Leaf<br/>50 to 74"]
+    L4["Leaf<br/>75 to 99"]
+    R -->|"42 is below 50"| A
+    R -->|"50 or more"| B
+    A -->|"24 or less"| L1
+    A -->|"42 is above 24"| L2
+    B --> L3
+    B --> L4
+```
+
+A page can point to hundreds of others, so the tree stays flat. Assume 300 entries per page. Four levels then reach
+300 × 300 × 300 × 300 = 8.1 billion entries. The upper levels are few and stay in memory, so a lookup usually needs one
+or two reads from disk.
+
+To save a row, the engine finds the leaf, changes it in memory, and writes the whole page back later. If the leaf is
+full, it is split into two pages, and the page above gets a new entry.
+
+The weak point is a small change in a random place. A 200-byte row makes the engine write a page of 8,192 bytes. In the
+worst case, where no other change shares the page, that is about 41 times the size of the row. If ten changes land on
+the same page before it is written, it is only about 4 times. From time to time the engine writes all changed pages to
+disk, which is called a **checkpoint**. By default PostgreSQL copies a whole page into its log when the page changes for
+the first time after a checkpoint, because a crash could leave a half-written page.
+
+## An LSM tree writes new files and merges them
+
+An LSM tree never changes a data file. It collects changes in memory, writes them out as a sorted file, and merges
+files in the background.
+
+<FlowPlayer scenario={lsmWritePath} />
+
+Three things follow from this design.
+
+**Writes are cheap at first.** The client waits only for the log. The files are written in large, sorted runs, not one
+page at a time.
+
+**A read may look in several places.** The newest value could be in memory, in any file of level 0, or in one file of
+each deeper level. To skip files that cannot hold the key, engines keep a small filter in memory for each file. How such
+a filter works is explained in [approximate counting](../system-design/approximate-counting.mdx).
+
+**A delete is a write.** The old value is in a file that may not be changed. So the engine writes a marker, called a
+**tombstone**, that says the key is gone. The space comes back only when a merge drops the old value. A range with many
+fresh tombstones is slow to read.
+
+The background merging is called **compaction**. It is not optional housekeeping. It is the second half of every write.
+
+## Every design pays in one of three ways
+
+Engineers compare storage engines with three numbers:
+
+- **Write amplification:** bytes written to disk for each byte you save.
+- **Read amplification:** disk reads needed for one query.
+- **Space amplification:** bytes on disk for each byte of live data.
+
+You can make one smaller, but the others usually grow.
+
+|                     | B-tree                                            | LSM tree, merged level by level                        |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------ |
+| Write amplification | High for small, scattered changes                 | High too, but in large sorted writes in the background |
+| Read amplification  | Low: one path from the root                       | Low for one key with filters, higher for ranges        |
+| Space amplification | Pages that are partly empty                       | Old values that are not merged yet                     |
+| Typical surprise    | Random keys that touch a different page each time | Merging falls behind, and writes are slowed down       |
+
+### Worked numbers for an LSM tree
+
+The RocksDB tuning guide works through a store of 500 GB in which each level is ten times larger than the one before.
+Follow one byte:
+
+1. It is written once to level 0.
+2. Moving it to level 1 costs about 2 bytes, because the levels are of equal size and both are rewritten.
+3. Each move to levels 2, 3 and 4 costs about 10 bytes, because one byte meets ten bytes that are already there.
+
+That gives 1 + 2 + 10 + 10 + 10 = 33 bytes on disk for one byte saved. The space used is only 1.14 times the data.
+
+Now assume your disk can write 660 MB per second without trouble. Divide by 33: the store can take in about 20 MB of new
+data per second for hours. It will accept much more than that for a few minutes, because the log and the memory table
+are fast. This is why a short load test of an LSM store tells you too little.
+
+If 33 is too much, there is a second way to merge, called **universal** or **size-tiered** compaction. It merges
+less often and writes fewer bytes. In return, reads check more files, and a merge can need twice the space for a while.
+
+## Choosing between them
+
+You rarely choose a storage engine alone. You choose a database, and the engine comes with it.
+
+| Your workload                                       | Leans toward              | Because                                                |
+| --------------------------------------------------- | ------------------------- | ------------------------------------------------------ |
+| Many reads, moderate writes, transactions over rows | B-tree, as in PostgreSQL  | One path per lookup, and each key has one place        |
+| A constant stream of inserts, such as events        | LSM tree, as in Cassandra | Writes become large sorted files                       |
+| Many range reads right after heavy writing          | B-tree, but measure       | Fresh ranges in an LSM tree are spread over many files |
+| Data that expires after a fixed time                | Either, in time slices    | Dropping a whole slice avoids deleting row by row      |
+
+For the last row, see [modeling time series](./time-series-and-geospatial-modeling.mdx).
+
+If your write rate is a few hundred rows per second, both designs will do. Then pick the database for its queries and
+for what your team knows, as described in [choosing a data store](../system-design/choosing-a-data-store.mdx).
+
+### Common mistakes
+
+- **Testing writes for five minutes.** Merging has not caught up yet. Load the store to its expected size, then write at
+  the planned rate for hours.
+- **Using random keys in a busy B-tree.** Every insert touches another leaf. Keys that grow over time keep inserts on a
+  few pages. [Unique IDs](../system-design/unique-ids.mdx) compares the options.
+- **Filling the disk.** Merging needs free space to write new files before it deletes old ones. Watch free space and the
+  amount of data waiting to be merged.
+- **Switching off waiting for the log to gain speed.** You then accept losing the last confirmed changes in a crash.
+  That can be fine for page views. It is not fine for payments.
+
+## Check yourself
+
+<Quiz
+  question="An LSM store takes 200 MB per second in a ten-minute test. In production the same machine slows to 20 MB per second after some hours. What is the likely cause?"
+  options={[
+    {
+      text: 'The write-ahead log has grown too long to append to.',
+      why: 'Adding to the end costs the same at any length, and old parts of the log are removed after each flush.',
+    },
+    {
+      text: 'Compaction could not keep up, so the store slows writers down.',
+      correct: true,
+      why: 'Each saved byte is rewritten many times by later merges. Once too many files wait, the store holds writers back to the speed of merging.',
+    },
+    {
+      text: 'The tree has become too deep for quick lookups.',
+      why: 'Depth affects reads. A write goes to the log and to memory, whatever the number of levels.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You delete half of the rows in an LSM store. The disk is as full as before, or even fuller. Why?"
+  options={[
+    {
+      text: 'Deletes only add tombstones, and the space returns when files are merged.',
+      correct: true,
+      why: 'Data files never change in place. The old values and the markers both take space until a merge drops them.',
+    },
+    {
+      text: 'The deletes failed because the files are read only.',
+      why: 'The files are indeed never changed, but the delete still succeeds: it is saved as a new marker, and reads respect it.',
+    },
+    {
+      text: 'The write-ahead log keeps every deleted row for ever.',
+      why: 'The log is only needed until the change is in a data file. After that it can be removed.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Why can a database answer “done” before it has updated its data files?"
+  options={[
+    {
+      text: 'Because the operating system promises to write the files soon.',
+      why: 'A power cut can come before “soon”. Without a log on disk, the change would be lost.',
+    },
+    {
+      text: 'Because a second server always holds a copy.',
+      why: 'Many databases run on one server and still keep every confirmed change after a crash.',
+    },
+    {
+      text: 'Because the change is already in the log on disk.',
+      correct: true,
+      why: 'After a crash the engine repeats the logged changes that had not reached the data files.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- PostgreSQL, [Write-Ahead Logging](https://www.postgresql.org/docs/current/wal-intro.html): why the log comes first, and
+  one flush for many commits.
+- PostgreSQL, [Write Ahead Log settings](https://www.postgresql.org/docs/current/runtime-config-wal.html): the defaults
+  for waiting and for full page copies.
+- PostgreSQL, [B-Tree Indexes](https://www.postgresql.org/docs/current/btree.html) and [Database Page
+  Layout](https://www.postgresql.org/docs/current/storage-page-layout.html): leaves, splits and the page size.
+- Patrick O'Neil and others, [The Log-Structured Merge-Tree](https://www.cs.umb.edu/~poneil/lsmtree.pdf), 1996: the
+  original design and its purpose.
+- RocksDB, [Overview](https://github.com/facebook/rocksdb/wiki/RocksDB-Overview) and [Leveled
+  Compaction](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction): the parts of an LSM engine.
+- RocksDB, [Tuning Guide](https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide): the three amplifications and
+  the 500 GB example.
+- RocksDB, [Write Stalls](https://github.com/facebook/rocksdb/wiki/Write-Stalls): why writers are slowed down.
+- Apache Cassandra, [Storage Engine](https://cassandra.apache.org/doc/latest/cassandra/architecture/storage-engine.html):
+  the commit log and when it is saved.

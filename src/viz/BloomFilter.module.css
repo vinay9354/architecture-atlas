@@ -1,0 +1,51 @@
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+.form label {
+  font-weight: 700;
+}
+.form input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 14rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-bg);
+  color: var(--atlas-ink);
+  font: inherit;
+}
+.bits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr));
+  gap: 0.25rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.bits li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0.15rem 0;
+  border: 3px solid transparent;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-surface);
+  line-height: 1.25;
+}
+.bits li[data-on] {
+  background: var(--atlas-brand);
+  color: var(--atlas-on-brand);
+}
+.bits li[data-picked] {
+  border-color: var(--atlas-wait);
+}
+.position {
+  font-size: 0.875rem;
+}

@@ -1,0 +1,235 @@
+---
+title: Compare options and explain your design
+description: Turn a list of ideas into a reasoned choice, explain a design in an order that listeners can follow, and use both skills in a design interview.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+"How should the app get the arrival times of the buses?" asks the interviewer. You answer at once: "WebSockets." It
+might be the right choice. But you did not say what else you considered, what the choice costs, or when it would be
+wrong. So the listener learns one thing about you: you know a word.
+
+The same happens at work. A colleague shows a finished diagram, and the only possible reactions are "looks good" and "I
+don't like it".
+
+**Explaining a design** means making the path visible: what is needed, which options exist, why one of them fits best,
+and what you give up. Then others can check your thinking, not only your result.
+
+After this lesson you can:
+
+- compare options against a few needs instead of listing advantages;
+- state a choice in one sentence that includes its price;
+- lead a listener through a design, at work or in an interview of 45 minutes.
+
+This lesson is about the design itself. For the business side, see [Presenting architecture to people who
+decide](../architecture-practice/presenting-architecture.mdx). The steps for making a design are in [Design
+method](./design-method.md).
+
+## Compare against needs, not against each other
+
+A list of advantages and disadvantages has no end, and every item seems equally important. Begin instead with the two to
+four needs that can separate the options. Give each a number.
+
+A city wants an app with live bus arrival times. These numbers are assumptions for the example:
+
+- 1,000 buses report their position every 10 seconds. There are 4,000 stops.
+- At the peak, 50,000 people have the app open, each looking at one stop.
+- **Need 1:** a time on the screen is never more than 30 seconds old.
+- **Need 2:** a team of three can run it.
+- **Need 3:** it survives the morning when snow brings five times as many people.
+
+Two serious options:
+
+- **Ask again.** The phone asks for its stop every 10 seconds. A [content delivery
+  network](./content-delivery-network.mdx) keeps each answer for 5 seconds.
+- **Keep a line open.** Each phone holds a [connection](./real-time-connections.mdx), and the server sends each change.
+
+Now calculate for each need.
+
+| Need                | Ask again                                                                   | Keep a line open                                                    |
+| ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| At most 30 s old    | 10 (bus) + 5 (copy) + 10 (phone) = **25 s at worst**. Enough                 | About 10 s, mostly the wait for the bus. Better than needed         |
+| Run by three people | Ordinary requests and ordinary tools                                        | 50,000 open connections to spread, watch, and move at each release  |
+| Five times the people | 25,000 requests per second, but your servers see at most 4,000 ÷ 5 = **800** | 250,000 connections, and all return at once after a failure         |
+
+The second option is faster. The table shows that nobody needs the extra speed, and that it costs something the team
+has little of. Without need 1 written down, "faster" would probably have won.
+
+The 800 per second deserves a second look, because it is what decides. The network keeps one copy for each stop. However
+many people wait there, it asks your server for a new copy once every 5 seconds. A real network has several places that
+each keep their own copy, so expect a multiple of this number unless it collects these requests first. Say such things
+aloud. They show that you know where your calculation is weak.
+
+## Say the choice with its price
+
+One sentence pattern keeps you honest:
+
+> We choose **A** over **B**, because of **this need**. We accept **this cost**. We would change our mind if **this
+> happened**.
+
+For the buses: "We choose asking again over open connections, because 30 seconds is fresh enough and three people must
+run it. We accept that times can be 25 seconds old and that phones ask even when nothing changed. We would change our
+mind if the city wanted moving buses on a map."
+
+The last part is not weakness. It names the assumption on which the decision stands. When it changes in a year, someone
+will know that it is time to look again. For large decisions, keep the sentence in a [decision
+record](../architecture-practice/decisions-and-governance.md).
+
+A choice has a price even when it is clearly right. If you cannot name one, you have not looked long enough, or the
+other option was never serious. Comparing your favorite with something absurd convinces nobody.
+
+## Explain in an order that people can follow
+
+```mermaid title="An order for explaining a design"
+flowchart TB
+  A["1. Purpose and the needs with numbers"] --> B["2. The whole system in one simple picture"]
+  B --> C["3. One request, from start to end"]
+  C --> D["4. The hardest part, in depth"]
+  D --> E["5. What happens when something fails"]
+  E --> F["6. What you gave up, and what is still open"]
+```
+
+**Purpose first.** Two or three sentences. A listener who does not know the goal cannot judge anything that follows.
+
+**One simple picture.** Five to eight boxes with names that say what they do: "arrival times", not "service B". Label
+the arrows. Leave out everything that the listener does not need yet.
+
+**One request.** A picture shows parts, and a story shows how they work together. "Ana opens the app at the stop
+Central. The phone asks the network for that stop. The copy is 3 seconds old, so the answer comes from there and our
+servers do nothing." Now the listener has the system in mind and can ask good questions.
+
+**The hardest part.** Choose it yourself, and say why it is the hardest. For the buses it is not the app. It is
+predicting arrival times when positions are late or missing. Most of your time belongs here.
+
+**Failure.** Show one or two important cases: "If predictions stop, the app shows the printed timetable and says so."
+[Walk a design through its failures](./failure-analysis.mdx) shows how to find these cases.
+
+**Price and open points.** End with what you gave up and what you do not know yet.
+
+After each step, stop for a moment and ask something that can be answered: "Is 30 seconds acceptable for you?" works
+better than "Is that clear?"
+
+## In a design interview
+
+You get a short question, such as "Design live bus times for a city", and 45 minutes or so. The question is open on
+purpose. Nobody expects the system that a real team builds in a year. The interviewer wants to see how you work.
+
+Companies weigh things differently, so read what they publish. Amazon, for example, tells candidates for software
+engineering that it looks at practicality, accuracy, efficiency, reliability, optimization and scalability, and that
+they should ask questions to complete and check their design.
+
+A possible plan for 45 minutes. Treat it as a guide, and let the interviewer change it:
+
+| Minutes  | What you do                                              | What you say, for example                                             |
+| -------- | -------------------------------------------------------- | --------------------------------------------------------------------- |
+| 0 to 7   | Ask about users and needs, and agree on what to leave out | "How old may a time be? I will leave out ticket sales. Is that fine?" |
+| 7 to 11  | Estimate the numbers that could change the design        | "50,000 people at the peak. So reading is much more than writing"     |
+| 11 to 20 | Draw the simplest complete design, and follow one request | "This works for the normal case. Now I look for its weak point"       |
+| 20 to 37 | Go deep into one or two parts, and compare options       | "I see two ways. Asking again fits, because…"                         |
+| 37 to 42 | Failures and growth                                      | "With five times the people, this part fills up first"                |
+| 42 to 45 | Sum up, with the price and the next step                 | "I would measure the real delay of the bus positions first"           |
+
+Some habits make a large difference:
+
+- **Think aloud.** A silent minute is fine if you announce it: "Let me check this number." Ten silent minutes tell the
+  interviewer nothing.
+- **Take hints.** "What if a bus sends no position?" is usually an invitation. Follow it, and leave your plan for a
+  while.
+- **Say "I don't know" and continue.** "I don't know the exact limit of this database. I assume 5,000 reads per second
+  and would test it." This is what good engineers do at work too.
+- **Correct yourself openly.** "My number was wrong by a factor of ten, so we do need a cache." Finding your own mistake
+  is a good sign.
+- **Name a product only with its reason.** "A queue, because work arrives in rushes" is stronger than a brand name.
+
+Do not learn finished designs by heart. A small change in the question makes them wrong, and a listener notices quickly.
+Practice the path instead: needs, numbers, simple design, weak point, options, price.
+
+### Common mistakes
+
+- **Drawing in the first minute.** You solve a problem that nobody has confirmed.
+- **Everything at the same depth.** Ten parts with one sentence each show less than one part understood well.
+- **"It scales."** Say what is added, when, and what stops it from growing further.
+- **Defending instead of listening.** If the objection is right, use it. The design gets better, and people see how you
+  work with others.
+
+## Check yourself
+
+<Quiz
+  question="Which sentence explains a choice best?"
+  options={[
+    {
+      text: 'We use a cache because caching is a best practice and makes systems fast.',
+      why: 'It names no need and no price. The sentence would fit any system, so it explains nothing about this one.',
+    },
+    {
+      text: 'We compared six caches, and this one had the most features.',
+      why: 'Features count only if they serve a need. The listener does not learn which one.',
+    },
+    {
+      text: 'We cache prices for a minute to halve the database load, and accept that a price can be a minute old.',
+      correct: true,
+      why: 'It contains the reason and the cost. Someone who knows that prices must be exact can now object.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="In the bus example, the city now wants the bus to move smoothly on a map. What happens to the decision?"
+  options={[
+    {
+      text: 'Look at it again, because the need behind it has changed.',
+      correct: true,
+      why: 'The choice rested on 30 seconds being fresh enough. That was the condition for changing it.',
+    },
+    {
+      text: 'Keep it, because it was compared carefully.',
+      why: 'The comparison was right for the old need. With a new need, the same table gives a different result.',
+    },
+    {
+      text: 'It was wrong from the start, because open connections are faster.',
+      why: 'It fitted what was known then, and it was cheaper to run. A decision can be good and still expire.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Thirty minutes of a 45-minute interview are over. You have described nine parts briefly. What is the best use of the time?"
+  options={[
+    {
+      text: 'Add the parts that are still missing, such as statistics and the admin pages.',
+      why: 'More breadth does not show how you solve a difficult problem.',
+    },
+    {
+      text: 'Choose the hardest part, say why it is the hardest, and go deep.',
+      correct: true,
+      why: 'Depth shows how you reason about options, limits and failures. Naming the hard part shows judgment.',
+    },
+    {
+      text: 'Start again with a cleaner diagram.',
+      why: 'It costs the time that you need for depth, and the listener already knows the parts.',
+    },
+  ]}
+/>
+
+## Practice
+
+Take a [design exercise](../../practice/design-exercises/index.md), set a timer for 45 minutes and speak aloud, alone or
+with a friend. Record it if you can. Afterwards, answer three questions: when did I name the first number, which choice
+had no price, and how many minutes went into the hardest part?
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon, [Software development engineer II interview
+  preparation](https://atoz.amazon/en-us/jobs/hiring-process/interview-prep/software-development-engineer-ii): what a
+  large employer says it looks for in system design.
+- Software Engineering Institute, [Architecture Tradeoff Analysis
+  Method](https://www.sei.cmu.edu/library/architecture-tradeoff-analysis-method-collection/): judging a design against
+  ranked needs, and finding where they pull against each other.
+- Malte Ubl, [Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/): why alternatives
+  and trade-offs are the heart of a design document.
+- Simon Brown, [C4 model: notation](https://c4model.com/diagrams/notation): readable names and labels.
+
+The plan for 45 minutes is a suggestion of this site, not a rule of any company.

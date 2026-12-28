@@ -1,0 +1,236 @@
+---
+title: Cache tiers and hot keys
+description: How several layers of cache work together, how old their data can get, and how to survive one very popular key and the moment it expires.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A singer announces a tour. Within a minute, half a million people open the same page of your ticket site. You have a
+cache, so you feel safe. Then two things happen. The one cache server that holds this page reaches its limit, while its
+neighbors are nearly idle. And 30 seconds later the cached page expires, and a thousand requests ask your database for it
+at the same moment.
+
+A cache keeps copies of data in a place that is faster to reach. **Cache tiers** are several caches behind each other,
+each closer to the user than the next. A **hot key** is one entry that gets far more reads than the others. A
+**stampede** is the rush to the database when such an entry disappears.
+
+After this lesson you can:
+
+- decide which tiers a system needs, and work out what still reaches the database;
+- say how old the data can be that a user sees;
+- protect a system from a hot key and from a stampede.
+
+You should know what a cache hit, a miss and a time to live (TTL) are. If not, start with [Caching](../data/caching.md).
+To get a feeling for hit ratios, play with the [cache explorer](../../visuals/cache-hit-miss-explorer.mdx).
+
+## Each tier removes part of the load
+
+```mermaid title="A read stops at the first tier that has the answer"
+flowchart TB
+  U[Browser cache] -->|not found| C[Content delivery network]
+  C -->|not found| L[Memory of the application server]
+  L -->|not found| S[Shared cache, such as Redis]
+  S -->|not found| D[(Database)]
+```
+
+| Tier | Shared by | Good for | Hard part |
+| --- | --- | --- | --- |
+| Browser | One user | Images, scripts, pages seen before | You cannot delete a copy there |
+| Content delivery network | Everyone in a region | Public pages and files | Must never hold private data under a shared key |
+| Memory of the application server | Users of that server | A few very popular entries | Every server has its own copy |
+| Shared cache | All servers | Results of database queries, sessions | One more system that can fail |
+
+The [content delivery network](./content-delivery-network.mdx) has its own lesson. Here we look at the last two tiers.
+
+The tiers multiply. Suppose your servers get 10,000 reads per second. Local memory answers 60% of them. The shared cache
+answers 90% of the rest:
+
+```text
+after local memory:   10,000 × 0.40 = 4,000 reads per second
+after shared cache:    4,000 × 0.10 =   400 reads per second reach the database
+```
+
+Now ask what happens when a tier is gone. If the shared cache fails, the database gets 4,000 reads per second instead of
+400, **ten times** its normal load. A cache that began as an improvement has become a part you cannot live without. Test
+this case before it happens. Limit how many queries each server may send to the database at once, so that a lost cache
+means a slow site for some and not a dead database for all.
+
+### The ages add up
+
+Each tier keeps an entry for its own time to live. An entry can enter a tier when it is already nearly expired in the
+tier behind it. Suppose the shared cache keeps a price for 30 seconds and local memory for 5 seconds. The worst case is
+an entry that is copied to local memory just before it expires in the shared cache. A user can then see a price that is
+30 + 5 = 35 seconds old.
+
+So choose the total first, and then divide it. If a price may be one minute old, all tiers together must stay below a
+minute. HTTP caches help with this: they pass on the age of a response, so the next cache can count it.
+
+Deleting an entry when the data changes keeps the shared cache fresher. Local memory is harder, because the copies sit in
+every server. There are two common answers: keep them only a few seconds, or let the cache tell the servers. Redis can
+remember which connection has read which key, and send a message when that key changes. If the connection breaks, the
+client must forget its local copies, because it may have missed a message.
+
+## A hot key does not spread out
+
+A shared cache usually runs on several servers, and each key lives on one of them. Ten servers can handle ten times the
+reads, but only if the reads go to **different keys**. All reads of one key go to one server.
+
+Take a cache server that can answer 100,000 reads per second (an assumption). The tour page gets 300,000. Adding servers
+does not help: the page still lives on one of them.
+
+Three ways out, in the order in which to try them:
+
+1. **Keep it in local memory for a moment.** Suppose 50 application servers each keep the page for one second. Each asks
+   the shared cache about once per second. The hot key now gets 50 reads per second instead of 300,000. One second of
+   extra age bought this.
+2. **Store several copies.** Save the page under `tour#1` to `tour#8`, and let each reader pick a number at random. The
+   copies land on different servers, and each gets about an eighth of the reads. The price is paid on change: you must
+   update or delete all eight.
+3. **Move it closer to the user.** If the page is the same for everyone, a content delivery network can answer for you.
+
+Finding the hot key is half of the work. Look for one cache server that is much busier than the others. Then sample the
+requests in your application and count the keys. `redis-cli --hotkeys` can help, but only if Redis is set to evict the
+least frequently used keys, because only then does it count.
+
+Too many **writes** to one key are a different problem, because copies do not help there. See [Partitioning and hot
+partitions](./partitioning-and-hot-partitions.mdx).
+
+## The stampede after a popular entry expires
+
+The tour page is read 2,000 times per second, and building it takes 0.5 second in the database. The entry expires. In the
+half second until the first request has built the page again, 1,000 others find nothing and start to build it too. The
+database gets 1,000 copies of the same heavy query. It becomes slow, so building takes longer, so more requests miss.
+
+```mermaid title="Without protection, every miss asks the database"
+sequenceDiagram
+  participant U as 1,000 requests
+  participant C as Cache
+  participant D as Database
+  U->>C: Get the tour page
+  C-->>U: Not found (expired)
+  U->>D: 1,000 times the same query
+  D-->>U: Slow answers
+  U->>C: Save the page 1,000 times
+```
+
+These are the protections. They work well together.
+
+- **Let one request do the work.** The first request that misses gets a permit to build the entry. The others wait a
+  moment and then read the result. This is called **request coalescing** or _single flight_. Give the permit a time
+  limit, in case the holder crashes.
+- **Serve the old copy while you refresh.** Keep the entry longer than its time to live, and mark it as old. One request
+  refreshes it in the background, and the others get the old copy at once. In HTTP this is one setting:
+
+  ```http
+  Cache-Control: max-age=30, stale-while-revalidate=60
+  ```
+
+  The copy is fresh for 30 seconds. For 60 seconds after that, a cache may still serve it while it fetches a new one.
+- **Refresh a little early, at random.** Shortly before the end, each reader rolls a die, and the chance to refresh grows
+  as the end comes closer. A popular entry has many readers, so one of them almost always refreshes it in time. This
+  needs no permit and no messages between servers.
+- **Do not let everything expire together.** If you fill a cache with 10,000 entries at midnight, all with a time to live
+  of one hour, they all disappear at one o'clock. Add a random part, for example 55 to 65 minutes.
+
+Does it matter in real life? Facebook measured it for a set of keys that were prone to stampedes. Its cache gives a
+permit, called a _lease_, to one client and tells the others to try again shortly. The peak load on the database fell
+from 17,000 to 1,300 queries per second.
+
+### The entry that does not exist
+
+One more kind of miss never becomes a hit. If somebody asks for a product that does not exist, there is nothing to store,
+so every request reaches the database. Store the answer “not found” as well, for a short time. This is **negative
+caching**. Delete that entry when the product is created.
+
+## What to use when
+
+| Situation | Start with | Watch out for |
+| --- | --- | --- |
+| Slow queries, repeated often | Shared cache only | Load on the database when the cache is lost |
+| A few keys get most of the reads | Add local memory with a TTL of seconds | Servers show different versions for a moment |
+| Same content for all visitors | Content delivery network | Personal data must not be stored there |
+| Entry is expensive to build | One builder at a time, and serve the old copy | Old data during a long failure |
+| Data must be exact at every read, such as a bank balance | No cache on that path | The database must carry these reads |
+
+Every tier costs money, memory and thinking time. Start with one, measure, and add the next when you can name the load it
+will remove.
+
+### Common mistakes
+
+- **Counting on the cache for survival, without knowing it.** Turn the cache off in a test. If the system falls over, you
+  know what to work on.
+- **Emptying the whole cache to fix one entry.** That is a stampede on every key at once. Delete the one key.
+- **Starting many new servers with empty local memory.** Each one asks for everything. Start them in small groups.
+- **Reporting one hit ratio for all tiers.** Measure each tier, and measure the queries that reach the database. That
+  last number is the one that hurts.
+
+## Check yourself
+
+<Quiz
+  question="One product page gets 200,000 reads per second and overloads one server of your shared cache. You double the number of cache servers. What happens?"
+  options={[
+    {
+      text: 'The load on that server halves.',
+      why: 'That is true for many different keys. This is one key, and it lives on one server.',
+    },
+    {
+      text: 'Nothing changes for that page.',
+      correct: true,
+      why: 'The key still lives on one server. Keep a copy in the memory of each application server, or store several copies.',
+    },
+    {
+      text: 'The cache loses all its entries.',
+      why: 'Some keys move to the new servers, but that is a different effect, and it does not help the hot key.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The shared cache keeps an entry for 60 seconds, and each application server keeps it in memory for 10 seconds. Nothing is deleted on change. How old can the data be that a user sees?"
+  options={[
+    {
+      text: 'About 70 seconds.',
+      correct: true,
+      why: 'A server can copy the entry when it is almost 60 seconds old, and keep it for 10 more.',
+    },
+    {text: '60 seconds, the longer of the two.', why: 'The local copy starts its own 10 seconds, whatever age the entry already has.'},
+    {text: '10 seconds, because the user reads from local memory.', why: 'The local copy is up to 10 seconds old, but it was made from an entry that was old already.'},
+  ]}
+/>
+
+<Quiz
+  question="Every hour, when a popular report expires, the database is overloaded for some seconds. Which change removes the cause?"
+  options={[
+    {
+      text: 'Keep the report for two hours.',
+      why: 'The same rush comes half as often, but it is just as strong.',
+    },
+    {
+      text: 'Add a second server to the shared cache.',
+      why: 'The cache is not the problem. The rush hits the database while the entry is missing.',
+    },
+    {
+      text: 'Let one request rebuild it while the others get the old copy.',
+      correct: true,
+      why: 'The database gets one query instead of hundreds, and no user waits.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The read rates in the examples are assumptions.
+
+- Rajesh Nishtala and others, [Scaling Memcache at
+  Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf), 2013: leases and their
+  effect (section 3.2.1), copies of keys (section 3.2.3).
+- Andrea Vattani and others, [Optimal Probabilistic Cache Stampede
+  Prevention](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf), 2015: refreshing early at random.
+- Jas Chhabra, Amazon Builders' Library, [Caching challenges and
+  strategies](https://aws.amazon.com/builders-library/caching-challenges-and-strategies/): local and external caches,
+  losing a cache, negative caching.
+- IETF, [RFC 5861](https://www.rfc-editor.org/rfc/rfc5861#section-3), section 3: `stale-while-revalidate`.
+- IETF, [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111#section-4.2.3), section 4.2.3: how HTTP caches calculate age.
+- Redis, [Client-side caching](https://redis.io/docs/latest/develop/clients/client-side-caching/): messages when a key
+  changes. [Redis CLI](https://redis.io/docs/latest/develop/tools/cli/): `--hotkeys`.

@@ -1,0 +1,273 @@
+---
+title: Job scheduling
+description: How to run work later or at regular times on many machines, without losing a job, running it twice by accident, or falling over at midnight.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A chain of gyms charges its 90,000 members on the first day of each month at 06:00. One server has a line in its
+schedule that starts the job. In March that server is being repaired at 06:00. Nothing runs, nothing reports an error,
+and the company notices ten days later that the money is missing.
+
+The team adds a second server with the same line. In April every member is charged twice.
+
+**Job scheduling** is running work at a later time, or again and again at set times. It is simple on one machine. On
+several machines you must answer two questions: who starts the job, and how do you know that it ran?
+
+After this lesson you can:
+
+- design a scheduler that survives the loss of a machine;
+- make sure that a job started twice has its effect only once;
+- decide what happens to runs that were missed, and to hours that do not exist.
+
+Read [locks and leases](./locks-and-leases.mdx) first. This lesson uses leases to share the work.
+
+## Write the plan down where every machine can see it
+
+The first server failed because the plan lived in its own memory. So put the plan into a database. Each planned run is
+one row, with the time it is due.
+
+```mermaid title="From a schedule to a finished job"
+flowchart TB
+  S["Schedule<br/>monthly, 1st at 06:00"] -->|"planner adds a row<br/>for each run"| T[("Jobs table<br/>due time, state, attempt")]
+  A["Application<br/>remind Ana in 2 days"] -->|"adds one row"| T
+  T -->|"due rows, a few at a time"| W1["Worker 1"]
+  T -->|"other due rows"| W2["Worker 2"]
+  W1 -->|"done, or failed"| T
+  W2 -->|"done, or failed"| T
+```
+
+Two kinds of work meet in this table. A **one-time job** is added by the application, such as a reminder in two days. A
+**recurring job** follows a schedule, and a small program, the **planner**, adds a row for each run.
+
+Every machine can now fail. If a worker is gone, the row is still there. You can also see what is planned, what is late
+and what failed.
+
+### Several planners are fine
+
+Run the planner on two machines, so that one can fail. Then both may add the March run. Prevent that with a **run key**,
+a name made of the job and the time it was planned for. The gym plans one row per member, so its keys look like
+`charge/2027-03-01/member-812`. Tell the database that this column must be unique. The second planner gets an error for a
+row that already exists, and ignores it.
+
+Use the planned time, not the current time. The current time differs between two machines, and it changes when you try
+again.
+
+## Take a job without taking it from someone else
+
+Many workers ask for due jobs at the same moment. Each job must go to one of them. In PostgreSQL, one statement does it:
+
+```sql
+WITH due AS (
+  SELECT id FROM jobs
+  WHERE  due_at <= now()
+    AND (state = 'waiting' OR (state = 'running' AND lease_until < now()))
+  ORDER  BY due_at
+  LIMIT  10
+  FOR UPDATE SKIP LOCKED
+)
+UPDATE jobs
+SET    state = 'running',
+       attempt = attempt + 1,
+       lease_until = now() + interval '60 seconds'
+FROM   due
+WHERE  jobs.id = due.id
+RETURNING jobs.id, jobs.run_key, jobs.attempt;
+```
+
+Read it in three parts:
+
+- **Find ten jobs that are due.** That includes jobs marked as running whose lease has ended, because their worker has
+  probably died.
+- **`FOR UPDATE SKIP LOCKED`** locks these rows, and skips rows that another worker is taking right now. Nobody waits,
+  and nobody gets the same row.
+- **Mark them as mine for 60 seconds.** A job that takes longer must renew its lease while it works.
+
+The attempt number goes up each time a job is taken, so it works as a fencing token. When a worker reports “done”, it
+sends its attempt number, and the table accepts only the latest one.
+
+An index on the due time keeps this fast, even when millions of later jobs wait in the table.
+
+## Started twice, but charged once
+
+Look at a worker that charges a member and crashes before it can write “done”. After 60 seconds the lease ends, and
+another worker takes the job. Was the member charged? The table cannot say.
+
+You have two choices, and neither is perfect:
+
+- **Mark the job as done before the work.** A crash in between means that it never runs. This is called **at most once**.
+- **Mark it as done after the work.** A crash in between means that it runs again. This is called **at least once**.
+
+No scheduler can offer “exactly once” for work that happens outside its own database. What you can do is choose at least
+once and make the second run harmless. The run key helps again:
+
+- Send the run key with the payment request. A payment service that supports such keys charges once, however often it gets the request. Check how long it remembers keys. Stripe, for
+  example, may forget them after 24 hours in the first version of its interface.
+- For work in your own database, save the key in the same transaction as the result. If the key is already there, the
+  work was done.
+
+Some work cannot be made harmless, such as an email to all customers. There, skipping a run can be the better mistake. Google
+describes this choice for its own scheduler: it prefers to skip a run rather than start it twice, because a missed run
+can be repeated by hand, while a sent newsletter cannot be called back.
+
+## The night when everything is due at once
+
+At 06:00 on the first, 90,000 charges are due in the same second. Assume that one charge takes 200 ms, and that you have
+50 workers.
+
+- One worker does 5 per second, so 50 workers do 250 per second.
+- 90,000 ÷ 250 = 360 seconds. The last member is charged after 6 minutes.
+
+That may be fine for charges. But the payment service now gets 250 requests per second, and a password email that is due
+at 06:01 waits behind thousands of charges. Three changes help:
+
+- **Give jobs a window.** Nobody needs to be charged at exactly 06:00. Spread over an hour, it is 90,000 ÷ 3,600 = 25 per
+  second, which keeps only 5 workers busy.
+- **Separate urgent work.** Use a second group of workers for urgent jobs, so that they never wait behind a large batch.
+- **Do not plan everything at midnight.** People like round times, and that alone creates a peak. Google's scheduler lets
+  users leave the exact minute or hour open, so that the system can spread the starts.
+
+## Decide what happens to missed runs
+
+Your scheduler was down from 01:00 to 05:00. A job that runs every hour has missed several runs. What should happen now?
+The answer depends on the job, so each job needs its own rule.
+
+| Rule                       | Fits                                                          | Example                                 |
+| -------------------------- | ------------------------------------------------------------- | --------------------------------------- |
+| Skip them                  | A late result is useless                                      | Warm up a cache for the next hour       |
+| Run once                   | One run covers all missed ones                                | Delete files older than 30 days         |
+| Run each one, oldest first | Every period needs its own result                             | A sales report per hour                 |
+| Skip if too late           | Useful for a while only                                       | “Your class starts in one hour”         |
+
+A second rule covers the opposite case: the job is still running when the next run is due. Either let both run, skip the
+new one, or stop the old one. For anything that changes data, not letting them overlap is the safe choice.
+
+## Some hours do not exist
+
+“Every day at 02:30” sounds exact. In Paris, the clocks jump from 02:00 to 03:00 on 28 March 2027. On that day there is no
+02:30. On 31 October 2027 the clocks go back, and 02:30 happens twice.
+
+- **Store times that are already fixed in UTC**, the world time without clock changes.
+- **Store repeating times with a named time zone**, such as `Europe/Paris`, and work out the UTC time for each run. A
+  fixed offset such as +1 is wrong for half of the year.
+- **Plan nothing important between 01:00 and 04:00** local time, if you can choose.
+- **Look up what your product does.** Amazon EventBridge Scheduler, for example, skips a run whose time does not exist, and
+  runs once when the time happens twice.
+
+## In practice: a Kubernetes CronJob
+
+Kubernetes can start containers on a schedule. Its documentation is open about what it does not promise:
+
+- A run usually starts once, but in rare cases twice or not at all. The documentation tells you to make jobs safe to repeat.
+- By default, a new run starts even if the old one is still working. Set `concurrencyPolicy: Forbid` to change that.
+- After an outage it starts one job, for the latest missed time. Earlier runs are not made up. If you need each of them,
+  you must handle that yourself.
+- Without a `timeZone` setting, it uses the local zone of the control plane, which may not be yours.
+
+This is enough for a nightly clean-up. For the gym's payments you want the jobs table as well. The CronJob then only
+adds the rows.
+
+## Notice when nothing happens
+
+A failed job writes an error. A job that never started writes nothing. That is how the gym lost ten days. So watch for
+silence:
+
+- **Alarm on a missing success.** If the monthly charge has not reported success by 08:00, call somebody. This check must
+  run outside the scheduler, or it is silent together with it.
+- **Measure lateness**, the time between due and started. If it grows, you have too few workers, or none.
+- **Count jobs that used up their attempts.** Limit the attempts, and set failed jobs aside as in a [dead letter
+  queue](./queues-and-logs.mdx#retry-what-may-pass-set-aside-what-will-not).
+
+## Which tool for which job
+
+| You need                                               | A good fit                        | What it costs                                                             |
+| ------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------- |
+| A few clean-up tasks, safe to repeat                   | A CronJob or a cloud scheduler    | Little control over missed runs                                           |
+| Many jobs, some far in the future, that can be cancelled | A jobs table in your database   | You run planners and workers yourself                                     |
+| A short delay, such as “try again in 5 minutes”        | A queue with a delay              | Short limits: Amazon SQS delays a message by at most 15 minutes             |
+| Several steps that depend on each other                | A workflow engine                 | One more system to learn and run                                          |
+
+### Common mistakes
+
+- **Work inside the planner.** If it charges members itself, one slow member delays the whole plan. It should only add rows.
+- **A lease shorter than the job.** A second worker starts while the first is still busy.
+- **Trying again at once, forever.** Wait longer after each failure, and stop after a set number of attempts. [Timeouts,
+  retries and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md) explains how.
+- **Using the clock of each worker.** Clocks differ. Let the database decide what is due, as `now()` does above.
+
+To practice, [design a job scheduler](../../practice/design-exercises/job-scheduler.md) of your own.
+
+## Check yourself
+
+<Quiz
+  question="Two planners run at the same time, for safety. How do you make sure that each run is planned once?"
+  options={[
+    {
+      text: 'Each planner first looks whether the row exists, and adds it if not.',
+      why: 'Both can look at the same moment, see nothing, and both add the row.',
+    },
+    {
+      text: 'The planned time is part of a key that must be unique.',
+      correct: true,
+      why: 'The database refuses the second row, whichever planner is faster. No lock is needed.',
+    },
+    {
+      text: 'The second planner starts one minute later.',
+      why: 'That only works while nothing is slow or restarted. After a delay of one minute both run together again.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A worker takes a job with a 60-second lease. The job needs 90 seconds, and the worker does not renew. What happens?"
+  options={[
+    {
+      text: 'After 60 seconds another worker starts the same job, and both work for a while.',
+      correct: true,
+      why: 'The table only sees a lease that has ended. Renew the lease during the work, and make sure that a second run does no harm.',
+    },
+    {
+      text: 'The first worker is stopped after 60 seconds.',
+      why: 'A lease is a note in a table. It cannot stop a program on another machine.',
+    },
+    {
+      text: 'Nothing special, because the job is marked as running.',
+      why: 'That mark counts only until the lease ends. Otherwise the jobs of a dead worker would be stuck forever.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A nightly job deletes data older than 30 days. The scheduler was down for three nights. What is the best rule?"
+  options={[
+    {
+      text: 'Run it three times, oldest first.',
+      why: 'It would work, but the first run already deletes everything that is too old. The other two find nothing.',
+    },
+    {
+      text: 'Skip the missed runs and wait for tonight.',
+      why: 'Old data then stays for even longer. If the 30 days are a legal limit, you want to fix this now.',
+    },
+    {
+      text: 'Run it once, right away.',
+      correct: true,
+      why: 'One run covers all three nights, because it looks at the age of the data and not at the night it was planned for.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Štěpán Davidovič, [Distributed Periodic Scheduling with Cron](https://sre.google/sre-book/distributed-periodic-scheduling/), in _Site Reliability
+  Engineering_, Google: naming runs by their planned time, skipping rather than starting twice, and spreading the starts.
+- Kubernetes, [CronJob](https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/): overlapping, missed and repeated runs, time zones.
+- PostgreSQL 19, [SELECT, the locking clause](https://www.postgresql.org/docs/current/sql-select.html): `SKIP LOCKED` for tables used
+  as a queue.
+- Amazon EventBridge Scheduler, [Schedule types](https://docs.aws.amazon.com/scheduler/latest/UserGuide/schedule-types.html): clock changes.
+- Amazon SQS, [Delay queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-delay-queues.html): at most 15
+  minutes.
+- Stripe, [Idempotent requests](https://docs.stripe.com/api/idempotent_requests): keys that make a repeat safe, and how long they are kept.
+- IANA, [Time Zone Database](https://www.iana.org/time-zones): the clock changes in Paris.

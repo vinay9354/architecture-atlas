@@ -1,0 +1,242 @@
+---
+title: Network partitions and CAP
+description: What a system can still promise when its servers cannot reach each other, why you must choose between errors and conflicts, and what CAP and PACELC really say.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import PartitionChoice from '@site/src/viz/PartitionChoiceOnDemand';
+
+Your shop keeps its opening hours in a database with copies in two buildings. One night, the cable between the buildings
+breaks. Every server still works, and users can still reach both buildings. But the copies cannot talk to each other.
+
+Now somebody in the second building saves new opening hours. Should that server accept the change? If it does, the two
+buildings disagree. If it does not, a working server sends an error to a user who did nothing wrong.
+
+A **network partition** is a failure in which servers are running but are split into groups that cannot reach each other.
+The **CAP theorem** says that during a partition you cannot have both a correct answer and an answer from every server.
+You have to give up one of them.
+
+After this lesson you can:
+
+- decide, for one operation, whether an error or a wrong answer does less harm;
+- explain CAP without the misleading “pick two of three”;
+- use PACELC to talk about the price you pay on normal days.
+
+You should already know why databases keep [several copies of the data](../system-design/choosing-replication.mdx).
+
+## Why nobody can have both
+
+Think of one server on each side, L and R, and one value. The link between them is broken.
+
+1. A client writes a new value to L, and L confirms it.
+2. Another client reads the value from R.
+3. R has not heard of the write. It also **cannot know** that it missed something. Silence looks the same whether there
+   was a write or not.
+
+R now has two options. It answers with what it has, which may be old. Or it does not answer until the link is back.
+Waiting longer does not help, because no new information can arrive. That is the whole argument. It holds for every
+database, however clever.
+
+```mermaid title="What the cut-off server can do"
+flowchart TB
+  Q["A request reaches a server that is cut off"] --> D{"Which does less harm?"}
+  D -->|"an error"| C["Refuse or wait"]
+  D -->|"a possibly wrong answer"| A["Answer from its own copy"]
+  C --> C2["No wrong answers. These users cannot work."]
+  A --> A2["Everybody can work. Old reads, and conflicts to settle later."]
+```
+
+The three letters have exact meanings, and they are narrower than the everyday words:
+
+- **C, consistency.** The copies act like one single copy. Once a write is confirmed, every later read returns it or
+  something newer. The precise name is linearizability; see [consistency models](./consistency-models.md).
+- **A, availability.** **Every** server that is running answers every request, even one that is cut off.
+- **P, partition tolerance.** Messages between servers can be lost.
+
+## Try it yourself: predict first
+
+There are three copies of a shop’s closing time: two on the left side and one on the right. Two of three is a majority.
+Predict the result before each experiment.
+
+1. **Refuse.** Keep “Refuse” selected and split the network. Write on both sides, then read on both sides. Who gets an
+   error? Heal the network. Is there anything to settle?
+2. **Answer, one write.** Choose “Always answer” and split the network. Write only on the left, then read on the right.
+   What does the reader see? Heal the network.
+3. **Answer, two writes.** Split again, write on both sides and heal. What do you have to do now, and what does it cost?
+
+<details>
+<summary>What you should see</summary>
+
+1. The left side has a majority, so it works normally. The right side refuses both the write and the read. After healing,
+   the right side copies the new value. Nothing has to be settled.
+2. The reader on the right gets 18:00, although 20:00 was already confirmed on the left. After healing, the right side
+   copies 20:00. There was an old read, but no conflict.
+3. The sides disagree: 20:00 and 22:00. Both writes were confirmed to a client. You keep one, and the other is lost.
+
+</details>
+
+<PartitionChoice>
+
+The simulator shows one value, the closing time of a shop. It starts at 18:00 on all three copies. The left side has two
+copies and always writes 20:00. The right side has one copy and always writes 22:00. You can split and heal the network.
+
+If a side refuses when it has no majority, the right side returns errors during the split. No read is ever old, and
+healing needs no decision. If both sides always answer, there are no errors. A read can miss a confirmed write from the
+other side. If both sides wrote during the split, you must choose one value when the network heals, and the other
+confirmed write is lost.
+
+</PartitionChoice>
+
+## Two choices in one product
+
+DynamoDB, a database from Amazon Web Services, can keep copies of a table in several regions. You choose how they work
+together, and the two modes are the two sides of CAP.
+
+| Question                              | Eventual consistency (the default)                     | Strong consistency                                       |
+| ------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------- |
+| When is a write confirmed?            | When its own region has it                             | When at least one other region has it too                |
+| What if a region is cut off?          | It still accepts reads and writes                      | It refuses writes and strongly consistent reads          |
+| What if two regions change one item?  | The latest timestamp wins, and the other write is lost | One of the writes may get an error and can be repeated   |
+| What does a normal day cost?          | Reads in other regions may be old, typically by a second or less | Each write waits for another region            |
+
+Neither mode is better. A list of recently viewed products fits the first. A promise such as “this user name is taken”
+fits the second.
+
+## “Pick two of three” is misleading
+
+You will hear that a database is “CP” or “AP”, or that you may pick any two letters. Eric Brewer, who first stated CAP,
+wrote later that this way of putting it was always misleading. Four corrections help:
+
+- **You cannot pick “no partitions”.** Cables break, switches fail and settings are wrong. You only choose what happens
+  then.
+- **The choice is only forced during a partition.** The rest of the time you can have both C and A.
+- **The choice is made per operation.** The same shop can refuse a payment and still show a product page with old stock
+  numbers.
+- **“Not available” in CAP does not mean down.** In the first experiment, everyone on the left side could still work. If
+  you can send all users to the side with the majority, most of them never notice.
+
+There is also a middle way. Brewer describes cash machines that lose contact with the bank. They keep paying out, but
+only up to a small limit. The bank accepts a small, known risk, and corrects the account later. Many businesses work like
+this: accept the order, limit the possible damage, and apologize in the rare bad case.
+
+## PACELC: the price on a normal day
+
+Partitions are rare. Distance is always there. If a write must reach a second copy before it is confirmed, every write
+waits for that trip.
+
+Daniel Abadi put both facts into one sentence, **PACELC**: if there is a **P**artition, choose **A**vailability or
+**C**onsistency; **E**lse, choose **L**atency or **C**onsistency. Latency is the time a user waits.
+
+| Kind of system | During a partition         | On a normal day                       | Abadi’s examples, 2012               |
+| -------------- | -------------------------- | ------------------------------------- | ------------------------------------ |
+| PA/EL          | Keeps answering            | Fast, reads may be old                | Dynamo, Cassandra, Riak by default   |
+| PC/EC          | Refuses on the smaller side | Slower, always current               | Megastore, Bigtable, HBase           |
+
+Two numbers show the size of the “else” part. Microsoft measures a median round trip of 17 ms between its Azure regions
+West Europe and North Europe, and 85 ms from West Europe to East US. Take a page that makes four writes, one after the
+other, and each waits for the second region. In Europe that adds about 4 × 17 = 68 ms. Across the Atlantic it adds
+4 × 85 = 340 ms, on every request, all year. For most teams this matters more than the rare partition.
+
+## Choosing for one operation
+
+Ask what happens if the answer is wrong, and what happens if there is no answer.
+
+| Operation                             | Worse: wrong or missing?             | During a partition                                       |
+| ------------------------------------- | ------------------------------------ | -------------------------------------------------------- |
+| Claim a unique user name              | Wrong: two people own it             | Refuse without a majority                                |
+| Decide which server is in charge      | Wrong: two leaders                   | Refuse; use [consensus](./consensus-with-raft.mdx)       |
+| Add to a shopping cart                | Missing: a lost sale                 | Accept, and [merge the carts later](./write-conflicts.mdx) |
+| Show a product description            | Missing: an old text harms nobody    | Answer from any copy                                     |
+| Pay out a small amount                | Both, within limits                  | Accept up to a limit, correct later                      |
+
+### Common mistakes
+
+- **Labelling a whole system.** Write down the choice for each important operation instead.
+- **Choosing “answer” without a plan for conflicts.** Decide now who settles them. Otherwise the last timestamp does, and
+  data disappears without an error.
+- **Two equal halves.** With two copies in two buildings, neither side has a majority, so both stop. Put a third copy, or
+  at least a third vote, in a third place.
+- **Believing you can see a partition.** A server only notices that answers are missing. The other side may be slow, dead
+  or cut off. [Failure detection](./failure-detection-and-membership.mdx) explains why.
+- **Never testing it.** Block the traffic between two groups of test servers and look at what your system really does.
+
+## Check yourself
+
+<Quiz
+  question="A server is cut off from all the other copies. A client asks it for a value. The design promises that a read never returns an old value. What must the server do?"
+  options={[
+    {
+      text: 'Return its value, because no newer write has reached it.',
+      why: 'It cannot know whether a newer write exists. A write may have been confirmed on the other side.',
+    },
+    {
+      text: 'Refuse, or wait until it can reach enough other copies.',
+      correct: true,
+      why: 'Without contact it cannot exclude a newer value. Keeping the promise means giving no answer.',
+    },
+    {
+      text: 'Return its value if its last contact was under a second ago.',
+      why: 'A write can be confirmed on the other side within that second. Time limits make old answers rarer or bounded, not impossible.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A colleague says: “Our network is very reliable, so we choose C and A and skip P.” What is the best reply?"
+  options={[
+    {
+      text: 'Fine. If partitions are rare, you can ignore them.',
+      why: 'Rare is not never. When one happens, the system will either refuse or answer, and it is better to have chosen.',
+    },
+    {
+      text: 'Impossible. Every database must be labelled either CP or AP.',
+      why: 'The labels hide that the choice is made per operation, and only matters during a partition.',
+    },
+    {
+      text: 'You have both until a partition comes. What should happen then?',
+      correct: true,
+      why: 'P is not a feature you can drop. The design question is what each operation does when servers cannot reach each other.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your service has not seen a network partition for two years. Which part of PACELC did you pay for every day?"
+  options={[
+    {
+      text: 'The choice between latency and consistency.',
+      correct: true,
+      why: 'Each write that waits for a distant copy is slower, even on a perfect network. That is the “else” part.',
+    },
+    {
+      text: 'The choice between availability and consistency.',
+      why: 'That choice is only forced while servers cannot reach each other.',
+    },
+    {
+      text: 'None, because nothing failed.',
+      why: 'Keeping copies equal takes messages, and messages take time. You either wait for them or accept old reads.',
+    },
+  ]}
+/>
+
+**Explain it to a colleague.** Without looking back, describe why waiting longer does not help a server that is cut off.
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Seth Gilbert and Nancy Lynch, [Perspectives on the CAP
+  Theorem](https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf), 2012. Definitions and a short proof in section 2.
+- Eric Brewer, [CAP Twelve Years Later: How the “Rules” Have
+  Changed](https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/), 2012. Why “two of three”
+  misleads, and the cash machine.
+- Daniel Abadi, [Consistency Tradeoffs in Modern Distributed Database System
+  Design](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf), 2012. PACELC and the examples.
+- Amazon Web Services, DynamoDB global tables with [eventual
+  consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrec.html) and with [strong
+  consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrsc.html).
+- Microsoft, [Azure network round-trip latency
+  statistics](https://learn.microsoft.com/en-us/azure/networking/azure-network-latency). The values change; look them up
+  again before you design with them.

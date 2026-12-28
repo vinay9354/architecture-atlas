@@ -1,0 +1,251 @@
+---
+title: Offline-first mobile apps
+description: Design a phone app that keeps working without a network, sends changes later without losing or repeating them, and settles conflicts by rules you chose.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A technician inspects an elevator in a basement. She fills in twelve readings, takes three photos and taps "Save". There
+is no signal down there, so the app shows a spinner, then an error. When she reopens the app, the readings are gone.
+
+The app treated the network as something that is normally there. For a phone that is wrong many times a day: in
+basements, trains, rural areas, and on crowded networks where a request takes half a minute to fail.
+
+An **offline-first** app reads from and writes to a database on the phone. Talking to the server happens separately, in
+the background, whenever it can. The network then decides how fresh the data is, not whether the app works.
+
+After this lesson you can:
+
+- lay out the parts of an app that works from local data;
+- send changes so that none is lost and none is applied twice;
+- choose a rule for each kind of conflict, before users find it for you.
+
+You should know that a request can succeed while its answer gets lost.
+
+## The screen talks only to the phone
+
+```mermaid title="The path of a change from the screen to the server"
+flowchart TB
+  U["Screen"] -->|"1. saves a change"| L["Database on the phone"]
+  L -->|"2. shows it at once"| U
+  L -->|"3. same transaction"| O["Outbox: changes to send"]
+  O -->|"4. when there is a network"| S["Server"]
+  S -->|"5. changes from others"| L
+```
+
+**Reads** come from the local database. A screen never waits for the server. When new data arrives, it is stored first,
+and the screen updates because its database changed.
+
+**Writes** also go to the local database first. In the same database transaction, the app adds a line to the **outbox**,
+a table of changes that still have to be sent. Either both are saved or neither is. SQLite, the database built into
+Android and iOS, keeps that promise even if the phone loses power halfway.
+
+**Sync** is a separate piece of code that empties the outbox and fetches news. Android's WorkManager can hold this task,
+run it only when there is a network, retry with growing pauses, and keep it across a restart of the phone.
+
+You do not control when sync runs. iOS decides when to wake an app in the background and gives such refresh work up to
+30 seconds. Android delays network access while an unused phone is in its deep sleep mode, called Doze. So sync when the
+app opens and after each change, treat background sync as a bonus, and never promise "always up to date".
+
+## Send every change once
+
+The technician's phone sends a reading. The server stores it, but the connection drops before the answer arrives. The
+phone cannot tell, so it must send again. If the server simply adds the reading again, there are two.
+
+The solution is to give every change its own identity on the phone, before it is sent.
+
+```mermaid title="A repeated change is recognized"
+sequenceDiagram
+  participant P as Phone
+  participant S as Server
+  P->>S: change 7f3a: reading 41
+  S->>S: stores change 7f3a
+  S--xP: the answer is lost
+  Note over P: change stays in the outbox
+  P->>S: change 7f3a: reading 41
+  S-->>P: already have it, fine
+  Note over P: removed from the outbox
+```
+
+Three habits make this work:
+
+- **Create identifiers on the phone.** Random identifiers, such as [UUIDs](../system-design/unique-ids.mdx), let the app
+  create a new inspection, link photos to it, and send it all later. No server has to hand out a number first.
+- **Send in order.** "Create inspection" must arrive before "add photo to inspection". Send the changes of one item one
+  after the other.
+- **Do not let one bad change block the rest.** If the server rejects a change for good, for example because the job was
+  cancelled, set it aside, show it to the user and continue. Otherwise the outbox stays stuck forever.
+
+## Fetch only what is new
+
+Downloading everything each time is simple and quickly becomes too much. Assume 5,000 elevators with 4 KB of data each,
+and six syncs a day:
+
+- Everything: 5,000 × 4 KB = 20 MB per sync, or **120 MB a day** on each phone.
+- Only changes, about 40 records per sync: 40 × 4 KB = 160 KB, or just under **1 MB a day**.
+
+For the second method, the server gives the phone a **bookmark** with each answer. Next time, the phone sends the
+bookmark and gets what changed since. Let the server make it, from a counter or its own clock. Phone clocks can be wrong
+by minutes or years, and a wrong bookmark silently skips changes.
+
+Deleted records need care. A record that is simply gone cannot appear in a list of changes, so the phone would keep it
+forever. The server therefore keeps a small marker that says "this was deleted", often called a **tombstone**. The same
+goes for access: when a job is given to a colleague, the phone must be told to remove it.
+
+## Two people changed the same thing
+
+Offline work makes conflicts normal. Two technicians can both edit job 12 before either phone has a signal. The server
+finds out when the second change arrives, because it is based on an older version of the record.
+
+There is no single right answer. Choose for each kind of data:
+
+| Data                         | Rule                                              | What could go wrong with the easy way                       |
+| ---------------------------- | ------------------------------------------------- | ----------------------------------------------------------- |
+| Readings, photos, comments   | Keep both: each is a new record, never an edit    | Nothing is lost; this avoids the conflict completely        |
+| Different fields of a job    | Merge field by field                              | Replacing the whole record would erase the other's field    |
+| Note in a text field         | Latest change wins, and keep the older text        | Without a copy, half an hour of writing disappears silently |
+| Job status, such as "closed" | The server checks if the step is allowed          | A late "in progress" would reopen a closed job              |
+| Stock, money, bookings       | Do not decide on the phone; send a request instead | Two people sell the last spare part                         |
+
+The first row is the most useful trick. Before you design clever merging, ask whether a change can be stored as a new
+fact. "Reading 41 at 10:32 by Ana" can never conflict with "Reading 43 at 10:35 by Ben".
+
+"Latest change wins" sounds fair and often is not, because "latest" depends on the clocks of two phones. How such rules
+work, and data types that merge by themselves, is the subject of
+[Write conflicts](../distributed-systems/write-conflicts.mdx).
+
+The last row needs a different screen. The phone may show "requested", and later "confirmed" or "no longer available".
+
+## Tell the user the truth
+
+People accept old data if they know that it is old. They do not accept losing work.
+
+- Mark what has not been sent: "Saved on this phone, 3 changes waiting".
+- Show the age of data when it matters: "Updated 2 hours ago".
+- Warn before signing out if the outbox is not empty. Signing out usually erases local data.
+- Explain a rejected change in words, and offer the user's text for copying.
+
+## Old versions stay alive
+
+A website can change for everyone at once. An app cannot. Some people update late, and a phone may come back after two
+months in a drawer with a full outbox from an old version.
+
+- The server must accept the old form of a change for a period you choose and announce.
+- The app must upgrade its own local database after an update, without dropping the outbox. Test this with real old
+  databases, because a mistake here destroys work that exists nowhere else.
+- Keep a switch on the server that can ask very old versions to update, after they have sent their changes.
+
+Data on the phone also has to be protected, because phones get lost. Download only what this person needs, use the
+phone's own key storage if you encrypt the database, and check permissions on the server for every change.
+
+## Is it worth it?
+
+| Level                | What works without a network                | Effort  | Fits                                                 |
+| -------------------- | ------------------------------------------ | ------- | ---------------------------------------------------- |
+| Online only          | A clear message                            | Low     | Payments, live prices, sending money                 |
+| Cached reads         | Looking at what was loaded before          | Medium  | News, timetables, order history                      |
+| Queued writes        | Also adding new things                     | High    | Notes, inspections, deliveries                       |
+| Full offline editing | Everything, with conflict rules            | Highest | Field work and shared documents without a signal     |
+
+Choose a level for each feature. An app can offer full offline editing for inspections and still refuse to order spare
+parts without a connection.
+
+You do not have to write the sync yourself. Products and libraries exist for it, from Apple's CloudKit to open-source
+sync engines. The conflict rules for your data remain your decision.
+
+**On the web**, a service worker and browser storage allow similar designs, but the browser may delete the data. Safari,
+for example, can remove data stored by scripts after seven days of browser use without a visit to the site. Do not
+make browser storage the only home of someone's work for long.
+
+### Common mistakes
+
+- **Adding offline later.** If screens call the server directly, offline support means changing every screen. The local
+  database in the middle is the decision to make early.
+- **Checking "is there a network?" and trusting it.** A phone can be connected to a hotel network that leads nowhere.
+  Try the request, and be ready for it to fail.
+- **Testing in the office.** Switch to flight mode halfway through a save. Kill the app during sync. Set the clock wrong
+  by a day.
+
+## Check yourself
+
+<Quiz
+  question="The phone sent a change and got no answer. What should it do?"
+  options={[
+    {
+      text: 'Remove the change, because the server probably has it.',
+      why: 'If the request never arrived, the work is lost.',
+    },
+    {
+      text: 'Send it again as a new change with a new identifier.',
+      why: 'If the first one did arrive, the server sees two different changes and stores both.',
+    },
+    {
+      text: 'Send the same change again with the same identifier.',
+      correct: true,
+      why: 'If the first one arrived, the server recognizes the identifier. If not, it stores the change now.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two technicians each add a reading to the same inspection while offline. Which design avoids a conflict?"
+  options={[
+    {
+      text: 'Store each reading as its own record.',
+      correct: true,
+      why: 'Two new records can exist side by side. Nobody edits what someone else wrote.',
+    },
+    {
+      text: 'Store all readings in one list inside the inspection, and let the latest version win.',
+      why: 'The later list replaces the earlier one, so one reading disappears without a message.',
+    },
+    {
+      text: 'Lock the inspection while someone edits it.',
+      why: 'A lock needs the server, and both phones are offline.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A phone asks for everything that changed since its last sync. Which bookmark is safest?"
+  options={[
+    {
+      text: 'The time on the phone when the last sync ended.',
+      why: 'If that clock runs ahead, changes made in between are skipped and nobody notices.',
+    },
+    {
+      text: 'A value that the server sent with the last answer.',
+      correct: true,
+      why: 'The server knows exactly what it had included, whatever the phone clock says.',
+    },
+    {
+      text: 'The newest record on the phone.',
+      why: 'That record may have been created on the phone, and it says nothing about edits or deletions by others.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Android Developers, [Build an offline-first
+  app](https://developer.android.com/topic/architecture/data-layer/offline-first): local data as the source for
+  screens, ways to write, sync and conflicts.
+- Android Developers, [WorkManager](https://developer.android.com/develop/background-work/background-tasks/persistent)
+  and [Doze](https://developer.android.com/training/monitoring-device-state/doze-standby): lasting tasks, and delays
+  during sleep.
+- Apple, [Choosing background strategies for your
+  app](https://developer.apple.com/documentation/backgroundtasks/choosing-background-strategies-for-your-app): the 30
+  seconds, and that the system picks the time.
+- Apple, [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5): sync with CloudKit.
+- SQLite, [SQLite as an application file format](https://sqlite.org/appfileformat.html): transactions that survive a
+  power failure.
+- WatermelonDB, [Sync backend](https://watermelondb.dev/docs/Sync/Backend): an open-source protocol with bookmarks,
+  deleted records and repeated changes.
+- Martin Kleppmann and others, [Local-first software](https://www.inkandswitch.com/essay/local-first/), 2019: the wider
+  idea, with the phone's copy as the main one.
+- MDN, [Storage quotas and eviction
+  criteria](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria): when
+  browsers delete data.

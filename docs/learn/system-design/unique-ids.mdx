@@ -1,0 +1,259 @@
+---
+title: Unique IDs
+description: How many machines can hand out IDs that never clash, what random, time-ordered and counted IDs cost, and how to pick one for your system.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+Two shops use the same software, each with its own database. Both number their orders 1, 2, 3 and so on. Now the shops
+merge, and you copy both databases into one. There are two orders with the number 1001. Every invoice, email and support
+ticket that mentions 1001 is now unclear.
+
+A **unique ID** is a value that names one thing and nothing else. Making one is easy when a single machine hands them
+out. It becomes a design question when many machines, or phones without a connection, create things at the same time.
+
+After this lesson you can:
+
+- explain the three ways to make IDs without a clash;
+- choose between a database counter, a UUID and a Snowflake-style ID;
+- avoid the traps: gaps, leaked numbers, wrong order, and IDs that JavaScript changes.
+
+You need to know what a database table and a primary key are. Nothing else.
+
+## Three ways to avoid a clash
+
+**Ask one place.** A single counter gives out 1, 2, 3. Two requests never get the same number, because one place decides.
+The price is a trip to that place for every new ID, and nobody gets an ID while it is down.
+
+**Divide the numbers in advance.** Each machine gets its own number, and that number becomes part of every ID it makes.
+Machine 5 can never produce an ID of machine 6. The price is that somebody must make sure no two machines have the same
+number.
+
+**Pick at random from a huge range.** If the range is large enough, two equal picks are so unlikely that you can ignore
+it. No machine has to know about any other. The price is long IDs.
+
+Every scheme below is one of these three, or a mix, often with the time added.
+
+## Counters: short, ordered, and from one place
+
+Most databases can number the rows for you. In PostgreSQL this is called a **sequence**. It is safe: many connections can
+ask at the same moment, and each gets a different number.
+
+Two things surprise people:
+
+- **There are gaps.** If a transaction takes number 57 and is then cancelled, 57 is not used again. PostgreSQL does this
+  on purpose, so that transactions do not have to wait for each other. If the law wants invoice numbers without gaps, a
+  sequence is not enough.
+- **The numbers tell a story.** Suppose a customer's order today is number 12,000, and one week later 12,700. Now that
+  customer knows you sell about 100 orders a day.
+
+A counter is a fine choice while one database takes all the writes. It becomes a problem when you [split the data over
+several databases](./partitioning-and-hot-partitions.mdx), or when a phone must create an order without a connection.
+
+## UUIDs: anyone can make one
+
+A **UUID**, short for universally unique identifier, is a 128-bit value. It is usually written as 36 characters:
+
+```text
+019535d9-3df7-79fb-b466-fa907fa17f9e
+              ^
+              version 7
+```
+
+The first digit of the third group is the **version**. It says how the value was made. Two versions matter for new systems.
+
+**Version 4 is random.** Of the 128 bits, 122 are random. If you make a trillion of them, the chance that any two are
+equal is about 1 in 10 trillion. The weak point is not the size of the range but a bad source of random numbers, so use
+the function from your database or standard library.
+
+**Version 7 starts with the time.** The first 48 bits are the time in milliseconds, and up to 74 of the rest are random. IDs
+made later therefore sort later.
+
+### Why the order matters to a database
+
+A database keeps primary keys sorted in an index, so that it can find a row fast. Think of a long shelf of files in
+alphabetical order.
+
+With version 7, every new file goes at the end of the shelf. The database only needs that end in memory. With version 4,
+every new file goes to a random spot. On a large table that spot is usually not in memory, so the database has to read it
+from disk first. The UUID standard warns that this difference can be a factor of ten or more. [Storage
+engines](../data/storage-engines.mdx) shows what happens inside the index.
+
+So version 7 is a good default for a primary key. It has one drawback: anyone who sees the ID can read when it was made.
+If that is private, use version 4.
+
+Other versions exist. Version 1 also contains a time, but its bits are in an order that does not sort, and it can reveal
+the network address of the machine. The standard advises version 7 instead. Version 5 is made from a name, so the same name
+always gives the same ID.
+
+## Snowflake: time, machine and counter in 64 bits
+
+In 2010 Twitter needed IDs that many machines could make alone, that sort by time, and that fit in 64 bits, half the
+size of a UUID. The result was called **Snowflake**, and others such as Discord copied the idea.
+
+```mermaid title="The parts of a Snowflake ID, from left to right"
+flowchart TB
+  T["Time: 41 bits<br/>milliseconds since a chosen day"] -->|"followed by"| M["Machine: 10 bits<br/>0 to 1,023"]
+  M -->|"followed by"| S["Counter: 12 bits<br/>0 to 4,095, starts again each millisecond"]
+```
+
+The sizes tell you what it can do:
+
+- 41 bits of milliseconds last about 69 years from the day you choose as the start.
+- 10 bits allow 1,024 machines.
+- 12 bits allow 4,096 IDs per millisecond on each machine. If one machine needs more, it waits for the next millisecond.
+
+Work through one. Machine 5 makes its eighth ID of the millisecond that comes 1,000 ms after the start. The counter began
+at 0, so it shows 7. The time moves 22 places to the left (10 + 12 bits), and the machine number 12 places:
+
+```text
+1,000 × 4,194,304  = 4,194,304,000   (2 to the power of 22)
+5     × 4,096      =        20,480   (2 to the power of 12)
+7                  =             7
+ID                 = 4,194,324,487
+```
+
+You can go backwards too. Divide the ID by 4,194,304 and drop the rest: you get 1,000, the time. That is handy for
+finding everything made after a certain moment.
+
+### What can go wrong with Snowflake
+
+**Two machines with the same number.** They can make equal IDs whenever both work in the same millisecond. Containers
+that come and go make this likely. Hand the numbers out through a system that gives each one to a single holder, as in
+[locks and leases](./locks-and-leases.mdx).
+
+**A clock that jumps back.** Then the machine could use the same millisecond twice. Twitter's version refuses to make IDs
+until the clock has passed the last time it used.
+
+UUIDs of version 7 avoid the first problem, because random bits replace the machine number.
+
+## Choosing one
+
+```mermaid title="Which kind of ID fits"
+flowchart TB
+  A{"Does one database<br/>create every row?"} -->|"yes"| B["Counter in the database"]
+  A -->|"no, or not for long"| C{"Must it fit<br/>in 64 bits?"}
+  C -->|"yes"| D["Snowflake-style"]
+  C -->|"no"| E{"May people see<br/>when it was made?"}
+  E -->|"yes"| F["UUID version 7"]
+  E -->|"no"| G["UUID version 4"]
+```
+
+| Kind            | Size     | Sorts by time            | Needs                                 | Reveals                    |
+| --------------- | -------- | ------------------------ | ------------------------------------- | -------------------------- |
+| Counter         | 64 bits  | Roughly                  | One place that counts                 | How many there are         |
+| UUID version 4  | 128 bits | No                       | Good random numbers                   | Nothing                    |
+| UUID version 7  | 128 bits | Yes, to the millisecond  | Good random numbers and a clock       | When it was made           |
+| Snowflake-style | 64 bits  | Yes, to the millisecond  | Machine numbers and a careful clock   | When, and on which machine |
+
+What does the size cost? Assume a table with 1 billion rows. A UUID takes 16 bytes and a 64-bit number 8, so the column
+grows by 8 GB. Every index and every other table that refers to it grows too. That is real, but for most systems it costs
+less than running a service that assigns machine numbers.
+
+You can also use two IDs: a counter inside the database, and a UUID that the outside world sees.
+
+### Common mistakes
+
+- **Storing UUIDs as text.** 36 characters take more than twice the space of the 16 bytes behind them. Use the `uuid` type if your
+  database has one.
+- **Sending 64-bit IDs as numbers in JSON.** JavaScript is exact only up to 9,007,199,254,740,991. Larger IDs are
+  silently rounded to a neighbor. X and Discord send their IDs as strings for this reason.
+- **Using an ID as a secret.** If `/invoices/1001` works, somebody will try `/invoices/1002`. A random ID makes guessing
+  hard, but links get shared and logged. Check on every request whether this user may see this invoice.
+- **Trusting the order too much.** Machine clocks differ by some milliseconds. The ID that sorts first was not always made
+  first. If you need the true order, see [logical and hybrid
+  clocks](../distributed-systems/logical-and-hybrid-clocks.mdx).
+- **Making a new ID on every retry.** A phone that sends an order twice must use the same ID both times. Only then can the
+  server see that it is one order.
+
+## A small exercise
+
+You have two databases that both create orders, and you want to keep simple counters. Without any service in between, how
+can you make sure that the numbers never clash? What happens when you add a third database?
+
+<details>
+<summary>One answer</summary>
+
+Let one database count 1, 3, 5 and the other 2, 4, 6. This is the second way from above, dividing the numbers in advance:
+odd and even take the role of the machine number. Adding a third database is the hard part. You must change the step from
+2 to 3 on all of them, and choose new starting points above every number already used. Leave room from the start, for
+example with steps of 10. Note that the numbers no longer show which order came first.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="A phone app must create orders while it has no connection, and send them later. Which ID fits?"
+  options={[
+    {
+      text: 'A number from the counter in your database, added when the order arrives.',
+      why: 'Until then the order has no ID. If the phone sends it twice, the server creates two orders and cannot tell.',
+    },
+    {
+      text: 'A Snowflake-style ID, made on the phone.',
+      why: 'Each phone would need its own machine number, and there are only 1,024 of them.',
+    },
+    {
+      text: 'A UUID, made on the phone.',
+      correct: true,
+      why: 'It needs no connection and no assigned number. The phone can repeat the request with the same ID, and the server recognizes it.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your orders table has grown very large, and inserts have become slow. The primary key is a UUID version 4. What is a likely reason?"
+  options={[
+    {
+      text: 'New keys land all over the index, so the database keeps reading other parts of it from disk.',
+      correct: true,
+      why: 'Random keys have no common end where they are added. Version 7 puts new keys next to each other.',
+    },
+    {
+      text: 'The database must compare every new UUID with all others to find duplicates.',
+      why: 'It checks for duplicates through the index, which takes a few steps and not a full comparison.',
+    },
+    {
+      text: 'Making random numbers is slow.',
+      why: 'That takes far less time than one read from disk.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Invoice 57 is missing from your PostgreSQL table, and nobody deleted anything. What happened?"
+  options={[
+    {
+      text: 'Data was lost. Restore the last backup.',
+      why: 'A gap in a sequence is normal and says nothing about lost rows.',
+    },
+    {
+      text: 'A transaction took the number and was then cancelled.',
+      correct: true,
+      why: 'A sequence never takes a number back. If you need numbers without gaps, you must build that yourself and accept that writers wait for each other.',
+    },
+    {
+      text: 'Two transactions got 57, and the database removed both.',
+      why: 'A sequence gives every caller a different number, even when many ask at once.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9562: Universally Unique IDentifiers](https://www.rfc-editor.org/rfc/rfc9562), 2024. Versions 4 and 7 are in sections
+  5.4 and 5.7, sorting in 6.11, databases in 6.13, and guessing in 8.
+- PostgreSQL 19, [Sequence functions](https://www.postgresql.org/docs/current/functions-sequence.html): separate numbers for each
+  caller, and gaps.
+- PostgreSQL 19, [UUID functions](https://www.postgresql.org/docs/current/functions-uuid.html): `uuidv4()` and `uuidv7()`, and the source of the
+  example value.
+- Twitter, [Snowflake, 2010 version](https://github.com/twitter-archive/snowflake/tree/snowflake-2010): the bits, the limits, and what it does when the
+  clock goes back.
+- Discord, [API reference: Snowflakes](https://discord.com/developers/docs/reference#snowflakes): IDs sent as strings.
+- X, [X IDs](https://docs.x.com/fundamentals/x-ids): 64-bit IDs in JavaScript.
+- MDN, [Number.MAX_SAFE_INTEGER](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER): the
+  largest exact whole number.

@@ -1,0 +1,276 @@
+---
+title: Load balancing
+description: How a load balancer picks a server for each request, why one slow server can hurt everyone, and how health checks can help or do harm.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+import LoadBalancer from '@site/src/viz/LoadBalancerOnDemand';
+
+Your website runs on one server, and that server is full. You add four more. Now every request needs an answer to a new
+question: which of the five should handle it?
+
+A **load balancer** stands in front of a group of servers and picks one of them for each request or connection. Users
+see one address. Behind it, you can add, replace or lose servers. How little users notice depends on two things: how the
+balancer picks a server, and how it finds out that one is in trouble.
+
+After this lesson you can:
+
+- choose a way of picking servers, and say what it does when one server is slow;
+- decide whether to balance connections or requests;
+- set up health checks that remove a broken server without removing all of them.
+
+You should already know what happens between a browser and a server. If not, read
+[Opening a web page](../networking-and-security/opening-a-web-page.mdx) first.
+
+## Four ways to pick a server
+
+```mermaid title="A load balancer picks one server for each request"
+flowchart TB
+  U[Users] -->|requests| B[Load balancer]
+  B -->|"2 open requests"| S1[Server 1]
+  B -->|"9 open requests"| S2[Server 2]
+  B -->|"1 open request"| S3[Server 3]
+```
+
+**Round robin** takes turns: server 1, server 2, server 3, and back to server 1. It needs no information about the
+servers, which makes it simple. In the diagram it may well pick server 2 next, although that one is the busiest.
+
+**Random** picks any server. It is just as blind as round robin, and by chance some servers get several requests in a
+row.
+
+**Least connections** picks the server with the fewest open requests, here server 3. You also see it called _least
+requests_ or _least outstanding requests_. A server that is slow keeps its requests open longer, so its count rises and
+it gets fewer new ones. The balancer never measures speed. It only counts, and that is enough.
+
+**Two choices** picks two servers at random and sends the request to the one with fewer open requests. This sounds like
+a poor copy of least connections, but it comes very close to it. Michael Mitzenmacher worked out why. Imagine many
+servers that are busy 90% of the time. With one random pick, a request takes 10 times its own service time on average.
+With two picks it takes about 2.6 times. A third pick adds much less.
+
+Why settle for two picks if you could look at all servers? First, two is cheap, even with thousands of servers. Second,
+large systems have many load balancers, and each one knows only part of the picture. If they all see the same server as
+the least busy one, they all send their next requests there at once. Picking two at random spreads them out.
+
+## What one slow server does
+
+Servers that are equal on paper are not equal in practice. One has a failing disk. One shares a machine with a noisy
+neighbor. One has just started and its cache is empty.
+
+In the simulator, five servers each need 100 ms on average for a request. Together they get 30 requests per second, 60%
+of what they could handle. Server 1 is four times slower than the others.
+
+**Try it yourself: predict first.**
+
+1. Server 1 is slow and the balancer uses round robin. How many of the requests go to server 1? What happens to its
+   line?
+2. Switch to least connections. Does server 1 still get work? How long do the slowest requests take now?
+3. Two choices sees only two servers at a time. Is its result closer to random or to least connections?
+4. Choose “One server fails fast”. Server 1 now answers at once, but always with an error. Which policy gives users the
+   most errors?
+
+<details>
+<summary>What you should see</summary>
+
+1. Server 1 gets one request in five, like the others. That is 6 per second, but it can finish only 2.5 per second. Its
+   line grows for as long as the traffic lasts, up to 225 requests in one minute. The slowest 1% of all requests take
+   more than 80 seconds. The median, the time that half of the requests stay under, is a harmless 165 ms.
+2. Yes, but much less: 142 of the 1,887 requests. The slowest 1% now start at 1.5 seconds.
+3. Closer to least connections: 139 requests go to server 1, and the slowest 1% start at 2.1 seconds. Random is as bad
+   as round robin.
+4. Least connections and two choices, with about 30% errors. Round robin stays at 20%. The broken server is always free,
+   so it looks like the best choice.
+
+</details>
+
+<LoadBalancer>
+
+The simulator sends the same 60 seconds of traffic through four policies. It shows how many requests each server gets,
+the longest line at each server, the median time, the time of the slowest 1%, and the share of errors. You can make
+server 1 healthy, slow or broken, and change the load and the number of servers.
+
+With five healthy servers at 60% load, all four policies work. The slowest 1% of requests start at 553 ms with least
+connections and at 965 ms with random. With one server four times slower, round robin and random keep sending it a
+fifth of the traffic, and the slowest 1% take more than 80 seconds. Two choices and least connections send it less than 8% of the
+traffic, and the slowest 1% start at about 2 seconds.
+
+With one server that fails at once, round robin sends it 20% of the requests, and the two policies that count open
+requests send it about 30%.
+
+</LoadBalancer>
+
+The slow server shows why you should avoid round robin when servers or requests differ.
+
+The server that fails fast is a trap in the other direction. It pulls in extra traffic. Counting open
+requests cannot solve this, because the count says that requests end, not whether the answers are any good. The balancer
+has to look at the answers too.
+
+## How the balancer notices a broken server
+
+There are two ways, and they work best together.
+
+An **active health check** is a small request that the balancer sends to every server at a fixed interval. After a few
+failures in a row it stops sending users there. After a few successes the server returns.
+
+A **passive health check** watches real traffic. If a server returns several errors in a row, the balancer sets it aside
+for a while. Envoy, a widely used proxy, calls this _outlier detection_.
+
+The difference is time. An AWS Application Load Balancer by default checks a normal server every 30 seconds, waits up
+to 5 seconds for the answer, and needs two failures. A server that breaks just after a check is found after about 60
+seconds. If it gets 50 requests per second (our assumption), about 3,000 requests fail first. A passive check that reacts
+after five errors in a row would stop after a tenth of a second.
+
+### What a health check should ask
+
+It is tempting to let the check test everything, including the database. Think about what happens when the database is
+slow for a moment. Every server fails its check at the same time, and the balancer removes all of them. A small problem
+has become a complete outage.
+
+So let the check that removes a server test only what belongs to **that server**: is the process running, can it write to
+its disk, does it answer correctly? Watch shared parts such as the database separately, and alert a person.
+
+Many balancers have a safety net for this case. When all targets of an AWS Application Load Balancer fail their checks,
+it sends traffic to all of them again. By default, Envoy ignores health results when fewer than half of the servers are
+available. The idea is the same: if everything looks broken, the check is probably wrong. Do not rely on it alone. When
+only some servers fail the check, the rest must carry all the traffic, and may break under it.
+
+### Coming back gently
+
+A server that has just started may be slow until its caches are warm. Least connections makes this worse: the new server
+has no open requests, so it gets a flood. **Slow start** raises its share step by step. Envoy and the paid version of
+NGINX offer it, but it is off unless you configure it.
+
+## Balancing connections or requests
+
+Load balancers come in two kinds. The names come from the layers of the network model.
+
+| | Layer 4: connections | Layer 7: requests |
+| --- | --- | --- |
+| What it sees | Addresses and ports | The whole HTTP request |
+| What it balances | Each new connection | Each single request |
+| Can choose by path or header | No | Yes |
+| Can retry a failed request elsewhere | No | Yes |
+| Encrypted traffic | Can pass it on unopened | Must decrypt it to read it |
+| Fits | Databases, other protocols, very high volume | Websites and HTTP APIs |
+
+The difference matters most when connections live long. HTTP/2 sends many requests over one connection, and gRPC, a
+popular way for services to call each other, uses HTTP/2. Suppose 3 clients open one connection each to a layer 4
+balancer with 10 servers behind it. At most 3 servers do all the work, however many requests the clients send. Adding
+servers does not help, because existing connections do not move. Balance requests instead, with a layer 7 balancer or
+in the client itself.
+
+A layer 7 balancer can do much more than balance, such as checking logins or changing requests. What belongs there is the
+subject of [Reverse proxy and API gateway](./reverse-proxy-and-api-gateway.mdx).
+
+## Choosing
+
+| Situation | A good start | Because |
+| --- | --- | --- |
+| Equal servers, short and similar requests | Round robin | Simple, and spreads requests evenly |
+| Requests or servers differ | Least connections | It reacts to slowness without measuring it |
+| Many balancers, or very many servers | Two choices | Nearly as good, and balancers do not all rush to one server |
+| The same user or key must reach the same server | [Consistent hashing](./consistent-hashing.mdx) | It chooses by key, so few keys move when servers change |
+
+Know what your product does before you change anything. The AWS Application Load Balancer and NGINX use round robin by
+default. In NGINX, two choices is called `random two`. Envoy's least request policy is really two choices when all
+servers have the same weight.
+
+A load balancer can fail too, and every request passes through it. If you run your own, you need at least two, and a way
+for users to reach the second.
+
+### Common mistakes
+
+- **Planning for all servers.** If three servers each run at 80% and one fails, the other two need 120%. Keep enough
+  room for the loss of one server, or one zone.
+- **Keeping users on one server.** “Sticky sessions” tie a user to a server. The load becomes uneven, and the session is
+  lost with the server. Store sessions in a shared place if you can.
+- **Watching only the average.** One slow server in ten hardly moves it. Watch each server, and watch the
+  [slowest requests](../reliability-and-operations/tail-latency.mdx).
+- **Stopping a server without warning.** First stop new requests, let the open ones finish, and only then stop the
+  process.
+
+## Check yourself
+
+<Quiz
+  question="Ten servers use round robin. One of them becomes five times slower because of a bad disk. It still answers its health check. What do users notice?"
+  options={[
+    {
+      text: 'Nothing, because nine servers have room for the extra work.',
+      why: 'They have room, but round robin does not use it. It keeps sending one request in ten to the slow server.',
+    },
+    {
+      text: 'About one request in ten becomes slow, and it may get worse over time.',
+      correct: true,
+      why: 'Round robin keeps giving the slow server its full share. If that is more than it can finish, its line keeps growing.',
+    },
+    {
+      text: 'All requests become about half as fast.',
+      why: 'The other nine servers are not affected. The harm falls on the requests that land on the slow one.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your health check runs a database query. The database is overloaded for one minute. What is the danger?"
+  options={[
+    {
+      text: 'All servers fail the check together, and the balancer may remove healthy servers.',
+      correct: true,
+      why: 'The database is shared, so the check fails everywhere at once. Pages that need no database go down as well.',
+    },
+    {
+      text: 'The check is too slow, so broken servers are found a little later.',
+      why: 'That can happen too, but the larger danger is that servers that work are treated as broken.',
+    },
+    {
+      text: 'None. A server that cannot reach the database should not get traffic.',
+      why: 'Sending the traffic elsewhere does not help, because every other server uses the same database.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two gRPC clients call a service through a layer 4 load balancer. You grow the service from 4 to 12 servers, but two servers stay busy and the rest do nothing. What fixes this?"
+  options={[
+    {
+      text: 'Change the layer 4 balancer from round robin to least connections.',
+      why: 'There are only two connections. However the balancer places them, at most two servers get work.',
+    },
+    {
+      text: 'Give the busy servers more processors.',
+      why: 'That buys time, but the ten other servers still do nothing.',
+    },
+    {
+      text: 'Balance each request instead of each connection.',
+      correct: true,
+      why: 'gRPC keeps many requests on one long connection. A layer 7 balancer, or the client, can spread the requests over all servers.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The numbers of the slow and the failing server come from the simulator on this page.
+
+- Michael Mitzenmacher, [The Power of Two Choices in Randomized Load
+  Balancing](https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf), 2001: one, two and three choices.
+- NGINX, [Module ngx_http_upstream_module](https://nginx.org/en/docs/http/ngx_http_upstream_module.html): round robin as
+  the default, `least_conn`, `random two` and `slow_start`.
+- Envoy, [Supported load
+  balancers](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers),
+  [Outlier detection](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier), [Panic
+  threshold](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/panic_threshold) and
+  [Slow start mode](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/slow_start).
+- AWS, [Health checks for Application Load Balancer target
+  groups](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html): default
+  times, and what happens when all targets fail.
+- AWS, [What is an Application Load
+  Balancer?](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html) and [What is a Network
+  Load Balancer?](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html): layers 7 and 4.
+- David Yanacek, Amazon Builders' Library, [Implementing health
+  checks](https://aws.amazon.com/builders-library/implementing-health-checks/): local and shared checks, and servers that
+  fail fast.
+- Kubernetes, [gRPC load balancing on Kubernetes without
+  tears](https://kubernetes.io/blog/2018/11/07/grpc-load-balancing-on-kubernetes-without-tears/): why connections are the
+  wrong unit for gRPC.

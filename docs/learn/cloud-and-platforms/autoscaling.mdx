@@ -1,0 +1,260 @@
+---
+title: Autoscaling, and why it is always late
+description: How Kubernetes adds pods and machines when traffic grows, how to calculate what it will do, and how to survive the minutes before help arrives.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import Autoscaler from '@site/src/viz/AutoscalerOnDemand';
+
+At 20:00 a television program mentions your shop. Within a minute you have six times as many visitors. You had turned on
+automatic scaling, so you expected to be safe. Yet for a minute and a half, half of the visitors see an error page.
+
+**Autoscaling** changes the amount of computing power by itself, following a measurement such as processor use. It saves
+money when traffic is low and it grows with demand. But it reacts to what has already happened, so it is always behind.
+The skill is to know how far behind, and to bridge that gap.
+
+After this lesson you can:
+
+- calculate how many copies the autoscaler will ask for, and when they are ready;
+- find the slowest step between a traffic jump and more capacity;
+- choose a target, a minimum and a maximum on purpose.
+
+You should already know that Kubernetes runs your service as several copies, called pods, on machines called nodes, and
+that every pod [requests](./kubernetes-scheduling.mdx) an amount of processor time (CPU).
+
+## Three things can grow
+
+| What grows               | Tool in Kubernetes                    | It reacts to                                            |
+| ------------------------ | ------------------------------------- | ------------------------------------------------------- |
+| The number of pods       | Horizontal Pod Autoscaler             | A measurement, such as CPU use                          |
+| The size of each pod     | Vertical Pod Autoscaler, an add-on    | How much the pods used over time                        |
+| The number of nodes      | Cluster Autoscaler or Karpenter       | Pods that fit on no node, not how busy the nodes are    |
+
+The first and third work as a chain. More traffic leads to more pods, and more pods lead to more nodes. The second one is
+mainly for finding the right request. Do not let it and the first one follow the same CPU measurement. Bigger pods look
+less busy, so the first one removes pods, and the two disturb each other.
+
+## The calculation behind the number of pods
+
+The Horizontal Pod Autoscaler checks every 15 seconds by default. It takes the average use of all pods, in percent of
+their request, and compares it with your target:
+
+```text
+wanted pods = current pods × measured use ÷ target use, rounded up
+```
+
+Four pods run at 90% and the target is 60%. Then 4 × 90 ÷ 60 = 6, so it adds two pods. At 45%, the result is
+4 × 45 ÷ 60 = 3, so one pod may go.
+
+A few default rules keep it calm:
+
+- If the use is within 10% of the target, it does nothing. With a target of 60%, that means from 54% to 66%.
+- In one check it may add four pods, or as many as already run, whichever is more.
+- It removes pods only after the lower number has been enough for 5 minutes. A short dip does not count.
+- Pods that are still starting count as 0% when it wants to add more. That stops it from ordering the same pods twice.
+
+You set a minimum and a maximum, and the result always stays between them.
+
+## Where the time goes
+
+```mermaid title="From a traffic jump to more capacity"
+flowchart TB
+  A["Traffic jumps"] -->|"next measurement and check"| B["Autoscaler asks for more pods"]
+  B --> C{"Is there room on a node?"}
+  C -->|"yes"| E["Pod starts: image, program, warm-up"]
+  C -->|"no, the pod is pending"| D["A new node is ordered and starts"]
+  D --> E
+  E -->|"the pod reports ready"| F["It gets traffic"]
+  F -->|"still too busy: next round"| B
+```
+
+The first arrow takes seconds. Starting a pod takes seconds or minutes, depending on your software. A new machine often
+takes minutes.
+
+The last arrow surprises people: **one round is often not enough.** Suppose a pod cannot use more than 100% of its
+request. Then the autoscaler sees 100%, no matter if the traffic is twice or ten times too high. With a target of 50% it
+can only double. Then it waits for the new pods, measures again and doubles again.
+
+## Watch capacity chase traffic
+
+In this simulator one pod can serve 100 requests per second. Traffic jumps from 200 to 1,200 requests per second after one
+minute, and falls back after eight. These numbers are assumptions, chosen to be easy to calculate with. Predict first:
+
+1. **Count the rounds.** Four pods run, and the target is 50%. How many times must the autoscaler add pods before all
+   traffic is served? How many pods does it end with?
+2. **Slow pods.** Choose "Slow pods": they need 120 seconds instead of 30. Does the gap get four times as long?
+3. **Lower the target.** Go back to "Starting point" and set the target to 30%. What changes, and what does it cost?
+4. **Raise the target.** Set it to 80%, which looks more economical. What happens?
+5. **Full nodes.** Choose "Full nodes". Which wait dominates now?
+
+<details>
+<summary>What you should see</summary>
+
+1. Twice. From 4 pods to 8, then to 16, which is enough for 1,200 requests per second. Too few pods are ready for 90
+   seconds, and 54,000 requests are refused. A third step goes to 24 pods, which brings the use back to 50%.
+2. No, it gets three times as long: 270 seconds. Every round waits for the start time, but the time for noticing and
+   checking stays the same.
+3. The gap shrinks to 45 seconds. Seven pods run at the start instead of four, and one round is enough. The price is 40
+   pods in the peak instead of 24.
+4. The gap grows to 225 seconds. Three pods run at the start, and each round adds only a quarter more, because
+   100 ÷ 80 = 1.25. A target of 80% leaves little room in both ways.
+5. The new machine. From the ninth pod on, a pod waits 120 seconds for a node and then 30 seconds to start. The gap is
+   210 seconds.
+
+Also look at the end of each run. Traffic falls at 8:00, and the pods go at 13:00.
+
+</details>
+
+<Autoscaler>
+
+The simulator covers 15 minutes. A chart shows traffic and the capacity of the ready pods, and marks the requests that find
+no capacity. A table shows every check that changed the number of pods, with its calculation. With the first settings:
+
+| Time  | Pods × use ÷ target | New number of pods                                   |
+| ----- | ------------------- | ---------------------------------------------------- |
+| 1:15  | 4 × 100 ÷ 50        | 8, ready at 1:45                                     |
+| 2:00  | 8 × 100 ÷ 50        | 16, ready at 2:30; from here all traffic is served   |
+| 2:45  | 16 × 75 ÷ 50        | 24                                                   |
+| 13:00 | 24 × 8 ÷ 50         | 4                                                    |
+
+You can change the target, the fewest and most pods, the time that pods and nodes need to start, the room on the running
+nodes, and the size of the peak.
+
+</Autoscaler>
+
+## How to close the gap
+
+Start with the cheapest measure that works.
+
+- **Start faster.** Smaller [images](./containers-and-images.md), less work at startup, and data loaded later. This helps
+  in every round, and costs no extra machines.
+- **Keep room free.** A lower target or a higher minimum serves the first minutes. In the simulator, a minimum of 12 pods
+  refuses nothing, because 12 × 100 = 1,200. You pay for those pods day and night.
+- **Keep room on the nodes.** Run placeholder pods with a very low priority. A real pod pushes them out and starts at once,
+  and the placeholder waits for the new machine instead.
+- **Scale before the peak.** If you know the time of the sale, raise the minimum by schedule.
+- **Survive the rest.** Whatever remains must be handled by [refusing some work](../system-design/load-shedding-and-backpressure.mdx)
+  early and politely, so the pods you have keep working.
+
+How big should the minimum be? Ask how much traffic can arrive within one start time, and be able to serve that much.
+Also count a failed zone: with pods in three zones, the other two must carry the load until replacements are ready.
+
+## When CPU is the wrong signal
+
+CPU works for services that calculate. It says nothing about a worker that mostly waits for another system, or about a
+[queue](../system-design/queues-and-logs.mdx) that fills up while the workers look relaxed.
+
+Use a number that grows with the work. For a queue, choose how many waiting messages one pod should have. With 600
+waiting messages and a goal of 30 per pod, you need 600 ÷ 30 = 20 pods.
+
+**Event-driven autoscaling** does this with tools such as KEDA, which reads queues, logs and many other sources. It can
+also go down to zero pods when there is nothing to do. The first message then waits for the next look at the queue, every
+30 seconds by default, and for a pod to start. That is fine for a nightly import, and bad for a page that someone is
+waiting for.
+
+## What to choose
+
+| Your traffic                              | A good fit                                                | What it costs                                 |
+| ----------------------------------------- | --------------------------------------------------------- | --------------------------------------------- |
+| Rises and falls over hours                | Autoscaling on CPU, with a target around the middle       | Some room that is always unused               |
+| Jumps within seconds, at unknown times    | A higher minimum, fast starts, and refusing excess work   | Unused pods most of the day                   |
+| Jumps at known times                      | A schedule, plus autoscaling for surprises                | Somebody maintains the schedule               |
+| Work from a queue                         | Scaling on waiting work, down to zero if delay is allowed | A slow start for the first message            |
+| Constant                                  | A fixed number of pods                                    | Nothing to tune, but watch for slow growth    |
+
+### Common mistakes
+
+- **No CPU request on the pod.** Use in percent of nothing is undefined, so the autoscaler takes no action.
+- **A maximum that nobody looks at.** The service stops growing in the middle of the peak. Alert when it stays at the
+  maximum.
+- **More pods against a full database.** If the [database](../data/relational-databases.md) is the slow part, more pods only
+  add more connections to it. Find the bottleneck first.
+- **Reporting ready too early.** A pod that gets traffic before it has warmed up answers slowly, and its high CPU use can
+  trigger yet more pods.
+- **Testing only the steady state.** Rehearse the jump: raise traffic in one step and measure how long the errors last.
+
+## Check yourself
+
+<Quiz
+  question="Ten pods run at 90% CPU and the target is 60%. How many pods does the autoscaler ask for?"
+  options={[
+    {
+      text: '13, because the use is 30 percentage points too high.',
+      why: 'It works with the ratio, not with the difference. The ratio is 90 ÷ 60 = 1.5.',
+    },
+    {
+      text: '15',
+      correct: true,
+      why: '10 × 90 ÷ 60 = 15. If the traffic stays the same, 15 pods run at 60%.',
+    },
+    {
+      text: '20, because it doubles whenever the target is passed.',
+      why: 'Doubling is the most that one check may do at this size. The formula asks for 15.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="New pods stay pending for four minutes in every traffic jump, and then start in ten seconds. Which change helps most?"
+  options={[
+    {
+      text: 'Make the container image smaller.',
+      why: 'That shortens the ten seconds. The pods lose four minutes because no node has room for them.',
+    },
+    {
+      text: 'Let the autoscaler check more often than every 15 seconds.',
+      why: 'That saves a few seconds at the start, out of more than four minutes.',
+    },
+    {
+      text: 'Keep free room on the nodes, for example with placeholder pods of low priority.',
+      correct: true,
+      why: 'The real pods take that room at once, and the wait for a machine moves to the placeholders.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A team raises the CPU target from 50% to 85% to save money. What do they give up?"
+  options={[
+    {
+      text: 'Room for a jump, and speed: each round now adds much less.',
+      correct: true,
+      why: 'Fewer spare pods run, and if use cannot go above 100%, one round grows by at most 100 ÷ 85, about 18%.',
+    },
+    {
+      text: 'Nothing. The autoscaler still adds as many pods as the traffic needs.',
+      why: 'It gets there in the end, but in many small rounds, and requests fail in the meantime.',
+    },
+    {
+      text: 'The ability to remove pods when traffic falls.',
+      why: 'Removing pods still works, after the same waiting time of 5 minutes.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, when the newest Kubernetes version was 1.38.
+
+- Kubernetes, [Horizontal Pod
+  Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/): the formula, the
+  check every 15 seconds, the tolerance, starting pods, the default limits on growth and the 5 minutes before removal.
+- Kubernetes source code, version 1.38, [the replica
+  calculator](https://github.com/kubernetes/kubernetes/blob/v1.38.0/pkg/controller/podautoscaler/replica_calculator.go):
+  how starting pods are counted.
+- Kubernetes, [Vertical Pod
+  Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/vertical-pod-autoscale/), and its [known
+  limitations](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/known-limitations.md):
+  not on the same measurement as the horizontal one.
+- Kubernetes, [Node autoscaling](https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/): nodes
+  follow requests, not real use; Cluster Autoscaler and Karpenter.
+- Cluster Autoscaler, [Frequently asked
+  questions](https://github.com/kubernetes/autoscaler/blob/master/cluster-autoscaler/FAQ.md): how long a new node takes.
+- Kubernetes, [Overprovision node
+  capacity](https://kubernetes.io/docs/tasks/administer-cluster/node-overprovisioning/): placeholder pods.
+- KEDA, [Scaling
+  deployments](https://keda.sh/docs/latest/concepts/scaling-deployments/) and [ScaledObject
+  specification](https://keda.sh/docs/latest/reference/scaledobject-spec/): scaling to zero and the check every 30
+  seconds.

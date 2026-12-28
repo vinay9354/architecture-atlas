@@ -8,14 +8,12 @@ import styles from './FlowPlayer.module.css';
 /** Time to read a step while playing: about 200 words a minute, plus the movement. */
 const readingTime = (text: string): number => 2000 + text.split(/\s+/).length * 300;
 
-/** On the line, or to the right of it when the line is upright and too short to interrupt. */
-const labelPlace = (a: {x: number; y: number}, b: {x: number; y: number}) => {
-  const upright = Math.abs(a.x - b.x) < 20;
-  return {
-    x: (a.x + b.x) / 2 + (upright ? 12 : 0),
-    y: (a.y + b.y) / 2 + 4,
-    textAnchor: upright ? ('start' as const) : ('middle' as const),
-  };
+/** On the line, or beside it when the line is upright: on the side that has more room. */
+const labelPlace = (a: {x: number; y: number}, b: {x: number; y: number}, width: number) => {
+  const x = (a.x + b.x) / 2;
+  const y = (a.y + b.y) / 2 + 4;
+  if (Math.abs(a.x - b.x) >= 20) return {x, y, textAnchor: 'middle' as const};
+  return x > width * 0.75 ? {x: x - 12, y, textAnchor: 'end' as const} : {x: x + 12, y, textAnchor: 'start' as const};
 };
 
 export default function FlowPlayer({scenario}: {scenario: FlowScenario}) {
@@ -72,7 +70,7 @@ export default function FlowPlayer({scenario}: {scenario: FlowScenario}) {
                   r={6}
                   style={{'--dx': `${b.x - a.x}px`, '--dy': `${b.y - a.y}px`} as React.CSSProperties}
                 />
-                <text {...labelPlace(a, b)} className={styles.label}>
+                <text {...labelPlace(a, b, width)} className={styles.label}>
                   {message.label}
                 </text>
               </g>

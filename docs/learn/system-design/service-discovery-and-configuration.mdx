@@ -1,0 +1,259 @@
+---
+title: Service discovery and configuration
+description: How a service finds the current addresses of another service, and how to change settings on many servers without breaking them all at once.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+The checkout service has to call the payment service. On the first day, somebody writes `10.0.3.17` in a settings file.
+It works for months. Then the payment service gets a new server, the old one is switched off, and checkout keeps calling
+an address where nobody answers.
+
+Servers come and go: during a release, after a failure, when traffic grows. **Service discovery** is the way a caller
+finds out which addresses belong to a service **right now**. **Dynamic configuration** has a similar shape: it is the
+way running servers find out that a setting has changed. Both send small facts to many machines. Both can stop a whole
+system when a wrong fact goes out.
+
+After this lesson you can:
+
+- compare three ways to find a service, and say what each does with an address that is no longer valid;
+- stop a server without losing requests;
+- change a setting so that a mistake reaches a few servers and not all of them.
+
+You should know what [load balancing](./load-balancing.mdx) is, and roughly [how
+DNS](../networking-and-security/how-dns-works.mdx) turns a name into an address.
+
+## Someone has to keep the list
+
+At the center is a **registry**: a list of service names with the addresses that are in use. Three questions decide how
+well it works.
+
+**Who adds an address?** The server can register itself when it starts. More often the platform does it, because it
+started the server and knows the address.
+
+**Who removes it?** A server that crashes cannot say goodbye. So the registry needs proof of life: the server renews its
+entry every few seconds, or something checks it from outside. If the proof stops, the entry goes away.
+
+**When is a server ready?** Not when its process starts, but when it can answer. Kubernetes asks each copy of a program a
+question that you define, the _readiness probe_. Only copies that pass are on the list.
+
+## Three ways to use the list
+
+```mermaid title="Who looks at the list of addresses?"
+flowchart TB
+  G[(Registry: addresses of payments)]
+  G -->|1. as DNS records| A[Checkout looks up a name]
+  G -->|2. sends changes| P[Proxy or load balancer picks a server]
+  G -->|3. sends changes| K[Library inside checkout picks a server]
+  A -->|calls| S[Payment servers]
+  P -->|passes calls on| S
+  K -->|calls| S
+```
+
+**1. DNS.** The caller looks up `payments.internal` and gets addresses. Every language can do this, and there is nothing
+to install. The weak point is time. A DNS answer may be kept until its time to live ends, and some programs look up a
+name once and keep the answer until they restart. They go on calling servers that are gone.
+
+**2. A stable address in front.** The caller uses one address that never changes. Behind it, a load balancer or proxy
+knows the current list. The caller needs no special code. The price is one more part on the path of each request.
+
+**3. The caller knows the list.** A library in the caller, or a small proxy next to it, receives every change and picks a
+server itself. This saves a hop and can balance each request. But you need such a library for every language you use, or
+a proxy next to every program, which is called a **service mesh**.
+
+| | DNS only | Stable address | Caller knows the list |
+| --- | --- | --- | --- |
+| Reacts to a change | After the time to live, or later | Within seconds | Within seconds |
+| Work for the caller | None | None | A library or a local proxy |
+| Extra hop | No | Yes | No, or a very short one |
+| Good for | Things that rarely move, other companies | Most services | Many services, gRPC, very high traffic |
+
+**Kubernetes combines the first two.** A _Service_ has a name in DNS, and that name leads to one virtual address that
+stays the same. Each machine in the cluster keeps rules that send traffic for that address to one of the ready copies.
+So a cached DNS answer does no harm, because it never changes. The Kubernetes documentation gives exactly this reason:
+too many programs keep DNS answers for too long.
+
+### The list is always a little wrong
+
+No registry is exact. A server can crash one second after it was checked. So never treat the list as the truth. Treat it
+as a good hint, and combine it with what you see: if calls to an address fail, stop using it for a while and try
+another.
+
+The opposite error is more dangerous. Suppose the registry itself has a problem and suddenly returns an **empty** list.
+A caller that believes it has no servers left, although all of them are fine. Envoy, a widely used proxy, was designed
+for this. If a server disappears from the list but still passes the proxy's own health check, Envoy keeps using it. The
+rule is worth copying: **if the registry is down or its answer makes no sense, keep the last good list.**
+
+## Stopping a server without losing requests
+
+During every release, old servers stop. The order of events decides whether users notice.
+
+When Kubernetes stops a copy, it does two things **at the same time**: it tells the program to stop, and it takes the
+address off the list. The news needs a moment to reach all machines. If the program stops at once, some requests still
+arrive at a closed door.
+
+So a program that is told to stop should do this:
+
+1. Keep accepting requests for a few seconds, while the news spreads.
+2. Then accept no new ones, and finish those in progress.
+3. Close its connections and exit.
+
+Kubernetes allows 30 seconds for all of it by default, and then ends the program by force. If your requests can take a
+minute, raise that time.
+
+## Changing settings while everything runs
+
+Some settings are fixed when a server starts, such as the address of its database. Others should change without a
+release: a rate limit, the share of users who see a new page, a switch that turns a failing feature off. The last two
+are called **feature flags**.
+
+Changing them without a release is their strength, and also the danger. A new version of a program usually goes to a few
+servers first. A setting often goes to **all servers within seconds**.
+
+This happened to Cloudflare on 18 November 2025. A change in a database made a query return duplicate rows. The query
+produced a configuration file for detecting bots, and the file became twice as large. The file went to every machine in
+the network. The program that read it had a fixed upper limit, the file exceeded it, and the program crashed. For about
+three hours, many websites were unreachable.
+
+Facebook looked at its serious incidents over three months and found that 16% came from configuration changes. In more
+than a fifth of those, the new setting was valid, and it exposed a mistake in the program that had been there before. So
+checking the setting itself is not enough.
+
+### Treat a setting like a release
+
+```mermaid title="A setting takes the same road as a program"
+flowchart TB
+  E[Someone changes a setting] --> V{Correct type, size and range?}
+  V -->|no| X[Refuse the change]
+  V -->|yes| R[A second person reviews it]
+  R --> F[Send it to 1% of the servers and wait]
+  F --> H{Errors or slower answers?}
+  H -->|yes| B[Go back to the previous version]
+  H -->|no| A[Send it to more servers, step by step]
+```
+
+- **Keep every version.** You want to see who changed what and when, and go back with one step. A Git repository or a
+  configuration service does this.
+- **Wait long enough.** Some mistakes show only under load or after a while. AWS AppConfig, for example, sends a setting
+  out in steps, watches your alarms for a time you choose, and goes back by itself if one goes off.
+- **Let the program defend itself.** If a new setting is broken, the program keeps the last good one, reports the error,
+  and goes on working. It should never crash because of it.
+- **Keep a copy on the server.** A server must be able to start, or keep running, when the configuration service is down.
+
+### What this means in numbers
+
+You have 400 servers. A wrong setting makes each server fail one minute after it arrives.
+
+- Sent to all at once: 400 of 400 servers fail after a minute. You have a complete outage, and the fix has to reach
+  servers that no longer work.
+- Sent to 1% first, with a wait of 10 minutes: 4 servers fail. The load balancer removes them, the errors rise, and the
+  change goes back. The other 396 never saw it.
+
+The careful way costs 10 minutes for each change. Decide in advance which settings may skip the wait, such as the switch
+that turns a feature off during an incident. Test that switch now and then, because it has to work on a bad day.
+
+## What to choose
+
+| Situation | A good start |
+| --- | --- |
+| A few services on virtual machines | A load balancer with a DNS name for each service |
+| Kubernetes | Its built-in Services. Add a mesh only for a need that you can name |
+| Services on several platforms | A registry product such as Consul |
+| Settings that change with a release | Environment variables or files, delivered with the program |
+| Settings that change while running | A configuration or feature flag service that sends changes in steps |
+| Passwords and keys | A secrets manager, never the ordinary settings |
+
+### Common mistakes
+
+- **Looking up a name only once.** Connection pools and some languages keep an address for the life of the process. Make
+  them reconnect now and then.
+- **Expecting a program to notice.** In Kubernetes, settings passed as environment variables do not change in a running
+  program. It has to restart.
+- **Flags that never go away.** Each on-off flag can double the number of paths through the program. Give it an owner and
+  an end date.
+- **Needing the registry to repair the registry.** If your tools find each other only through it, you cannot fix it when
+  it is down. Keep one way in that does not depend on it.
+
+## Check yourself
+
+<Quiz
+  question="The registry has a fault and tells every caller that the payment service has no servers. What should a caller do?"
+  options={[
+    {
+      text: 'Stop calling, because the registry is the source of truth.',
+      why: 'Then a fault in the list stops a service that works.',
+    },
+    {
+      text: 'Go on with the last list it had, and drop addresses that do not answer.',
+      correct: true,
+      why: 'The old list is probably still almost right, and failed calls show which addresses are gone.',
+    },
+    {
+      text: 'Ask the registry again until it returns servers.',
+      why: 'Asking again is fine, but meanwhile no payment works. And if every caller asks without a pause, the registry gets even slower.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="During every release, a few requests fail with “connection refused”. The new servers are healthy. What is the likely cause?"
+  options={[
+    {
+      text: 'Old servers stop before all callers know that they are leaving.',
+      correct: true,
+      why: 'Taking an address off the list needs a moment. The old server should keep answering for a few seconds.',
+    },
+    {
+      text: 'The new servers are too slow at first.',
+      why: 'That would show as slow answers. A refused connection means that nobody listens at that address.',
+    },
+    {
+      text: 'The time to live in DNS is too short.',
+      why: 'A short time helps callers to forget old addresses. If anything, a long one would cause this.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A setting passed the review and the check of its format. Why still send it to a few servers first?"
+  options={[
+    {
+      text: 'To save network traffic.',
+      why: 'Settings are small. The traffic does not matter.',
+    },
+    {
+      text: 'Because reviewers often do not look closely.',
+      why: 'That happens, but even a perfect review sees only the setting and not how the running program reacts.',
+    },
+    {
+      text: 'Because a valid setting can still trigger a hidden mistake in the program.',
+      correct: true,
+      why: 'This was the case in more than a fifth of the configuration incidents that Facebook studied.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Kubernetes, [Service](https://kubernetes.io/docs/concepts/services-networking/service/) and [Virtual IPs and service
+  proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/): stable addresses, and why not DNS alone.
+- Kubernetes, [Pod termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/): what happens at the
+  same time, and the 30 seconds. [Pod lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/):
+  readiness probes.
+- Kubernetes, [ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/): environment variables do not
+  change in a running program.
+- Envoy, [Service discovery](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/service_discovery):
+  a list that may be out of date, together with health checks.
+- HashiCorp, [Consul service discovery](https://developer.hashicorp.com/consul/docs/use-case/service-discovery): a
+  registry with health checks.
+- Cloudflare, [Cloudflare outage on November 18, 2025](https://blog.cloudflare.com/18-november-2025-outage/).
+- Chunqiang Tang and others, [the paper on Facebook's configuration management](https://doi.org/10.1145/2815400.2815401),
+  Symposium on Operating Systems Principles, 2015: incidents and their causes in section 6.4.
+- Google, The Site Reliability Workbook, [Configuration design and best
+  practices](https://sre.google/workbook/configuration-design/): gradual changes and going back.
+- AWS, [Deployment strategies in AWS
+  AppConfig](https://docs.aws.amazon.com/appconfig/latest/userguide/appconfig-creating-deployment-strategy.html): steps,
+  waiting time and alarms.

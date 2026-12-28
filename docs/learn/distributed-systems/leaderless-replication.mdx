@@ -1,0 +1,227 @@
+---
+title: Leaderless replication
+description: How a store without a leader stays correct enough with quorums, how it repairs copies that missed a write, and what a quorum does not promise.
+level: advanced
+minutes: 25
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {quorumReadRepair} from '@site/src/viz/scenarios/quorum-read-repair';
+
+In a database with one leader, all writes stop when the leader fails, until another server takes over. That may take
+seconds or a minute. For a shopping cart on the busiest day of the year, even that is too long. Amazon had this problem,
+and built a store called Dynamo in which no server is special.
+
+In **leaderless replication**, every copy accepts writes. A write is sent to all copies of the record and counts as saved
+when **enough** of them have it. A read asks **enough** of them and takes the newest answer. If one server is down, the
+others are simply enough.
+
+Two questions follow. How many are enough? And how does a server that was down get what it missed?
+
+After this lesson you can:
+
+- choose how many copies a write and a read must reach, and say what that costs;
+- describe the three ways in which a copy catches up;
+- name the cases in which a quorum still returns an old or a surprising answer.
+
+You should already know the [four ways to replicate](../system-design/choosing-replication.mdx).
+
+## Quorums: how many are enough?
+
+Three letters describe the setup:
+
+- **N** is the number of copies of each record.
+- **W** is the number of copies that must confirm a write.
+- **R** is the number of copies that must answer a read.
+
+A **quorum** is the number of copies that must take part. If **W + R is greater than N**, the group that was written and
+the group that is read must share at least one copy. With N = 3, W = 2 and R = 2, that is 4 > 3. The shared copy has the
+new version.
+
+You could not avoid it if you tried. Two of three copies have the write. You ask two. Only one copy is without it, so at
+least one of your two has it.
+
+<FlowPlayer scenario={quorumReadRepair} />
+
+### What each choice gives you
+
+Assume that each copy is reachable 99% of the time and that they fail independently. Then you can calculate how often an
+operation finds enough copies, with N = 3:
+
+| Copies needed | Works if             | Share of the time | Speed                                 |
+| ------------: | -------------------- | ----------------: | ------------------------------------- |
+|             1 | At least one is up   |          99.9999% | As fast as the fastest copy           |
+|             2 | At least two are up  |            99.97% | As fast as the second fastest         |
+|             3 | All are up           |            97.03% | As slow as the slowest                |
+
+Now combine a write and a read:
+
+| W | R | W + R > 3? | Good for                                                               |
+| -: | -: | ---------- | ---------------------------------------------------------------------- |
+| 2 | 2 | Yes        | The usual choice. One copy may fail, for reads and for writes          |
+| 3 | 1 | Yes        | Many reads, few writes. But one failure stops all writes               |
+| 1 | 3 | Yes        | Many writes, few reads. But one failure stops all reads                |
+| 1 | 1 | No         | Fastest. Reads may be old, and one lost disk can lose a confirmed write |
+
+The authors of Dynamo report that its services commonly used N = 3, W = 2 and R = 2.
+
+In Cassandra, you choose this for each request. The setting is called the **consistency level**, and `QUORUM` means more
+than half. A bank transfer log and a list of last visited pages can use different levels in the same cluster.
+
+## How a copy catches up
+
+Without a leader, nobody keeps a master list that the others can copy. A store uses three methods together, from fast and
+partial to slow and complete.
+
+**1. Hinted handoff: keep the message for later.** A server that cannot deliver a write stores a note: “This is for R3.”
+When R3 returns, it gets the notes. This covers short breaks. In Cassandra, new notes are kept for a server that has been
+away for up to 3 hours by default. After that, writing them stops.
+
+**2. Read repair: fix what you happen to see.** You saw this one above. It costs almost nothing, but it only helps records
+that somebody reads.
+
+**3. Anti-entropy: compare everything.** In the background, two servers compare all their data and copy what is missing.
+Sending every record would be far too much. So each server calculates a **checksum**, a short number that changes when the
+data changes, for each range of records. It then combines them in pairs, up to one checksum for everything. This tree is
+called a **Merkle tree**.
+
+```mermaid title="Finding one difference among four ranges"
+flowchart TB
+  T["Whole data: checksums differ"] --> A["Ranges 1 and 2: equal, stop here"]
+  T --> B["Ranges 3 and 4: differ"]
+  B --> C["Range 3: equal, stop here"]
+  B --> D["Range 4: differs, copy this one"]
+```
+
+If the checksum at the top is equal, everything below is equal, and the comparison is finished after one step. If not, the
+servers go down only where the checksums differ. With a million ranges, it takes about 20 levels to find the one that
+differs.
+
+Hints and read repair are best effort. Only the full comparison makes sure that every copy gets every change. New versions
+of Cassandra can schedule it for you. In older ones you must run it yourself. Either way, check that it really runs.
+
+### Why deleted data can come back
+
+A store without a leader cannot simply erase a record. Suppose R1 and R2 delete it while R3 is down. Later, R3 returns with
+the old record. The comparison finds a record on R3 that the others do not have. Was it deleted, or is it new?
+
+So a delete is written as a marker, a **tombstone**: “This was deleted at this time.” The marker must stay until every copy
+has seen it. Cassandra keeps it for 10 days by default. Its documentation therefore advises comparing all data at least
+once every 7 days. If you do not, a marker may vanish before R3 has seen it, and the deleted record returns.
+
+## What a quorum does not promise
+
+“W + R > N” sounds like “always correct”. It is not. Here are four cases:
+
+- **Two clients write at once.** One write may reach R1 first and the other R2 first. Which one is newer? The store must
+  settle it, for example by timestamp, and then [one write is lost](./write-conflicts.mdx).
+- **A write that failed may still be there.** It needed two copies and reached one. The client gets an error, but nobody
+  removes it from that one copy. A later read may find it.
+- **During a write, answers can go back and forth.** One reader sees the new value on R1. A moment later, another reader
+  asks R2 and R3 and still gets the old one. Cassandra prevents this for quorum reads: the read repairs the old copy
+  **before** it answers.
+- **Substitutes break the overlap.** Some stores accept a write on **other** servers if the right ones are down. Dynamo
+  calls this a **sloppy quorum**. Writes nearly always succeed. But a read that asks the right servers may miss them until
+  they are handed over.
+
+If you need “read the value, then change it only if it is still the same”, a quorum is not enough. Use a store that offers
+such an operation through [consensus](./consensus-with-raft.mdx).
+
+## When to use it
+
+| Your situation                                             | A good fit?                                                     |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| Writes must never wait for a new leader                    | Yes, this is its main strength                                  |
+| Very many writes of independent records, such as readings from sensors | Yes; records rarely conflict                         |
+| Shopping carts, likes, activity feeds                      | Yes, if you know how two versions are merged                    |
+| Account balances, stock, unique names                      | No; they need one order of changes                              |
+| A few gigabytes and one region                             | No; a database with one leader is simpler and does more for you |
+
+### Common mistakes
+
+- **Never running the full comparison.** Everything looks fine until a deleted record returns or a disk fails.
+- **W = 1 for data that matters.** The write is confirmed by one server. If its disk dies in the next second, the write is
+  gone.
+- **Three copies in one room.** A quorum helps against failures that happen one at a time. Put the copies in different
+  zones.
+- **Trusting clocks that nobody checks.** If timestamps decide, a server whose clock runs ahead wins against later writes.
+  See [logical clocks](./logical-and-hybrid-clocks.mdx).
+- **Counting copies in all regions.** With copies in two regions, a normal quorum may wait for the far one. Cassandra has
+  `LOCAL_QUORUM`, which counts only the copies nearby.
+
+## Check yourself
+
+<Quiz
+  question="You have five copies. Writes need three answers. How many copies must a read ask so that it surely meets the latest confirmed write?"
+  options={[
+    {
+      text: 'Two, because two and three make five.',
+      why: 'The sum must be greater than five. Your two copies could be exactly the two that missed the write.',
+    },
+    {
+      text: 'Three.',
+      correct: true,
+      why: '3 + 3 = 6 is greater than 5. Only two copies can be without the write, so one of your three has it.',
+    },
+    {
+      text: 'All five, because any copy can be old.',
+      why: 'Any single copy can be old, but not three at once. Asking all five would fail as soon as one is down.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A server was off for two days. Hints are kept for three hours. The cluster runs again and looks healthy. What should you do?"
+  options={[
+    {
+      text: 'Nothing, because read repair will fix all the old records.',
+      why: 'Read repair only fixes records that somebody reads. Others stay old, possibly for months.',
+    },
+    {
+      text: 'Nothing, because the hints bring back what it missed.',
+      why: 'The hints only cover the first three hours. The rest of the two days is missing.',
+    },
+    {
+      text: 'Start a full comparison of its data.',
+      correct: true,
+      why: 'Only this checks every record. Do it before the delete markers expire, or deleted records may come back.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="With N = 3 and W = 2, a write reaches only one copy, and the client gets an error. What can a later read return?"
+  options={[
+    {
+      text: 'The old value or the new one.',
+      correct: true,
+      why: 'The one copy keeps the new value. If a read asks it, the new value looks like the latest version.',
+    },
+    {
+      text: 'Always the old value, because the write failed.',
+      why: 'Nothing removes the write from the copy that took it. “Failed” only means “not enough answers”.',
+    },
+    {
+      text: 'An error, because the copies disagree.',
+      why: 'Disagreement is normal here. The read takes the newest version it finds and repairs the others.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Giuseppe DeCandia and others, [Dynamo: Amazon’s Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007. Quorums in section 4.5, hinted
+  handoff in 4.6, Merkle trees in 4.7, the common values in section 6.
+- Apache Cassandra, [Dynamo](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html): consistency
+  levels.
+- Apache Cassandra, [Hints](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/hints.html): the 3 hours.
+- Apache Cassandra, [Read
+  repair](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/read_repair.html): repair before the
+  answer.
+- Apache Cassandra, [Repair](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html): the full
+  comparison, 10 days and 7 days. [Auto
+  repair](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/auto_repair.html) describes the scheduler.

@@ -1,0 +1,270 @@
+---
+title: Approximate counting
+description: How a few kilobytes can answer "seen before?", "how many different?" and "how often?" for millions of items, and how wrong the answers may be.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import BloomFilter from '@site/src/viz/BloomFilterOnDemand';
+
+Your site had 100 million visits this month. How many different people were that? To be exact, you must remember every
+visitor you have seen. At 8 bytes for each number, 100 million visitors need 800 MB, and you want the figure for every
+page, every day.
+
+Now suppose an answer that is off by about 1 percent is good enough. Then 12 kilobytes will do, however many visitors
+there are. An **approximate data structure** gives up a little accuracy, by an amount that you choose, and needs far
+less memory in return.
+
+This lesson covers three of them. Each answers one question:
+
+| Question                             | Structure            | How it can be wrong                             |
+| ------------------------------------ | -------------------- | ----------------------------------------------- |
+| Have I seen this item before?        | **Bloom filter**     | Sometimes says "maybe" for an item it never saw |
+| How many different items were there? | **HyperLogLog**      | A little too high or too low                    |
+| How often did this item occur?       | **Count-min sketch** | Too high, never too low                         |
+
+After this lesson you can:
+
+- choose the structure for a question, and say which kind of mistake it makes;
+- size a Bloom filter for a given error rate;
+- decide when an exact count is the better choice.
+
+You need one idea first. A **hash function** turns any text into a number that looks random, and always the same number
+for the same text.
+
+## A Bloom filter remembers without storing
+
+Picture a sign-up form that checks whether a name is taken. Most names that people try are free. Asking the database
+each time is wasteful. You would like a small list in memory that says "surely free" for most of them.
+
+A Bloom filter is a row of bits, all 0 at the start.
+
+1. **To add a name**, calculate a few hash functions of it. Each one picks a bit. Set those bits to 1.
+2. **To test a name**, calculate the same functions and look at the same bits.
+3. **If one of them is 0**, the name was never added. Adding it would have set that bit.
+4. **If all are 1**, the name was probably added. But other names may have set these bits together.
+
+The last case is a **false positive**. The opposite mistake, a missed name, cannot happen, because a bit never goes back
+to 0.
+
+### Try it yourself: predict first
+
+The simulator starts with 32 bits, 3 hash functions and 3 names.
+
+1. Test `david`, then test `ana`. How sure is each answer?
+2. Choose "10 names" and test `tom`. He was never added. What does the filter say?
+3. Stay with 10 names and move the hash functions from 3 to 6. Do more checks make the filter more careful?
+4. Choose "10 names, 96 bits". What happens to the error rate?
+
+<details>
+<summary>What you should see</summary>
+
+1. "No" for `david` is certain, because bit 3 is 0. "Maybe" for `ana` happens to be right, but the filter alone cannot
+   be sure.
+2. A false positive. The ten names have set 21 of the 32 bits, and among them are all the bits of `tom`. The formula
+   expects a mistake for 22.5 percent of unknown names.
+3. The expected rate rises to 36.8 percent. Each name now sets up to six bits, and the row fills up. The best number here
+   is 2.
+4. It drops to 1.9 percent. Three times the space makes the filter more than ten times as good.
+
+</details>
+
+<BloomFilter>
+
+The simulator shows a row of bits, each marked 0 or 1. You add names and test names. For each name it lists the bits that
+the hash functions pick, and says whether the filter answers "never added" or "maybe". Because it also remembers the real
+names, it can tell you when a "maybe" is a false positive.
+
+A table compares the error rate from the formula with a count: 2,000 names that were never added are tested, and the
+wrong answers are counted. The two are close but not equal, because one small filter can be lucky or unlucky. The four
+experiments above, with their results, cover what the simulator is meant to teach.
+
+</BloomFilter>
+
+### How large must it be?
+
+For n items, m bits and k hash functions, the expected share of false positives is about
+
+`(1 - e^(-k × n / m))^k`
+
+Three facts from this formula are enough in practice:
+
+- What counts is the number of **bits per item**, m / n. The items themselves may be long or short.
+- The best k is about 0.69 times the bits per item.
+- With 10 bits per item and 7 functions the rate is about 0.8 percent. Each factor of ten less error costs about 4.8
+  more bits per item.
+
+For 10 million names and 1 percent errors you need 9.6 bits per name: 96 million bits, or 12 MB.
+
+What does it save? Assume a million checks a day, of which 950,000 are for free names. Without the filter, all million
+reach the database. With it, the 50,000 taken names and 1 percent of the 950,000 do. That is 59,500 checks.
+
+**You cannot delete from it.** Setting a bit back to 0 could also remove other names. When too many names have gone,
+build a new filter from the database. Also plan for growth: a filter that holds many more names than planned answers
+"maybe" to nearly everything.
+
+Storage engines use this idea to skip files that cannot hold a key. See [storage
+engines](../data/storage-engines.mdx).
+
+## HyperLogLog counts different items
+
+Toss a coin until heads comes up, and write down how many tails came first. If the longest run in your notes is 2, you
+probably played a few times. If it is 20, you probably played about a million times. A rare event is a hint that there
+were many tries.
+
+HyperLogLog uses hash values in place of coins. Each visitor number is hashed, and the count of zeros at the start of
+the result plays the part of the tails. The same visitor always gives the same hash, so coming back a hundred times
+changes nothing. This is why it counts **different** items.
+
+One such record would be a wild guess. So the first bits of the hash choose one of many small counters, called
+registers, and each register keeps its own longest run. The harmonic mean of all of them, an average that extreme
+values hardly move, gives the estimate.
+
+The typical error is 1.04 divided by the square root of the number of registers. Redis uses 16,384 registers:
+
+1.04 / √16,384 = 1.04 / 128 = 0.81 percent, in at most 12 KB.
+
+For 100 million visitors, expect to be off by about 810,000, up or down. Twice as far off is possible now and then.
+
+**Two of them can be merged** without counting again: for each register, keep the larger value. Seven daily counts give
+the count for the week, and a person who came on three days is counted once. You could never get that by adding seven
+numbers. This is what makes the structure so useful in reports.
+
+It cannot say who came, and it cannot remove anyone.
+
+## A count-min sketch counts how often
+
+Which product is viewed most right now? Which address sends far too many requests? You want a count for each item, but
+there are too many different items to keep a counter for each.
+
+A count-min sketch has a few rows of counters, and one hash function per row.
+
+1. **To count an item**, let each hash function pick one counter in its row, and add 1 to each of these.
+2. **To ask**, read the same counters and take the **smallest**.
+
+Other items may share a counter, which makes it too high. They can never make it too low. The smallest one has had the
+least disturbance.
+
+Here is a tiny sketch with 3 rows of 4 counters, after 9 views of a lamp, 4 of a chair and 2 of a desk. The lamp shares
+its counter with the desk in row 1, and with the chair in row 2:
+
+| Row | Counter 1        | Counter 2 | Counter 3 | Counter 4         |
+| --- | ---------------- | --------- | --------- | ----------------- |
+| 1   | lamp + desk = 11 | 0         | chair = 4 | 0                 |
+| 2   | desk = 2         | 0         | 0         | lamp + chair = 13 |
+| 3   | chair = 4        | lamp = 9  | desk = 2  | 0                 |
+
+For the lamp you read 11, 13 and 9. The answer is 9, which is exact here.
+
+You choose two numbers: how far off the answer may be, as a share of **all** events, and how sure you want to be. For
+0.1 percent and 99 percent, you need 2,719 counters in each of 5 rows. At 4 bytes each this is 54 KB.
+
+Look at what that promises. With 10 million events, 99 of 100 answers are at most 10,000 too
+high. For an item with 2 million
+views this is nothing. For one with 50 views it is useless. So this structure finds the **heavy** items, and says
+little about the rare ones.
+
+## When to use them, and when not to
+
+```mermaid title="Which structure fits?"
+flowchart TB
+    E{"May the answer<br/>be a little wrong?"}
+    E -->|"no: money, votes,<br/>limits in a contract"| X["Count exactly"]
+    E -->|"yes"| S{"Do the exact items<br/>fit in memory?"}
+    S -->|"yes"| X
+    S -->|"no"| Q{"What is<br/>the question?"}
+    Q -->|"seen before?"| B["Bloom filter"]
+    Q -->|"how many different?"| H["HyperLogLog"]
+    Q -->|"how often?"| C["Count-min sketch"]
+```
+
+Start with the exact version. A set of 100,000 numbers takes little memory, and nobody has to explain an error rate. If
+you need the numbers only once a day, a query at night may be enough: see [precomputing
+results](./precomputing-results.mdx).
+
+### Common mistakes
+
+- **Acting on "maybe" as if it were "yes".** A Bloom filter saves work when it says "no". After a "maybe", check the
+  real data.
+- **Refusing a customer because of an estimate.** Use the sketch to find suspects, and an exact count to decide.
+- **Showing 1,204,337 for an estimate.** Write "about 1.2 million". The extra digits claim a precision you do not have.
+- **Subtracting two estimates.** If yesterday had 1,000,000 visitors and today has 1,005,000, both with an error of 0.8
+  percent, the difference of 5,000 means nothing.
+- **Letting strangers choose the input.** If they know your hash function, they can pick items that collide on purpose.
+  Mix a secret value into the hash.
+
+## Check yourself
+
+<Quiz
+  question="A service checks a Bloom filter before it looks up a file. The filter says “no” for file X. What should the service do?"
+  options={[
+    {
+      text: 'Look on disk anyway, because the filter can be wrong.',
+      why: 'It can be wrong only in the other direction. A “no” is certain, and skipping the disk is the whole benefit.',
+    },
+    {
+      text: 'Answer that the file does not exist.',
+      correct: true,
+      why: 'At least one bit of X is 0. If X had been added, that bit would be 1.',
+    },
+    {
+      text: 'Add X to the filter, and look again.',
+      why: 'Then the filter would say “maybe” for a file that does not exist, and waste a lookup each time.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You keep a HyperLogLog of visitors for each day. How do you get the number of different visitors in a week?"
+  options={[
+    {
+      text: 'Merge the seven structures, and read the result.',
+      correct: true,
+      why: 'Merging keeps the longest run in each register, as if one structure had seen the whole week.',
+    },
+    {
+      text: 'Add the seven daily numbers.',
+      why: 'Someone who came every day would be counted seven times.',
+    },
+    {
+      text: 'Take the largest daily number.',
+      why: 'That ignores everybody who came only on other days.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A count-min sketch reports 300 requests from one address, out of 10 million in total. It was sized for an error of 0.1 percent of all events. What do you know?"
+  options={[
+    {
+      text: 'The address sent between 299 and 301 requests.',
+      why: 'The 0.1 percent refers to all 10 million events, which is 10,000, and not to the 300.',
+    },
+    {
+      text: 'The address sent at least 300 requests.',
+      why: 'It is the other way round. Shared counters can only make the number too high.',
+    },
+    {
+      text: 'The address sent at most 300 requests, perhaps none.',
+      correct: true,
+      why: 'The count is never too low, and it may be up to 10,000 too high. Small results are mostly noise.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Burton Bloom, [Space/Time Trade-offs in Hash Coding with Allowable
+  Errors](https://www.cs.princeton.edu/courses/archive/spr05/cos598E/bib/p422-bloom.pdf), 1970: the original idea.
+- Andrei Broder and Michael Mitzenmacher, [Network Applications of Bloom Filters: A
+  Survey](https://www.eecs.harvard.edu/~michaelm/postscripts/im2005b.pdf), 2005: the formula and the best number of hash
+  functions. The simulator uses this formula.
+- Philippe Flajolet and others, [HyperLogLog: the analysis of a near-optimal cardinality estimation
+  algorithm](https://algo.inria.fr/flajolet/Publications/FlFuGaMe07.pdf), 2007: the method and its error.
+- Redis, [HyperLogLog](https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/): 12 KB, 0.81 percent,
+  and merging.
+- Graham Cormode and S. Muthukrishnan, [An Improved Data Stream Summary: The Count-Min Sketch and its
+  Applications](https://dsf.berkeley.edu/cs286/papers/countmin-latin2004.pdf), 2004: the size and the error.

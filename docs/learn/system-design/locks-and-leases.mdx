@@ -1,0 +1,238 @@
+---
+title: Locks and leases
+description: How several machines take turns safely, why a lock that expires is not enough on its own, and how a rising number stops a worker that wakes up too late.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {leaseFencing} from '@site/src/viz/scenarios/lease-fencing';
+
+A small program updates your shop's price list. It reads the list, works out new prices and saves the result. You run it
+on two machines, so that one can take over if the other fails. One evening both run at once. Each reads the same old
+list, and the one that saves last wipes out the changes of the other.
+
+You want only one of them to work at a time. Inside a single program you would use a lock. Between machines, a lock needs
+something more, because the machine that holds it can disappear.
+
+A **lease** is a lock that ends by itself after a set time, unless the holder renews it.
+
+After this lesson you can:
+
+- choose how long a lease should last;
+- explain why two machines can hold “the only” lease at the same time, and make that harmless;
+- decide whether you need a lock at all.
+
+You should know that a machine cannot tell a slow machine from a dead one. [Failure
+detection](../distributed-systems/failure-detection-and-membership.mdx) explains why.
+
+## Why a plain lock gets stuck
+
+Suppose machine A takes the lock and then loses power. A plain lock now stays taken forever, and nobody updates prices
+until a person steps in.
+
+So the lock gets a time limit. A **lease service**, which can be a table in your database, stores who holds the lease and
+until when. The holder renews it long before it runs out. If the holder dies, the renewals stop, the time passes, and
+another machine may take the lease.
+
+### How long should a lease last?
+
+You trade two problems against each other:
+
+- **Long lease:** after a crash, nobody works until the time is over.
+- **Short lease:** a short hiccup is enough to lose it, and the work changes hands for no reason.
+
+Take a real setting as an example. Some parts of Kubernetes run in several copies, of which only one is active. By
+default a waiting copy takes over when the lease has not been renewed for 15 seconds, and the copies try every 2 seconds.
+So after a crash, about 17 seconds can pass without an active copy. The active one gives up by itself if it cannot renew
+for 10 seconds. That leaves a margin of 5 seconds in which nobody should be active.
+
+If your lease lasts 60 seconds, the gap after a crash can be a minute. If it lasts 2 seconds, any 3-second delay on the network
+starts a takeover. Start with a time several times longer than your usual hiccups, and renew after about a third of it.
+
+## Two workers can both believe they hold it
+
+A lease has a weak spot. The lease service knows when the time is over, but the holder may not. Programs do stop for a
+while: to clean up memory, because the machine is overloaded, or because a virtual machine is being moved. A program does
+not notice its own pause.
+
+Follow what happens next, and what saves the price list.
+
+<FlowPlayer scenario={leaseFencing} />
+
+The number that came with the lease is called a **fencing token**. It goes up with every new lease, so it shows which
+lease is newer. Martin Kleppmann described this problem and its solution in a well-known article in 2016. Google's lock
+service Chubby had used a similar idea before.
+
+Could worker A not simply check the time before it saves? No. It can freeze right after the check. And even if A never freezes,
+its request can be delayed on the network and arrive after the lease has ended. Only the place that
+saves the data can decide, because only there do the requests meet.
+
+### What fencing needs
+
+1. **A number that only goes up**, handed out with each lease.
+2. **Every write carries the number.**
+3. **The storage remembers the highest number and refuses lower ones**, in the same step as the write.
+
+In a database, a single statement does the third part:
+
+```sql
+UPDATE price_list
+SET    content = :new_content, fence = 34
+WHERE  id = 1 AND fence <= 34;
+```
+
+If this changes one row, the write worked. If it changes none, a newer lease has been here, and the worker must stop.
+
+There is a detail that is easy to miss. The storage learns about 34 only from B's first request. If B reads the list first and
+writes later, a late write from A can slip in between. So B begins by storing its number, and only then reads the list.
+
+## When the target cannot check a number
+
+Many targets cannot compare tokens. You still have options:
+
+- **Check the version.** Read the list together with its version, and save only if the version is still the same. Many object
+  stores support this. Amazon S3 does it with the `If-Match` header. A late writer then has an outdated version and fails.
+- **Make a repeat harmless.** If both workers write the same result to the same place, running twice does no damage.
+- **Let the target recognize repeats.** Some payment services accept a key that names the operation. The second request
+  with the same key does nothing.
+- **Accept it.** An email cannot be taken back. If two copies now and then are acceptable, write that down and move on.
+
+## Does it save work, or prevent damage?
+
+Ask what happens if two workers run at the same time once a year.
+
+| If both run at once                       | The lock is for | What you need                                              |
+| ----------------------------------------- | --------------- | ---------------------------------------------------------- |
+| You pay for some work twice               | Saving work     | A simple lease, for example one key in Redis               |
+| Data is lost, or money moves twice        | Correctness     | A lease, plus a check at the target                        |
+
+In the second case the check does the protecting. The lease only makes conflicts rare, so that workers seldom waste effort.
+The documentation of etcd, a store that many systems use for locks, says the same about its own lock functions: on their
+own they do not guarantee that only one client acts.
+
+### Often you need no lock
+
+Look at this code, which sells seat 12A:
+
+```text
+take the lock for seat 12A
+read the seat
+if it is free, write the buyer
+release the lock
+```
+
+If the seat is a row in a database, one statement does the same:
+
+```sql
+UPDATE seats SET buyer = 'ana'
+WHERE  seat = '12A' AND buyer IS NULL;
+```
+
+The database makes sure that only one of two simultaneous buyers changes the row. The other changes zero rows and sees
+that the seat is gone. There is no lock to lose, and no time limit to choose. Reach for a lease only if the work takes
+longer than one statement, or touches things outside the database.
+
+## Where to keep the lease
+
+| Place                          | Good                                             | Watch out for                                                                    |
+| ------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| A row in your database         | Nothing new to run; the token is a column        | Use the clock of the database, not the clocks of the workers                     |
+| etcd or ZooKeeper              | Made for this; both offer a number that goes up  | One more system to run                                                           |
+| A key in Redis                 | Fast and simple                                  | No token comes with it, and a failover can lose the key. Use it for saving work  |
+
+All of them need one place that decides. If that place is itself several machines, they have to agree with each other. That is
+what [consensus](../distributed-systems/consensus-with-raft.mdx) is for, and why you should not invent your own.
+
+The same mechanism picks a leader: the leader is whoever holds the lease. [Job scheduling](./job-scheduling.mdx) uses it to
+run work once on many machines.
+
+### Common mistakes
+
+- **Releasing somebody else's lease.** A worker finishes late and deletes “the lock”, which by now belongs to another worker.
+  Store who holds it, and delete it only if that is still you.
+- **Renewing in a separate thread that never looks at the work.** The work hangs, the renewals continue, and nobody
+  takes over.
+- **Ignoring a failed renewal.** If you cannot renew, stop working before the lease ends, not when somebody complains.
+- **One lock for everything.** All work then waits in one line. Lock the smallest thing that must not be shared, such
+  as one price list.
+- **Testing only crashes.** Also stop the process for longer than the lease and let it continue. On Linux and macOS, `kill -STOP`
+  and `kill -CONT` do that. This is the case that breaks real systems.
+
+## Check yourself
+
+<Quiz
+  question="A worker checks that its lease is valid for another 3 seconds, and then writes to a storage that checks nothing. Is this safe?"
+  options={[
+    {
+      text: 'Yes, as long as writing takes less than 3 seconds.',
+      why: 'You cannot know that beforehand. The program can freeze after the check, and the request can be delayed on the way.',
+    },
+    {
+      text: 'No, because the write can arrive after the lease has ended.',
+      correct: true,
+      why: 'Between the check and the arrival there is always a gap. Only a check at the storage closes it.',
+    },
+    {
+      text: 'Yes, if all machines have exact clocks.',
+      why: 'Exact clocks do not help a program that stands still between looking at the clock and writing.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The storage has seen token 34. Now a write with token 34 arrives again. What should it do?"
+  options={[
+    {
+      text: 'Accept it. The same holder may write several times.',
+      correct: true,
+      why: 'One lease can cover many writes. Only lower numbers come from an earlier lease.',
+    },
+    {
+      text: 'Refuse it, because every token may be used once.',
+      why: 'The token names the lease, not the single write. With this rule a worker could save only once per lease.',
+    },
+    {
+      text: 'Ask the lease service whether 34 is still valid.',
+      why: 'The answer could be outdated when it arrives. Comparing with the highest number seen needs no second system.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Ten machines each build the same daily report, which overwrites the same file. You want to save the wasted effort. What is enough?"
+  options={[
+    {
+      text: 'Fencing tokens, a consensus cluster and a version check.',
+      why: 'If two machines build the report, the file is the same. You would be paying for a protection you do not need.',
+    },
+    {
+      text: 'Nothing. Ten times the work is the price of safety.',
+      why: 'One machine and a stand-in are just as safe here, and a lease arranges exactly that.',
+    },
+    {
+      text: 'A simple lease that expires.',
+      correct: true,
+      why: 'If it fails once in a while, you build a report twice. That costs a little and damages nothing.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Martin Kleppmann, [How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html), 2016:
+  pauses, fencing tokens, and locks for saving work or for correctness.
+- Mike Burrows, [The Chubby lock service for loosely-coupled distributed
+  systems](https://research.google/pubs/the-chubby-lock-service-for-loosely-coupled-distributed-systems/), 2006: sequencers, in section 2.4.
+- etcd, [etcd versus other key-value stores](https://etcd.io/docs/v3.6/learning/why/): the notes on locks and leases.
+- Redis, [Distributed locks](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/): releasing only your own lock, and
+  the advice to add fencing tokens.
+- Kubernetes, [Leases](https://kubernetes.io/docs/concepts/architecture/leases/) and
+  [kube-controller-manager](https://kubernetes.io/docs/reference/command-line-tools-reference/kube-controller-manager/): the default times.
+- Amazon S3, [Conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html): `If-Match`.
+- Marc Brooker, [Leader election in distributed
+  systems](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/), Amazon Builders' Library: pauses, and renewing in a
+  separate thread.

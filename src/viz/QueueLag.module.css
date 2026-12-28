@@ -1,0 +1,64 @@
+.chart {
+  margin-bottom: 1.25rem;
+}
+.title {
+  margin-bottom: 1.75rem;
+}
+.plot {
+  position: relative;
+  height: 13rem;
+  margin-left: 3.75rem;
+}
+.line {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 1px solid var(--atlas-line);
+}
+.line > span {
+  position: absolute;
+  right: 100%;
+  bottom: -0.75em;
+  padding-right: 0.5rem;
+  color: var(--atlas-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.burst {
+  position: absolute;
+  inset-block: 0;
+  border-inline: 1px dashed var(--atlas-wait);
+  background: var(--atlas-wait-soft);
+}
+.burst > span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  color: var(--atlas-wait);
+  font-size: 0.875rem;
+}
+.bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.bars > span {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  padding-inline: 0.5px;
+}
+.bars > span > span {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--atlas-brand);
+}
+.bars > span:hover > span {
+  background: var(--atlas-ink);
+}
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.4rem 0 0 3.75rem;
+  color: var(--atlas-muted);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,262 @@
+---
+title: How DNS works
+description: How a name becomes an address, why a changed record takes time to reach everyone, and how to move a service without losing visitors.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {dnsLookup} from '@site/src/viz/scenarios/dns-lookup';
+
+You move your shop to a new server and update its address. It works for you. An hour later, half of your customers still
+reach the old server, and support asks why you broke the site. Nothing is broken. The old address is still in caches all
+over the internet, and you told them they could keep it.
+
+The **Domain Name System (DNS)** is a worldwide directory, split over many owners, that turns names such as
+`shop.example.com` into the data needed to reach them. Most often that is an **IP address**, the number that identifies
+a machine on a network.
+
+After this lesson you can:
+
+- follow a lookup from your laptop to the server that knows the answer;
+- predict how long an old address stays in use after you change it;
+- plan a move or a failover so that nobody is sent to a dead server.
+
+It helps to have seen [what happens when you open a web page](./opening-a-web-page.mdx). DNS is its first stop.
+
+## A name is read from right to left
+
+No single server knows every name. The work is divided by the dots, starting at the end:
+
+- the **root** knows who is responsible for each ending, such as `.com` or `.org`;
+- the servers for **`.com`** know who is responsible for `example.com`;
+- the servers for **`example.com`** know the names inside it, such as `shop`.
+
+Each level only points to the next one. This is called **delegation**, and it is why the system can grow: the owner of
+`example.com` can add a thousand names without asking anyone.
+
+Two kinds of server take part:
+
+- A **resolver** does the searching for you, and remembers what it finds. Your internet provider runs one, and so do
+  several public services. Your device is told which one to use when it joins a network.
+- An **authoritative server** holds the real records of a domain. The owner of the domain runs it, or pays a DNS
+  provider to do so.
+
+## A lookup, step by step
+
+<FlowPlayer scenario={dnsLookup} />
+
+The full search is rare. Resolvers serve many people and remember every level, so most questions are answered from
+memory. The root itself is small in name and large in number: it has 13 names, operated by 12 organizations, and behind
+them stood 2,060 servers around the world on the day this lesson was checked.
+
+## The time to live decides how fast you can change
+
+Each record carries a **time to live (TTL)**: the number of seconds a resolver may keep its copy. You choose it when you
+create the record. It is a promise you make in advance. If you publish a record with a TTL of one hour, someone may use
+that answer for the next hour, whatever you do in the meantime.
+
+People say that a DNS change "propagates", as if it were being sent out. It is not. Old copies expire, each at its own
+moment. A resolver that fetched the record one second before your change keeps it for almost the full TTL. One that
+never asked before gets the new address right away.
+
+A short TTL makes changes fast. It also means more questions:
+
+| TTL      | Longest wait for a change | Questions per day from one busy resolver |
+| -------- | ------------------------: | ---------------------------------------: |
+| 60 s     |                  1 minute |                              up to 1,440 |
+| 300 s    |                 5 minutes |                                up to 288 |
+| 3,600 s  |                    1 hour |                                 up to 24 |
+| 86,400 s |                     1 day |                                  up to 1 |
+
+The numbers in the last column are the 86,400 seconds of a day divided by the TTL. AWS advises 60 or 120 seconds for
+records that take part in a failover, and between an hour and a day for records that rarely change.
+
+### "No such name" is cached too
+
+Suppose you open `new.example.com` in your browser before you have created it. The answer is that the name does not
+exist, and the resolver keeps that answer as well. This is **negative caching**. A setting in your domain, in the record
+called SOA (start of authority), limits how long it lasts. So create a record first, and test it afterwards.
+
+## The records you will meet
+
+| Record  | What it says                                    | Typical use                                   |
+| ------- | ----------------------------------------------- | --------------------------------------------- |
+| `A`     | This name has this IPv4 address                 | A website or load balancer                    |
+| `AAAA`  | This name has this IPv6 address                 | The same, for the newer and longer addresses  |
+| `CNAME` | This name is another name for that one          | Pointing `shop` at a provider's hostname      |
+| `MX`    | Mail for this domain goes to that server        | Email                                         |
+| `TXT`   | Free text about this name                       | Proving to a provider that you own the domain |
+| `NS`    | These servers are the authority for this domain | Delegation                                    |
+
+One rule surprises many people. A name with a `CNAME` may have no other records. The bare domain, `example.com`, always
+has some, so it cannot have a `CNAME`. DNS providers solve this with their own kind of alias record, which they turn
+into an address when someone asks.
+
+## Move a service without losing anyone
+
+You want `shop.example.com` to go from an old server to a new one. Its TTL is 3,600 seconds.
+
+1. **The day before, lower the TTL to 60 seconds.** Leave the address alone.
+2. **Wait at least 3,600 seconds.** Copies with the old, long TTL must expire first. This is the step people skip.
+3. **Make the new server ready, and test it** without DNS, for example with curl's `--resolve` option.
+4. **Change the address.** Within about a minute, most new lookups give the new server.
+5. **Keep the old server running.** Watch its traffic until it fades. Some programs hold on to an address much longer
+   than they should.
+6. **When all is well, raise the TTL again.**
+
+If something is wrong after step 4, change the address back. That also takes about a minute, because the TTL is still
+short.
+
+Changing the servers of the whole domain, the `NS` records, takes more patience. The `.com` servers publish those with a
+TTL of 172,800 seconds, which is two days. You cannot lower that yourself, so run the old and the new DNS provider side
+by side during the change.
+
+## DNS as a failover switch
+
+DNS can also move traffic when something fails. A provider checks your servers, and stops giving out the address of one
+that does not answer. How long are visitors affected? Take the standard settings of Amazon Route 53, a DNS service, with
+a TTL of 60 seconds:
+
+- a check every 30 seconds, and three failures in a row before it acts: about 90 seconds;
+- copies of the old answer expire: up to 60 seconds more.
+
+That adds up to about 150 seconds, or two and a half minutes. With checks every 10 seconds it is about 90 seconds.
+Programs that ignore the TTL take longer. If that is too slow, put a
+[load balancer](../system-design/load-balancing.mdx) in front of servers in one region, so that the address never has to
+change.
+
+### When DNS itself disappears
+
+On 4 October 2021, all of Facebook's services vanished from the internet. A maintenance command had cut the connections
+between the company's data centers. Its DNS servers were running, but they were built to withdraw themselves from the
+internet when they could not reach the data centers. All of them did so at once. No resolver could find the company's
+names any more, and many of its own repair tools stopped working too, because they needed the same DNS.
+
+So check that the tools you need during an outage do not depend on the thing that is out.
+
+## Common mistakes
+
+- **Lowering the TTL at the same moment as the change.** Resolvers that already hold the old record do not see the new
+  TTL. Lower it at least one old TTL ahead.
+- **Keeping an address for the life of a program.** Some programs look a name up once, at the start. After a database
+  failover they keep calling the dead machine. For Java, AWS recommends limiting the runtime's own DNS cache to at most
+  60 seconds.
+- **Leaving records behind.** You delete a cloud resource but not the `CNAME` that points to it. Someone else may be
+  able to claim that resource name, and then your own subdomain shows their page. Remove the record first, then the
+  resource.
+- **Trusting an answer blindly.** Ordinary DNS answers are not signed. DNSSEC adds signatures that let a resolver detect
+  forged data. [TLS](./tls-and-quic.mdx) protects the visitor in another way: a false address does not have your
+  certificate.
+
+## Look it up yourself
+
+The tool `dig` shows the answer and the seconds it has left. Run it twice against your usual resolver and watch the
+number fall. Then follow the whole path from the root:
+
+```bash
+dig example.com A
+dig +trace example.com A
+```
+
+<details>
+<summary>What should you see?</summary>
+
+In the first command, look at the line in the answer section. The number after the name is the TTL that is left. The
+second time it is lower, unless a different server of the same resolver answered or the copy had just been renewed. In
+the second command you see the levels one after another: the root, then `.com`, then the servers of `example.com` with
+the final answer.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="A record has a TTL of 3,600 seconds. At 12:00 you lower the TTL to 60 and change the address in the same edit. Until when may a visitor still get the old address?"
+  options={[
+    {
+      text: 'About 12:01, because the TTL is now 60 seconds.',
+      why: 'Resolvers that already hold the record do not know about your edit. They use the TTL that came with their copy.',
+    },
+    {
+      text: 'About 13:00.',
+      correct: true,
+      why: 'A resolver that fetched the record just before 12:00 may keep it for its full 3,600 seconds. Lower the TTL first, wait an hour, and only then change the address.',
+    },
+    {
+      text: 'Two days, because DNS changes need time to propagate.',
+      why: 'Nothing is being sent out. Old copies expire after the TTL they came with, which is one hour here.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You visit test.example.com, see “no such name”, and then create the record. Colleagues at home can open it. You cannot. Why?"
+  options={[
+    {
+      text: 'Your resolver remembers that the name did not exist.',
+      correct: true,
+      why: 'Negative answers are cached as well. Your colleagues use other resolvers, which never asked too early.',
+    },
+    {
+      text: 'The record is wrong and must be created again.',
+      why: 'It works for your colleagues, so the record is fine. Creating it again does not clear a copy in a resolver.',
+    },
+    {
+      text: 'The root servers do not know the name yet.',
+      why: 'The root never learns about single names. It only knows who is responsible for each ending.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your failover works by changing a DNS record. Health checks need 90 seconds to notice a failure and the TTL is 300 seconds. Which change shortens the outage most?"
+  options={[
+    {
+      text: 'Checking every 10 seconds, so a failure is noticed after 30.',
+      why: 'That saves 60 seconds. It helps, but the TTL is the larger part of the wait.',
+    },
+    {
+      text: 'Adding a third authoritative server.',
+      why: 'That keeps DNS itself available. It does not make old copies expire sooner.',
+    },
+    {
+      text: 'Lowering the TTL to 60 seconds, well before any failure.',
+      correct: true,
+      why: 'The worst case drops from 390 to 150 seconds. It only works if it is done beforehand, because the TTL counts from the moment a copy was made.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 1034: Domain Names, Concepts and Facilities](https://www.rfc-editor.org/rfc/rfc1034): delegation, the
+  meaning of the TTL, lowering it before a change, and the `CNAME` rule.
+- IETF, [RFC 1035: Domain Names, Implementation and Specification](https://www.rfc-editor.org/rfc/rfc1035): record
+  types.
+- IETF, [RFC 2308: Negative Caching of DNS Queries](https://www.rfc-editor.org/rfc/rfc2308): caching of "no such name".
+- IETF, [RFC 9499: DNS Terminology](https://www.rfc-editor.org/rfc/rfc9499): resolvers and authoritative servers.
+- IETF, [RFC 9364: DNS Security Extensions](https://www.rfc-editor.org/rfc/rfc9364): what DNSSEC signs.
+- IANA, [Root servers](https://www.iana.org/domains/root/servers), and [root-servers.org](https://root-servers.org/):
+  names, operators and the number of servers.
+- Amazon Web Services,
+  [Best practices for Route 53 DNS](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/best-practices-dns.html):
+  advice on TTL values.
+- Amazon Web Services,
+  [How Route 53 determines whether a health check is healthy](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html):
+  check intervals and the failure threshold.
+- Amazon Web Services,
+  [Alias and non-alias records](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-choosing-alias-non-alias.html):
+  aliases for the bare domain.
+- Amazon Web Services,
+  [Failing over a Multi-AZ DB instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html):
+  DNS caching in Java.
+- Microsoft,
+  [Prevent dangling DNS entries](https://learn.microsoft.com/en-us/azure/security/fundamentals/subdomain-takeover):
+  forgotten records.
+- Meta,
+  [More details about the October 4 outage](https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/), 2021.
+- The two-day TTL of the `.com` delegations was read with `dig` from a `.com` server.

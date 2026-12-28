@@ -1,0 +1,245 @@
+---
+title: Consistent hashing
+description: How to spread keys over servers so that adding or losing one server moves only its share of the keys, and how virtual nodes keep the load even.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import HashRing from '@site/src/viz/HashRingOnDemand';
+
+You run four cache servers. Each cached item must live on one of them, and every client must be able to work out which
+one. A simple rule does that: turn the key into a number, divide by four, and use the remainder.
+
+Then traffic grows and you add a fifth server. Now you divide by five. Almost every remainder changes, so almost every
+item is looked up on a server that does not have it. The cache is full and useless, and the database gets the traffic.
+
+**Consistent hashing** is a way to assign keys to servers so that a change in the number of servers moves only a small
+part of the keys. Ideally, that is only the share of the server that joins or leaves.
+
+After this lesson you can:
+
+- calculate how many keys move when a server joins, with the simple rule and with a hash ring;
+- explain what virtual nodes fix, and what they cost;
+- recognize when a fixed number of slots is a better choice than a ring.
+
+You should already know what a cache does ([Caching architecture](../data/caching.md)).
+
+## Why dividing by the number of servers goes wrong
+
+A **hash function** turns any text into a number that looks random but is always the same for the same text. The simple
+rule is called **hash modulo N**: the server number is `hash(key) mod N`, where N is the number of servers and `mod`
+gives the remainder after division.
+
+It spreads keys evenly. The trouble starts when N changes. Take 20 keys with the hashes 0 to 19, and go from four
+servers to five. A key stays only if both remainders are equal:
+
+| Hash           | `mod 4` | `mod 5` | Stays? |
+| -------------- | ------: | ------: | ------ |
+| 0, 1, 2, 3     | 0 to 3  | 0 to 3  | Yes    |
+| 4              |       0 |       4 | No     |
+| 5              |       1 |       0 | No     |
+| 6 to 19        | differs | differs | No     |
+
+Four of 20 stay and 16 move, which is 80%. In general, going from N to N + 1 servers moves N ÷ (N + 1) of the keys. From
+ten servers to eleven, that is 91%. The new server needs only 1 ÷ 11 of them, or 9%. All the other moves are wasted.
+
+## How a ring limits the damage
+
+Picture all possible hash values on a circle, like the minutes on a clock. After the highest value, you are back at
+zero.
+
+1. **Place the servers.** Hash the name of each server. The result is its point on the circle.
+2. **Find the owner of a key.** Hash the key and walk clockwise. The first server point you meet owns the key.
+3. **Add a server.** It gets a new point. It takes over the keys between the previous point and its own. No other key
+   changes owner.
+4. **Remove a server.** Its keys go to the next point clockwise. No other key changes owner.
+
+Clients need no central table. Any client that knows the same list of servers and uses the same hash function finds the
+same owner.
+
+### One point per server is not enough
+
+Points land in random places, so some gaps are large and others small. A server after a large gap owns many keys. There
+is a second problem. When a server leaves, its **whole** load falls on one neighbor, which may then fail too.
+
+The fix is to give each physical server many points, called **virtual nodes**. A server's share is now the sum of many
+small pieces, and the sizes average out. A server that leaves hands its pieces to many different neighbors. A server
+with twice the capacity can get twice the points.
+
+The authors of a paper from Google calculated how much the shares differ. The spread is the standard deviation divided by
+the average, so 0.10 means that shares are typically about 10% above or below an equal share:
+
+| Points per server | Spread |
+| ----------------: | -----: |
+|                 1 |   1.00 |
+|                10 |   0.32 |
+|               100 |   0.10 |
+|             1,000 |   0.03 |
+
+A hundred times more points gives a spread ten times smaller.
+
+## Try it yourself: predict first
+
+Make a prediction before each experiment, then use the simulator.
+
+1. **Grow from four to five.** Leave one point per server and press “Add a server”. How many keys move with each method?
+   Where do the keys of the new server come from?
+2. **Lose the busiest server.** Start again and remove server C. Who gets its keys?
+3. **Use more points.** Start again, choose 100 points and repeat both experiments. What changes, and what does not?
+
+<details>
+<summary>What you should see</summary>
+
+1. The ring moves 31% of the keys and hash modulo N moves 80%. All the moved keys on the ring come from server C, which
+   drops from 3,696 keys to 644. The other three keep exactly what they had.
+2. All 3,696 keys of C go to B. Server B now holds 6,082 of the 10,000 keys, about 1.8 times an equal share.
+3. Adding a server now moves 20% of the keys, close to the ideal, and every old server gives up some. The load of a
+   removed server is shared by all the others. Hash modulo N still moves 80%, because points do not matter to it.
+
+</details>
+
+<HashRing>
+
+The simulator places 10,000 keys on two to eight servers and compares two methods after each change.
+
+With one point per server, the four servers A to D hold 2,000, 2,386, 3,696 and 1,918 keys. When E joins, 3,052 keys move
+on the ring, all from C. Hash modulo N moves 7,955. When C leaves instead, all of its 3,696 keys go to B.
+
+With 100 points per server, adding E moves 2,029 keys, taken from all four servers. With eight servers, the busiest one
+holds 2.44 times an equal share with one point, 1.31 times with 10, 1.15 times with 100, and 1.04 times with 1,000.
+
+</HashRing>
+
+## What the difference means for a database
+
+Suppose clients read 10,000 items per second and the cache answers 95% of them, so 500 reads per second reach the
+database. These numbers are assumptions. You go from four cache servers to five, and an item that moved counts as missing.
+
+| Method          | Items still found | Cache answers    | Reads that reach the database |
+| --------------- | ----------------: | ---------------- | ----------------------------: |
+| Before          |              100% | 95%              |                 500 per second |
+| Hash modulo N   |               20% | 20% × 95% = 19%  |               8,100 per second |
+| Hash ring       |               80% | 80% × 95% = 76%  |               2,400 per second |
+
+With modulo, the database suddenly gets 16 times its normal load. With a ring it is almost five times. That is much
+better, but not nothing. Add servers at a quiet moment, one at a time, and let the cache fill in between.
+
+## Fixed slots: often the simpler choice
+
+There is another way to avoid the trap: keep the divisor fixed. Create many more **slots** than you will ever have
+servers, compute `hash(key) mod slots`, and keep a small table that says which server holds each slot. When a server
+joins, whole slots move to it. The rest stay.
+
+```mermaid title="A key finds its server through a slot"
+flowchart TB
+  K["Key: cart-75"] -->|"hash, then mod 16,384"| S["Slot 7,874"]
+  S -->|"look up in the table"| T["Slots 5,501 to 11,000: server B"]
+  T --> B["Server B"]
+```
+
+Redis Cluster works like this, with 16,384 slots. Its documentation says plainly that it does not use consistent hashing.
+
+Amazon's Dynamo shows why the choice matters. This key-value store became well known for its ring with virtual nodes. In
+the same paper, the authors report what went wrong. Random points made ranges of all sizes. A new server had to scan its
+neighbors' data to find the keys it should take over. In the busy shopping season, that took almost a day. They moved to
+equal, fixed ranges that can be copied as whole files.
+
+| You have                                                            | A good fit                                        | What it costs                                                     |
+| ------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| Clients that pick a cache server or backend themselves              | Hash ring with many points                        | Memory for the points; shares are only roughly equal              |
+| A database or cache cluster that moves stored data                  | Fixed slots and a table                           | The table must be shared, current and always available            |
+| A small group of servers, and you want no ring to build             | Highest score per server (rendezvous hashing)     | One hash per server for every lookup                              |
+| Numbered shards that are only added or removed at the end           | Jump consistent hash                              | You cannot remove a server in the middle                          |
+| A service that keeps no data between requests                       | Normal [load balancing](./load-balancing.mdx)     | Nothing; any server can answer, so no key needs a home            |
+
+**Rendezvous hashing** computes a score for every pair of key and server, and the highest score wins. If a server leaves,
+only its own keys need a new winner. The next highest score also tells you where to put a second copy.
+
+### Common mistakes
+
+- **Using a hash that changes.** Some languages use a different random start for each process. Two clients then disagree
+  about every key. Pick a named hash function and test it with fixed examples.
+- **Hashing an address that changes.** If a server returns with a new address, it gets new points and loses its keys. Hash
+  a stable name instead.
+- **Letting clients see different server lists.** During a change, one client may use the old list and another the new
+  one. A cache survives this. A store that accepts writes needs an agreed list.
+- **Expecting it to fix a hot key.** Points spread **different** keys. One very popular key still lives on one server. See
+  [Cache tiers and hot keys](./cache-tiers-and-hot-keys.mdx).
+
+Want to measure it in code? Do [Lab 08: sharding and consistent
+hashing](../../practice/labs/lab-08-sharding-and-consistent-hashing.md).
+
+## Check yourself
+
+<Quiz
+  question="A cache grows from nine servers to ten. About how many keys move with hash modulo N, and how many with a well balanced ring?"
+  options={[
+    {
+      text: 'About 10% with both, because one server in ten is new.',
+      why: 'That is right for the ring. With modulo, the divisor changes for every key, so most keys get another remainder.',
+    },
+    {
+      text: 'About 90% with modulo and 10% with the ring.',
+      correct: true,
+      why: 'Modulo moves N ÷ (N + 1), which is 9 ÷ 10. The ring moves only the share of the new server, 1 ÷ 10.',
+    },
+    {
+      text: 'About 50% with modulo and none with the ring.',
+      why: 'The new server must get some keys, or it would be useless. The ring moves exactly those.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Each server has one point on the ring. One server crashes, and a minute later a second one is overloaded. What is the most likely reason?"
+  options={[
+    {
+      text: 'The crashed server gave all its keys to the next server clockwise.',
+      correct: true,
+      why: 'With one point there is one successor, and it gets the full load. Many points per server spread that load over many servers.',
+    },
+    {
+      text: 'All keys were assigned again, so every server got new work.',
+      why: 'That happens with hash modulo N. On a ring, only the keys of the crashed server change owner.',
+    },
+    {
+      text: 'The hash function sent too many keys to the same value.',
+      why: 'A decent hash function does not change its behavior when a server crashes. The load moved because the owner left.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your ring has 1,000 points per server, yet one server handles three times the requests of the others. What do you check first?"
+  options={[
+    {
+      text: 'Whether 1,000 points are too few, and 10,000 would help.',
+      why: 'At 1,000 points the shares differ by about 3%. That cannot explain a factor of three.',
+    },
+    {
+      text: 'Whether to switch to hash modulo N, which is more even.',
+      why: 'Modulo has the same weakness: all requests for one key go to one server. You would also lose the cheap resize.',
+    },
+    {
+      text: 'Whether a few keys get most of the requests.',
+      correct: true,
+      why: 'Points even out the number of keys, not their popularity. A hot key needs copies or another cache layer.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- David Karger and others, [Consistent Hashing and Random
+  Trees](https://www.cs.princeton.edu/courses/archive/fall09/cos518/papers/chash.pdf), 1997. The original paper, written
+  for web caches.
+- John Lamping and Eric Veach, [A Fast, Minimal Memory, Consistent Hash Algorithm](https://arxiv.org/abs/1406.2294), 2014.
+  The table of spreads is figure 2. It also describes jump consistent hash and its limits, and summarizes rendezvous
+  hashing.
+- Giuseppe DeCandia and others, [Dynamo: Amazon’s Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007. Virtual nodes are in section 4.2,
+  the move to fixed ranges in section 6.2.
+- Redis, [Scale with Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/): hash slots.

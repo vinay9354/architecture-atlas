@@ -1,0 +1,86 @@
+.chart {
+  margin-bottom: 1.25rem;
+}
+.title {
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+.legend li {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0;
+}
+.legend li > span {
+  flex: none;
+  width: 1.25rem;
+  height: 0.9rem;
+}
+.legend li > .demandKey {
+  height: 3px;
+  background: var(--atlas-ink);
+}
+.plot {
+  position: relative;
+  height: 13rem;
+  margin-left: 3.25rem;
+}
+.line {
+  position: absolute;
+  inset-inline: 0;
+  border-bottom: 1px solid var(--atlas-line);
+}
+.line > span {
+  position: absolute;
+  right: 100%;
+  bottom: -0.75em;
+  padding-right: 0.5rem;
+  color: var(--atlas-muted);
+  font-size: 0.875rem;
+}
+.bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.bars > span {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-width: 0;
+}
+.bars > span:hover {
+  background: var(--atlas-surface);
+}
+.capacity {
+  flex: none;
+  background: var(--atlas-brand);
+}
+.missing {
+  flex: none;
+  background: repeating-linear-gradient(-45deg, var(--atlas-stop) 0 2px, var(--atlas-stop-soft) 2px 6px);
+}
+.demand {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  margin-bottom: -1px;
+  background: var(--atlas-ink);
+}
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.4rem 0 0 3.25rem;
+  color: var(--atlas-muted);
+  font-size: 0.875rem;
+}

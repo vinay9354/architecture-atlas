@@ -6,7 +6,7 @@ export interface FlowNode {
   y: number;
 }
 export interface FlowNodeState {
-  look?: 'leader' | 'candidate' | 'follower' | 'down' | 'client';
+  look?: 'leader' | 'candidate' | 'follower' | 'down' | 'server' | 'client';
   detail?: string;
   log?: {text: string; committed: boolean}[];
 }

@@ -1,0 +1,268 @@
+---
+title: Rate limiting
+description: How to limit what one client may ask for, how windows and buckets differ when a burst arrives, and how several servers can share one count.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import RateLimiter from '@site/src/viz/RateLimiterOnDemand';
+
+A customer connects a script to your API. It has a bug and asks for the same list 500 times per second. Nobody meant any
+harm, but your database is busy with one customer, and all the others wait.
+
+**Rate limiting** means that you count what each client asks for, and refuse the requests above an agreed limit. It
+protects the other customers, and it makes your capacity predictable. The hard part is not the counting. It is deciding
+what “100 requests per minute” should mean when requests come in bursts.
+
+After this lesson you can:
+
+- choose between a window and a bucket, and say what burst each one lets through;
+- keep one correct count when several servers handle the requests;
+- tell a client clearly that it was limited, and decide what happens when the limiter itself fails.
+
+You should know what an HTTP request and a status code are. [Opening a web
+page](../networking-and-security/opening-a-web-page.mdx) explains both.
+
+## Counting in windows
+
+Take a limit of 10 requests in 10 seconds.
+
+**Fixed window.** Keep one counter per client. Set it back to zero every 10 seconds. Once it stands at 10, refuse
+everything until the next reset. This is easy, and it has a hole. A client can send 10 requests at the end of one window
+and 10 more at the start of the next. Twenty requests pass within a moment, and the limiter sees nothing wrong.
+
+**Sliding window, exact.** Remember the time of each request that passed. For a new request, count those of the last 10
+seconds. There is no edge any more, so no 10-second stretch ever holds more than 10. The price is memory: a limit of
+5,000 per hour means up to 5,000 stored times for each client.
+
+**Sliding window, estimated.** Keep only two numbers: the count of this window and of the previous one. Suppose we are 4
+seconds into a window. A sliding window would still cover the last 6 seconds of the previous one, so count 60% of it:
+
+```text
+previous window: 8 requests       this window so far: 3
+estimate = 8 × 0.6 + 3 = 7.8      one more makes 8.8, so it may pass
+```
+
+This assumes that the 8 requests were spread evenly. If they were not, the estimate is a little wrong. Cloudflare
+compared this method with exact counts for 400 million requests, and 0.003% of them got the wrong answer.
+
+## Buckets: a rate and a burst
+
+**Token bucket.** Each client has a bucket of tokens. A request takes one token, and an empty bucket means no. New tokens
+arrive at a steady rate, and the bucket cannot hold more than its size. So there are two settings. The refill rate says
+how much a client may use over time. The bucket size says how much it may use at once after being quiet.
+
+```mermaid title="How a token bucket decides"
+flowchart TB
+  R[A request arrives] --> F[Add the tokens earned since last time, up to the bucket size]
+  F --> Q{At least one token?}
+  Q -->|yes| P[Take one token and let the request pass]
+  Q -->|no| N[Reject it with status 429]
+```
+
+You need no timer to add tokens. Store the number of tokens and the time of the last request, and calculate the rest
+when the next request arrives. That is two numbers for each client.
+
+**Leaky bucket.** Picture requests as water poured into a bucket with a small hole. They leave at a steady rate, and a
+full bucket overflows. Used as a queue, it does not only refuse requests: it makes the early ones **wait**, so the
+server behind it sees an even flow. NGINX limits requests this way. With a burst setting it delays the extra requests,
+and refuses those that do not fit. This suits a fragile system behind the limiter. It suits an impatient user less,
+because waiting requests take longer.
+
+## See the burst
+
+The simulator sends the same requests through four limiters. **Try it yourself: predict first.**
+
+1. A client sends 10 requests in the last second of one window and 10 in the first second of the next. How many pass
+   with each limiter?
+2. Make the bucket size 5. How many pass the token bucket now?
+3. Set the bucket size back to 10 and choose “Steady, twice the limit”. Which limiter lets the most requests through in
+   40 seconds? Why?
+
+<details>
+<summary>What you should see</summary>
+
+1. The fixed window lets all 20 pass, twice the limit in 2 seconds. Both sliding windows let 10 pass. The token bucket
+   lets 11 pass: the 10 it had saved, and one that it earned during the bursts.
+2. Six: the 5 it had saved, and one earned.
+3. The token bucket lets 49 of 80 pass, and the windows about 40. The bucket was full at the start, so its burst comes on
+   top of the steady rate. In the worst 10 seconds, 19 requests pass. With a bucket size of 1 that falls to 10.
+
+</details>
+
+<RateLimiter>
+
+The simulator shows 40 seconds of requests from one client as columns, one row for each limiter. Each column shows how
+many requests passed and how many were rejected in that second. You choose the pattern of requests, the limit for 10
+seconds, and the size of the token bucket.
+
+With a limit of 10 and two bursts of 10 around the edge of a window, the most that passes in any 10 seconds is 20 for a
+fixed window, 10 for both sliding windows, and 11 for a token bucket of size 10. If the client keeps sending twice the
+limit, the fixed and the exact window let 40 of 80 requests pass, the estimated window 37, and the token bucket 49.
+
+</RateLimiter>
+
+The third answer surprises many people. **A token bucket does not promise “at most 10 in any 10 seconds”.** It promises at
+most the bucket size plus what is refilled in that time. If you need the strict promise, use a sliding window. If you
+want to be kind to clients that are quiet and then need a few things at once, such as a page that loads ten images, a
+bucket is the better fit.
+
+| Limiter | Most in any one window | Stored per client | Good for |
+| --- | --- | --- | --- |
+| Fixed window | Twice the limit | One counter | Rough quotas, such as per day |
+| Sliding, exact | The limit | One time per request | Small limits that must be strict |
+| Sliding, estimated | About the limit | Two counters | Strict enough, with very many clients |
+| Token bucket | Bucket size plus the limit | Two numbers | Public APIs with bursts |
+| Leaky bucket as a queue | Even flow, but requests wait | The queue | Protecting a fragile system |
+
+## One limit, many servers
+
+Your API runs on four servers, and the limit is 100 requests per second for each customer. If every server counts on its
+own, a customer can use 400. If you give each server a quarter, a customer whose requests all reach the same server is
+stopped at 25. Both are wrong.
+
+The usual answer is one shared store in memory, such as Redis, that all servers ask. That brings a new problem:
+
+```mermaid title="Two servers read the same count and both let a request pass"
+sequenceDiagram
+  participant A as Server A
+  participant R as Shared store
+  participant B as Server B
+  A->>R: How many so far?
+  B->>R: How many so far?
+  R-->>A: 99
+  R-->>B: 99
+  A->>R: Save 100
+  B->>R: Save 100
+  Note over A,B: 101 requests passed, the count says 100
+```
+
+Reading and writing are separate steps, and another server can come in between. The fix is to let the store do both in
+**one step** that nothing can interrupt. For a fixed window, adding one and returning the new value is a single command.
+For a token bucket, send the store a small script. Redis runs a script from start to end before it does anything else.
+
+Every request now pays a round trip to the store. If that is too slow, let each server take a small batch of permits, say
+10 at a time, and hand them out locally. You then make a tenth of the calls, but each server may hold up to 10 permits
+that others could have used. For large limits that is a good trade.
+
+### If the store is down
+
+You have to choose in advance:
+
+- **Fail open:** let requests pass without a count. Users notice nothing, but there is no protection for a while. This
+  suits most reads.
+- **Fail closed:** refuse. This suits actions where too many are worse than none, such as password attempts or text
+  messages that cost money.
+
+A useful middle way is to fall back to a local limit on each server. Give the call to the store a short timeout too. A
+limiter that waits two seconds for its own store does more damage than the client it should stop.
+
+## Tell the client what happened
+
+HTTP has a status code for this: **429 Too Many Requests**. The answer can carry a `Retry-After` header with the number of
+seconds to wait. Always send it, because a client that does not know when to come back tries again at once.
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 7
+```
+
+Good clients slow down before they hit the limit, if you tell them how much is left. Many APIs do so with headers of
+their own. A standard for `RateLimit` headers was still a draft when we checked. Look at your proxy's default as well:
+NGINX answers a limited request with 503, which means that the server is in trouble, unless you set another code.
+
+## What to count, and for whom
+
+- **By customer or API key** if you know who is calling. Limits by IP address hit everyone in an office or a mobile
+  network that shares one address, and an attacker can use many addresses. Use them only before login.
+- **By cost** if requests differ. A search over a year of data can take 10 tokens and a simple read 1.
+- **By requests in progress** for slow, heavy work. “At most 20 at the same time” protects better than a limit per
+  second. Stripe uses both kinds.
+
+A rate limit looks at one client. It does not protect you when a thousand well-behaved clients arrive together. That is
+the task of [load shedding](./load-shedding-and-backpressure.mdx).
+
+### Common mistakes
+
+- **Starting to block on day one.** First only log what the limiter would have refused. You will find good customers that
+  you were about to cut off.
+- **Limiting too late.** If a request is refused after it was checked, parsed and looked up in the database, most of the
+  cost is already paid. Do it as early as you know the client.
+- **Letting your own services retry at once.** They receive 429 too. Let them wait, with a delay that grows and varies.
+  See [Timeouts, retries and backpressure](../distributed-systems/timeouts-retries-and-backpressure.md).
+
+## Check yourself
+
+<Quiz
+  question="The limit is 100 requests per minute, with a fixed window. What is the most that can pass in a few seconds?"
+  options={[
+    {text: '100, because that is the limit.', why: 'The limit holds inside each window. A few seconds can touch two windows.'},
+    {
+      text: '200, half of them just before the counter goes back to zero.',
+      correct: true,
+      why: '100 at the end of one window and 100 at the start of the next are both allowed.',
+    },
+    {
+      text: 'There is no maximum, because the counter restarts.',
+      why: 'It restarts only once a minute, so at most two full windows can meet.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A client may use 5 requests per second on average, but its start page needs 30 at once. Which limiter fits?"
+  options={[
+    {
+      text: 'A token bucket that refills 5 tokens per second and holds 30.',
+      correct: true,
+      why: 'The size allows the burst after a quiet time, and the refill rate holds the average at 5.',
+    },
+    {
+      text: 'A sliding window of 5 requests in 1 second.',
+      why: 'It would refuse 25 of the 30 requests of the start page.',
+    },
+    {
+      text: 'A limit of 30 requests per second, so that the start page always works.',
+      why: 'That allows 30 every second, six times the average you want.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two servers share a counter in Redis. Each reads it, checks it, adds one and writes it back. Sometimes more requests pass than allowed. What fixes it?"
+  options={[
+    {
+      text: 'Read the counter a second time before writing.',
+      why: 'That makes the gap smaller, but another server can still write in between.',
+    },
+    {
+      text: 'Give each server its own counter with half the limit.',
+      why: 'That removes the race, but a client whose requests reach only one server gets half of what you promised.',
+    },
+    {
+      text: 'Do the check and the change in one step inside Redis.',
+      correct: true,
+      why: 'A single command or a script runs without interruption, so no two servers can act on the same old value.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The numbers of requests that pass come from the simulator on this page.
+
+- Cloudflare, [How we built rate limiting capable of scaling to millions of
+  domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/), 2017: fixed, exact and estimated
+  windows, and the comparison with 400 million requests.
+- NGINX, [Module ngx_http_limit_req_module](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html): the leaky
+  bucket, delay, burst, and 503 as the default status.
+- Stripe, [Scaling your API with rate limiters](https://stripe.com/blog/rate-limiters): token bucket, limits on requests
+  in progress, failing open, and watching before blocking.
+- Redis, [Scripting with Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/): a script runs without
+  interruption.
+- Redis, [INCR](https://redis.io/docs/latest/commands/incr/): a rate limiter with one counter, and its race conditions.
+- IETF, [RFC 6585](https://www.rfc-editor.org/rfc/rfc6585#section-4), section 4: status 429. [RFC
+  9110](https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3), section 10.2.3: `Retry-After`.
+- IETF, [RateLimit header fields for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/): a
+  draft of November 2026.

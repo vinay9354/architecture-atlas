@@ -1,0 +1,88 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+}
+.nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+.node {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--atlas-line);
+  border-radius: var(--atlas-radius);
+}
+.node[data-chosen] {
+  outline: 2px solid var(--atlas-brand);
+  outline-offset: -1px;
+}
+.name {
+  margin: 0;
+  font-weight: 700;
+}
+.name span {
+  color: var(--atlas-muted);
+  font-weight: 400;
+}
+.verdict {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.meter {
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  display: flex;
+  height: 0.9rem;
+  border: 1px solid var(--atlas-line-strong);
+  background: var(--atlas-bg);
+}
+.track > span {
+  flex: none;
+  background: var(--atlas-brand);
+}
+.track > span[data-next] {
+  background: repeating-linear-gradient(-45deg, var(--atlas-brand) 0 3px, var(--atlas-brand-soft) 3px 7px);
+}
+.pods {
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+.pods li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.15rem 0;
+  border-top: 1px solid var(--atlas-line);
+}
+.pods button {
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--atlas-brand);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pending {
+  padding: 0.75rem;
+  border: 1px dashed var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+}
+.pending > p {
+  margin: 0;
+}

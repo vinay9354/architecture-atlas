@@ -1,0 +1,242 @@
+---
+title: Choosing a data store
+description: How to go from the questions your application asks to a kind of database, and how to tell when a second one is worth its cost.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+You design a site that sells concert tickets. One colleague wants a document database because it is flexible. Another
+wants a key-value store because it is fast. A third says that PostgreSQL can do everything. All three may be right, and
+none of them has said what the site must do.
+
+The useful starting point is not a product. It is an **access pattern**: one question that your application asks, with
+what it knows, what it wants back, how often it asks, and how fresh the answer must be. A **data store** is any system
+that keeps data and answers questions about it. Each kind is fast at a few shapes of question and poor at others.
+
+After this lesson you can:
+
+- write down access patterns in a form that decides something;
+- match a pattern to a kind of store, and say what that kind is bad at;
+- decide whether to add a second store or to stay with one.
+
+You need no special knowledge of databases. If the word "transaction" is new, read [transaction
+isolation](../data/isolation-and-mvcc.mdx) afterwards.
+
+## Write the questions down first
+
+For the ticket site, a first list could look like this. The numbers are assumptions for this lesson.
+
+| Question                                     | Known at the start | Rate at the peak | How fresh?                 |
+| -------------------------------------------- | ------------------ | ---------------: | -------------------------- |
+| Buy seat 14C for a concert                   | Concert, seat      |     200 a second | Exact: one seat, one buyer |
+| Show the page of one concert                 | Concert            |   5,000 a second | A minute old is fine       |
+| Find concerts by words, city and date        | Free text, filters |     300 a second | Some seconds old is fine   |
+| Is this visitor signed in?                   | Session number     |   8,000 a second | Exact, but may be lost     |
+| Tickets sold per city and month, for finance | Period             |       10 an hour | From yesterday             |
+
+Three columns do most of the work. **What is known** decides which index or key can find the answer. **The rate** tells
+you which questions deserve attention. **Freshness** tells you which answers may come from a copy.
+
+Add three facts about the data itself: how much there is, how fast it grows, and what must never be wrong. Here the last
+one is short: a seat must not be sold twice.
+
+## Match each shape to a kind of store
+
+```mermaid title="From the shape of a question to a kind of store"
+flowchart TB
+    Q{"What does the<br/>question look like?"}
+    Q -->|"rules across<br/>several records"| R["Relational"]
+    Q -->|"one value by<br/>its exact key"| K["Key-value"]
+    Q -->|"words, best<br/>match first"| S["Search index"]
+    Q -->|"totals over<br/>millions of rows"| C["Column store"]
+    Q -->|"a large file"| O["Object storage"]
+    Q -->|"none of these<br/>clearly"| R
+```
+
+| Kind         | Fast at                                             | Poor at                                                | Example systems           |
+| ------------ | --------------------------------------------------- | ------------------------------------------------------ | ------------------------- |
+| Relational   | Joins, new questions, rules across rows             | More writes than one main server can take              | PostgreSQL, MySQL         |
+| Key-value    | One item, or a sorted range, by a known key         | Any question that does not start with the key          | DynamoDB, Redis           |
+| Document     | One nested record read and saved as a whole         | Rules and joins across many documents                  | MongoDB                   |
+| Wide-column  | Huge numbers of writes, sorted ranges per key       | Joins, and questions you did not plan for              | Cassandra, Bigtable       |
+| Search index | Words, ranking, many filters at once                | Being the only copy of the truth                       | Elasticsearch, OpenSearch |
+| Column store | Totals over many rows and few columns               | Changing or reading single rows                        | ClickHouse                |
+| Graph        | Following many links: friends of friends of friends | Simple lookups and totals, where it gives no advantage | Neo4j                     |
+| Object       | Large files at low cost                             | Changing a part of a file, searching inside            | Amazon S3                 |
+
+### Why the shape matters so much
+
+A relational table keeps each fact once. You can ask new questions later, and the database works out how to answer them.
+That work costs time for each question.
+
+Key-value stores turn this around, and so do wide-column stores, which keep a sorted list of rows under each key. You
+arrange the data for the questions in advance. The DynamoDB documentation says it plainly: do not start the design
+before you know the questions. In return, a lookup stays fast when the data grows a thousand times, because the key says
+exactly where to look. A question without the key means reading everything, or keeping a second copy arranged in another
+way.
+
+A column store arranges data by column and not by row. A total over one column of 100 million rows reads only that
+column. Fetching one complete row has to collect it from many places.
+
+## Work through the ticket site
+
+**How big is it?** Assume 2 million tickets a year, and 1 kB for each ticket with its indexes. That is 2 GB a year. Any
+laptop can hold it. Size is not a reason to leave a relational database here.
+
+**Buying a seat** needs a rule across records: the seat, the order and the payment must agree. 200 purchases a second is
+within reach of one relational server. A unique constraint on concert and seat makes a double sale impossible. This is
+the **source of truth**: if two stores disagree, this one is right.
+
+**The concert page** is read 5,000 times a second and may be a minute old. That calls for a copy in front of the
+database, not for a new database. See [caching](../data/caching.md).
+
+**Sessions** are looked up by one exact key, 8,000 times a second, and losing them only means signing in again. An
+in-memory key-value store fits. Check how it saves to disk: with the common Redis setting that saves once per second, a
+crash can lose about one second of writes. That is fine for sessions and wrong for tickets.
+
+**Searching** by words can start inside PostgreSQL, which has full-text search. With a few thousand concerts that will do
+for a long time. Move to a [search index](./search-index.mdx) when people need spelling help, good ranking and many
+filters.
+
+**The finance report** runs ten times an hour over old data. Run it on a copy of the database, so that it cannot slow
+down sales. Consider a column store when the reports take minutes and people want to explore.
+
+**Posters and photos** go to [object storage](./object-storage.mdx). The database keeps only their names.
+
+The result is one relational database, one cache that also holds sessions, and object storage. Each of the other kinds
+has a clear trigger, but no trigger has been reached.
+
+## What a second store really costs
+
+Using several kinds of store in one system is called **polyglot persistence**. Each one can be the best at its task. The
+cost sits between them.
+
+- **Two copies drift apart.** Saving to the database and then to the search index can fail halfway. You need a reliable
+  way to pass on changes, and a way to rebuild the copy. [Search index](./search-index.mdx) shows one.
+- **No shared transaction.** A rule that spans two stores becomes your own code.
+- **More to run.** Each store needs backups, updates, monitoring, access rules, and someone who can repair it at night.
+
+So ask of each candidate: what fails today, with numbers, that this store would fix? "It scales better" is not an answer
+if the load fits one server four times over.
+
+### Signs that one relational server is not enough
+
+- Writes reach its limit, after you have fixed slow queries and missing indexes.
+- The indexes you use all day no longer fit in memory.
+- A backup or a restore takes longer than your business can wait.
+- Users on several continents must write with short delays.
+
+Reads alone are rarely a reason. Copies and caches solve them with less change. When writes are the limit, look at
+[choosing a partition key](./partitioning-and-hot-partitions.mdx).
+
+## Hard limits worth checking early
+
+A few limits decide whether a design works at all. Read them in the documentation of your product before you commit.
+
+| Product    | Limit                                            | What it means for you                                                                       |
+| ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| DynamoDB   | One item holds at most 400 KB                    | Large texts and images belong in object storage                                             |
+| DynamoDB   | One partition gives 1,000 write units per second | A single very popular key becomes a bottleneck                                              |
+| DynamoDB   | A global secondary index follows with a delay    | Do not read your own change from it at once                                                 |
+| Cassandra  | No joins                                         | One table for each question, and the same fact stored twice                                 |
+| PostgreSQL | One table holds at most 32 TB with default pages | Cut large tables into [slices](../data/time-series-and-geospatial-modeling.mdx) long before |
+
+### Common mistakes
+
+- **Choosing by what a famous company uses.** They have their load and their staff. You have yours.
+- **Choosing a document store because the schema is unknown.** The structure still exists, but now it lives in every
+  program that reads the data.
+- **Planning for a load that is a guess.** Write down the number that would change your mind, and measure it.
+- **Asking only about reading.** Also ask how data is deleted, corrected, restored and moved out again.
+
+<details>
+<summary>Exercise: pick a store for a chat application</summary>
+
+Messages arrive at 20,000 per second. People open a conversation and read the last 50 messages. Nobody edits a message
+after an hour. Sometimes people search their own messages by word.
+
+**One good answer.** The main pattern is a sorted range per key: conversation, newest first. Together with the write rate
+this points to a wide-column or key-value store, with the conversation as the key and the time as the order inside it.
+Search is a second pattern with other needs, so it gets a search index fed from the messages, and it may be some seconds
+behind. User accounts and group membership have rules across records and small numbers. They fit a relational database.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="A team wants to replace PostgreSQL with a key-value store because pages are slow. What should they do first?"
+  options={[
+    {
+      text: 'List the slow questions, with their rate and how fresh the answers must be.',
+      correct: true,
+      why: 'Often a missing index or a cache solves it. If not, the list shows which kind of store fits, and whether a key-value store does.',
+    },
+    {
+      text: 'Compare benchmarks of several key-value stores.',
+      why: 'A benchmark says how fast a store answers its own favorite question. It does not say whether you ask that question.',
+    },
+    {
+      text: 'Move the largest table first, and see if it helps.',
+      why: 'Size does not show whether the questions fit. A move is expensive to undo.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your key-value store holds orders by order number. Support now needs “all open orders of one customer”. What is true?"
+  options={[
+    {
+      text: 'It works without changes, because every order contains the customer.',
+      why: 'The store finds items by key. Without the key it must read every order to find the right ones.',
+    },
+    {
+      text: 'It is impossible in a key-value store.',
+      why: 'It is possible with a second arrangement of the same data, such as an index by customer.',
+    },
+    {
+      text: 'You need a second index or copy, arranged by customer.',
+      correct: true,
+      why: 'Every new question needs its own arrangement. That is the price of fast lookups by key.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Which of these is the strongest reason to add a search index next to a relational database?"
+  options={[
+    {
+      text: 'The products table has grown to 200,000 rows.',
+      why: 'That is small for a relational database. The number of rows says little about the kind of question.',
+    },
+    {
+      text: 'Visitors misspell names and expect the best match first.',
+      correct: true,
+      why: 'Ranking and tolerance for spelling are a different shape of question. This is what a search index is built for.',
+    },
+    {
+      text: 'A search index can replace the relational database later.',
+      why: 'It is a copy that lags a little and has no transactions across records. The truth should stay elsewhere.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon DynamoDB, [First steps for modeling](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-general-nosql-design.html):
+  start from the questions.
+- Amazon DynamoDB, [Quotas](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html), [Partition key
+  design](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html) and [Global
+  secondary indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html): the limits in the table.
+- Apache Cassandra, [Introduction to data
+  modeling](https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/intro.html): one table per
+  question, no joins.
+- PostgreSQL, [Limits](https://www.postgresql.org/docs/current/limits.html) and [Full Text
+  Search](https://www.postgresql.org/docs/current/textsearch-intro.html).
+- Redis, [Persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/): what a crash can lose.
+- ClickHouse, [What is a columnar database?](https://clickhouse.com/docs/faq/general/columnar-database)
+- MongoDB, [Data modeling](https://www.mongodb.com/docs/manual/data-modeling/): keeping related data in one document.
+- Neo4j, [What is a graph database?](https://neo4j.com/docs/getting-started/graph-database/)

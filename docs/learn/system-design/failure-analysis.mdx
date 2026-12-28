@@ -1,0 +1,261 @@
+---
+title: Walk a design through its failures
+description: Take one user action, follow it through your design and ask of each part what happens if it stops, slows down, fills up or gives a wrong answer.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Friday evening, 19:30. In a food delivery app, nobody can open a menu. No server has crashed, and the database is
+healthy. After an hour someone finds the reason: the company that processes card payments has become slow. Menus have
+nothing to do with payments. Why did they fail?
+
+The design had spare servers for everything, and the team felt safe. Nobody had asked what happens when a part is slow
+instead of dead.
+
+**Failure analysis** means walking through a design on paper, part by part, and asking for each one: how can it fail,
+what will the user see, how will we notice, and what do we do? It costs an afternoon, and it finds problems while they
+are still lines on a drawing.
+
+After this lesson you can:
+
+- follow one user action through a design and list its failures in a table;
+- see why a slow part is often worse than a dead one;
+- decide which failures deserve work, and check your answers with a test.
+
+You should be able to read a simple diagram with a load balancer, servers and a database.
+
+## Start with one action, not with the whole system
+
+"What if the database fails?" has no useful answer, because it depends on what someone was trying to do. Choose the
+action that matters most. Here it is "place an order".
+
+```mermaid title="Placing an order, step by step"
+flowchart TB
+  A["App"] -->|"1. sends the order"| L["Load balancer"]
+  L -->|"2. picks a server"| O["Order service, 4 servers"]
+  O -->|"3. checks prices"| C["Menu cache"]
+  O -->|"4. charges the card"| P["Payment company"]
+  O -->|"5. saves the order"| D["Database and standby"]
+  O -->|"6. adds a message"| Q["Queue"]
+  Q -->|"7. shows the order"| R["Restaurant's tablet"]
+```
+
+Include the parts that belong to others, such as the payment company. Also include what is easy to forget because it is
+always there: the name lookup, the sign-in service, certificates, the place where settings are stored.
+
+## Ask five questions at every box and arrow
+
+| Question                      | Example at the payment step                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| What if it **stops**?         | Connections are refused at once                                                   |
+| What if it is **slow**?       | An answer takes 10 seconds instead of 0.3                                         |
+| What if it gets **too much**? | The payment company accepts only 50 requests a second from us                     |
+| What if it is **wrong**?      | It reports "failed", but the card was charged                                     |
+| What if it takes **others with it**? | Our servers are all busy waiting, so menus fail as well                    |
+
+Amazon Web Services recommends five similar categories: single points of failure, too much load, too much delay, wrong
+settings and bugs, and faults that spread to parts that should be independent.
+
+Ask separately about reading and writing. When the database's main copy fails, a standby may still answer reads, so
+people can look at old orders while new ones wait.
+
+## Why slow is worse than dead
+
+Put numbers on the Friday evening. The assumptions: the order service has 4 servers with 50 workers each, so 200
+requests can be handled at the same time. It also serves the menus. There are 30 orders per second.
+
+The number of busy workers is the arrival rate multiplied by the time each request takes. This rule is [Little's
+law](../reliability-and-operations/scaling-laws-and-queues.mdx).
+
+| Payment answers in    | Workers waiting for payment | Left for everything else |
+| --------------------- | --------------------------: | -----------------------: |
+| 0.3 seconds, as usual |                30 × 0.3 = 9 |                      191 |
+| 10 seconds            |  30 × 10 = 300, more than 200 |                     none |
+
+If the payment company were dead, each attempt would fail in a few milliseconds and the workers would be free again.
+Because it is slow, all 200 workers wait, and menus fail too.
+
+Two changes contain the damage:
+
+- **A time limit** of 2 seconds: 30 × 2 = 60 workers are busy at most, and 140 stay free.
+- **A separate limit** of 40 workers for payments: the other 160 can never be taken, whatever happens. At 2 seconds
+  each, those 40 workers handle 20 payments a second. The remaining 10 get a quick "please try again".
+
+Neither makes the payment company faster, so orders still fail or wait. But people can read menus, look at old orders
+and reach support. How to choose time limits and when to try again is covered in [Timeouts, retries and
+backpressure](../distributed-systems/timeouts-retries-and-backpressure.md).
+
+## Write it down as a table
+
+One row for each failure that matters. The columns matter more than the format.
+
+| Failure                                 | The user sees                             | We notice by                               | What the system does                                       |
+| --------------------------------------- | ----------------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| One order server dies                   | Perhaps one error, then normal            | Health check                               | Load balancer uses the other three                         |
+| Payment is slow                         | "Payment is taking longer than usual"     | Time of payment calls                      | Time limit and separate workers; menus keep working        |
+| Payment's answer is lost                | "We are checking your payment"            | Orders without a payment result            | Ask again with the same payment number, never charge twice |
+| Main database fails                     | No new orders for about a minute          | Failed writes                              | Standby takes over; the app keeps the basket               |
+| Queue is unavailable                    | Order accepted, restaurant hears later    | Orders saved but not sent                  | Order is saved with a "to send" mark and sent afterwards   |
+| Tablet is offline                       | Order waits                               | No confirmation after 3 minutes            | A person calls the restaurant                              |
+| New release has a mistake               | Wrong prices                              | Order value unlike other Fridays           | Release goes to one server first; one step back            |
+
+Three things to notice:
+
+- **"The user sees" is a decision.** Someone must choose between an error, old data and a promise. Ask the product
+  owner, not only the engineers.
+- **"We notice by" is often empty** in a first version. A failure that nobody notices lasts longest.
+- **The last row is not solved by a second server.** Both servers run the same mistake. The same is true for a wrong
+  setting, an expired certificate and an accidental delete. Against these you need small steps, a way back and backups.
+
+## Follow the failure to its end
+
+Three more questions for each row bring out what the first pass misses.
+
+**What happens when it comes back?** The payment company recovers, and all waiting apps try again in the same second.
+The database standby takes over with an empty memory and is slow at first. See [Load shedding and
+backpressure](./load-shedding-and-backpressure.mdx).
+
+**What do our safety mechanisms do?** Suppose the health check of each order server also asks the database. One short
+database problem, and all servers report "unhealthy" together. A load balancer that then removes them all turns a
+small fault into a full failure. Check that a safety mechanism cannot act on everything at once.
+
+**Do we need something else in order to recover?** If you must start new servers to survive a lost zone, you depend on
+the cloud provider's control system, at a moment when many customers want the same. Running enough servers beforehand
+avoids this. Amazon calls such a design **statically stable**: it goes on working without having to change anything.
+
+## Choose what to work on
+
+You will find more failures than you can fix. Rate each one by how bad it is and how often you expect it. Rough levels,
+like these examples, are enough.
+
+| Failure                       | How bad                    | How often            | Decision                                 |
+| ----------------------------- | -------------------------- | -------------------- | ---------------------------------------- |
+| Payment is slow               | High: everything stops     | A few times a year   | Fix before launch                        |
+| Card charged twice            | High: money and trust      | Weekly without a fix | Fix before launch                        |
+| Mistake in a release          | Medium to high             | Monthly              | Fix before launch: release step by step  |
+| One server dies               | Low, three others remain   | Monthly              | Done                                     |
+| Queue unavailable             | Medium                     | Yearly               | Accept a delay, with an alarm            |
+| Whole region lost             | High                       | Very rare            | Restore from backup elsewhere; accept hours |
+
+"Accept" is a good answer if the right person gives it and it is written down.
+
+## Check the paper against reality
+
+The table contains guesses such as "standby takes over in a minute". Try the important ones, first in a test
+environment: stop a server, add ten seconds to every payment call, switch the database over. Predict what you will see,
+then look. Doing this as a planned experiment, even in production, is called **chaos engineering**. Limit it to few
+users, and be able to stop it at once.
+
+Error handling deserves tests even without an experiment. A study of 198 failures in five widely used distributed
+systems found that most of the catastrophic ones could have been prevented by simple tests of the code that handles
+errors. That code runs rarely, so its mistakes stay hidden until the worst moment.
+
+Repeat the walk when the design changes, and after each real incident. If the incident was not in the table, ask why.
+
+### Common mistakes
+
+- **Listing only crashes.** Slow, full and wrong cause many of the hardest incidents.
+- **Stopping at "we have a second one".** Ask how the switch happens, how long it takes, and when it was last tried.
+- **Doing it alone.** Bring someone who runs the system at night, and someone who knows the customers.
+- **Adding a part for each failure.** A new part can fail too. Sometimes removing a dependency is the best fix: if menus
+  do not need the order service, they cannot fail with it.
+
+## Check yourself
+
+<Quiz
+  question="A recommendation service normally answers in 50 ms. Today it takes 20 seconds. The home page calls it for each visitor and has no time limit. What is most likely?"
+  options={[
+    {
+      text: 'The home page shows no recommendations, and everything else works.',
+      why: 'That would be true if the call failed quickly, or if the page had a time limit and could do without the answer.',
+    },
+    {
+      text: 'The whole home page stops responding, for all visitors.',
+      correct: true,
+      why: 'Each visit holds a worker for 20 seconds. Soon all workers are waiting and no page is served.',
+    },
+    {
+      text: 'The recommendation service is restarted and nobody notices.',
+      why: 'It still answers, so a simple health check sees nothing wrong. Visitors notice long before that.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your design runs two copies of each service in two zones. Which failure does that not help with?"
+  options={[
+    {
+      text: 'A wrong setting that is sent to all copies.',
+      correct: true,
+      why: 'All copies do the same wrong thing. You need gradual changes, checks and a quick way back.',
+    },
+    {
+      text: 'A power failure in one zone.',
+      why: 'The copies in the other zone continue, if they can carry the full load.',
+    },
+    {
+      text: 'A server that stops during the night.',
+      why: 'This is what a second copy is for, as long as the health check notices it.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="In the analysis you find a failure that would be very bad, but you expect it once in many years. The fix doubles the monthly cost. What next?"
+  options={[
+    {
+      text: 'Fix it, because the damage would be high.',
+      why: 'Perhaps, but that depends on what the damage costs compared with the fix. That comparison has not been made.',
+    },
+    {
+      text: 'Leave it out of the table, so that nobody worries.',
+      why: 'Then the risk still exists and nobody has decided to take it.',
+    },
+    {
+      text: 'Show cost and risk to the person who owns the decision, and write down the answer.',
+      correct: true,
+      why: 'Accepting a risk is fine when it is known, decided by the right person and recorded, together with a cheaper plan for recovery.',
+    },
+  ]}
+/>
+
+## Practice
+
+Take the action "a user resets a password" with these parts: app, account service, database, queue, email company. Write
+one row each for stopped, slow, too much, wrong and others with it.
+
+<details>
+<summary>One possible answer</summary>
+
+- **Stopped:** the database is down. The user sees "please try again in a few minutes". No link is created.
+- **Slow:** the email company needs ten minutes. The link must be valid for longer than that, and the page should say
+  that the message can take a while.
+- **Too much:** someone requests thousands of resets. Limit the requests for each account and address, and always show
+  the same answer, so that nobody learns which accounts exist.
+- **Wrong:** the message goes out twice. Decide whether both links work or only the newest one.
+- **Others with it:** order confirmations use the same queue. A flood of resets delays them, so give them separate
+  queues.
+
+</details>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Microsoft, [Performing failure mode
+  analysis](https://learn.microsoft.com/en-us/azure/well-architected/reliability/failure-mode-analysis): following
+  flows, reads and writes separately, and rating by severity and likelihood.
+- AWS, [Resilience analysis
+  framework](https://docs.aws.amazon.com/prescriptive-guidance/latest/resilience-analysis-framework/overview.html): the
+  five categories.
+- Google, [Addressing cascading failures](https://sre.google/sre-book/addressing-cascading-failures/), in Site
+  Reliability Engineering: how waiting requests use up a server.
+- David Yanacek, [Implementing health checks](https://aws.amazon.com/builders-library/implementing-health-checks/),
+  Amazon: the danger of checks that depend on shared parts.
+- Mike Furr, [Static stability using Availability
+  Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/), Amazon.
+- Ding Yuan and others, [Simple Testing Can Prevent Most Critical
+  Failures](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/yuan), OSDI 2014: the study of 198
+  failures.
+- [Principles of chaos engineering](https://principlesofchaos.org/): experiments with a prediction and a small effect.

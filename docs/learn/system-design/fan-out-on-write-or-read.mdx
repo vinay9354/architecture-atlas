@@ -1,0 +1,222 @@
+---
+title: Fan-out on write or on read
+description: How social feeds are built, why you either copy each post to every follower or collect posts when somebody looks, and why accounts with millions of followers need both.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {feedFanOut} from '@site/src/viz/scenarios/feed-fan-out';
+
+You build an app where people follow each other. Ben opens it and expects the newest posts of the 200 people he follows, in
+one list, right away. Nobody else has the same list. Each person follows different people, so you cannot prepare one page
+for all.
+
+You can put the list together when Ben asks for it, or keep it ready for him and update it whenever somebody posts. One
+post reaching many people is called **fan-out**, and the design question is when to do the work:
+
+- **Fan-out on write:** when somebody posts, copy the post into the feed of every follower.
+- **Fan-out on read:** save the post once. When somebody opens the feed, collect the newest posts of everyone they follow.
+
+After this lesson you can:
+
+- calculate which of the two costs less for your app;
+- explain why a few very popular accounts break the simple answer, and what large networks did about it;
+- keep a copied feed correct when posts are deleted and people stop following.
+
+You should know what a [cache](../data/caching.md) is, and how a [queue](./queues-and-logs.mdx) moves work out of a request.
+
+## Count reads and writes first
+
+Take an app with these numbers. All of them are assumptions for this example:
+
+- 10 million people use it each day, and each opens the feed 10 times: 100 million feed views a day.
+- Together they write 5 million posts a day.
+- A person follows 200 others, and has 200 followers, on average.
+
+A day has 86,400 seconds, so that is about 1,160 feed views and 58 posts per second.
+
+| Way            | When somebody posts           | When somebody opens the feed      | Total work per second   |
+| -------------- | ----------------------------- | --------------------------------- | ----------------------- |
+| Copy on write  | 200 writes, one per follower  | 1 read                            | 11,600 writes and 1,160 reads |
+| Collect on read | 1 write                      | 200 lookups, one per person followed | 232,000 lookups and 58 writes |
+
+Copying does far less work here, because people read much more often than they write: 20 views for every post. It also makes
+the feed fast, since the slow part is already done when Ben arrives.
+
+If your numbers are different, so is the answer. In an app where machines post every second and people look once a week, almost
+all copies would be made for nobody.
+
+## One account breaks the average
+
+The average person has 200 followers. A star has 3 million. If your system has room for 10,000 extra feed writes per
+second, one post of the star keeps it busy for 3,000,000 ÷ 10,000 = 300 seconds, or 5 minutes. Meanwhile the posts of everyone
+else wait in the queue.
+
+Something strange happens as well. A fan who got the post early writes a reply. The reply goes to only a few hundred
+people and overtakes the original. Some people now see an answer to a post that they have not received.
+
+So treat the star differently.
+
+<FlowPlayer scenario={feedFanOut} />
+
+This mix is called a **hybrid**: copy the posts of ordinary accounts, and collect the posts of very popular ones when somebody
+reads.
+
+What does it cost? Say that you stop copying above 100,000 followers, and that 300 accounts are that large. If Ben
+follows 5 of them, his feed needs 5 more lookups, not 200. Everyone looks up the same 300 accounts, so their newest posts can
+stay in memory. That is a [cache with hot keys](./cache-tiers-and-hot-keys.mdx), which has its own lesson.
+
+### Where to draw the line
+
+There is no number that fits every app. Start from the time you accept. If a post should reach everyone within 10 seconds and you
+have room for 10,000 writes per second, then copying works up to 100,000 followers. Test it with real accounts, and keep the
+limit in a setting so that you can change it.
+
+Followers are not the only thing that matters. Researchers at Yahoo studied this in 2010 and looked at each pair of writer and
+reader. Copying pays off if the reader looks often compared with how often the writer posts. A news robot that posts every minute is a poor
+choice for copying, even with few followers, if they look once a day. In their tests the mix was cheaper than either
+pure way.
+
+## What large networks reported
+
+**Twitter** described its design in a talk in 2012. It copied the number of each post into a list in memory for every follower,
+with at most 800 entries per list. It did so only for people who had logged in within the last 30 days. Notes on the talk
+name about 300,000 requests for lists and 6,000 posts per second. A post by a singer with 31 million followers could take up to 5 minutes to
+reach them all. The team was therefore moving the largest accounts to collecting on read. This is an old
+design and Twitter has changed since, but the reasoning still holds.
+
+**Bluesky** described a different trouble in 2025, on the side of the reader. Some people follow hundreds of thousands of
+accounts. Their feeds receive so many copies that they slow down other feeds on the same part of the database. Bluesky's answer
+was to leave some out. Above a reasonable number of followed accounts, only a share of the posts is copied. Nobody can read them all
+anyway.
+
+Both show the same way of thinking: find the few accounts that cause most of the work, and give them other rules.
+
+## Store numbers, not posts
+
+A feed should hold only the number of each post, and perhaps who wrote it. When Ben opens it, the server reads the list, then
+fetches the posts for the first page, usually from a cache.
+
+That keeps feeds small. Assume 20 bytes per entry and 800 entries: 16 KB per person, or 160 GB for 10 million people. This
+fits into the memory of a few machines.
+
+It also makes changes easy, because the post itself exists only once:
+
+- **A post is edited or deleted.** Change it in one place. The next time a feed is shown, the text is new, or the entry is
+  left out.
+- **Ben stops following Ana, or blocks her.** Her entries are still in his list. Check when showing the feed whether Ben may
+  and wants to see each post. Never rely on the copies for privacy.
+- **Ben follows somebody new.** Add some of their latest posts to his feed. Otherwise it looks as if nothing happened.
+- **A copy job runs twice.** Queues can deliver twice. Adding the same number again must change nothing, for
+  example because each number can be in the list only once.
+
+The feeds are copies that you can calculate again. If you lose them, rebuild them from the posts and the list of who follows whom. This
+also allows you to delete the feeds of people who have not come for a month, and to build a new one when they return. [Results
+prepared in advance](./precomputing-results.mdx) covers this idea in general.
+
+### Ana must see her own post
+
+Ana posts and goes straight to her feed. The copy job is still in the queue, so her post is missing. She thinks that it
+failed and posts again.
+
+Solve this when reading: always add Ana's own latest posts to her feed, just like those of a star.
+
+## Which one to choose
+
+| Situation                                                     | Choice          | Price                                                       |
+| ------------------------------------------------------------- | --------------- | ----------------------------------------------------------- |
+| A new app with some thousand people                           | Collect on read | None yet. One database query with an index is enough        |
+| Many views per post, followers in the hundreds                | Copy on write   | A queue, workers, storage for the feeds                     |
+| The same, but some accounts have hundreds of thousands        | Both            | Two paths to build and test, and a limit to choose          |
+| Many posts, few views, such as logs or measurements           | Collect on read | Each view is slower                                         |
+| The order depends on a ranking that changes all the time      | Copy or collect the candidates, rank when shown | Computing time for each view |
+
+Start with collecting on read. It is a small amount of code, it is always up to date, and you need it later for the hybrid.
+Add copying when measurements show that opening the feed is too slow.
+
+The same question appears far away from social networks. A company chat that tells 50,000 employees about a message, or a
+shop that alerts everyone who watches a product, also has one event and many receivers.
+
+### Common mistakes
+
+- **Copying inside the request.** Ana waits while 200 feeds are written, and gets an error if one fails. Save the post, answer her,
+  and let a queue do the rest.
+- **Designing for the average.** The average is 200 followers, and it is the largest account that stops your system. Look
+  at the top of the list too.
+- **One queue for all copies.** A post with 90,000 followers blocks the small ones behind it. Split large jobs into pieces, and let
+  small jobs pass.
+- **Copying for people who never come back.** In most apps many accounts are inactive. Leave them out.
+- **Turning pages by position.** “Entries 21 to 40” shifts when new posts arrive, and Ben sees some twice. Ask for “20 entries older
+  than this one”.
+
+## Check yourself
+
+<Quiz
+  question="An app has 1,000 sensors that each post 60 times an hour. 50 engineers follow all of them, and each looks twice a day. Which way costs less?"
+  options={[
+    {
+      text: 'Copy on write, because feeds must open fast.',
+      why: 'This makes 1,000 × 1,440 × 50 = 72 million writes a day, for 100 views. One good query for the 100 views is fast enough too.',
+    },
+    {
+      text: 'Collect on read.',
+      correct: true,
+      why: 'There are 100 views a day and 1.44 million posts. Even with 1,000 lookups per view, that is only 100,000 lookups.',
+    },
+    {
+      text: 'The hybrid, because it is best in general.',
+      why: 'It helps when most writers are cheap to copy and a few are not. Here every writer is expensive to copy.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Why do the posts of very popular accounts stay out of the copied feeds?"
+  options={[
+    {
+      text: 'One post would cause millions of writes and delay the posts of everyone else.',
+      correct: true,
+      why: 'And because so many people read the same few accounts, their newest posts are easy to keep in memory.',
+    },
+    {
+      text: 'Their posts are larger and would fill the feeds.',
+      why: 'A feed holds only numbers. An entry for a star is as small as any other.',
+    },
+    {
+      text: 'Their followers open the app less often.',
+      why: 'Nothing suggests that. The reason is the number of followers, not what they do.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Ana deletes a post that has been copied into 200 feeds. What is the best way to make it disappear?"
+  options={[
+    {
+      text: 'Remove the entry from all 200 feeds before confirming.',
+      why: 'Ana waits for 200 writes, and one that fails leaves the post visible to somebody.',
+    },
+    {
+      text: 'Wait until newer posts push it out of the lists.',
+      why: 'That can take weeks. Someone who deletes a post expects it to be gone now.',
+    },
+    {
+      text: 'Delete it in the posts table, and leave out missing posts when showing a feed.',
+      correct: true,
+      why: 'The feeds hold only the number. One change works everywhere at once, and the leftover entries can be removed later.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Adam Silberstein and others, [Feeding Frenzy: Selectively Materializing Users' Event
+  Feeds](https://sns.cs.princeton.edu/assets/papers/2010-sigmod-silberstein.pdf), SIGMOD 2010: choosing for each pair of writer and reader.
+- Raffi Krikorian, [Timelines at Scale](https://www.infoq.com/presentations/Twitter-Timeline-Scalability), QCon San Francisco 2012. The figures come from
+  [notes on the talk](https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/) by High Scalability.
+- Jaz, [When Imperfect Systems are Good, Actually: Bluesky's Lossy Timelines](https://jazco.dev/2025/02/19/imperfection/), 2025, by an
+  engineer at Bluesky.

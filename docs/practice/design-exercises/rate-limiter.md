@@ -398,7 +398,7 @@ HTTP/1.1 429 Too Many Requests
 Content-Type: application/problem+json
 Retry-After: 1
 RateLimit-Policy: "customer";q=10;w=1
-RateLimit: "customer";r=0;t=1
+RateLimit: "customer";a=0;w=1
 
 {"type": "https://api.atlasmart.example/problems/rate-limited",
  "title": "Too many requests", "status": 429,
@@ -408,9 +408,9 @@ RateLimit: "customer";r=0;t=1
 - `Retry-After` is in seconds and rounded up from the script's `retry_ms`; the Tracking Web UI
   waits that long plus random jitter so that many limited clients do not retry in lockstep.
 - `RateLimit-Policy` and `RateLimit` come from the IETF HTTP API working group's Internet-Draft
-  *RateLimit header fields for HTTP* (draft 11 when checked, not yet an RFC). In that draft, `q` is
-  the quota and `w` the window in seconds for a policy, and `r` the remaining quota and `t` the
-  seconds of the effective window. A token bucket maps onto these approximately (a window of 1 s
+  *RateLimit header fields for HTTP* (draft 12 when checked, not yet an RFC). In that draft, `q` is
+  the quota and `w` the window in seconds for a policy; in the second field, `a` is
+  the available quota and `w` the effective window in seconds. A token bucket maps onto these approximately (a window of 1 s
   with quota 10); the burst is not expressed. The field syntax has changed between drafts, so treat
   it as provisional and check the current draft; many APIs still send older, non-standard
   `X-RateLimit-*` headers.
@@ -533,7 +533,7 @@ overshoot for a few seconds is harmless, and regions stay independent.
 | Source | Type | Checked |
 |---|---|---|
 | [RFC 6585: Additional HTTP Status Codes](https://www.rfc-editor.org/rfc/rfc6585), section 4 — IETF | Standard (`429 Too Many Requests`) | 2026-11-20 |
-| [RateLimit header fields for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) — IETF HTTP API working group | Internet-Draft (draft 11, active, not an RFC; check current status) | 2026-11-20 |
+| [RateLimit header fields for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) — IETF HTTP API working group | Internet-Draft (draft 12, active, not an RFC; check current status) | 2026-12-28 |
 | [Scripting with Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/) — Redis documentation | Official documentation (atomic script execution, effects replication) | 2026-11-20 |
 | [Scaling your API with rate limiters](https://stripe.com/blog/rate-limiters) — Stripe engineering blog | Engineering blog (token bucket in a shared store; failing open) | 2026-11-20 |
 | [How we built rate limiting capable of scaling to millions of domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) — Cloudflare blog | Engineering blog (sliding window counter approximation) | 2026-11-20 |

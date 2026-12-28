@@ -1,0 +1,52 @@
+.summary {
+  margin-top: 1rem;
+}
+.key {
+  color: var(--atlas-muted);
+  font-size: 0.95rem;
+}
+.key > span {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  vertical-align: -0.1rem;
+}
+.limiter {
+  margin-bottom: 1rem;
+}
+.limiter > p {
+  margin-bottom: 0.4rem;
+}
+.plot {
+  position: relative;
+  display: flex;
+  height: 4.5rem;
+  border-bottom: 1px solid var(--atlas-line-strong);
+  background: var(--atlas-surface);
+}
+.edge {
+  position: absolute;
+  inset-block: 0;
+  border-left: 1px dashed var(--atlas-line-strong);
+}
+.second {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-inline: 1px;
+}
+.accepted {
+  background: var(--atlas-brand);
+}
+.rejected {
+  background: repeating-linear-gradient(-45deg, var(--atlas-stop) 0 2px, var(--atlas-stop-soft) 2px 5px);
+}
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--atlas-muted);
+  font-size: 0.875rem;
+}

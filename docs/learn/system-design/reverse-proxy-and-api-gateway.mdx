@@ -1,0 +1,239 @@
+---
+title: The front door, reverse proxy and API gateway
+description: What a server in front of your services should do for all of them, what it should leave alone, and how to keep it from becoming the weakest point.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your shop started as one application. Now there are four services: products, orders, accounts and search. Each one has
+its own address, its own certificate, its own login check and its own way of logging. The mobile team has to know all
+four. Last month one service forgot to check the login. Every rule that must hold everywhere has to be built four times,
+and will be wrong at least once.
+
+A **reverse proxy** is a server that stands in front of your services. Clients talk only to the proxy. It passes each
+request to the right service and sends the answer back. An **API gateway** is a reverse proxy that also applies rules to
+each call: who is calling, how often, and whether they may. API is short for application programming interface, the way
+one program calls another.
+
+After this lesson you can:
+
+- decide whether a task belongs in the front door or in a service;
+- recognize the settings of a proxy that surprise people, such as buffering, retries and timeouts;
+- keep the front door from taking everything down with it.
+
+It helps to know [the path of a request](../networking-and-security/opening-a-web-page.mdx) first.
+
+## One address in front of many services
+
+```mermaid title="Every client uses one front door"
+flowchart TB
+  web["Browser"] -->|HTTPS| door
+  app["Mobile app"] -->|HTTPS| door
+  door["Front door<br/>encryption, login check, limits, routing, logs"]
+  door -->|/products| p["Products"]
+  door -->|/orders| o["Orders"]
+  door -->|/search| s["Search"]
+```
+
+The clients no longer know what is behind the door. You can split a service, move it or run ten copies of it, and nobody
+outside has to change anything. That freedom is often the best reason to have a front door at all.
+
+You will meet several names for things that stand at the door. They describe roles, and one product can play more than
+one of them:
+
+| Role                     | Its main question                         | Read more                                                  |
+| ------------------------ | ----------------------------------------- | ---------------------------------------------------------- |
+| Load balancer            | Which copy of this service is free?       | [Load balancing](./load-balancing.mdx)                     |
+| Reverse proxy            | Which service handles this path?          | This lesson                                                |
+| API gateway              | Who is calling, and is this call allowed? | This lesson                                                |
+| Content delivery network | Do I have a copy close to the visitor?    | [Content delivery network](./content-delivery-network.mdx) |
+
+Do not confuse it with a **forward proxy**. That one stands on the side of the clients, for example in an office, and
+controls which outside sites they can reach.
+
+## What belongs in the front door
+
+Ask one question: **would this rule be the same for every service behind the door?** If yes, it probably belongs there.
+If you need to know what an order is to apply it, it does not.
+
+| Task                                                 | At the door? | Why                                                           |
+| ---------------------------------------------------- | ------------ | ------------------------------------------------------------- |
+| End the public encrypted connection                  | Yes          | One place to manage certificates and allowed versions         |
+| Route by host name or path                           | Yes          | This hides your internal structure                            |
+| Check that a login token is genuine                  | Yes          | The check is the same everywhere, and bad calls stop early    |
+| [Limit the rate](./rate-limiting.mdx) of each client | Yes          | The door sees all calls of a client together                  |
+| Log each request and give it an ID                   | Yes          | With the same ID in every service you can follow one request  |
+| Decide whether **this** user may see **this** order  | No           | Only the order service knows whose order it is                |
+| Calculate prices, change orders, apply discounts     | No           | That is business logic. It belongs with its data and its team |
+| Combine several calls into one answer                | Sometimes    | See below                                                     |
+
+The sixth row causes real leaks. The door can confirm that you are Ana. It cannot know that order 1001 belongs to Ben.
+If every service assumes "the gateway has checked it", Ana can read Ben's order by changing a number in the address.
+
+### Combining calls for a slow network
+
+A phone needs data from three services to draw one screen. Suppose a round trip from the phone takes 100 ms, and each
+service answers in 30 ms. These are assumptions. If the calls depend on each other and run one after another, the phone
+waits 3 × (100 + 30) = 390 ms. If something near the services makes the three calls and returns one answer, the phone
+waits 100 + 3 × 30 = 190 ms. If the calls can also run at the same time, it is about 130 ms.
+
+That is a good reason to combine calls, but the code that does it knows a lot about one screen. Put it in a small
+service of its own, owned by the team that builds the screen. This is called a **backend for frontend**. It sits just
+behind the door. The door itself stays simple.
+
+## Settings that surprise people
+
+A proxy looks like a pipe. It is not: it reads, waits, decides and sometimes repeats. These are the defaults of nginx, a
+widely used reverse proxy:
+
+- **It buffers.** nginx collects the answer of the service first and then sends it to the client at the client's speed.
+  That is good for ordinary pages, because a slow phone does not keep your service busy. It breaks answers that are
+  meant to trickle out, such as [live updates](./real-time-connections.mdx). For those, turn buffering off.
+- **It gives up after 60 seconds.** If the service sends nothing for that long, nginx stops waiting. If there is no
+  other copy to try, the client gets a 504. The service may still be working. Amazon API Gateway allows 29 seconds by
+  default for its REST APIs. For longer work, answer at once with "accepted" and let the client ask for the result
+  later.
+- **It tries another server.** If a connection fails or times out, nginx passes the request to the next copy. It does
+  not repeat a `POST` that was already sent, because that could place an order twice. Leave that protection on.
+- **It keeps connections to your services open.** That saves a handshake on every request. nginx has done this by
+  default only since version 1.29.7. In older versions you must switch it on.
+
+### Who is really calling?
+
+Behind a proxy, a service sees the address of the proxy, not of the visitor. So the proxy adds a header with the
+visitor's address, usually `X-Forwarded-For`. There is a trap: the visitor can send that header too.
+
+```text
+What an attacker sends:      X-Forwarded-For: 10.0.0.1
+What your proxy passes on:   X-Forwarded-For: 10.0.0.1, 198.51.100.7
+```
+
+The proxy added the second address, the real one, at the end. A service that takes the first entry believes the
+attacker. With one proxy of your own, use only the last entry. With two in a row, use the second from the end.
+Everything before that is just a claim. An AWS Application Load Balancer appends in this way by default.
+
+## What it costs
+
+A front door is on the path of every request. That has three consequences.
+
+**It can take everything down.** Suppose the door works 99.95% of the time and the service behind it 99.9%. Both must
+work, so a visitor gets 0.9995 × 0.999 = 99.85%. In a month of 30 days that is about 65 minutes of downtime instead
+of 43. Run several copies of the door in different zones. Roll out changes to one copy first.
+
+**Its settings are shared.** A wrong routing rule for search can break orders as well. Treat the configuration as code:
+keep it in version control, review it, test it, and make going back easy.
+
+**It can become a queue of people.** If one central team must approve every new route, all other teams wait. Let each
+team own the rules for its own paths, inside limits that the central team sets.
+
+The extra hop and the checks also take a little time on every request. Measure how much before you add more of them.
+
+## Which one do you need?
+
+| Your situation                               | Start with                                                                   |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| One application, a few copies                | A managed load balancer. It ends encryption and checks health                |
+| Several services, all your own clients       | A reverse proxy or a load balancer that routes by path                       |
+| Other companies or many teams call your APIs | An API gateway: keys, limits per client, usage reports                       |
+| Web and mobile need very different answers   | The same door, with a backend for each frontend behind it                    |
+| Services calling each other inside           | Direct calls or a service mesh. Do not send them out through the public door |
+
+Start with the smallest one that solves a problem you have today. You can move to a gateway later, because the clients
+only know the address.
+
+## Common mistakes
+
+- **Leaving a side entrance open.** If a service can also be reached directly, an attacker skips every check at the
+  door. Configure the network so that services accept calls only from the door.
+- **Trusting everything that comes from the door.** Services should still check who the caller is and what that person
+  may do. The door is a first check, not the only one.
+- **Growing business logic in the gateway.** It starts with one small rule in a script. A year later nobody dares to
+  change it, and it has no tests and no owner.
+- **Repeating at every level.** If the app, the door and the service each try three times, one failure can become 27
+  calls. Choose one level that repeats. See
+  [timeouts and retries](../distributed-systems/timeouts-retries-and-backpressure.md).
+- **Giving the door more patience than its clients.** If the phone gives up after 10 seconds and the door waits 60, your
+  services keep working on answers that nobody will read. Let the time limits get shorter as you go inward.
+
+## Check yourself
+
+<Quiz
+  question="The gateway checks every login token. Ana, who is logged in, changes the address from /orders/1000 to /orders/1001 and sees Ben’s order. What must change?"
+  options={[
+    {
+      text: 'The gateway must look up who owns each order.',
+      why: 'Then the gateway needs the data and the rules of the order service, and of every other service too. That is how a gateway fills up with business logic.',
+    },
+    {
+      text: 'The order service must check that the order belongs to the caller.',
+      correct: true,
+      why: 'The gateway knows who is calling. Only the order service knows whose order it is, so it has to make this decision.',
+    },
+    {
+      text: 'The gateway must use tokens that expire sooner.',
+      why: 'Ana’s token is genuine and still valid. Its lifetime has nothing to do with what she may see.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A report takes 90 seconds to create. Users get a 504 from the proxy after 60 seconds, though the report is finished later. What is the best fix?"
+  options={[
+    {
+      text: 'Answer at once with an ID, create the report in the background, and let the client ask for it.',
+      correct: true,
+      why: 'No connection has to stay open, a dropped connection loses nothing, and the next slower report works too.',
+    },
+    {
+      text: 'Raise the time limit of the proxy to 10 minutes for all paths.',
+      why: 'It hides this case, and lets every stuck request on every path hold its connection for 10 minutes. The user’s browser or network may still give up earlier.',
+    },
+    {
+      text: 'Let the proxy repeat the request when it times out.',
+      why: 'Each attempt starts the 90-second job again. You would create the same report several times and still answer with an error.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You block an address that attacks your site, but the attacker keeps getting in. Your service reads the first entry of X-Forwarded-For, and there is one proxy of your own. What is wrong?"
+  options={[
+    {
+      text: 'The proxy should remove the visitor’s address for privacy.',
+      why: 'Then you could not block anyone. The address is needed here, but it must come from a source you trust.',
+    },
+    {
+      text: 'The attacker changes to a new network address for every request.',
+      why: 'That is possible, but not needed here. Sending a false header is far easier, and this service believes it.',
+    },
+    {
+      text: 'The first entry was written by the attacker.',
+      correct: true,
+      why: 'Your proxy adds the real address at the end. With one proxy, the last entry is the only one you can trust.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110), section 3.7: proxies, gateways and reverse
+  proxies.
+- IETF, [RFC 7239: Forwarded HTTP Extension](https://www.rfc-editor.org/rfc/rfc7239), section 8: why the forwarded
+  address cannot simply be trusted.
+- Microsoft, [Gateway offloading](https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-offloading):
+  shared tasks at the door, no business logic, and closing side entrances.
+- Microsoft, [Gateway aggregation](https://learn.microsoft.com/en-us/azure/architecture/patterns/gateway-aggregation)
+  and [Backends for Frontends](https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends):
+  combining calls.
+- nginx, [Proxy module](https://nginx.org/en/docs/http/ngx_http_proxy_module.html): buffering, the 60-second read
+  timeout and trying the next server.
+- nginx, [Upstream module](https://nginx.org/en/docs/http/ngx_http_upstream_module.html): open connections to services.
+- Amazon Web Services,
+  [API Gateway quotas for REST APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-execution-service-limits-table.html):
+  the 29-second limit.
+- Amazon Web Services,
+  [HTTP headers and Application Load Balancers](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/x-forwarded-headers.html):
+  how the visitor's address is appended.

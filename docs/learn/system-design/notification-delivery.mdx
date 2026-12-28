@@ -1,0 +1,255 @@
+---
+title: Notification delivery
+description: How to send messages by push, text message and email so that urgent ones arrive in time, people get only what they want, and nobody gets the same message five times.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A train changes its platform four minutes before it leaves. The railway wants to tell the 600 passengers who booked a seat. At the
+same moment, the marketing team is sending a summer offer to 2 million people through the same system. The platform message
+waits behind the offers and arrives an hour after the train has gone. One passenger gets it five times, because the
+system was not sure that the first try had worked.
+
+**Notification delivery** is the part of a system that turns an event into the right message for the right person, on a
+suitable channel, in time and once. Sending is the easy part. Deciding what to send, and what not to send, is the design.
+
+After this lesson you can:
+
+- split the work so that urgent messages never wait behind bulk mail;
+- prevent duplicates, and choose what to do when you cannot know whether a message was sent;
+- respect what people want, and stop sending to addresses that no longer work.
+
+You should know how a queue works and why messages can be delivered twice. [Queues and logs](./queues-and-logs.mdx)
+covers both.
+
+## Decide once, send many times
+
+Do not let every service call the message providers itself. Each would need its own preferences, limits and retries, and
+nobody could stop two of them from telling a person the same thing. Send all events through one path instead.
+
+```mermaid title="From an event to the people it concerns"
+flowchart TB
+  E["Event<br/>train 512 now leaves from platform 9"] -->|"once"| D["Decide<br/>who, which channel, how urgent"]
+  P[("Preferences<br/>and quiet hours")] -->|"read by"| D
+  D -->|"urgent messages"| Q1["Urgent queue"]
+  D -->|"all others"| Q2["Bulk queue"]
+  Q1 --> S1["Urgent senders"]
+  Q2 --> S2["Bulk senders"]
+  S1 -->|"push, text, email"| V["Providers"]
+  S2 -->|"push, text, email"| V
+  V -->|"receipts and errors"| R[("Message record")]
+```
+
+**The first part decides.** It finds the 600 passengers, looks at their settings, picks the channels, and writes one small message per
+person and channel. All rules live here.
+
+**The second part only sends.** A sender takes a message, calls a provider and writes down the result. A **provider** is a company or service
+that brings the message to the device, such as Apple and Google for push messages, or a telephone company for texts.
+
+This split keeps failures small. If the email provider is slow, only emails wait.
+
+## Give urgent messages their own lane
+
+Assume that the push senders manage 500 messages per second. The offer for 2 million people then takes 2,000,000 ÷ 500 =
+4,000 seconds, a bit more than an hour. A platform change that joins the same queue waits for all of it.
+
+Putting a priority on each message helps less than you would expect. When the urgent message arrives, the senders may all be
+busy with offers, and the provider may already be slowing you down.
+
+What works is separation: one queue and one group of senders per level of urgency. Two or three levels are enough:
+
+| Level     | Example                              | Useful for     | If sending fails                                  |
+| --------- | ------------------------------------ | -------------- | ------------------------------------------------- |
+| Urgent    | Platform change, login code          | A few minutes  | Try again quickly, then use another channel       |
+| Normal    | Booking confirmed, refund paid       | Some hours     | Try again with growing pauses                     |
+| Bulk      | Offers, newsletters                  | A day          | Try a few times, then give up                     |
+
+If a provider limits you to 500 per second, both lanes share that limit. So hold the bulk lane to a part of it, for example
+400 per second. The urgent lane then always has 100 per second free, and the 600 passengers are reached within 6 seconds.
+
+### Let messages expire
+
+A platform change is worthless once the train has left. Give each message a last useful moment, check it just before
+sending, and pass it on to the provider. Push services store messages for phones that are switched off. Firebase, the
+push service of Google, keeps a message for up to four weeks if you set no limit. Without a limit, a passenger who
+switches the phone on at the weekend hears about Tuesday's platform.
+
+If a newer message replaces an older one, say so. Both Apple and Google accept a common name for messages that belong
+together, such as `train-512-platform`. A newer message can then replace an older one that is still waiting, so the phone
+does not show a list of old platforms.
+
+## Choose the channel for the message, not for yourself
+
+| Channel               | Good for                              | Know this                                                                    |
+| --------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
+| Message in the app    | People who have the app open          | Arrives at once over a [live connection](./real-time-connections.mdx), but only while the app is open |
+| Push                  | Most updates                          | No fee per message with Firebase, but delivery is not guaranteed                   |
+| Text message          | Urgent, or no app installed           | You pay for each one                                                         |
+| Email                 | Receipts, long texts, things to keep  | Read late, and may land in the spam folder                                   |
+
+A push service answers “accepted”. That means that Apple or Google has your message, not that the person has seen it. Apple calls its service
+best effort, and stores only one waiting message per app for a phone that is offline.
+
+For a message that must arrive, combine channels. Send the push, and let the app confirm that it has received it. If there is no
+confirmation after 60 seconds, send a text message. Most people are reached by push, and you pay only for the rest.
+Assume that 10% of the 600 passengers do not confirm. Then you pay for 60 text messages, not 600.
+
+## Ask what people want before you send
+
+Check these at the moment of deciding, in this order:
+
+1. **May I send this at all?** Marketing usually needs consent, and the rules differ by country. A person who has unsubscribed gets
+   nothing of that kind, on any path.
+2. **Does this person want this kind of message, on this channel?** Store the choice per kind, such as “trips” and “offers”.
+   A single on-off switch makes people turn off everything because of the offers.
+3. **Is it a good time?** Keep a quiet period for the night, in the time zone of the person. Hold normal messages until
+   the morning. Let urgent ones through.
+4. **Is it too much?** Limit how many messages a person gets per hour. This also protects people from your next bug.
+
+Check the first point again just before sending. A message may have waited for hours, and the person may have
+unsubscribed in the meantime.
+
+For bulk email, leaving must be easy. Gmail requires a one-click way to unsubscribe from anyone who sends more than 5,000
+messages a day to its users. The technical form is described in RFC 8058: two headers in the email, and a web address
+that your system answers without asking anything more.
+
+## Send once, as far as that is possible
+
+Events and queue messages can arrive twice. So give every notification a name that is the same each time it is worked out:
+
+```text
+event + person + channel
+platform-change-7731 / passenger-88 / push
+```
+
+Save this name in a table where it must be unique, before you send. If it is already there and marked as sent, stop. This
+removes all duplicates that your own system creates.
+
+One case is left. You call the provider, and no answer comes back. Was the message sent? You cannot know. This is where
+the passenger with five messages came from.
+
+- **If the provider accepts a key**, send the name along. It recognizes the second request and does nothing. Try again as
+  often as you like.
+- **If it does not**, you have to choose. For the platform change, send again: twice is better than never. For an offer,
+  do not send again: a missing offer hurts nobody, and a double one annoys.
+
+Write this choice down for each level. It is a business decision, and it should not depend on who wrote the sender.
+
+## Clean up after yourself
+
+Providers tell you when an address no longer works. If you ignore that, you pay for messages nobody gets, and email
+providers begin to treat you as a sender of spam.
+
+- **Push:** each app installation has a token. When Google answers `UNREGISTERED`, or Apple answers with status 410, the app is gone.
+  Delete the token.
+- **Email:** a permanent error means that the address does not exist. Stop writing to it.
+- **Text:** if a person replies with a stop word, treat it as unsubscribing.
+
+Do not try again after such errors. Retries are for problems that go away.
+
+Keep the record of each message for a while: when it was decided, sent, accepted and confirmed. When a passenger
+says “I was never told”, support can look it up.
+
+## Protect what is in the message
+
+A push message appears on the locked screen, where anyone can read it. Write “You have a new test result”, not the
+result. Keep phone numbers and email addresses in one place, and let the senders look them up at the last moment. Then your
+queues and logs contain only a passenger number.
+
+## Build or buy
+
+| Situation                                                | Choice                                  | Why                                                            |
+| -------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| A few kinds of messages, some thousand per day           | A ready-made notification service       | Preferences, templates and receipts are included               |
+| Strict timing, several providers, unusual rules          | Your own deciding part and queues       | You control the lanes and the retry rules                      |
+| Reaching phones and mailboxes                            | Always a provider                       | A push to an iPhone always goes through Apple |
+
+Your own system costs a team that keeps it running, day and night, if urgent messages depend on it.
+
+### Common mistakes
+
+- **Sending inside the request.** The passenger waits for the booking page while your server waits for the email provider. Queue it.
+- **One queue for everything.** It works until the first big campaign.
+- **Retrying all errors.** An address that does not exist will not exist in five minutes either.
+- **No emergency stop.** When a faulty rule starts to write to everyone, you need a switch that stops one kind of message
+  at once.
+- **Counting “accepted” as “delivered”.** Measure confirmations from the app and receipts too.
+
+The case study of a [real-time notification platform](../../case-studies/real-time-notification-and-event-platform.md) shows a
+larger design.
+
+## Check yourself
+
+<Quiz
+  question="Login codes sometimes arrive 20 minutes late, always while a newsletter is being sent. What fixes this for good?"
+  options={[
+    {
+      text: 'Their own queue, their own senders, and a reserved part of the provider limit.',
+      correct: true,
+      why: 'The newsletter can then be as large as it likes. It cannot use up what the login codes need.',
+    },
+    {
+      text: 'More senders for the shared queue.',
+      why: 'The newsletter goes faster, but a larger one brings the problem back, and the provider limit does not grow with your senders.',
+    },
+    {
+      text: 'Sending newsletters only at night.',
+      why: 'People also log in at night, and in other time zones. The two would still share everything.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your call to the text message provider ends without an answer. The provider accepts no keys. The message is a storm warning. What do you do?"
+  options={[
+    {
+      text: 'Nothing, because a text might already be on its way.',
+      why: 'If it is not, a person does not hear about the storm. That is far worse than a second text.',
+    },
+    {
+      text: 'Move it to the dead letter queue for a person to check.',
+      why: 'By the time somebody looks, the storm is there. Set messages aside when more tries are pointless, not after the first doubt.',
+    },
+    {
+      text: 'Send it again and accept that some people get it twice.',
+      correct: true,
+      why: 'You cannot find out what happened, so choose the mistake that does less harm. For an offer the answer would be the opposite.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Apple's push service answers that it has accepted your message. What do you know?"
+  options={[
+    {
+      text: 'The person has seen the message.',
+      why: 'Not even the phone has to have it. It may be switched off.',
+    },
+    {
+      text: 'Apple has the message and will try to deliver it.',
+      correct: true,
+      why: 'It is best effort. If the message matters, let the app confirm it and use another channel when no confirmation comes.',
+    },
+    {
+      text: 'The phone has the message, but may not show it.',
+      why: 'The answer comes from Apple and not from the phone, which may be offline for days.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Apple, [Sending notification requests to
+  APNs](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns): best effort, expiry, one stored message per
+  app, and messages that replace each other.
+- Apple, [Handling notification responses from
+  APNs](https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns): status 410.
+- Firebase, [Lifespan of a message](https://firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan): four weeks by default.
+- Firebase, [Collapsible messages](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types): replacing older messages.
+- Firebase, [Manage tokens](https://firebase.google.com/docs/cloud-messaging/manage-tokens): `UNREGISTERED`, and removing old tokens.
+- Firebase, [Pricing](https://firebase.google.com/pricing): Cloud Messaging at no cost.
+- Google, [Email sender guidelines](https://support.google.com/mail/answer/81126): one-click unsubscribe above 5,000 messages a day.
+- IETF, [RFC 8058: One-Click Functionality for List Email Headers](https://www.rfc-editor.org/rfc/rfc8058), 2017.

@@ -1,13 +1,27 @@
 ---
-title: "System design"
-description: "A repeatable way to go from a vague problem to a design you can defend, and the arithmetic behind it."
+title: System design
+description: How to turn a vague problem into a design you can defend, the building blocks most systems share, and what changes when a system grows.
 ---
 
-A repeatable way to go from a vague problem to a design you can defend, and the arithmetic behind it.
+"Design a service that shortens links." There is no single right answer, but there are good and bad ways to reach one.
+This area teaches a way of working, and the parts that most designs are made of.
 
-- [The architecture design method](./design-method.md): A twelve-step method that turns a problem statement into a defensible architecture, plus the extra decisions AI systems need, time budgets per step, and a copyable checklist.
-- [How to estimate load, throughput, storage, and capacity](./capacity-estimation.md): A repeatable back-of-the-envelope method that turns users and behavior into requests per second, storage, bandwidth, and instance counts, checked with Little's Law.
+**Start with the method.** [The design method](./design-method.md) takes you from the problem to a design, and
+[capacity estimation](./capacity-estimation.md) tells you how big it has to be. [Failure
+analysis](./failure-analysis.mdx) finds the weak points, and [presenting a design](./presenting-a-design.mdx) helps you
+compare options and explain your choice, also in an interview.
 
-## Then practise
+**Then learn the building blocks**, in any order. Each lesson covers one part, such as a
+[load balancer](./load-balancing.mdx), a [queue](./queues-and-logs.mdx) or a [search index](./search-index.mdx): what it
+does, when to use it, and how it fails.
 
-Work through the [design exercises](../../practice/design-exercises/index.md), and compare your answers with the [case studies](../../case-studies/index.md).
+**Last, see what growth does.** [Growing a design](./growing-a-design.mdx) follows one service from 1,000 to 100 million
+users. The lessons after it explain each step, from [partitioning](./partitioning-and-hot-partitions.mdx) to
+[several regions](./multi-region-reads-and-writes.mdx).
+
+Two areas go deeper: [distributed systems](../distributed-systems/index.md) and [data](../data/index.md).
+
+## Practice
+
+Take a [design exercise](../../practice/design-exercises/index.md), work on it for 45 minutes, and only then read the
+answer. The [case studies](../../case-studies/index.md) show complete designs.

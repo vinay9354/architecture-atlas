@@ -1,0 +1,262 @@
+---
+title: How a search index works
+description: How search finds words without reading every text, how it puts the best match first, and how to keep the index in step with your database.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A recipe site has 500,000 recipes. A visitor types "basil soup". The database can look for texts that contain these
+letters, but it must read every recipe to do so. It misses "Soup with basil", because the letters come in another order. And if it finds
+900 recipes, it has no idea which ten to show first.
+
+A **search index** is a second copy of your texts, arranged by word, so that the matching texts can be found and put in
+order quickly. Elasticsearch, OpenSearch and Solr are built around one, and PostgreSQL has a smaller version inside.
+
+After this lesson you can:
+
+- explain why some documents are "in the index but never found";
+- calculate a simple relevance score, and say what raises or lowers it;
+- keep an index in step with a database, and repair it when it drifts.
+
+You should know what a database index is. [Choosing a data store](./choosing-a-data-store.mdx) explains when a search
+index is worth its cost.
+
+## The list is turned around
+
+A normal table goes from a recipe to its words. An **inverted index** goes from a word to the recipes that contain it.
+Take four recipes:
+
+1. Tomato soup
+2. Soup of roasted tomatoes and basil
+3. Potato soup
+4. Basil pesto
+
+Turned around, they look like this:
+
+| Word   | Found in recipes |
+| ------ | ---------------- |
+| basil  | 2, 4             |
+| pesto  | 4                |
+| potato | 3                |
+| roast  | 2                |
+| soup   | 1, 2, 3          |
+| tomato | 1, 2             |
+
+To answer "basil soup", the engine reads two short lists. It never opens a recipe that contains neither word. Real
+indexes also store how often a word occurs in each text, and where, so that they can find exact phrases.
+
+### Text is cleaned before it goes in
+
+Look at recipe 2. The words "of" and "and" are missing, "tomatoes" became "tomato", and "roasted" became "roast". A chain
+of small steps, the **analyzer**, did this:
+
+```mermaid title="The same analyzer works on both sides"
+flowchart TB
+    T["Recipe text<br/>Roasted Tomatoes"] --> A1["Analyzer: split,<br/>lower case, word stems"]
+    Q["Search text<br/>roast tomato"] --> A2["The same analyzer"]
+    A1 -->|"roast, tomato"| I["Inverted index"]
+    A2 -->|"roast, tomato"| I
+    I -->|"lists of recipes"| R["Score and sort"]
+```
+
+The search text must go through the same steps. If the index holds "tomato" and the search looks for "Tomatoes", nothing
+matches. This is the usual reason why a text is in the index but nobody finds it.
+
+One analyzer does not fit everything. A product code such as `JK-4410` must stay whole. Names should not be cut to a
+stem. Languages need their own rules. So you choose the analyzer for each field, and you can index one field twice.
+
+## How the best match comes first
+
+A search for "basil soup" matches all four recipes. Which one is best? Three observations help:
+
+- **A rare word says more.** Soup is in three of four recipes, basil in only two. A match on basil counts more.
+- **More mentions help, but less and less.** The tenth "basil" adds little to the ninth.
+- **A match in a short text means more.** One "basil" in a title of two words is stronger than one in a long story.
+
+**BM25** is the formula that turns these three into a number. It is the default in Lucene, the library inside
+Elasticsearch, OpenSearch and Solr. For each search word it multiplies two values and then adds up the words:
+
+- rarity = ln(1 + (N − n + 0.5) / (n + 0.5)), where N is the number of texts and n is how many contain the word;
+- weight in this text = f / (f + 1.2 × (0.25 + 0.75 × length / average length)), where f is how often the word occurs.
+
+Here ln is the natural logarithm. The numbers 1.2 and 0.75 are the usual settings. The first controls how fast repeated
+words stop helping. The second controls how much the length counts.
+
+### Work it out for "basil soup"
+
+There are 4 texts. After cleaning, their lengths are 2, 4, 2 and 2 words, so the average is 2.5.
+
+- Rarity of basil: ln(1 + 2.5 / 2.5) = 0.693. Rarity of soup: ln(1 + 1.5 / 3.5) = 0.357.
+- Weight in a text of 2 words: 1 / (1 + 1.2 × 0.85) = 0.495. In a text of 4 words: 1 / (1 + 1.2 × 1.45) = 0.365.
+
+| Recipe                                | Matching words | Score                           |
+| ------------------------------------- | -------------- | ------------------------------- |
+| 2. Soup of roasted tomatoes and basil | basil, soup    | (0.693 + 0.357) × 0.365 = 0.383 |
+| 4. Basil pesto                        | basil          | 0.693 × 0.495 = 0.343           |
+| 1. Tomato soup                        | soup           | 0.357 × 0.495 = 0.177           |
+| 3. Potato soup                        | soup           | 0.357 × 0.495 = 0.177           |
+
+Recipe 2 wins, although it is the longest, because it has both words. Basil pesto beats tomato soup, because basil is
+rarer than soup.
+
+A score only sorts the results of one search. You cannot compare it with a score from another search, and there is no
+value that means "good".
+
+Text is only one signal. Shops add others, such as "in stock" and "often bought". Do it step by step, and measure with a
+fixed list of real searches and the results people should get. [Search
+architecture](../enterprise-and-industry/search-architecture.md) covers ranking, filters and suggestions. Finding texts
+by meaning and not by word is the subject of [embeddings and vector
+indexes](../generative-ai/embeddings-and-vector-indexes.md).
+
+## New texts appear after a short delay
+
+A search index is stored in files that never change, called **segments**. New and changed texts first collect in memory.
+Then a step called a **refresh** writes them to a new segment and opens it for searching. In the background, small
+segments are merged into larger ones, much like the files of an [LSM tree](../data/storage-engines.mdx).
+
+In Elasticsearch a refresh runs every second by default, for indexes that were searched in the last 30 seconds. So a cook
+who saves a recipe and searches for it at once may not see it. Show the saved recipe from the database. Do not force a
+refresh after each change, because many tiny segments make every search slower.
+
+## Keep the index in step with the database
+
+The database holds the truth, and the index is a copy. The obvious code saves to both, one after the other. When the
+second step fails, the copy is wrong, and nothing notices.
+
+```mermaid title="Changes travel from the database to the index"
+flowchart TB
+    APP["Application"] -->|"one transaction:<br/>recipe and change note"| DB["Database"]
+    DB -->|"recipe 42 changed"| Q["Queue or log"]
+    Q --> IX["Indexer"]
+    IX -->|"reads recipe 42<br/>as it is now"| DB
+    IX -->|"writes text and<br/>version number"| S["Search index"]
+```
+
+Four decisions make this reliable:
+
+1. **Save the change and a note about it in one transaction.** Then no change can get lost between the two. This is the
+   outbox pattern, explained in [transactions and sagas](../distributed-systems/transactions-and-sagas.md).
+2. **Let the note say what changed, not how.** The indexer reads the current recipe from the database. A note that
+   arrives twice does no harm.
+3. **Send a version number.** Two indexers may handle the same recipe at once, and the older text could arrive last.
+   Elasticsearch can be told to accept a text only if its version number is higher than the stored one.
+4. **Treat a delete as a change.** A recipe that is gone from the database must also leave the index.
+
+### Be able to build the index again
+
+Even so, copies drift. A bug skips some notes, or you change the analyzer and every text must be processed again. So
+write a job that builds the whole index from the database, and use it from the first day.
+
+Do not rebuild in place. Build a new index beside the old one, check it, and then switch. Applications search under a
+second name, an **alias**, that points to one index. Moving the alias is a single step, so no visitor sees a half-filled
+index. If the new one is bad, move the alias back.
+
+How long does it take? Assume the job handles 2,000 recipes a second. For 500,000 recipes that is 250 seconds, about 4
+minutes. For 100 million it is 14 hours, and changes keep coming in the meantime. They must go to both indexes until the
+switch.
+
+To notice drift early, compare the number of recipes in both places every hour, and measure the age of the oldest note
+that is still waiting.
+
+## Grow it with copies first
+
+An index can be cut into **shards**, which hold different texts, and each shard can have **replicas**, which are full
+copies. A search has to ask every shard and wait for the slowest one. So more shards help when the index is too big
+for one machine, and more replicas help when there are too many searches.
+
+Elastic advises shards between 10 GB and 50 GB. The 500,000 recipes at an assumed 5 kB each are 2.5 GB. That is one
+shard, with one or two replicas for safety.
+
+## When to use it
+
+| Situation                                       | Choice                              | Because                              |
+| ----------------------------------------------- | ----------------------------------- | ------------------------------------ |
+| Exact values: order number, email address       | A normal database index             | There is nothing to rank             |
+| Some thousand texts, simple search              | Full-text search in your database   | No copy to keep in step              |
+| Ranking, spelling help, many filters, high load | A search engine beside the database | Worth the extra system and the delay |
+| Balances, stock, access rights                  | Never only the index                | The copy lags, and may miss a change |
+
+### Common mistakes
+
+- **Using the index as the only copy.** You then cannot rebuild it when the analyzer changes.
+- **Changing the analyzer without a rebuild.** Old texts keep their old words, and only new ones are found.
+- **Checking permissions after the search.** If you remove forbidden results from the first ten, users see empty pages,
+  and the count tells them that something is hidden. Store who may read a text, and filter in the search.
+
+## Check yourself
+
+<Quiz
+  question="The analyzer for recipes now also handles the plural of Spanish words. New recipes are found correctly, old ones are not. What is missing?"
+  options={[
+    {
+      text: 'A refresh, so that the index opens with the new analyzer.',
+      why: 'A refresh makes new segments visible. It does not process old texts again.',
+    },
+    {
+      text: 'A rebuild of the index from the database.',
+      correct: true,
+      why: 'Old texts were stored with the words of the old analyzer. Only processing them again gives them the new words.',
+    },
+    {
+      text: 'More replicas.',
+      why: 'Replicas are copies with the same content. They would hold the same old words.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two texts of equal length contain the search word “saffron”, one of them once and the other ten times. What does BM25 do?"
+  options={[
+    {
+      text: 'The second text scores higher, but far less than ten times as high.',
+      correct: true,
+      why: 'Repeated words help less and less. At average length the weight rises from 1/2.2 = 0.45 to 10/11.2 = 0.89.',
+    },
+    {
+      text: 'The second text scores ten times as high.',
+      why: 'A simple count would do that, and people could win by repeating a word. BM25 limits the effect.',
+    },
+    {
+      text: 'Both score the same, because both contain the word.',
+      why: 'The number of mentions does count. It just levels off quickly.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An editor changes a recipe twice within a second. The index ends up with the first version. Which measure prevents this?"
+  options={[
+    {
+      text: 'A shorter refresh interval.',
+      why: 'The older text arrived last and replaced the newer one. Showing it sooner does not fix the order.',
+    },
+    {
+      text: 'Saving to the database and the index at the same time.',
+      why: 'Without a shared transaction the two writes can still arrive in the wrong order, or one can fail.',
+    },
+    {
+      text: 'A version number that the index compares.',
+      correct: true,
+      why: 'The late, older text carries a lower number and is refused.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Stephen Robertson and Hugo Zaragoza, [The Probabilistic Relevance Framework: BM25 and
+  Beyond](https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf), 2009: the theory.
+- Apache Lucene, [BM25Similarity](https://lucene.apache.org/core/10_0_0/core/org/apache/lucene/search/similarities/BM25Similarity.html)
+  and its [source code](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java):
+  the formula and the settings used here.
+- Elastic, [Near real-time search](https://www.elastic.co/docs/manage-data/data-store/near-real-time-search): segments
+  and the refresh.
+- Elastic, [Index a document](https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-index): version
+  numbers from outside.
+- Elastic, [Aliases](https://www.elastic.co/docs/manage-data/data-store/aliases) and [Size your
+  shards](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards).
+- PostgreSQL, [Full Text Search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html): the inverted
+  index inside a relational database.

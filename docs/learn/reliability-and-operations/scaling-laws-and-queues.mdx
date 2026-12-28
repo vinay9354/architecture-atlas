@@ -1,0 +1,270 @@
+---
+title: Scaling laws and queues
+description: Why systems become slow long before they are full, and why ten times the servers rarely gives ten times the throughput, with three formulas you can use.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+import ScalingCurves from '@site/src/viz/ScalingCurvesOnDemand';
+
+Your service runs at 70% of its capacity and answers in 170 ms. A sale brings 30% more visitors. Now it runs at about 90%,
+so there is still room. But the answers take 500 ms, and users complain. You add servers, first two, then ten. It gets
+better, but not ten times better, and at some point it even gets worse.
+
+Nothing is broken here. You see two effects, and you can calculate both. Waiting in line grows much faster than load. And
+workers that share something get in each other's way. The formulas for this are called **scaling laws**.
+
+After this lesson you can:
+
+- calculate how many requests are in a system, and size a pool of connections or threads;
+- say how much spare capacity you need to stay fast;
+- predict what more servers will bring, and recognize when they will not help.
+
+You need no more than fractions and percentages. It helps to have made a [capacity
+estimate](../system-design/capacity-estimation.md) before.
+
+## Little's law: how many are inside
+
+Think of a café. Two guests arrive per minute, and each stays for 30 minutes. How many guests are inside? On average 2 ×
+30 = 60.
+
+**Little's law** says that this works for every system that is stable over time:
+
+```text
+number inside = arrivals per second × seconds each one stays
+```
+
+It does not matter how irregular the arrivals are, or in which order people are served. John Little proved it in 1961.
+
+Use it to size things. A service gets 200 requests per second, and each one holds a database connection for 40 ms. So
+200 × 0.04 = **8 connections** are in use on average. A pool of 10 works, but it is 80% busy.
+
+Now the database becomes slow, and a request holds its connection for 200 ms. The law says 200 × 0.2 = 40 connections. The
+pool has 10, so requests pile up in front of it. The number of visitors did not change at all. This is how a slow
+database looks from the outside: “too many connections”.
+
+The law also finds mistakes in measurements. If a dashboard shows 200 requests per second, 40 ms for each, and 50
+requests in progress, one of the three numbers is wrong.
+
+## Why waiting explodes before a system is full
+
+A server is **busy** for a certain share of the time. This share is called **utilization**. At 200 requests per second
+of 4 ms each, one worker is busy 80% of the time. So why does anybody wait, if it is free for the other 20%?
+
+Because requests do not arrive in an orderly way. Three come at once, then none for a while. The free moments cannot be
+saved up for the next rush. The busier the server, the rarer the pauses in which a line can disappear.
+
+For the simplest case there is an exact formula. One worker, one line, requests at random moments, and work that varies at
+random. In queueing theory this is called the **M/M/1 queue**:
+
+```text
+mean response time = work for one request ÷ (1 − utilization)
+```
+
+With 50 ms of work per request:
+
+| Utilization | Mean response time | Compared with an empty system |
+| ----------: | -----------------: | ----------------------------: |
+|         50% |             100 ms |                            2× |
+|         70% |             167 ms |                          3.3× |
+|         80% |             250 ms |                            5× |
+|         90% |             500 ms |                           10× |
+|         95% |           1,000 ms |                           20× |
+
+From 50% to 70%, a user hardly notices. From 90% to 95%, the time doubles. That is the story at the start of this page. It
+also explains why a system can seem fine for months and then become slow within one busy week.
+
+Real systems do not match the formula exactly. More regular traffic waits less, and traffic in bursts waits more. The
+shape is always the same: flat for a long time, then steep.
+
+### Many servers, one line
+
+In a supermarket with ten tills, a slow customer blocks one line. In a bank with ten counters and **one** line, the next
+person goes to whichever counter is free. Sharing a line helps a lot:
+
+| Servers with one shared line | Mean response time at 90% busy |
+| ---------------------------: | -----------------------------: |
+|                            1 |                         500 ms |
+|                            2 |                         263 ms |
+|                           10 |                          83 ms |
+
+Ten servers can safely run busier than one. So one large shared pool beats many small separate ones, as far as waiting is
+concerned. Separate pools have another advantage: a failure in one does not reach the others. See [Cell-based
+architecture](../system-design/cell-based-architecture.mdx).
+
+## Why ten times the workers is not ten times the work
+
+A worker can be a thread, a process or a whole server. Two things hold them back.
+
+**They wait for something that only one can use at a time.** This can be a lock, a counter, or the one database that takes
+all writes. Suppose this part is 5% of the work. Then, however many workers you add, that 5% is never done faster, and the
+whole can become at most 1 ÷ 0.05 = **20 times** faster. This is **Amdahl's law**, after Gene Amdahl, who made the
+argument in 1967.
+
+**They have to agree with each other.** Servers tell each other about changed cache entries. Database nodes exchange locks.
+Two workers form 1 pair, 10 workers form 45 pairs, and 100 form 4,950. The effort grows with the number of pairs, so at
+some point each new worker costs more than it brings. Neil Gunther added this to the formula. The result is the
+**Universal Scalability Law**:
+
+```text
+                               N
+throughput = ───────────────────────────────────
+              1 + a × (N − 1) + b × N × (N − 1)
+
+N = workers    a = share that only one can do    b = cost of agreement for each pair
+```
+
+With b = 0 it is Amdahl's law: the curve gets flatter but never falls. With even a tiny b, the curve has a **peak**. After
+it, more workers make the system slower. The peak is where N equals the square root of (1 − a) ÷ b.
+
+For a = 5% and b = 0.1%, this gives:
+
+| Workers | Amdahl's law | With agreement |
+| ------: | -----------: | -------------: |
+|       8 |          5.9 |            5.7 |
+|      16 |          9.1 |            8.0 |
+|      31 |         12.4 |     9.0 (peak) |
+|      64 |         15.4 |            7.8 |
+
+Going from 16 to 31 workers nearly doubles the cost and adds 12%. Going to 64 costs four times as much as 16 and is
+**slower** than 16.
+
+## Try the curves
+
+**Predict first**, then use the simulator.
+
+1. One server is 80% busy. Traffic grows until it is 95% busy. How much longer does a request take?
+2. Stay at 95% and add servers until there are 10 in one line. How busy they are does not change. What happens to the
+   waiting time?
+3. Switch to “Throughput when you add workers”. Which helps more at 64 workers: halving the work that only one can do, or
+   halving the cost of agreement?
+4. Set the cost of agreement to 0. Is there still a best number of workers?
+
+<details>
+<summary>What you should see</summary>
+
+1. Four times longer: from 250 ms to 1,000 ms. The load grew by less than a fifth.
+2. The mean falls from 1,000 ms to 133 ms, of which 83 ms is waiting. With one line, a server is almost never free while
+   somebody waits.
+3. Halving the cost of agreement: 10.4 instead of 7.8. Halving the other part gives 9.7. With 8 workers it is the other
+   way round. What limits you depends on where you are on the curve.
+4. No. The curve keeps rising, more and more slowly, towards 20. The limit is then your budget, not the technology.
+
+</details>
+
+<ScalingCurves>
+
+The simulator has two charts. The first shows the mean response time while servers go from idle to 98% busy, for 1 to 20
+servers that share one line. For one server, the curve doubles by 50%, reaches 5 times at 80%, 10 times at 90% and 20
+times at 95%. With ten servers it stays almost flat until about 80%.
+
+The second chart shows the throughput of 1 to 64 workers compared with one worker. A dotted line shows perfect scaling. A
+dashed line shows Amdahl's law, where workers wait for a part that only one can do. A solid line adds the cost of
+agreement for each pair. With 5% and 0.1%, the solid line peaks at about 9 times one worker, with 31 workers, and then
+falls to 7.8 with 64.
+
+</ScalingCurves>
+
+## Use it on a real system
+
+You do not have to guess a and b. Measure the throughput with 1, 2, 4, 8 and 16 workers in a load test, and let a tool fit
+the curve. An example comes with the `usl` package for the statistics language R. It uses results of an old server
+benchmark, measured with 1 to 216 simulated users. The fit gives a = 2.8% and b = 0.01%, and a peak near 97 users. The
+measurements agree: 1,853 jobs per hour with 72 users, but only 1,702 with 216.
+
+Do not trust the curve far beyond your last measurement. It tells you **what** limits you, not the exact number at 1,000
+workers. If a is large, look for a lock or a single database. If b is large, look for chatter between the servers.
+
+### What to do about it
+
+| Problem | What helps | What does not |
+| --- | --- | --- |
+| Slow at high load, all servers busy | More servers, or less work per request | A longer queue |
+| Slow at low load | A faster algorithm, an index, fewer calls | More servers |
+| Everyone waits for one lock or one database | Shorter locks, caching reads, [partitioning](../system-design/partitioning-and-hot-partitions.mdx) | More application servers |
+| Workers spend time agreeing | Smaller groups, less shared state | Larger groups |
+
+How busy should a system be? If users wait for the answer, 60 to 70% at the daily peak is a sensible start, because the
+curve is still flat there. Then check the loss of a server: with three servers at 70%, losing one puts the other two
+above 100%. Work that nobody waits for, such as a nightly report, may run at 95%.
+
+### Common mistakes
+
+- **Planning with the average of the day.** A server that is 40% busy over the day can be 95% busy at noon. Use the
+  busiest minutes.
+- **Making the pool larger because it is full.** If the database is the limit, more connections give it more work at
+  once. All of it gets slower.
+- **Testing with a fixed number of users who wait for each answer.** When the system slows down, these users send less,
+  and the long lines never appear. Send requests at a fixed rate, as real visitors do.
+- **Looking only at the average.** Waiting hits some requests much harder than others. See [Tail
+  latency](./tail-latency.mdx).
+
+## Check yourself
+
+<Quiz
+  question="An API gets 500 requests per second, and each takes 80 ms. How many are in progress on average?"
+  options={[
+    {text: '6', why: 'This divides 500 by 80. Multiply the rate by the time in seconds.'},
+    {
+      text: '40',
+      correct: true,
+      why: '500 × 0.08 = 40. If the time doubles, so does this number.',
+    },
+    {text: '40,000', why: 'This multiplies by milliseconds. Turn 80 ms into 0.08 seconds first.'},
+  ]}
+/>
+
+<Quiz
+  question="One server is 90% busy and slow. You add a second one, and both share one line. What happens to the time spent waiting?"
+  options={[
+    {
+      text: 'It halves, because there are twice as many servers.',
+      why: 'The utilization also halves, to 45%. Waiting depends on it very strongly, so the effect is much larger.',
+    },
+    {
+      text: 'It stays the same, because each request still needs the same work.',
+      why: 'The work stays the same. The waiting in front of it is what changes.',
+    },
+    {
+      text: 'It almost disappears.',
+      correct: true,
+      why: 'Both are now 45% busy and share a line. With 50 ms of work, the mean wait falls from 450 ms to about 13 ms.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="With 20 servers you reach 9,000 requests per second. With 40 servers you reach 8,500. What is the best next step?"
+  options={[
+    {
+      text: 'Find out what the servers share or exchange, and reduce it.',
+      correct: true,
+      why: 'The throughput fell, so you are beyond the peak. Only less sharing moves the peak.',
+    },
+    {
+      text: 'Go to 80 servers to get over the bump.',
+      why: 'It is not a bump. Beyond the peak, each new server costs more than it brings.',
+    },
+    {
+      text: 'Use faster processors in all 40 servers.',
+      why: 'The servers mostly wait for each other. Faster processors shorten the work but not the waiting.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- John D. C. Little, [Little's Law as Viewed on Its 50th
+  Anniversary](https://people.cs.umass.edu/~emery/classes/cmpsci691st/readings/OS/Littles-Law-50-Years-Later.pdf), 2011:
+  the law, its history, and its use for computers.
+- Ivo Adan and Jacques Resing, [Queueing Systems](https://www.win.tue.nl/~iadan/queueing.pdf), 2015: one server in
+  chapter 4, several servers in chapter 5. The simulator is tested against table 5.1.
+- Gene Amdahl, [Validity of the single processor approach to achieving large scale computing
+  capabilities](https://www3.cs.stonybrook.edu/~rezaul/Spring-2012/CSE613/reading/Amdahl-1967.pdf), 1967.
+- Neil Gunther, [How to quantify scalability](http://www.perfdynamics.com/Manifesto/USLscalability.html): the Universal
+  Scalability Law and its peak.
+- Stefan Möding, [Analyze system scalability in R with the Universal Scalability
+  Law](https://cran.r-project.org/web/packages/usl/vignettes/usl.pdf): the benchmark example.

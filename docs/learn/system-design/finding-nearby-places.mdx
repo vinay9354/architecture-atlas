@@ -1,0 +1,248 @@
+---
+title: Finding nearby places
+description: Why ordinary indexes are poor at finding things close to a point, and how grid cells, geohashes and quadtrees solve it.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Someone opens a taxi app and wants the nearest free car. Your table holds the latitude and longitude of 20,000 cars.
+With an index on latitude, the database finds all cars at about the same height on the map, in a strip that runs through
+the whole city. With an index on longitude it finds a strip from north to south. Neither one finds a neighborhood.
+
+The trouble is that an ordinary index sorts things along one line, and a map has two directions. The solution is to give
+every place the name of a small area it lies in. These areas are called **cells**. Things in the same cell are close
+together, so "near me" becomes "in my cell and the cells around it".
+
+After this lesson you can:
+
+- explain why cars near the edge of a cell get lost, and prevent it;
+- choose a cell size for a search radius, and estimate the work of one search;
+- choose between a spatial index, a geohash, and a grid library.
+
+You should know what an index is, and how a position is stored: see [modeling
+places](../data/time-series-and-geospatial-modeling.mdx).
+
+## A geohash turns two numbers into one name
+
+A **geohash** is a short text that names a rectangle on the map. You get it by cutting the world in half again and again:
+
+1. Is the place in the western or the eastern half? Write 0 or 1.
+2. Take that half. Is the place in its southern or northern half? Write 0 or 1.
+3. Continue, east or west, then south or north, until the rectangle is small enough.
+4. Turn each group of five digits into one letter or number.
+
+The television tower in Berlin, at latitude 52.520 and longitude 13.405, has the geohash `u33dc0` with six characters.
+A longer name means a smaller rectangle, and it begins with the name of the larger one: `u33dc0` lies inside `u33dc`.
+
+| Characters | Size at the equator | About as large as |
+| ---------: | ------------------- | ----------------- |
+|          4 | 39.1 × 19.6 km      | A big city        |
+|          5 | 4.9 × 4.9 km        | A district        |
+|          6 | 1.2 × 0.6 km        | A neighborhood    |
+|          7 | 153 × 153 m         | A few buildings   |
+
+Away from the equator the cells get narrower. In Berlin a cell of six characters is only 0.74 km wide.
+
+This name is an ordinary text, and that is the whole trick. Any database with a sorted index can use it: everything in
+`u33dc` is one range of names, from `u33dc` up to `u33dd`. No special map feature is needed.
+
+### Neighbors can have very different names
+
+Two places with the same beginning are close. The reverse is not true. Here are two points in a Berlin park, on the same
+latitude and only 41 meters apart:
+
+| Point | Longitude | Geohash   |
+| ----- | --------: | --------- |
+| A     |   13.3592 | `u336xzz` |
+| B     |   13.3598 | `u33d8pb` |
+
+They share only three characters, because one of the earlier cuts runs between them. An app that searches only the
+cell of the visitor would miss a car across the path.
+
+So always search **the cell and its eight neighbors**. Libraries can calculate the names of the neighbors for you.
+
+## One search, step by step
+
+```mermaid title="From a position to the nearest cars"
+flowchart TB
+    P["Visitor at<br/>52.520, 13.405"] -->|"calculate the cell"| C["Cell u33dc0"]
+    C -->|"add 8 neighbors"| N["9 cells"]
+    N -->|"look up each cell<br/>in the index"| K["About 90 cars"]
+    K -->|"calculate the<br/>real distance"| D["Drop cars that<br/>are too far"]
+    D -->|"sort"| R["The 5 nearest"]
+```
+
+The cells give you candidates, not the answer. The nine cells form a rectangle, and "within 500 meters" is a circle. The
+exact distance is calculated at the end, for a few cars and not for all of them.
+
+**Which cell size?** The shorter side of a cell must be at least as long as the search radius. Then the nine cells
+always cover the whole circle, wherever in the middle cell the visitor stands. For a radius of 500 meters, six
+characters are right: the shorter side is 610 meters.
+
+### The numbers for 20,000 cars
+
+Assume the cars are spread evenly over a city of 900 square kilometers.
+
+- That is 20,000 / 900 = 22 cars per square kilometer.
+- One cell in Berlin has 0.74 × 0.61 = 0.45 square kilometers. Nine cells have 4.1.
+- So a search looks at about 4.1 × 22 = 91 cars and not at 20,000.
+
+Cells of five characters would cover 9 × 2.98 × 4.89 = 131 square kilometers, with about 2,900 cars to check. Cells of
+seven characters would need far more than nine cells to cover the circle. The right size is a balance.
+
+Cars are not spread evenly. There may be 400 at the main station and none in the forest. If the search finds too few
+cars, repeat it with larger cells, and stop at a sensible limit. A car 30 kilometers away is not "nearby".
+
+## A quadtree makes small cells only where they are needed
+
+A fixed cell size fits either the city center or the countryside. A **quadtree** adapts. It starts with one large square.
+When a square holds more than a chosen number of things, it is split into four equal squares, and so on.
+
+```mermaid title="A quadtree splits only the crowded squares"
+flowchart TB
+    W["Whole city<br/>20,000 cars"] --> NW["North-west<br/>90 cars"]
+    W --> NE["North-east<br/>60 cars"]
+    W --> SW["South-west<br/>50 cars"]
+    W --> SE["South-east, center<br/>19,800 cars, split again"]
+    SE --> A["80 cars"]
+    SE --> B["95 cars"]
+    SE --> C["19,625 cars,<br/>split again"]
+    SE --> D["0 cars"]
+```
+
+Say a square may hold 100 cars. The quiet quarters stay whole, and the center is cut finer and finer. Every search then
+looks at a similar number of cars.
+
+The price is upkeep. When cars move, squares must be split and joined, so a quadtree is usually kept in the memory of one
+program, or inside a database index. A geohash needs no upkeep at all: the name depends only on the position.
+
+## You may not have to build any of this
+
+Many databases have a **spatial index**. PostGIS, the geospatial extension of PostgreSQL, uses an R-tree. It groups
+neighboring things into rectangles, and those into larger rectangles. It adapts to crowded areas by itself, and it also
+works for lines and areas, not only for points.
+
+```sql
+-- The sign <-> sorts by distance with the help of the index
+SELECT id
+FROM car
+WHERE free AND ST_DWithin(position, ST_MakePoint(13.405, 52.520)::geography, 500)
+ORDER BY position <-> ST_MakePoint(13.405, 52.520)::geography
+LIMIT 5;
+```
+
+The index first finds candidates by their rectangles, and then the exact distance is checked. It is the same two steps
+as with cells.
+
+Redis has commands that store positions in memory as a kind of geohash, and return everything within a radius.
+
+Two open libraries offer better cells than the geohash. **S2**, from Google, covers the globe with cells that are almost
+squares. **H3**, from Uber, uses hexagons. All neighbors of a hexagon share an edge with it, which makes it convenient
+for questions like "how many requests came from around here?". In both, a cell is a 64-bit number, and cells
+of one level differ in area by about a factor of two at most. They do not shrink to slivers toward the poles.
+
+| Choice                    | Good for                                               | What it costs                                             |
+| ------------------------- | ------------------------------------------------------ | --------------------------------------------------------- |
+| Spatial index in PostGIS  | Most applications; shapes as well as points            | Updating it takes work when many things move all the time |
+| Redis geo commands        | Moving things, short searches                          | All positions in memory, points only                      |
+| Geohash in a normal index | A key-value store without spatial features             | You handle neighbors, sizes and distances                 |
+| S2 or H3 cells            | Splitting work by area, counting per area, large scale | One more library, and cells that are new to the team      |
+
+## When everything moves
+
+Assume each of the 20,000 cars sends its position every 4 seconds. That is 5,000 updates a second. Writing each one to a
+disk-based index is a waste, because each is out of date 4 seconds later.
+
+- Keep the current positions in memory. If they are lost, the cars send them again within seconds.
+- Change the index only when a car enters a new cell. A car at 30 kilometers per hour drives 33 meters in 4 seconds and
+  needs about a minute to cross a cell of 610 meters. That leaves less than a tenth of the index changes.
+- Store the trip separately, as a history. That is a [time series](../data/time-series-and-geospatial-modeling.mdx).
+- When one machine is not enough, split by a large cell, such as a city. Expect that the center of a big city is a [hot
+  partition](./partitioning-and-hot-partitions.mdx).
+
+A straight line is not a route. The nearest car may be on the other side of a river. Use the cells to find 20
+candidates, and ask a routing service about those only.
+
+### Common mistakes
+
+- **Searching only one cell.** It works in every test, until someone stands at an edge.
+- **Treating the cell as the answer.** Without the distance check you return cars in the corners that are too far away.
+- **Measuring distance with plain subtraction of degrees.** A degree of longitude shrinks toward the poles.
+- **Storing exact positions of people for ever.** Often the cell is enough, and it protects them better.
+
+## Check yourself
+
+<Quiz
+  question="Your app searches in the visitor's geohash cell. Testers sometimes miss a shop that is 20 meters away. What is the cause?"
+  options={[
+    {
+      text: 'The geohash is too short, so it is not exact enough.',
+      why: 'A longer geohash makes cells smaller, and then even more neighbors lie across an edge.',
+    },
+    {
+      text: 'The shop lies just across the edge of the cell.',
+      correct: true,
+      why: 'Edges run everywhere, also between two neighbors. Search the eight cells around the middle one too.',
+    },
+    {
+      text: 'Phones report positions with too few digits.',
+      why: 'That can shift a point by some meters, but it happens anywhere. Here the shop is missing from the searched area.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="People search within 2 km. Which geohash length fits, if you search the cell and its eight neighbors?"
+  options={[
+    {
+      text: 'Seven characters, because the result is more exact.',
+      why: 'Nine cells of 153 meters cover less than half a kilometer. The exact distance is checked afterwards anyway.',
+    },
+    {
+      text: 'Six characters, because this is the usual length.',
+      why: 'Nine such cells reach only about 0.6 km in each direction. Shops between 0.6 and 2 km could be missing.',
+    },
+    {
+      text: 'Five characters, because each side is longer than 2 km.',
+      correct: true,
+      why: 'A cell is 4.9 km high, and in Berlin still about 3 km wide. So the neighbors cover every point within 2 km.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You run PostgreSQL and need “restaurants within 1 km” for 50,000 restaurants that rarely move. What do you start with?"
+  options={[
+    {
+      text: 'PostGIS with a spatial index.',
+      correct: true,
+      why: 'It handles neighbors, distances and crowded areas for you, and 50,000 points are few.',
+    },
+    {
+      text: 'A quadtree in the memory of the web server.',
+      why: 'You would have to build, update and share it between servers. That pays off only when a database index is too slow.',
+    },
+    {
+      text: 'Two indexes, one on latitude and one on longitude.',
+      why: 'Each one finds a long strip across the city. The database still has to compare very many rows.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The geohashes, distances and Berlin cell sizes on this page were calculated with the
+method above.
+
+- Elastic, [Geohash grid](https://www.elastic.co/docs/reference/aggregations/search-aggregations-bucket-geohashgrid-aggregation):
+  the size of a cell for each length.
+- PostGIS, [Spatial indexing](https://postgis.net/workshops/postgis-intro/indexing.html) and [Nearest-neighbor
+  searching](https://postgis.net/workshops/postgis-intro/knn.html): rectangles first, then the exact check.
+- PostgreSQL, [SP-GiST indexes](https://www.postgresql.org/docs/current/spgist.html): quadtrees inside a database index.
+- Redis, [GEOADD](https://redis.io/docs/latest/commands/geoadd/) and
+  [GEOSEARCH](https://redis.io/docs/latest/commands/geosearch/).
+- Google, [S2 cells](https://s2geometry.io/devguide/s2cell_hierarchy) and [cell
+  sizes](https://s2geometry.io/resources/s2cell_statistics).
+- Uber, H3: [comparison with geohash](https://h3geo.org/docs/comparisons/geohash), [comparison with
+  S2](https://h3geo.org/docs/comparisons/s2) and [cell sizes](https://h3geo.org/docs/core-library/restable).

@@ -1,0 +1,253 @@
+---
+title: Load shedding and backpressure
+description: Why an overloaded server can be fully busy and still help nobody, and how refusing some work early or slowing the sender keeps it useful.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+Your server can handle 100 requests per second. Today, 120 arrive. You might expect that 100 users are served and 20 have
+to wait. After a few seconds, something much worse happens: nobody is served at all, while the processor runs at 100%.
+
+**Load shedding** is refusing some requests on purpose, early and cheaply, so that a server can finish the others in
+time. **Backpressure** is the milder form: a busy receiver makes the sender slow down, so that the extra work is not sent
+in the first place.
+
+After this lesson you can:
+
+- explain why a long queue turns a small overload into a complete failure;
+- choose a signal for refusing work, and decide what to refuse first;
+- say when backpressure works, and when only refusing does.
+
+It helps to know why requests wait in line at all. [Scaling laws and
+queues](../reliability-and-operations/scaling-laws-and-queues.mdx) explains that.
+
+## How a small overload becomes a complete failure
+
+Let us follow the example, second by second. The numbers are assumptions, but you can check them with a pencil. The
+server finishes 100 requests per second in order of arrival. Users give up after 1 second.
+
+Each second, 120 requests arrive and 100 leave, so the line grows by 20.
+
+| Time after the start | Requests in line | A new request waits | Useful answers |
+| -------------------: | ---------------: | ------------------: | -------------- |
+| 1 second             |               20 |          0.2 second | All            |
+| 5 seconds            |              100 |          1.0 second | Hardly any     |
+| 60 seconds           |            1,200 |          12 seconds | None           |
+
+After 5 seconds, every answer comes too late. The user has gone, but the server does not know that. It does the full work
+for requests that nobody waits for.
+
+What counts is not how many requests a server finishes, but how many it finishes **in time**. That number is called
+**goodput**. Here it fell to zero, while the server was as busy as it can be.
+
+It gets worse when the peak ends. Suppose traffic falls to 90 per second. The line is still 1,200 long and shrinks by
+only 10 per second. It takes 110 seconds until a new request waits less than 1 second again. For almost two minutes after
+the peak, users still get nothing.
+
+And if every user who gives up tries once more, 90 requests become 180. That is more than the server can handle, so the
+line never shrinks. The peak is long gone, and the system stays down until somebody cuts the traffic. Researchers call
+this a **metastable failure**: the failure keeps itself alive after its cause is gone.
+
+## Refuse early, and keep the rest fast
+
+Now give the server a rule: if 20 requests are already in line, refuse the next one at once.
+
+The longest wait is then 0.2 second. The server still finishes 100 requests per second, and all of them are useful. The
+other 20 per second get an error within milliseconds. Five users in six are served, instead of none. When the peak ends,
+the line is empty again after 2 seconds at 90 requests per second.
+
+That is the whole idea of load shedding. The rest is about doing it well.
+
+```mermaid title="Several cheap checks before the expensive work"
+flowchart TB
+  A[A request arrives] --> L{Is this client over its own limit?}
+  L -->|yes| T[Refuse with 429]
+  L -->|no| C{Is the server too busy for this kind of request?}
+  C -->|yes| B[Refuse with 503]
+  C -->|no| Q[Wait in a short line]
+  Q --> D{Is the client still waiting for the answer?}
+  D -->|no| X[Drop it without work]
+  D -->|yes| W[Do the work]
+```
+
+### Which signal says “too busy”?
+
+- **Requests in progress** is the best first choice. It is easy to count, and it reacts to every cause. If the database
+  becomes slow, requests stay longer and the count rises, even though the processor is idle.
+- **Time spent in line** tells you directly what users feel. Look at it when you take a request out of the line, and drop
+  the request if it is too old.
+- **Processor use** works when the processor is what runs out. It says nothing about a slow database.
+
+Set the limit with a load test. Raise the traffic well beyond what the server can handle. The goodput should rise, level
+off, and **stay level**. If it falls, the server takes on too much, or refusing costs too much.
+
+### Refusing must be cheap
+
+Suppose a normal request needs 10 ms of work and a refusal 1 ms. At 100 refusals per second you spend 10% of the server on
+saying no. At 1,000 per second there is nothing left for the work. So refuse before you check a login, read the body or
+write a long log line. Because no server can refuse without end, put a layer in front of it, such as a gateway with
+[limits for each client](./rate-limiting.mdx).
+
+### What to refuse first
+
+Not all requests are worth the same. When a shop is overloaded, a customer who is paying matters more than a search
+engine that reads pages. Google gives each request one of four levels. At the top are requests whose failure users would
+feel badly. At the bottom is work that may often be refused. A server refuses a level only when it already refuses
+everything below it. The level travels with the request, so a database three calls deeper still knows that it is about a
+payment.
+
+Three rules follow from this:
+
+- **Always answer the health check.** If it fails because the server is busy, the
+  [load balancer](./load-balancing.mdx) removes the server, and the others get even more traffic.
+- **Finish what was started.** Prefer the last step of an order to the first step of a new one. Otherwise you spend work
+  on orders that nobody can complete.
+- **Look for a cheaper answer before you say no.** A page without recommendations, or a price list from five minutes ago,
+  is often good enough. This is called **graceful degradation**.
+
+### Do not work for people who have left
+
+If a client waits 1 second and the request spent 1.2 seconds in line, the work is wasted. Let the client send how long it
+will wait, and check that time before each expensive step. Pass the **remaining** time to the next service. If the user
+waits 1 second and 0.7 has passed, the database call should give up after 0.3, not after its own default of 30.
+
+## Backpressure: asking the sender to slow down
+
+Refusing work is a loss. If the sender can wait, there is a better way.
+
+Suppose one program reads a large file, and another writes the rows to a database. Reading is ten times faster. Without a
+limit, the rows pile up in memory until the program crashes. With a limited buffer between them, the reader has to stop
+when the buffer is full, and goes on when there is room. Nothing is lost, and the pair runs at the speed of the slower
+one.
+
+```mermaid title="A full buffer makes the reader wait"
+flowchart LR
+  R[Reader] -->|adds rows| B[Buffer for 1,000 rows]
+  B -->|gives rows| W[Database writer]
+  B -.->|"full: stop"| R
+```
+
+You meet the same idea in many places. TCP and HTTP/2 let a receiver say how much data it can take. In Node.js, writing to
+a stream returns `false` when the buffer is full, and an event says when you can go on. The Reactive Streams standard lets
+a consumer ask for a number of items, and the producer may not send more.
+
+Backpressure has to reach **the real source**. If the service in the middle stops reading but its own caller keeps
+sending, the pile has only moved. And some sources cannot slow down. Ten thousand people who open your site do not know
+about each other or about your buffer. At that edge you can only refuse.
+
+| | Rate limiting | Load shedding | Backpressure |
+| --- | --- | --- | --- |
+| Question | Does this client ask for too much? | Am I too busy right now? | Can the sender wait? |
+| Who decides | The gateway, with a fixed rule | The overloaded server | The receiver, together with the sender |
+| What happens to extra work | Refused | Refused | Sent later |
+| Fits | Fair shares between clients | Sudden peaks and slow dependencies | Pipelines, queues, file transfers |
+
+A queue on disk between two services is a third way. The work waits safely, and the receiver takes it at its own speed.
+This suits work that may finish later, such as sending an email. See [Queues and logs](./queues-and-logs.mdx).
+
+## In practice: the Kubernetes API server
+
+Everything in a Kubernetes cluster talks to one API: people, deployment tools, and the parts that keep the cluster
+alive. If a faulty tool floods it, nodes could no longer report that they are healthy, and working programs would be
+moved for no reason.
+
+So the API server does more than count. It limits the requests in progress, and it sorts them into priority levels. Each
+level has its own share, so a flood in one cannot starve another. A level that has room can lend some of it. Within a
+level, requests wait in several short queues, so that one noisy client does not fill them all. When the queues are full,
+the server refuses with status 429. A few requests, such as those of the system administrators group, are never limited.
+
+You see all the parts of this lesson: a limit on work in progress, priorities, short queues and a clear refusal.
+
+### Common mistakes
+
+- **Making the queue longer when it overflows.** It hides the overload for a moment and makes every answer late. A long
+  queue helps only against short bursts, and only if users can wait that long.
+- **Trusting automatic scaling alone.** New servers take time to start. Shedding covers the minutes until they are ready.
+  See [Autoscaling](../cloud-and-platforms/autoscaling.mdx).
+- **Retrying refusals at once.** Clients that repeat a refused request immediately add to the overload. Limit how many
+  retries they may make. See [Timeouts, retries and
+  backpressure](../distributed-systems/timeouts-retries-and-backpressure.md).
+- **Shedding in silence.** Count what you refuse, by client and by priority, and raise an alarm. A shop that refuses 5% of
+  its customers every evening needs more capacity.
+
+## Check yourself
+
+<Quiz
+  question="A server is overloaded and its queue is full. A colleague wants to make the queue ten times longer, so that fewer requests are refused. What happens if the overload lasts for minutes?"
+  options={[
+    {
+      text: 'All requests are served, only a bit later.',
+      why: 'The server still finishes the same number per second. A longer line cannot create capacity.',
+    },
+    {
+      text: 'The long queue fills up too, and now every answer comes after users have given up.',
+      correct: true,
+      why: 'The wait grows with the length of the line. Once it exceeds the patience of the users, the work is wasted.',
+    },
+    {
+      text: 'Nothing changes, because the server is just as fast as before.',
+      why: 'The speed is the same, but the wait is ten times longer. That can turn useful answers into useless ones.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The database behind your service becomes five times slower. Which signal shows your service first that it should refuse requests?"
+  options={[
+    {
+      text: 'The number of requests in progress.',
+      correct: true,
+      why: 'Every request now stays longer, so the number rises at once, whatever the cause is.',
+    },
+    {
+      text: 'Processor use.',
+      why: 'It may even fall, because the service spends its time waiting for the database.',
+    },
+    {
+      text: 'The number of requests that arrive per second.',
+      why: 'The same number arrives as before. What changed is how long each of them takes.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Where does backpressure alone solve the problem?"
+  options={[
+    {
+      text: 'On the home page, when a television show sends many new visitors.',
+      why: 'The visitors do not know about each other, and nobody can tell them to come one by one. Here you must refuse, or show something cheaper.',
+    },
+    {
+      text: 'At a payment service, when thousands of shops call it on a busy day.',
+      why: 'Users stand behind these calls and wait. Slowing the senders only moves the waiting to the shops.',
+    },
+    {
+      text: 'In a nightly job that copies records from one system to a slower one.',
+      correct: true,
+      why: 'There is one sender, it can wait, and nobody needs the result within a second.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- David Yanacek, Amazon Builders' Library, [Using load shedding to avoid
+  overload](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/): goodput, cheap refusals,
+  health checks first, time limits on queues, load tests.
+- Google, Site Reliability Engineering, [Handling overload](https://sre.google/sre-book/handling-overload/): the four
+  levels, and how a level travels with a request.
+- Google, Site Reliability Engineering, [Addressing cascading
+  failures](https://sre.google/sre-book/addressing-cascading-failures/): short queues, limits on work in progress, passing
+  on the remaining time.
+- Nathan Bronson and others, [Metastable Failures in Distributed
+  Systems](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf), 2021: failures that keep
+  themselves alive.
+- Kubernetes, [API Priority and
+  Fairness](https://kubernetes.io/docs/concepts/cluster-administration/flow-control/): priority levels, queues and status
+  429.
+- [Reactive Streams](https://www.reactive-streams.org/), and Node.js, [Backpressuring in
+  streams](https://nodejs.org/en/learn/modules/backpressuring-in-streams): backpressure inside programs.
+- IETF, [RFC 9113](https://www.rfc-editor.org/rfc/rfc9113#section-5.2), section 5.2: flow control in HTTP/2.

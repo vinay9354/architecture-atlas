@@ -28,3 +28,9 @@ pattern (sagas, retries, leader election, replication) is a response to them.
 - [Transactions, sagas, and delivery guarantees](./transactions-and-sagas.md): how to keep a business operation correct across services: ACID and its limits, two- and three-phase commit, sagas with compensation, the transactional outbox and inbox, and honest exactly-once.
 - [Resilience mechanics: timeouts, retries, and backpressure](./timeouts-retries-and-backpressure.md): how timeouts, retries with backoff and jitter, circuit breakers, bulkheads, load shedding, and health checks keep one slow dependency from taking a whole system down.
 - [Scaling, partitioning, and replication](./partitioning-and-replication.md): how systems grow past one machine: stateless and stateful scaling, partitioning strategies and keys, rebalancing with consistent and rendezvous hashing, hot keys, and replication topologies.
+- [Logical and hybrid clocks](./logical-and-hybrid-clocks.mdx): how to order events when no two clocks agree.
+- [Failure detection and membership](./failure-detection-and-membership.mdx): how servers find out who is still there.
+- [Network partitions and CAP](./network-partitions-and-cap.mdx): refuse or answer when the network is split.
+- [Consensus with Raft](./consensus-with-raft.mdx): how servers agree on one order of changes.
+- [Leaderless replication](./leaderless-replication.mdx): quorums, and how copies that missed a write catch up.
+- [Write conflicts](./write-conflicts.mdx): what to do when two places change the same thing.

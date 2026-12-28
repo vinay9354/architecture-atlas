@@ -1,0 +1,226 @@
+---
+title: WebAssembly on servers
+description: How WebAssembly runs code you do not trust inside your own service, what WASI adds, and when a container is still the better choice.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+You run an online shop platform, and thousands of shops use it. Each shop wants its own discount rules. You could let
+every shop write a small program, but then foreign code runs in the middle of your checkout. It might crash, run forever,
+or read the data of another shop.
+
+You could ask each shop to run a web service that you call. That is safe, but every call crosses the network, and a slow
+shop server makes your checkout slow.
+
+**WebAssembly** offers a third way. It is a compact format for programs that runs in a closed box inside another program.
+It was made for browsers, and nothing in it depends on one. The short name is Wasm.
+
+After this lesson you can:
+
+- explain why a Wasm program can do nothing that you did not allow;
+- recognize the jobs where it beats a container or a remote call;
+- name the limits you must set yourself, and the gaps to expect.
+
+You should already know what a [container](./containers-and-images.md) is and how a
+[serverless function](./compute-options.md) starts.
+
+## A program in a closed box
+
+You write the program in a language such as Rust, C or Go, and compile it. The result is not made for one type of
+processor. It is a **module** in the Wasm format.
+
+A **runtime** such as Wasmtime loads the module, checks it, and turns it into machine code. That can happen before the first
+request, so starting the program later takes very little time. The runtime is a library, and it lives inside a larger
+program called the **host**. In our example, the host is your checkout service.
+
+```mermaid title="The host decides what the module can reach"
+flowchart TB
+  C["Checkout service: the host"] -->|"passes the cart as input"| M["Discount module of one shop"]
+  M -->|"returns the discount"| C
+  M -->|"may call"| I["Functions that the host offers"]
+  M -.->|"no way to reach"| X["Files, network, data of other shops"]
+```
+
+The box has three walls:
+
+- **Its own memory.** A module sees one block of memory, given to it by the host. Every access is checked. It cannot read
+  the memory of the host or of another module.
+- **No direct way to the operating system.** A normal program can try to open any file. A module can only call functions
+  that the host hands to it. If the host offers no function for the network, there is no network.
+- **Checked before it runs.** The runtime validates the module. A program cannot jump into the middle of other code.
+
+A container starts from the other end. It shares the kernel of the machine and sees a file system and a network, and you
+take away what it should not have. A module starts with nothing, and you add what it needs.
+
+## WASI: a standard set of doors
+
+A discount rule needs only numbers in and numbers out. Other programs need a clock, files or web requests. If every host
+invented its own functions for that, a module would fit only one host.
+
+The **WebAssembly System Interface**, WASI for short, is a set of standard functions for these needs. The host still
+decides which ones a program gets, and to which folder or address they lead.
+
+WASI builds on the **component model**. It describes, in a form that does not depend on a language, which functions a
+program needs and which it offers. A part written in Rust can then use a part written in Python, without a network call in
+between. You can also read from the finished file which doors it asks for, before you run it.
+
+WASI is young. Version 0.2 came out in January 2024 and version 0.3 in June 2026, and there is no version 1.0 yet. Hosts
+differ in what they support. For example, Cloudflare still calls its WASI support experimental. Check your host, not only the
+standard.
+
+## In practice: discount rules at Shopify
+
+Shopify had the problem from the start of this lesson. In 2020 it described why it chose Wasm: partners should not have to
+run a web service that keeps up with Shopify, and the network was too slow for some decisions. In its test, running a
+simple rule took about 0.1 milliseconds, and about 4 milliseconds with everything around it. That was the time within
+which 99% of the runs finished.
+
+Today partners write a **function**, which Shopify runs during checkout. It gets the cart as input and returns what should
+change. Its published limits show what a careful host controls:
+
+| Limit                     | Value                                              | What it prevents                          |
+| ------------------------- | -------------------------------------------------- | ----------------------------------------- |
+| Size of the program       | 256 KiB                                            | Slow loading                              |
+| Memory                    | 10 MiB                                             | One rule using up the machine             |
+| Work per run              | 11 million instructions, for up to 200 cart lines  | Endless or very slow rules                |
+| Random numbers and clock  | Not available                                      | Different answers for the same cart       |
+
+Is that work limit tight? For a full cart of 200 lines, it leaves 11,000,000 ÷ 200 = 55,000 instructions per line. That is
+plenty for comparing prices, and too little for a rule that compares every line with every catalog entry.
+
+Now compare the remote way. Assume that a call to a shop's own server takes 40 milliseconds, and that three rules run one
+after another. The checkout waits 3 × 40 = 120 milliseconds. At about 4 milliseconds each, three modules take 12. The
+modules also cannot be offline.
+
+## Where it fits, and where it does not
+
+**Plugins** are the strongest case: other people's code inside your product, at low cost for each call. Some proxies can
+load modules too, so that you can add a check without rebuilding the proxy. Look at the maturity first. The proxy Envoy, for
+example, still marks its Wasm filter as experimental.
+
+**Programs at the edge** are the second case. An [edge network](../system-design/content-delivery-network.mdx) runs your
+code in many small locations, close to the user. It cannot keep a container ready for every customer in every place.
+Fastly starts a new box for each request by default. The start is that cheap, and nothing is left over from the request
+before.
+
+**Whole services** are possible, also on Kubernetes, but the advantage is smaller.
+
+| Your situation                                        | A good fit                                  | Because                                                                 |
+| ----------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
+| Customers or partners extend your product             | Wasm modules                                | Strong walls, and no network call                                       |
+| Short, simple work close to the user                  | Wasm, or the functions of the edge provider | Starts fast, needs little memory                                        |
+| An existing service with many libraries               | A container                                 | Every library and tool works as it is                                   |
+| Heavy calculation, special processors, many threads   | A container or a machine of your own        | Support for these is uneven between hosts                               |
+| Extensions only by your own team                      | Ordinary code or a library                  | You trust the authors, so a box adds work and no benefit                |
+| Extensions that run for minutes or call many systems  | A remote service, called in the background  | They do not belong inside a request                                     |
+
+What you pay: a second way to build, test and debug, and passing data in and out of the box. Large inputs are often copied.
+The language matters too. Languages that need a large runtime of their own give larger and slower modules, and Shopify, for
+example, strongly recommends Rust for large carts.
+
+## What the box does not do for you
+
+- **Time and memory are not limited by themselves.** A module may loop forever. Set a limit on work or time, and on memory.
+  Runtimes offer both, but you must switch them on.
+- **The doors are yours.** If you offer a function "run this database query", a module can read everything that query may
+  read. Offer narrow functions, such as "price of this article".
+- **The answer can be wrong or hostile.** A rule may return a discount of 200%. Check every result, as you would check
+  input from a user.
+- **Runtimes have bugs.** They publish security fixes like any other software. Update them, and add a second wall if a
+  break-out would be a disaster, for example a separate process without rights.
+
+### Common mistakes
+
+- **"Wasm replaces containers."** They solve different problems. Many systems use both, with modules inside a service that
+  runs in a container.
+- **Assuming that a program compiles unchanged.** Anything that uses threads, sockets or files depends on what the host
+  supports. Try the most difficult library first.
+- **Giving a module everything "for now".** With broad doors, you have the effort of a box and none of the protection.
+- **Measuring only the start.** A fast start does not help a program that then waits half a second for a database.
+
+## Check yourself
+
+<Quiz
+  question="A module contains code that opens a network connection and sends data to a stranger. The host offers it no network function. What happens?"
+  options={[
+    {
+      text: 'The connection opens, and the runtime writes a warning.',
+      why: 'There is nothing to warn about, because no connection is possible. The module cannot reach the operating system by itself.',
+    },
+    {
+      text: 'It cannot connect. What the host does not offer does not exist for the module.',
+      correct: true,
+      why: 'A module acts only through functions it was given. If it requires a missing one, it cannot even start.',
+    },
+    {
+      text: 'It depends on the rights of the user who started the host.',
+      why: 'That is how normal programs work. The rights of the host are not passed on to the module.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your plugin host gives modules no files and no network. A plugin still brings down the service. What was most likely missing?"
+  options={[
+    {
+      text: 'A limit on running time and memory.',
+      correct: true,
+      why: 'The box controls what a module can reach, not how long it calculates. An endless loop can occupy the host.',
+    },
+    {
+      text: 'WASI support in the host.',
+      why: 'WASI adds standard functions. It does not stop a loop.',
+    },
+    {
+      text: 'A check that the plugin was written in Rust.',
+      why: 'The walls do not depend on the source language, and an endless loop is possible in every language.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A team wants to move its large Java service with many libraries from containers to Wasm, because it starts faster. The service restarts once a week. What do you advise?"
+  options={[
+    {
+      text: 'Move it. A faster start saves money every week.',
+      why: 'One start per week is almost no time. The move itself would cost far more.',
+    },
+    {
+      text: 'Move it, because the walls of Wasm make every service safer.',
+      why: 'The box is useful for code you do not trust. This is their own service, and libraries may not work in it.',
+    },
+    {
+      text: 'Keep the container.',
+      correct: true,
+      why: 'Start time does not matter here, and the libraries work today. Use Wasm where many short or foreign programs run.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- W3C WebAssembly Community Group, [WebAssembly specification,
+  introduction](https://webassembly.github.io/spec/core/intro/introduction.html): goals, and independence from the web.
+- WebAssembly, [Security](https://webassembly.org/docs/security/), and Wasmtime,
+  [Security](https://docs.wasmtime.dev/security.html): memory checks, imports and further protection.
+- Wasmtime, [Interrupting execution](https://docs.wasmtime.dev/examples-interrupting-wasm.html), [store
+  limits](https://docs.wasmtime.dev/api/wasmtime/struct.StoreLimitsBuilder.html) and [fast
+  instantiation](https://docs.wasmtime.dev/examples-fast-instantiation.html): limits on time and memory, and quick starts.
+- Wasmtime, [Security advisories](https://github.com/bytecodealliance/wasmtime/security/advisories).
+- WASI, [Security](https://wasi.dev/security), [version 0.2](https://wasi.dev/releases/wasi-p2) and
+  [roadmap](https://wasi.dev/roadmap): what the host grants, and release dates.
+- Bytecode Alliance, [The WebAssembly component model](https://component-model.bytecodealliance.org/).
+- Shopify, [How Shopify uses WebAssembly outside of the
+  browser](https://shopify.engineering/shopify-webassembly), 2020: reasons and measurements.
+- Shopify, [Function APIs](https://shopify.dev/docs/api/functions/latest) and [About Shopify
+  Functions](https://shopify.dev/docs/apps/build/functions): present limits and the advice on languages.
+- Fastly, [Sandbox
+  lifecycle](https://www.fastly.com/documentation/guides/compute/developer-guides/sandbox-lifecycle/): one box per
+  request.
+- Cloudflare, [WebAssembly in Workers](https://developers.cloudflare.com/workers/runtime-apis/webassembly/): size, threads
+  and WASI support.
+- Envoy, [Wasm filter](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/wasm_filter).
+- SpinKube, [Overview](https://www.spinkube.dev/docs/overview/): modules on Kubernetes.

@@ -1,0 +1,257 @@
+---
+title: Comparing costs, build or buy, and vendors
+description: Estimate what an option really costs over several years, decide whether to build or buy, and choose a supplier with evidence instead of sales talks.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+A company runs 60 swimming pools and wants online booking for swimming lessons. One developer says, "We can build that
+in a few months." A supplier says, "You can have it next week for 150 dollars per pool." Both numbers are true and
+neither helps. The first leaves out the years after launch. The second leaves out the connection to the payment system,
+and what happens at 120 pools.
+
+To compare such options, bring them to the same measure. The **total cost of ownership** is everything an option costs
+over a chosen period: starting, running, changing and leaving it, including people's time.
+
+After this lesson you can:
+
+- build a cost estimate that others can check and change;
+- decide which parts to build and which to buy;
+- ask vendors questions that separate facts from promises.
+
+You need a rough idea of what the system must do and how much it will be used. See [Capacity
+estimation](../system-design/capacity-estimation.md) for the second part.
+
+## Estimate with quantities, not feelings
+
+An estimate has three columns: how much, at what price, and how sure you are. Take the monthly cloud bill if the company
+builds the booking system itself. All prices here are **invented for the example**. Real ones change often, so take them
+from the provider's price page or calculator on the day you estimate, and write down the date.
+
+| Item                            | Quantity              | Assumed price | Per month |
+| ------------------------------- | --------------------- | ------------- | --------: |
+| Application servers             | 4 × 730 hours         | $0.10 an hour |      $292 |
+| Database with a standby copy    | 2 × 730 hours         | $0.50 an hour |      $730 |
+| Data sent to visitors           | 400 GB                | $0.10 per GB  |       $40 |
+| Storage, backups, logs          | flat estimate         |               |      $250 |
+| Test environment                | flat estimate         |               |      $190 |
+| **Total**                       |                       |               | **$1,502** |
+
+Three things are easy to forget:
+
+- **Everything around the system.** Logs, monitoring, backups, test environments and support plans are part of the bill.
+- **Data that moves.** Cloud providers often charge for data that leaves for the internet, and for traffic between zones
+  or regions. A diagram shows these costs as arrows, not as boxes.
+- **People.** Someone installs updates, answers alarms and helps users. In the comparison below, that costs more than
+  twice the cloud bill.
+
+Give a range, not one number. If you say "between 1,200 and 2,500, mostly depending on the size of the database", people
+know what to ask. Compare the estimate with the first real bills and correct it.
+
+## Compare options over the same years
+
+Now both options over three years. The assumptions: one person costs $12,000 a month. Building takes three people five
+months. Connecting the bought product takes two people two months. The product costs $150 per pool per month.
+
+| Cost over three years        | Build                                    | Buy                                   |
+| ---------------------------- | ---------------------------------------- | ------------------------------------- |
+| Start                        | 3 × 5 × 12,000 = 180,000                 | 2 × 2 × 12,000 = 48,000               |
+| Cloud or subscription        | 36 × 1,500 = 54,000                      | 36 × 60 × 150 = 324,000               |
+| People to run it             | 30% of a person: 36 × 3,600 = 129,600    | 10% of a person: 36 × 1,200 = 43,200  |
+| Leaving at the end           | not counted                              | 30,000                                |
+| **Total**                    | **363,600**                              | **445,200**                           |
+
+Building looks cheaper. Before you decide, change the numbers that you trust least:
+
+| What if                                          | Build   | Buy     |
+| ------------------------------------------------ | ------: | ------: |
+| As planned, 60 pools                             | 363,600 | 445,200 |
+| Building takes 50% longer                        | 453,600 | 445,200 |
+| Only 30 pools use it                             | 363,600 | 283,200 |
+| The company grows to 120 pools (cloud doubles)   | 417,600 | 769,200 |
+
+The table shows that the question is not "which is cheaper?" but "how many pools will there be, and can we build on
+time?" The table still leaves out one thing: the bought product can start after two months, and the built one after
+five.
+
+The period matters too. A long one favors building, a short one favors buying. Use the time you really expect to keep
+the system.
+
+## Build what makes you different
+
+```mermaid title="Build, buy or adapt"
+flowchart TB
+  A{"Do customers choose you because of this part?"}
+  A -->|"yes"| B["Build it, and keep the people who know it"]
+  A -->|"no"| C{"Does a product do most of what you need?"}
+  C -->|"yes"| D{"Can you change your way of working for the rest?"}
+  D -->|"yes"| E["Buy it and use it as it is"]
+  D -->|"no"| F["Buy it, and build a small part next to it"]
+  C -->|"no"| G["Build it, from existing building blocks"]
+```
+
+Swimming lessons bring customers to the pools. The booking form does not. Payroll, email and sign-in are clearer cases
+still: other companies do nothing else, and your version would be worse for years.
+
+Three warnings:
+
+- **Do not rebuild the product inside the product.** If you change a bought system heavily, you pay for both. Each
+  update from the vendor then becomes a project. Prefer its normal settings and official interfaces.
+- **"Free" software is not free.** Open-source software costs nothing to license. You still install, secure, update and
+  understand it. Put your people's time in the table.
+- **Building is a promise.** The team that builds the system must keep it alive for years.
+
+You also do not have to answer once for everything. The company could buy the booking core and build the small part that
+matches children to groups by swimming level.
+
+## Choose a vendor in five steps
+
+**1. Write what you need, before you see a demonstration.** Afterwards, everybody's wishes look like the product that
+was shown. Separate **musts** from **wishes**. A must is a real reason to reject a product, so keep the list short.
+
+**2. Agree on the weights.** Decide how much each wish counts before anyone gives points. Otherwise the weights drift
+until the favorite wins.
+
+**3. Ask for offers.** A **request for proposal** (RFP) is a document that gives several vendors the same problem and
+asks how they would solve it and at what price. A small subscription does not need one: a page of questions is enough. A
+good request:
+
+- describes the situation and the goal, with real quantities, instead of prescribing the solution;
+- asks for prices at today's size, at twice the size and at half the size;
+- says how you will decide, and by when.
+
+**4. Test with your own data.** Give the best two a small, difficult and real task: "Import our 60 pools, book 500
+lessons within ten minutes of opening, and cancel a course with refunds." Agree on what counts as success first.
+
+**5. Talk to customers.** Ask for one that is as large as you, and one that has left. "What surprised you after six
+months?" is a good question for both.
+
+### Musts first, then points
+
+Musts are yes or no. Only products that pass get points from 1 to 5, and each point needs a reason. Here are two
+products that passed:
+
+| Wish (weight)                       | Product P  | Product Q  |
+| ----------------------------------- | ---------- | ---------- |
+| Fits the way the pools work (40)    | 4 → 160    | 3 → 120    |
+| Easy to connect to our systems (25) | 2 → 50     | 5 → 125    |
+| Cost over three years (20)          | 3 → 60     | 3 → 60     |
+| Easy to leave (15)                  | 2 → 30     | 4 → 60     |
+| **Total (100)**                     | **300**    | **365**    |
+
+Then test the result as you tested the costs. If "fits the way the pools work" counts 60 and the others shrink to 17, 13
+and 10, Q still wins, but only by 344 to 333. At 70 points, P wins. So ask the pool staff how much that wish really
+matters. A score supports a judgment. It does not replace one.
+
+## Questions that vendors rarely answer by themselves
+
+| Topic              | Ask                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| Price              | What makes the bill grow? What may the price be when we renew?                             |
+| Failure            | What were your last three outages, and what did customers see? What do we get if you miss the promised availability? |
+| Security           | Who can see our data? Which independent audit covers this product, and may we read the report? |
+| Data               | In which countries is it stored? Which other companies process it?                         |
+| Change             | How long before you remove a feature or change an interface do you tell customers?         |
+| Leaving            | Can we export everything ourselves, in which format, and how long do you keep our data after that? |
+
+Ask the last question before you sign, because afterwards you have little to bargain with. Then test it: export the data
+during the trial and look at the files. The time and money it takes to move away is called **switching cost**. It is
+never zero, and that is acceptable if you know it. In the European Union, the law helps a little. Under the Data Act,
+cloud providers may no longer charge for switching, including for transferring the data out, from 12 January 2027. The
+work of moving stays yours.
+
+For security, the British National Cyber Security Centre publishes 14 principles for cloud services. They also cover
+bought applications.
+
+Very low offers deserve a question as well. The British government tells its buyers to estimate themselves what a
+service should cost before they read the offers. If one offer is far below that, find out what is missing before you
+celebrate.
+
+### Common mistakes
+
+- **Counting past spending.** "We already invested 200,000" is no reason to continue. Only future costs and benefits
+  differ between the options.
+- **Buying for a future that may not come.** The largest package "in case we grow" is a certain cost for an uncertain
+  need. Ask how you can move up later.
+- **Not writing down why.** Record the decision and the assumptions in a [decision
+  record](./decisions-and-governance.md). In two years someone will ask.
+
+## Check yourself
+
+<Quiz
+  question="In the pool example, which number would you check first before you decide to build?"
+  options={[
+    {
+      text: 'The price per hour of an application server.',
+      why: 'Servers cost 292 a month, about 10,500 in three years. Even a doubled price would not change the choice.',
+    },
+    {
+      text: 'How realistic the five months of building time are.',
+      correct: true,
+      why: 'If building takes 50% longer, buying becomes cheaper. This assumption can turn the decision around.',
+    },
+    {
+      text: 'The exact amount of data sent to visitors.',
+      why: 'It costs 40 a month. Precision here changes nothing.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your colleague has watched the demonstration of a product and now wants to write the requirements. What is the risk?"
+  options={[
+    {
+      text: 'The requirements will describe the product that was shown.',
+      correct: true,
+      why: 'Then other products lose because they are different, not because they are worse for you.',
+    },
+    {
+      text: 'There is none. A demonstration shows what is possible.',
+      why: 'It can give ideas, but it also decides quietly what everyone thinks is normal.',
+    },
+    {
+      text: 'The vendor will raise the price.',
+      why: 'That may happen, but the larger problem is that the comparison is no longer fair.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A company sells train tickets in an app that customers love for its fast rebooking. It also needs a system for employee holidays. What fits best?"
+  options={[
+    {
+      text: 'Build both, so that they work well together.',
+      why: 'Employee holidays are the same problem in every company. Building it takes people away from the app.',
+    },
+    {
+      text: 'Buy both, because building is always more expensive.',
+      why: 'Rebooking is the reason why customers choose the app. A product that everyone can buy gives no advantage.',
+    },
+    {
+      text: 'Build the rebooking, buy the holiday system.',
+      correct: true,
+      why: 'Your own people work on what makes you different, and a standard product covers the standard need.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Microsoft, [Create a cost
+  model](https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/cost-model): what belongs in an
+  estimate, including people and supporting services.
+- FinOps Foundation, [Planning and
+  estimating](https://www.finops.org/framework/capabilities/planning-estimating/): scenarios and trial runs.
+- AWS, [Data transfer costs for common
+  architectures](https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/):
+  which paths are charged.
+- UK Cabinet Office, [The Sourcing
+  Playbook](https://www.gov.uk/government/publications/the-sourcing-and-consultancy-playbooks/the-sourcing-playbook-html):
+  own cost estimates, make or buy, pilots and offers that are too low.
+- UK National Cyber Security Centre, [The cloud security
+  principles](https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles).
+- European Commission, [Data Act explained](https://digital-strategy.ec.europa.eu/en/factpages/data-act-explained): the
+  end of switching charges.

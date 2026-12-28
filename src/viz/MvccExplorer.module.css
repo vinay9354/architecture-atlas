@@ -1,0 +1,95 @@
+.story {
+  margin: 1rem 0;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.transactions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.transaction {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+}
+.transaction p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.transaction code {
+  overflow-wrap: anywhere;
+}
+.transaction button {
+  margin-top: auto;
+}
+.name,
+.title {
+  font-weight: 700;
+}
+.title {
+  margin-bottom: 0.4rem;
+}
+.rows {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.rows .name {
+  margin: 0 0 0.3rem;
+}
+.versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.versions li {
+  display: flex;
+  flex-direction: column;
+  min-width: 7.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+  font-size: 0.9rem;
+}
+.versions li[data-open] {
+  border-color: var(--atlas-wait);
+  border-style: dashed;
+}
+.versions strong {
+  font-size: 1.15rem;
+}
+.seen {
+  margin-top: 0.3rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-brand-soft);
+  font-weight: 700;
+}
+.events {
+  min-height: 9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.events li {
+  margin: 0;
+  padding: 0.35rem 0 0.35rem 0.75rem;
+  border-left: 4px solid var(--atlas-line);
+  font-size: 0.95rem;
+}
+.events li[data-problem] {
+  border-left-color: var(--atlas-stop);
+}

@@ -1,0 +1,248 @@
+---
+title: Where should a web page be built?
+description: Compare client-side, server-side, static and streaming rendering, and choose one for each kind of page from who sees it and how often it changes.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A news site has a problem. Readers on older phones tap a headline and look at a white screen for two seconds. The
+servers are fast and the article is only a few kilobytes of text. The time goes into something else: the phone first
+downloads a large program, runs it, and only then asks for the article.
+
+**Rendering** is turning data and templates into the HTML that a browser can show. The architectural question is where
+and when that happens: on your server for each visit, once in advance, or on the reader's device. The answer decides how
+soon a page appears, how soon it reacts, and how much work your servers do.
+
+After this lesson you can:
+
+- explain what the browser receives with each way of rendering, and what it has to wait for;
+- choose a way for each kind of page, instead of one for the whole site;
+- predict what a choice costs in server time and in time on the reader's device.
+
+You should know how a browser requests a page. If not, read
+[Opening a web page](../networking-and-security/opening-a-web-page.mdx) first.
+
+## A page becomes ready twice
+
+First the reader **sees** the main content. Later the page **reacts**: buttons work, menus open. Those are separate
+moments, and a rendering choice can improve one while it hurts the other.
+
+Google's Core Web Vitals measure both. **Largest Contentful Paint** is the time until the largest piece of content in
+view is drawn, and up to 2.5 seconds is good. **Interaction to Next Paint** is how long the page takes to show a
+reaction to a tap or key, and up to 200 milliseconds is good. Each target should hold for at least 75% of page loads,
+counted separately for phones and computers.
+
+## Four ways to build the same article
+
+**Client-side rendering.** The server sends an almost empty page and a JavaScript program. The browser runs the program,
+which requests the data and builds the page. Moving to the next page can feel instant, because the program is already
+there. The first page is slow, because everything waits for the program.
+
+**Server-side rendering.** For each request, your server collects the data and sends complete HTML. The reader sees
+content without waiting for a program. Your server now does work for every visit, and the reader waits while it does.
+
+**Static rendering.** The HTML is built before anyone asks, usually when you publish. A [content delivery
+network](../system-design/content-delivery-network.mdx) keeps copies close to readers. This is the fastest and cheapest
+page to serve. It is also the same for everyone, and it is only as fresh as the last build.
+
+**Streaming rendering.** The server sends HTML in pieces. The parts that are ready go out at once, with placeholders for
+the slow parts. When a slow part is ready, the server sends it over the same response and it replaces its placeholder.
+
+```mermaid title="Streaming one article page"
+sequenceDiagram
+  participant B as Browser
+  participant S as Server
+  participant D as Data
+  B->>S: request the article
+  S->>D: load article and comments
+  D-->>S: article (fast)
+  S-->>B: header, article, space for comments
+  Note over B: the reader starts reading
+  D-->>S: comments (slow)
+  S-->>B: comments, same response
+  Note over B: comments fill the space
+```
+
+## Why a visible page can ignore you
+
+Server-side and static pages often contain interactive parts written with a library such as React. The HTML shows a
+button, but the code behind it has not arrived. **Hydration** is the step where the library starts in the browser and
+connects its code to the HTML that is already there.
+
+Until that is done, a tap on the button may do nothing. The page looks finished and is not. Hydration also repeats work:
+the browser often receives the finished HTML, the data it was made from, and the program that could make it again.
+
+There are three ways to shrink the problem:
+
+- **Hydrate less.** With **islands**, only the interactive parts of a page get JavaScript, for example the photo
+  carousel. The rest stays plain HTML. Astro is a framework built around this idea.
+- **Keep code on the server.** React **Server Components** run on the server or during the build. The browser gets their
+  output and never their code, so a large formatting library adds nothing to the download.
+- **Need less.** Links and forms work without any JavaScript. An article needs very little.
+
+The HTML from the server and the first result in the browser must match. Printing the current time, for example, gives
+two different results. React's documentation tells you to treat such mismatches as bugs: at best they slow the page
+down, and at worst a click handler ends up on the wrong element.
+
+## Compare them with numbers
+
+These numbers are assumptions for one reader on a slow phone. Replace them with your own measurements.
+
+- A round trip takes 20 ms to the content delivery network and 100 ms to your server.
+- The server needs 200 ms to load the article and 800 ms to load the comments, and it loads both at the same time.
+- The phone needs 1,300 ms to download and start the program, and starts on it when the first HTML arrives.
+- When the browser asks for data itself, that takes a round trip to your server plus the loading time: 300 ms for the
+  article, 900 ms for the comments.
+- Everything else, such as downloading the HTML itself, counts as zero.
+
+| Way                                            | Article visible           | Comments visible             | Buttons work             |
+| ---------------------------------------------- | ------------------------- | ---------------------------- | ------------------------ |
+| Client-side                                    | 20 + 1,300 + 300 = 1,620 ms | 20 + 1,300 + 900 = 2,220 ms | With the article, 1,620 ms |
+| Server-side, sent when complete                | 100 + 800 = 900 ms        | 900 ms                       | 900 + 1,300 = 2,200 ms   |
+| Server-side, streamed                          | 100 + 200 = 300 ms        | 100 + 800 = 900 ms           | 300 + 1,300 = 1,600 ms   |
+| Static article, comments loaded by the browser | 20 ms                     | 20 + 1,300 + 900 = 2,220 ms  | 20 + 1,300 = 1,320 ms    |
+
+Two things stand out. Without streaming, the slow comments hold back the article. And in every row the buttons wait for
+the same 1,300 ms, so a smaller program helps more than any change of rendering method.
+
+Now the server side of the bill. Suppose, again as an assumption, that rendering takes 20 ms of processor time and the
+site gets 500 page views per second at its peak. Rendering each view keeps 500 × 0.02 = **10 processor cores** busy. If
+the network answers 95% of the views from its copies, the server renders 25 per second, which is **half a core**.
+
+## Choose per page, not per site
+
+```mermaid title="Choosing how to render one kind of page"
+flowchart TB
+  A{"Is the page behind a sign-in and used like an app?"}
+  A -->|yes| C["Client-side"]
+  A -->|no| B{"Is the main content the same for everyone?"}
+  B -->|no| S["Server-side, streamed if some data is slow"]
+  B -->|yes| D{"Can you rebuild all pages after each change?"}
+  D -->|yes| T["Static"]
+  D -->|no| R["Static, renewed page by page"]
+```
+
+The last box solves the main weakness of static pages. Rebuilding 200,000 articles to fix one typing error makes no
+sense. With **incremental regeneration**, a page is stored after it is built, and only that page is built again when it
+expires or when you report a change. After expiry, the next reader usually still gets the old copy while a new one is
+built in the background. The name comes from the Next.js framework; the general web mechanism is called
+`stale-while-revalidate`.
+
+For the news site, the result is a mix:
+
+| Page              | Choice                                        | Reason                                                      |
+| ----------------- | --------------------------------------------- | ----------------------------------------------------------- |
+| Article           | Static, renewed when an editor saves          | Same for everyone, read far more often than changed         |
+| Front page        | Static, expires after a minute         | A short delay is acceptable here                        |
+| Search results    | Server-side, streamed                         | Too many possible searches to build in advance              |
+| Comments | Client-side, loaded into the static article   | Changes often, and not needed to start reading              |
+| Editor's desk     | Client-side                                   | Signed in, open all day, very interactive                   |
+
+Will search engines find the pages? Google does run JavaScript, but as a separate step after fetching the page, and it
+may happen later. Its documentation still recommends rendering on the server or in advance, because it is faster and
+because not every crawler runs JavaScript. If a page must be found or shown as a link preview, put its content in the
+HTML.
+
+## What each choice costs
+
+| Way         | Main benefit                            | Main cost                                                           |
+| ----------- | --------------------------------------- | ------------------------------------------------------------------- |
+| Client-side | Quick movement between pages after the first; simple file hosting | Slow first page, heavy work on the reader's device |
+| Server-side | Fresh and personal content in the HTML  | Servers that must scale with visits and stay up                     |
+| Static      | Fast, cheap, keeps working when your servers do not | Old content until the next build; nothing personal      |
+| Streaming   | Slow data does not delay the rest       | Errors are harder to report once the response has started           |
+
+The last cost needs explaining. A response starts with a status code, such as 200 for success or 500 for a server error.
+Once the first piece is sent, the code cannot change. If the comments fail afterwards, the page has already reported
+success. So load what decides the status, such as whether the article exists, before you start to stream.
+
+### Common mistakes
+
+- **One method for everything.** "We are a React company" says nothing about whether an article needs a program to be
+  read.
+- **Storing a personal page for everyone.** If a page with a name or an order is kept in a shared cache, the next
+  visitor sees it. Mark such responses `Cache-Control: private` or `no-store`, or load the personal part separately.
+- **Testing on a fast laptop.** Running JavaScript is much slower on a cheap phone. Measure real visits, and look at
+  phones separately.
+- **Celebrating the first paint.** Server rendering improves when content appears. Check that the page also reacts.
+
+## Check yourself
+
+<Quiz
+  question="A page is rendered on the server. Readers see it quickly but complain that the menu does nothing for two seconds. What helps most?"
+  options={[
+    {
+      text: 'Add more servers, so the HTML arrives sooner.',
+      why: 'The HTML already arrives quickly. The menu waits for JavaScript to download and start on the device.',
+    },
+    {
+      text: 'Send less JavaScript, for example by hydrating only the menu.',
+      correct: true,
+      why: 'The delay is hydration. Less code to download and run means the menu reacts sooner.',
+    },
+    {
+      text: 'Switch to client-side rendering, so there is no hydration.',
+      why: 'The same program still has to load, and now the content waits for it as well.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A shop has 300,000 product pages. They are the same for every visitor, and about 5,000 change each day. Which choice fits the pages?"
+  options={[
+    {
+      text: 'Static pages, each renewed when its product changes.',
+      correct: true,
+      why: 'Most visits get a stored copy, and only the 5,000 changed pages are built again.',
+    },
+    {
+      text: 'Server-side rendering for each visit, because products change.',
+      why: 'That works, but it repeats the same work for each visitor. Changes are rare compared with visits.',
+    },
+    {
+      text: 'A full static build of the whole shop after every change.',
+      why: 'That would rebuild 300,000 pages for each of the 5,000 daily changes.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A product page streams its reviews. What should be decided before the first piece is sent?"
+  options={[
+    {
+      text: 'How many reviews there are.',
+      why: 'That can arrive with the reviews. The placeholder does not need it.',
+    },
+    {
+      text: 'Whether the browser supports JavaScript.',
+      why: 'The first piece is ordinary HTML and can be read without JavaScript.',
+    },
+    {
+      text: 'Whether the product exists.',
+      correct: true,
+      why: 'The status code goes out first. A missing product should answer 404, and that cannot be changed afterwards.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- web.dev, [Rendering on the web](https://web.dev/articles/rendering-on-the-web): the ways of rendering, hydration and
+  its costs.
+- web.dev, [Web Vitals](https://web.dev/articles/vitals): the two measures, their targets and the 75% rule.
+- React, [hydrateRoot](https://react.dev/reference/react-dom/client/hydrateRoot): matching HTML and mismatches.
+- React, [renderToPipeableStream](https://react.dev/reference/react-dom/server/renderToPipeableStream): streaming,
+  placeholders and the status code.
+- React, [Server Components](https://react.dev/reference/rsc/server-components): code that stays on the server.
+- Astro, [Islands architecture](https://docs.astro.build/en/concepts/islands/): hydrating only some parts.
+- Next.js, [Incremental Static Regeneration](https://nextjs.org/docs/app/guides/incremental-static-regeneration):
+  renewing single pages.
+- IETF, [RFC 5861](https://www.rfc-editor.org/rfc/rfc5861): `stale-while-revalidate`.
+- Google Search Central, [JavaScript SEO
+  basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics): how Google
+  processes pages that need JavaScript.
+- MDN, [Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control): `private` and
+  `no-store`.

@@ -1,0 +1,242 @@
+---
+title: Write conflicts
+description: What happens when two places change the same record at once, worked through step by step, and five ways to settle it, from avoiding conflicts to CRDTs.
+level: advanced
+minutes: 25
+checked: 2026-12-28
+---
+
+Ana and Ben share a shopping list on their phones. The list says: milk, bread. Both are on a train, without a network.
+
+- Ana removes bread, because there is some at home, and adds eggs.
+- Ben adds cheese and changes the shop from “Market” to “Station shop”.
+
+Each phone says “saved”. In the evening both are online again, and the phones compare their lists. What should the list say
+now?
+
+A **write conflict** exists when two changes to the same data were accepted in different places, and neither knew of the
+other. It can happen in every system that accepts writes in more than one place: phones, regions with [several
+leaders](../system-design/choosing-replication.mdx), and stores [without a leader](./leaderless-replication.mdx).
+
+After this lesson you can:
+
+- recognize which of your data can conflict, and which cannot;
+- predict what “the last write wins” will lose;
+- choose a way to settle conflicts, and know what a CRDT can and cannot do.
+
+You should already know that changes can be [concurrent](./logical-and-hybrid-clocks.mdx): neither happened before the
+other.
+
+## First, notice the conflict
+
+If the phones only compare the two lists, they see a difference, and nothing more. Perhaps Ben simply has an old copy.
+
+So each version carries a small history: how many changes it contains from each phone. Both phones start with [1, 0], one
+change by Ana's phone. On the train, each of them saves once:
+
+| Version     | Changes from Ana's phone | Changes from Ben's phone |
+| ----------- | -----------------------: | -----------------------: |
+| Ana's list  |                        2 |                        0 |
+| Ben's list  |                        1 |                        1 |
+
+Ana's version has something that Ben's lacks, and the other way round. Neither is just “older”. **That** is a conflict. If
+Ben had changed nothing, his version would be [1, 0], fully contained in Ana's, and her list could safely replace his.
+
+## Five ways to settle it
+
+### 1. Avoid it: one place decides
+
+If every change to a record goes through one server, there is no conflict. The second change simply comes after the first.
+For data in several regions, give [each record a home](../system-design/multi-region-reads-and-writes.mdx). This is the
+best solution whenever you can reach that home. On a train you cannot.
+
+### 2. The last write wins
+
+Every change gets a timestamp, and the largest one stays. Ben pressed “save” two minutes later, so his version replaces
+Ana's:
+
+> Station shop: milk, bread, cheese
+
+Ana's eggs are gone, and the bread that she removed is back. Nobody gets an error. Ana was told “saved”, and it was not
+true for long.
+
+This rule is common, because it is simple and always gives an answer. Cassandra uses it for each column. DynamoDB uses it
+for the **whole** item when a table lives in several regions with the default setting. Then even changes to different
+fields erase each other. The rule also trusts the clocks: a server whose clock runs ahead always wins.
+
+It is fine if a new value replaces the old one completely and a lost change does no harm, such as “last seen at” or the
+latest reading of a thermometer. It is wrong for lists, counters and texts that several people edit.
+
+### 3. Keep both, and let somebody choose
+
+The store keeps both versions and shows them to the application or the user. Nothing is lost. The database CouchDB does
+this. When you read, it picks one version, the same one on every server. The other stays available, but **you must ask for
+it**. An application that never asks loses changes just as quietly.
+
+Asking the user works for rare conflicts between people who understand the question. “Which address is right?” is a fair
+question. “Which of these 14 fields do you want?” is not.
+
+### 4. Merge by a rule
+
+Often a program can do what a sensible person would do. It needs the last **common** version, and looks at what each side
+changed:
+
+```mermaid title="Merging Ana's and Ben's lists"
+flowchart TB
+  O["Common version: Market, milk, bread"] --> A["Ana: bread removed, eggs added"]
+  O --> B["Ben: cheese added, Station shop"]
+  A --> M["Merged: Station shop, milk, eggs, cheese"]
+  B --> M
+```
+
+- **Shop:** only Ben changed it. Take his value.
+- **Items:** apply all changes from both sides. Bread goes, eggs and cheese come.
+
+That is what both wanted. Without the common version, this would not work. You would see “bread” in Ben's list only, and
+could not tell whether Ben added it or Ana removed it. Amazon describes this effect in its paper about the store Dynamo.
+Two versions of a shopping cart were merged by keeping everything from both. No added item was lost, but deleted items
+could come back.
+
+Some rules must come from the business. If Ana changes the shop to “Bakery” and Ben to “Station shop”, no program knows
+which is right. Pick a rule that does the least harm, and show the user what happened.
+
+### 5. Use data types that always merge: CRDTs
+
+A **CRDT**, a conflict-free replicated data type, is a counter, set, text or other structure that is built so that merging
+always works. Every place can change its own copy. When all copies have received the same changes, in any order, they are
+equal. You do not write the merge rule yourself.
+
+**A counter shows the trick.** A photo has 100 likes. The network between Europe and Asia breaks. Europe counts 5 new
+likes and Asia counts 3. With a plain number, Europe saves 105 and Asia saves 103. The last write wins, and the result is
+105 or 103. The right answer is 108.
+
+A CRDT counter does not store one number. It stores one **per place**, and each place changes only its own:
+
+| Moment                              | Europe's copy        | Asia's copy          | Total shown    |
+| ----------------------------------- | -------------------- | -------------------- | -------------- |
+| Before                              | Europe 60, Asia 40   | Europe 60, Asia 40   | 100 and 100    |
+| During the break                    | Europe 65, Asia 40   | Europe 60, Asia 43   | 105 and 103    |
+| Merged: the larger number per place | Europe 65, Asia 43   | Europe 65, Asia 43   | 108 and 108    |
+| The same message arrives again      | Europe 65, Asia 43   | Europe 65, Asia 43   | still 108      |
+
+Taking the larger number makes it safe to receive messages twice or in the wrong order. This version can only count up.
+To count down as well, keep a second counter for the subtractions.
+
+**A set must decide what wins.** Ana removes “bread” while Ben adds “bread” again. In a common kind, the **add-wins set**, a
+removal only removes the additions that it has seen. Ben's new one was unknown to Ana, so bread stays. That is a decision,
+not a truth. In a list of blocked users, you may prefer that a removal wins.
+
+The library Automerge, for shared documents, merges lists and texts this way. If two people set the **same** field to
+different values, it picks one, the same on every device, and keeps the other for you to look at. So even a CRDT cannot know
+what people meant.
+
+## What no merge can repair
+
+One concert ticket is left. Europe sells it, and so does Asia. Each side saw “1 left” and subtracted 1. After merging, the
+counter says −1. It merged perfectly, and two people have the same seat.
+
+A merge combines changes. It cannot protect a rule that looks at **all** of them together, such as “never below zero” or
+“only one user with this name”. For such rules you have three choices:
+
+- **Ask one place before you say yes.** The buyer waits a moment longer.
+- **Divide the stock in advance.** With 100 tickets, each region may sell 50 without asking. When a region runs out, it
+  asks the other.
+- **Accept it and apologize.** Sell, notice the double sale later, and offer another seat or the money back. If this is rare
+  and cheap, it can be the best business decision.
+
+## Choosing
+
+| Data                                    | A good fit                                              | Why                                                 |
+| --------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- |
+| Last seen, sensor reading               | Last write wins                                         | The newest value makes the old one worthless        |
+| Likes, views                            | CRDT counter                                            | Additions can be combined in any order              |
+| Shopping list, tags, favorites          | CRDT set, or a merge with the common version            | Both sides' changes usually make sense together     |
+| A text edited by several people         | A CRDT library                                          | Merging texts by hand is very hard                  |
+| Customer address                        | Merge by field; ask if the same field changed twice     | Different fields rarely depend on each other        |
+| Tickets, balances, unique names         | One home, or agreement before the answer                | A rule covers all changes together                  |
+
+### Common mistakes
+
+- **Not knowing your default.** Many stores settle conflicts silently by timestamp. Look it up, and write it down.
+- **Saving the whole record when one field changed.** You then overwrite fields that you never touched. Send only the
+  change.
+- **Storing a result instead of a change.** “Set the balance to 80” conflicts with everything. “Subtract 20” can be
+  combined.
+- **Testing with one user.** Write a test that changes the same record in two places while they are cut off, and then
+  connects them.
+- **Hoping that it is rare.** It may be, until a link breaks for an hour. Count the settled conflicts, so that you know.
+
+## Check yourself
+
+<Quiz
+  question="A profile is stored in two regions, and the last write wins for the whole record. At the same moment, Mia changes her photo in one region and a support agent corrects her phone number in the other. What is left?"
+  options={[
+    {
+      text: 'Both changes, because they are in different fields.',
+      why: 'That needs a merge by field. Here one whole record replaces the other, including the fields that did not change.',
+    },
+    {
+      text: 'An error for one of the two.',
+      why: 'Both regions already answered “saved”. The conflict is settled later, and silently.',
+    },
+    {
+      text: 'Only one of the two changes.',
+      correct: true,
+      why: 'The record with the later timestamp wins as a whole. It still has the old value in the other field.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two copies of a CRDT counter hold [Europe 12, Asia 7] and [Europe 10, Asia 9]. What do they show after merging?"
+  options={[
+    {
+      text: '21',
+      correct: true,
+      why: 'Take the larger number for each place: Europe 12 and Asia 9. The total is 21.',
+    },
+    {
+      text: '38',
+      why: 'Adding both copies counts most changes twice. The 10 is an older state of the same counter as the 12.',
+    },
+    {
+      text: '19',
+      why: 'Both copies show 19 before merging, but each lacks changes that the other has.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A team wants to use a CRDT counter for the number of free hotel rooms, so that all regions can sell during an outage. What do you tell them?"
+  options={[
+    {
+      text: 'It works, because CRDTs never have conflicts.',
+      why: 'The copies will agree with each other. They may agree on a negative number of rooms.',
+    },
+    {
+      text: 'It can sell more rooms than exist, so also limit what each region may sell.',
+      correct: true,
+      why: 'The counter merges correctly but cannot protect “never below zero”. A fixed share per region can.',
+    },
+    {
+      text: 'It fails, because a CRDT counter cannot count down.',
+      why: 'It can, with a second counter for subtractions. The problem is the rule, not the direction.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Nuno Preguiça, [Conflict-free Replicated Data Types: An Overview](https://arxiv.org/abs/1806.10254), 2018. Counters, sets,
+  the last write wins, and rules that a CRDT cannot protect.
+- Giuseppe DeCandia and others, [Dynamo: Amazon’s Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007, section 4.4: the shopping cart.
+- Amazon Web Services, [Global tables with eventual
+  consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/global-tables-mrec.html): the whole item is
+  replaced.
+- Apache Cassandra, [Dynamo](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html): the last write
+  wins for each column.
+- Apache CouchDB, [Replication and conflict model](https://docs.couchdb.org/en/stable/replication/conflicts.html).
+- Automerge, [Conflicts](https://automerge.org/docs/reference/documents/conflicts/).

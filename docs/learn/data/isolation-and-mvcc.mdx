@@ -1,0 +1,275 @@
+---
+title: Transaction isolation and row versions
+description: What two transactions can do to each other when they run at the same time, and how to choose the isolation level that prevents it.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import MvccExplorer from '@site/src/viz/MvccExplorerOnDemand';
+
+A shop has 10 lamps in stock. Two customers pay at the same moment, one for 3 lamps and one for 2. Both purchases read
+"10 in stock", both calculate a new number, and both save it. The stock should now be 5. It says 8. No error was
+reported, and every line of code did what it should.
+
+A **transaction** is a group of statements that the database applies as a whole or not at all. **Isolation** is the
+promise about what one transaction may notice of others that run at the same time. Databases offer several **isolation
+levels**. A stronger level prevents more surprises, and asks more of your application in return.
+
+After this lesson you can:
+
+- name the three problems that matter most in application code, and recognize them in a design;
+- predict which version of a row a query returns while others are changing it;
+- choose between a stronger level, a lock, and a better statement.
+
+You should know basic SQL: `SELECT`, `UPDATE`, `BEGIN` and `COMMIT`.
+
+## Old versions let readers and writers work together
+
+The simple way to keep two transactions apart is to make one wait. That is correct and slow: one long report would stop
+every sale.
+
+Most databases do something better. When a transaction changes a row, the database keeps the old version and adds a new
+one. This is called **multiversion concurrency control**, or MVCC. Readers get the version that was valid for them, so
+a reader never waits for a writer, and a writer never waits for a reader. Two writers of the same row still have to take
+turns.
+
+A **snapshot** says which versions a query may see: everything that was committed at one moment, and nothing newer.
+
+```mermaid title="A report keeps its snapshot while a sale changes the row"
+sequenceDiagram
+  participant R as Report
+  participant D as Database
+  participant S as Sale
+  R->>D: read the stock
+  D-->>R: 10, from version 1
+  S->>D: set the stock to 4
+  Note over D: Version 2 is added,<br/>version 1 stays
+  S->>D: commit
+  R->>D: read the stock again
+  D-->>R: 10 or 4? The level decides
+```
+
+The old versions must be cleaned up when no transaction can see them any more. In PostgreSQL this is the job of
+`VACUUM`, which normally runs by itself. A transaction that stays open for hours holds back the cleaning, and tables
+grow.
+
+## What each level promises in PostgreSQL
+
+The names of the levels come from the SQL standard, but products give them different meanings. This lesson follows
+PostgreSQL's documentation.
+
+**Read committed** is the default. Every statement takes a new snapshot. You never see changes that are not committed,
+but two reads in one transaction can give different answers.
+
+**Repeatable read** takes one snapshot at the first statement and keeps it until the end. If you try to change a row that
+someone else changed after your snapshot, your transaction fails with an error.
+
+**Serializable** works like repeatable read and also watches for dangerous patterns between transactions. It promises
+that the result is the same as if the transactions had run one after the other, in some order. If it cannot keep that
+promise, one transaction fails with an error.
+
+### Three problems to know by name
+
+- **Non-repeatable read:** you read the same row twice in one transaction and get two answers.
+- **Lost update:** two transactions read a value, both calculate a new one from it, and the second overwrites the first.
+- **Write skew:** two transactions read the same facts and then change different rows. Each change is fine alone.
+  Together they break a rule.
+
+| Problem             | Read committed | Repeatable read | Serializable |
+| ------------------- | -------------- | --------------- | ------------ |
+| Non-repeatable read | Possible       | Prevented       | Prevented    |
+| Lost update         | Possible       | Error, retry    | Error, retry |
+| Write skew          | Possible       | Possible        | Error, retry |
+
+"Error, retry" means that the database stops one transaction and your code must run it again from the beginning.
+
+## Try it yourself: predict first
+
+Make a prediction for each experiment. Then choose the situation and press "Next step of the example" until it stops.
+
+1. **A report reads twice**, at read committed and then at repeatable read. What does the second read return?
+2. **Two sales, read then write**, at read committed. What is the final stock? What changes at repeatable read?
+3. **Two sales, one statement each**, at read committed. The subtraction now happens inside the `UPDATE`. Does B still
+   use the old number after its wait?
+4. **Two doctors leave**, at repeatable read and then at serializable. Both change only their own row. Will the
+   database notice?
+
+<details>
+<summary>What you should see</summary>
+
+1. At read committed the second read returns 4. At repeatable read it returns 10 again, although version 4 is committed.
+   A's snapshot is older than that version.
+2. At read committed the stock ends at 8. B waited for A, but then wrote the number it had calculated before. At
+   repeatable read B gets an error instead. Start B again: it reads 7 and saves 5.
+3. The stock is 5. When the wait is over, PostgreSQL looks at the newest version of the row and subtracts from that: 7
+   minus 2.
+4. At repeatable read both leave, and nobody is on call. They wrote different rows, so there was no conflict to see. At
+   serializable B is stopped. Start it again: it counts one doctor and does nothing.
+
+</details>
+
+Then run the steps in your own order with the buttons for A and B. At serializable, try to break a rule. You will not
+find an order that does.
+
+<MvccExplorer>
+
+The simulator shows two transactions, A and B, and every version of the rows they touch. For each version it says who
+wrote it, whether it is committed, and which transaction would read it now.
+
+At read committed, a transaction reads the newest committed version at each statement. At repeatable read and
+serializable, it keeps reading the versions that were committed at its first statement. A transaction always sees its
+own changes.
+
+If A has changed a row and has not committed, B must wait before it can change the same row. After A commits, B continues
+at read committed, and fails at the two higher levels. At serializable, B also fails if each transaction read something
+that the other one changed. The four experiments above, with their results, cover what the simulator is meant to teach.
+
+</MvccExplorer>
+
+## Four ways to protect a rule
+
+Take the lamps again. All of these give the right answer. They differ in what they cost.
+
+| Approach                                        | Good for                                       | What it costs                                     |
+| ----------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| Let the database calculate: `stock = stock - 3` | Counters and balances in one row               | Nothing. Use it whenever you can                  |
+| Lock what you read: `SELECT … FOR UPDATE`       | Read, decide in code, write back the same row  | Others wait until you commit                      |
+| Raise the level to repeatable read              | Reports, and changes to rows you have read     | A retry when two transactions change one row      |
+| Raise the level to serializable                 | Rules over several rows, such as "one on call" | Some extra work, and more retries when it is busy |
+
+A rule that can be written as a constraint is safest of all. `CHECK (stock >= 0)` stops a negative stock, whatever the
+level is. It does not stop a lost update, because 8 is a valid number.
+
+### A statement that decides and changes at once
+
+```sql
+UPDATE products
+SET stock = stock - 3
+WHERE id = 42 AND stock >= 3;
+```
+
+Look at the number of changed rows. One means the sale is done. Zero means there were not enough lamps. PostgreSQL checks
+the condition again after a wait, so two buyers cannot both take the last three.
+
+### The retry is part of the feature
+
+At the higher levels an error with the code `40001` is normal, not a fault. The whole transaction must run again: open a
+new one, read again, decide again. Repeating only the last statement would reuse old numbers.
+
+```python
+for attempt in range(5):
+    try:
+        with connection.transaction():
+            sell(connection, product_id=42, amount=3)
+        break
+    except SerializationFailure:
+        wait_a_random_moment(attempt)
+else:
+    raise SaleFailed("The product is too busy")
+```
+
+Do not send an email or charge a card inside the function that is retried. It would happen once per attempt.
+
+## Other databases use the same names differently
+
+Look up your own product before you rely on a level.
+
+- **MySQL with InnoDB** uses repeatable read by default. Its snapshot covers plain `SELECT` statements. An `UPDATE` works
+  on the newest committed row and does not fail because of the snapshot. So the "read, then write" sale can still
+  lose an update there.
+- **SQL Server** uses read committed by default, and in its standard setting readers take short locks instead of reading
+  old versions. The same level in Azure SQL Database uses row versions.
+
+All of this concerns transactions in one database. What a reader sees on a delayed copy is a different question, covered
+in [consistency models](../distributed-systems/consistency-models.md). Changes across several services need
+[sagas](../distributed-systems/transactions-and-sagas.md).
+
+## Common mistakes
+
+- **Believing that `BEGIN` and `COMMIT` are enough.** They make your changes appear together. At the default level they do
+  not stop others from changing what you have read.
+- **Reading in one transaction and writing in another.** No level can connect the two. A web form that was open for ten
+  minutes needs its own check, such as a version number in the row that must still match.
+- **Using a higher level without a retry.** The first busy day turns into errors for users.
+- **Keeping a transaction open during a call to another service.** Locks stay, old versions pile up, and the wait is as
+  long as the slowest service.
+
+## Check yourself
+
+<Quiz
+  question="A PostgreSQL transaction at repeatable read reads a balance of 100. Another transaction sets it to 50 and commits. What happens when the first one now tries to save 100 minus 20?"
+  options={[
+    {
+      text: 'It fails with an error and must be run again.',
+      correct: true,
+      why: 'The row was changed after the snapshot was taken. PostgreSQL refuses to overwrite a version that the transaction never saw.',
+    },
+    {
+      text: 'It saves 80, and the other change is lost.',
+      why: 'That is what happens at read committed, where the calculated value simply replaces the newer one.',
+    },
+    {
+      text: 'It waits until the other transaction has finished.',
+      why: 'The other transaction has already committed, so there is nothing to wait for.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A meeting room may be booked once per hour. Your code looks for an existing booking, finds none, and inserts a new row. Two people do this together at repeatable read. What can happen?"
+  options={[
+    {
+      text: 'The second insert waits and then fails, because both use the same room.',
+      why: 'They insert two different rows. Without a constraint, the database sees no conflict between them.',
+    },
+    {
+      text: 'Nothing bad. A snapshot protects everything that was read.',
+      why: 'A snapshot gives a stable view. It does not promise that the view is still true when you write.',
+    },
+    {
+      text: 'Both bookings are saved.',
+      correct: true,
+      why: 'This is write skew. Use serializable with a retry, or better, a unique constraint on room and hour.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Many requests add 1 to the same page counter. Which change fixes lost counts at the lowest cost?"
+  options={[
+    {
+      text: 'Run every request at serializable with a retry.',
+      why: 'The counts would be right, but nearly every request changes the same row, so most of them would fail and repeat.',
+    },
+    {
+      text: 'Write “views = views + 1” in the UPDATE.',
+      correct: true,
+      why: 'The database adds to the newest version. Requests wait for each other only briefly, and none has to repeat.',
+    },
+    {
+      text: 'Put the SELECT and the UPDATE between BEGIN and COMMIT.',
+      why: 'At read committed both requests can still read the same number before either one writes.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- PostgreSQL, [Transaction Isolation](https://www.postgresql.org/docs/current/transaction-iso.html): the behavior of each
+  level, the error messages and the retry. The simulator follows this page.
+- PostgreSQL, [Introduction to MVCC](https://www.postgresql.org/docs/current/mvcc-intro.html), [Explicit
+  Locking](https://www.postgresql.org/docs/current/explicit-locking.html) and [Routine
+  Vacuuming](https://www.postgresql.org/docs/current/routine-vacuuming.html): versions, row locks and cleaning.
+- Hal Berenson and others, [A Critique of ANSI SQL Isolation Levels](https://arxiv.org/abs/cs/0701157), 1995: lost update,
+  write skew and snapshot isolation.
+- Dan Ports and Kevin Grittner, [Serializable Snapshot Isolation in PostgreSQL](https://arxiv.org/abs/1208.4179), 2012:
+  the two doctors, and how the serializable level finds dangerous patterns.
+- MySQL, [Transaction Isolation Levels](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)
+  and [Consistent Nonlocking Reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html): the default
+  level and what its snapshot covers.
+- Microsoft, [SET TRANSACTION ISOLATION
+  LEVEL](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql): the
+  behavior of SQL Server and Azure SQL Database.

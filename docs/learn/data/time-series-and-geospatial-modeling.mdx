@@ -1,0 +1,274 @@
+---
+title: Modeling time series and places
+description: How to store measurements and positions so that recent data is quick to read, old data is cheap to delete, and distances are correct.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A city rents out 5,000 bikes. Every minute each bike reports its battery level and its position. After a year you have
+2.6 billion reports. A mechanic asks for the battery of one bike over the last day. A planner asks where bikes stood
+last Monday at eight. The finance team asks you to delete everything older than two years.
+
+A **time series** is a list of measurements of the same thing, each with the time it was taken. **Geospatial data**
+describes where something is on Earth. Both are easy to store and easy to store badly. The table that feels natural on
+the first day becomes slow and hard to clean up after a year.
+
+After this lesson you can:
+
+- choose a key and time slices that fit how measurements are read and deleted;
+- keep summaries of old data without making them wrong;
+- store a position with the right type, order and unit.
+
+You should know what a primary key and an index are. [Relational databases](./relational-databases.md) explains both.
+
+## A measurement has an owner, a time and values
+
+Each report answers three questions: which bike, when, and what was measured. The first one names the series.
+
+```sql
+CREATE TABLE bike_report (
+  bike_id      bigint       NOT NULL,
+  measured_at  timestamptz  NOT NULL,
+  received_at  timestamptz  NOT NULL DEFAULT now(),
+  battery      smallint     NOT NULL,
+  position     geography(Point, 4326) NOT NULL,
+  PRIMARY KEY (bike_id, measured_at)
+) PARTITION BY RANGE (measured_at);
+```
+
+Three decisions are hidden in these lines.
+
+**There are two times.** A bike in a tunnel sends its reports ten minutes late. `measured_at` says when it happened, and
+belongs in every chart. `received_at` says when you learned about it, and helps to find late or broken bikes. If you
+keep only the second one, a tunnel looks like a jump.
+
+**The key is the bike first, then the time.** The reports of one bike lie next to each other in the index, in order of
+time. "Bike 42, last 24 hours" is one short walk through 1,440 entries. With the time first, the same question would
+pass the reports of all 5,000 bikes.
+
+**A repeated report changes nothing.** Phones and bikes send again when they get no answer. The key allows one report
+per bike and moment, so a second copy is recognized and can be skipped.
+
+### Store the moment, not the local clock
+
+Store times as a moment on one worldwide scale (UTC), and convert them for display. When clocks go back in autumn, an
+hour of local time happens twice, and you could not tell the two apart. The PostgreSQL type `timestamptz` converts every
+input to UTC. It does **not** remember the original time zone. If you must show the local time of the place, store the
+zone name, such as `Europe/Madrid`, in its own column.
+
+## Cut the table into slices of time
+
+A busy table of measurements only grows at one end, and old rows are removed at the other. Deleting rows one by one is
+slow, and leaves work behind for the database. So split the table into **partitions**, one for each week or day.
+
+```mermaid title="Weekly slices: new data in one, old data dropped whole"
+flowchart TB
+    W["New reports"] -->|"written to"| C["This week<br/>in memory, very busy"]
+    Q["Last 24 hours of bike 42"] -->|"reads only"| C
+    C -.->|"next Monday"| P["Last week<br/>rarely changes"]
+    P -.->|"time passes"| O["Week 104<br/>oldest one kept"]
+    O -->|"drop the table"| X["Gone in one step"]
+```
+
+A query that names a time range skips all other slices. Dropping a slice removes a file and not millions of rows. How
+partitions work inside one server is covered in [advanced databases](./advanced-databases.md).
+
+**How big should a slice be?** Look at three things: how much is read at once, how much is deleted at once, and how much
+fits in memory. The index of the newest slice should fit, because every new report touches it.
+
+### The numbers for the bikes
+
+- 5,000 bikes × 1,440 minutes = 7.2 million reports a day. Divided by 86,400 seconds that is 83 per second.
+- Assume 100 bytes per report with its index. One day is then 720 MB, and one week is 5 GB.
+- Two years are 104 weekly slices, or 524 GB.
+
+A single PostgreSQL server can hold this. Weekly slices are a good start: a query for one day touches one or two of
+them, and the cleanup drops one table a week.
+
+A key-value or wide-column store follows the same idea with other words. The partition key holds the bike and the week,
+and the rows inside are sorted by time. Without the week, the data of one bike would grow in one place for ever.
+
+## Watch the number of series
+
+Monitoring systems such as Prometheus store a separate series for every combination of **labels**. That is convenient
+until a label has many values.
+
+Suppose you measure how long it takes to open a lock, with the labels city (4), model (3) and result (5). That makes
+4 × 3 × 5 = 60 series. Now someone adds the bike number: 60 × 5,000 = 300,000 series, most of them
+nearly empty. Each one costs memory, even when it gets no data.
+
+Prometheus advises to keep most metrics without labels, and to look for another solution when one metric could exceed
+100 combinations. Values without a limit, such as a user ID or an email address, belong in logs or in a table.
+
+## Keep summaries, and keep them correct
+
+Few people need the battery level of every minute after a month. Store one row per bike and hour instead, and drop the
+details. This is called **downsampling**. It turns 7.2 million rows a day into 5,000 × 24 = 120,000.
+
+The trap is in what you keep. Say one bike sent 60 reports in the first hour, with an average battery of 80. In the
+second hour it was mostly out of reach and sent 10 reports, with an average of 20.
+
+- The average of the two averages is (80 + 20) / 2 = 50.
+- The true average is (60 × 80 + 10 × 20) / 70 = 71.4.
+
+So store the **count and the sum**, and calculate the average when you read. Also keep the smallest and the largest
+value, because an average hides the moment when the battery was empty. Percentiles cannot be combined at all. If you need
+them later, store a histogram: how many values fell into each of a few fixed ranges.
+
+How to keep such summaries up to date is the subject of [precomputing results](../system-design/precomputing-results.mdx).
+
+## A position needs a type, an order and a unit
+
+A position on Earth is two angles. **Latitude** says how far north or south, from -90 to 90 degrees. **Longitude** says
+how far east or west, from -180 to 180.
+
+**Mind the order.** People say "latitude, longitude". The GeoJSON standard and PostGIS, the geospatial extension of
+PostgreSQL, expect longitude first. Berlin is near latitude 52.5 and longitude 13.4. Swap them, and your bike is in the
+sea near Yemen. No error appears, because both numbers are valid.
+
+**Degrees are not a distance.** One degree of longitude is about 111 km at the equator. At 60 degrees north, in Helsinki
+or Oslo, it is only half of that, about 56 km. A search for "within 0.01 degrees" is a circle on the screen and an
+ellipse on the ground.
+
+PostGIS therefore has two types. The number 4326 in the first code example is the code of the coordinate
+system that GPS uses.
+
+| Type        | Treats Earth as | Unit of distance     | Use it when                                                       |
+| ----------- | --------------- | -------------------- | ----------------------------------------------------------------- |
+| `geography` | A curved body   | Meters               | Data spans countries, or nobody on the team knows map projections |
+| `geometry`  | A flat map      | The unit of that map | Data lies in one region, and you need more functions or speed     |
+
+```sql
+-- Stations within 500 meters of a person: longitude first, distance in meters
+SELECT name
+FROM station
+WHERE ST_DWithin(position, ST_MakePoint(13.4, 52.5)::geography, 500);
+```
+
+**Do not store more digits than you know.** Six decimal places are about 10 centimeters. A phone is rarely that exact.
+
+### Keep "now" apart from "then"
+
+"Where is each bike now?" is asked all day. Finding the newest report of 5,000 bikes in a table of billions is wasteful.
+Keep a second, small table with one row per bike, and overwrite it when a newer report arrives:
+
+```sql
+INSERT INTO bike_now (bike_id, measured_at, battery, position)
+VALUES (42, '2026-12-28 08:00Z', 71, ST_MakePoint(13.4, 52.5)::geography)
+ON CONFLICT (bike_id) DO UPDATE
+SET measured_at = excluded.measured_at, battery = excluded.battery, position = excluded.position
+WHERE bike_now.measured_at < excluded.measured_at;
+```
+
+The last line matters. Without it, a late report from the tunnel would move the bike back in time. The map uses this
+table and a spatial index on it. How such an index finds neighbors quickly is explained in [finding nearby
+places](../system-design/finding-nearby-places.mdx).
+
+### Areas change too
+
+A no-parking zone is an area, stored as a polygon. The city redraws it now and then. If you overwrite the old shape, you
+can no longer explain a fine from last month. Give each version of a zone a start and an end time, and join a report to
+the version that was valid at `measured_at`.
+
+## When you need a special database
+
+Start with the database you have, and slices of time. Look at a time series database when writes reach many thousands
+per second, or when most queries are charts over long periods. Such systems place the values of one series together and
+compress them well. Facebook's Gorilla paper reports 1.37 bytes per point on average, instead of 16.
+
+| Choice                                        | You gain                                 | You pay                                       |
+| --------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| Relational database with time slices          | Joins with other data, one system to run | Slices and summaries are your job             |
+| Relational database with a time series add-on | Automatic slices, compression, summaries | One more part to update and understand        |
+| Monitoring system, such as Prometheus         | Alerts and charts at once                | Not for billing or records that must be exact |
+| Wide-column store                             | Very high write rates over many servers  | Queries must be planned in advance            |
+
+### Common mistakes
+
+- **Filling gaps with zero.** No report is not the same as an empty battery. Store nothing, and let the chart show a gap.
+- **Slices that are too small.** One slice per hour for two years is more than 17,000 tables, and planning a query gets
+  slow.
+- **Exact positions kept for ever.** The trips of one person show where they live. Delete or coarsen them as early as
+  the business allows.
+
+## Check yourself
+
+<Quiz
+  question="Most questions are about one machine over the last few days. Which key serves them best?"
+  options={[
+    {
+      text: 'Time first, then machine.',
+      why: 'The index would mix the readings of all machines, so a question about one of them passes all the others.',
+    },
+    {
+      text: 'Machine first, then time.',
+      correct: true,
+      why: 'All readings of one machine lie together in order of time, so the query reads one short range.',
+    },
+    {
+      text: 'A random number for each reading.',
+      why: 'Neighbors in time end up far apart. The database would need a second index for every real question.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You stored hourly averages and dropped the details. Now someone wants the average per day. What is the problem?"
+  options={[
+    {
+      text: 'The average of 24 averages is wrong if the hours had different numbers of readings.',
+      correct: true,
+      why: 'An hour with 10 readings would count as much as one with 60. Store the count and the sum to combine them correctly.',
+    },
+    {
+      text: 'None. The average of averages is the daily average.',
+      why: 'That holds only if every hour has the same number of readings, which real devices never guarantee.',
+    },
+    {
+      text: 'Averages need more digits than the column has.',
+      why: 'Rounding adds a small error. Uneven hours can add a large one.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your map shows shops in Berlin in the sea near Yemen. What is the most likely mistake?"
+  options={[
+    {
+      text: 'The positions use meters where degrees are expected.',
+      why: 'Meters would give numbers far outside the range of -180 to 180, and usually an error.',
+    },
+    {
+      text: 'The server uses the wrong time zone.',
+      why: 'A time zone changes how a moment is shown. It does not move a place.',
+    },
+    {
+      text: 'Latitude and longitude are swapped.',
+      correct: true,
+      why: 'Both numbers are valid in either place, so nothing complains. Check the expected order at every border between systems.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- PostgreSQL, [Table Partitioning](https://www.postgresql.org/docs/current/ddl-partitioning.html): skipping and dropping
+  slices, and the rule that the key must contain the partition column.
+- PostgreSQL, [Date/Time Types](https://www.postgresql.org/docs/current/datatype-datetime.html): `timestamptz` and UTC.
+- Prometheus, [Instrumentation](https://prometheus.io/docs/practices/instrumentation/) and [Metric and label
+  naming](https://prometheus.io/docs/practices/naming/): advice on the number of labels.
+- Prometheus, [Histograms and summaries](https://prometheus.io/docs/practices/histograms/): why percentiles cannot be
+  combined.
+- Tuomas Pelkonen and others, [Gorilla: A Fast, Scalable, In-Memory Time Series
+  Database](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf), 2015: compression.
+- IETF, [RFC 7946, The GeoJSON Format](https://www.rfc-editor.org/rfc/rfc7946): the order of coordinates (section 3.1.1)
+  and precision (section 11.2).
+- PostGIS, [Spatial data management](https://postgis.net/docs/using_postgis_dbmanagement.html) and
+  [ST_DWithin](https://postgis.net/docs/ST_DWithin.html): the two types and distances in meters.
+- EPSG.io, [WGS 84 (EPSG:4326)](https://epsg.io/4326): the coordinate system of GPS.
+- Apache Cassandra, [Refining the data
+  model](https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/data-modeling_refining.html):
+  splitting a growing partition into buckets.

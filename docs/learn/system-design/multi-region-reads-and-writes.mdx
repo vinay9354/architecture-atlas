@@ -1,0 +1,232 @@
+---
+title: Reads and writes in several regions
+description: Where to keep each piece of data when users live on several continents, who may change it, and how to calculate what distance adds to every request.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+Your booking site runs in the Netherlands. European customers are happy. Customers in Singapore complain that every click
+takes ages. Your servers are fast. The problem is the distance: a message to Europe and back takes about 170 ms, and one
+page needs several of them.
+
+You could start servers in Singapore. But the web servers are the easy part. They need the data, and the data is in
+Europe.
+
+Running in several **regions** (separate places, each with its own data centers) forces two questions for every kind of
+data: **where do the copies live, and which region may change them?** The answers decide how fast the site feels, what you
+lose when a region fails, and how complicated your work becomes.
+
+After this lesson you can:
+
+- calculate what distance adds to a page or a write;
+- choose between four designs, for each kind of data separately;
+- say what is lost, and what stops, when a whole region fails.
+
+You should already know the [four ways to replicate](./choosing-replication.mdx) and the choice between [errors and
+conflicts](../distributed-systems/network-partitions-and-cap.mdx) when a link breaks.
+
+## Distance has a price list
+
+The time for a message to travel there and back is the **round trip**. Microsoft publishes the median values between its
+regions. A few of them:
+
+| From         | To                    | Round trip |
+| ------------ | --------------------- | ---------: |
+| West Europe  | Germany West Central  |      11 ms |
+| West Europe  | North Europe          |      17 ms |
+| East US      | West US               |      69 ms |
+| West Europe  | East US               |      85 ms |
+| West Europe  | Southeast Asia        |     169 ms |
+| East US      | Southeast Asia        |     224 ms |
+
+No software makes these much shorter, because signals need time to travel through the cable. You can only make fewer
+trips. What counts is how many round trips happen **one after the other**.
+
+A page for a user in Singapore makes five database reads in sequence. The database is in West Europe:
+
+- Web server in Singapore, database in Europe: 5 × 169 = **845 ms**.
+- Web server in Europe too: 1 × 169 ms for the page, and the five reads are local, at about 1 ms each. That is **174 ms**.
+- Web server and a copy of the data in Singapore: 5 × 1 = **5 ms**.
+
+The first line is a common surprise. Moving only the web servers closer made the page slower.
+
+## Four designs
+
+### 1. One region writes, the others read
+
+All changes go to one region. The other regions hold copies for reading, which arrive a little later. Amazon's Aurora
+Global Database is built this way: one primary region, up to 10 for reading, and a delay that is typically under a second.
+
+Reading is fast everywhere. Writing from Singapore costs 169 ms per trip, which is fine for a click on “Book”. The data in
+Singapore is slightly old, so a user may not see a change that they made a moment ago.
+
+### 2. Every record has a home region
+
+Each record belongs to one region, usually where its owner lives. Only the home region changes it. European customers live
+in Europe, Singaporean customers in Singapore, and both write quickly. There are no conflicts, because each record has
+one leader.
+
+It works when most requests touch only the user's own data. It hurts when one request needs records from several homes,
+such as a report about all customers. A user who travels or moves is far from the data until you move it.
+
+### 3. Every region writes, conflicts are settled later
+
+Each region accepts every change at once and tells the others afterwards. Reads and writes are fast, and a region that is
+cut off keeps working. The price: two regions can change one record at the same time, and [one of the changes may be
+lost](../distributed-systems/write-conflicts.mdx).
+
+### 4. The regions agree before a write is confirmed
+
+A write is confirmed when a majority of regions has it. You need at least three. Nothing confirmed is lost when one region
+fails, and nobody reads an old value unless they ask for a cheap, old one. Every write pays for the distance to the
+**nearest** other region that completes the majority.
+
+```mermaid title="Agreeing first: what a write from Singapore waits for"
+sequenceDiagram
+  participant U as Singapore
+  participant L as Leader, W. Europe
+  participant N as N. Europe
+  participant E as East US
+  U->>L: write
+  L->>N: copy
+  L->>E: copy
+  N-->>L: saved, after 17 ms
+  Note over L: 2 of 3 have it
+  L-->>U: confirmed, after 169 + 17 ms
+  E-->>L: saved, after 85 ms
+```
+
+The leader has its own copy, and North Europe answers after 17 ms. That is two of three. So a write from Europe costs
+about 17 ms, and one from Singapore about 169 + 17 = 186 ms. If the third region were not nearby, and the choice was
+between East US and Southeast Asia, the leader would wait 85 ms.
+
+## Side by side
+
+| Design                      | Read near the user           | Write near the user    | If the writing region fails                          | Good for                                 |
+| --------------------------- | ---------------------------- | ---------------------- | ---------------------------------------------------- | ---------------------------------------- |
+| One region writes           | Fast, slightly old           | Slow for distant users | Writes stop until you switch; the last ones may be lost | Catalogs, content, most first steps   |
+| Home region per record      | Fast and current at home     | Fast at home           | Only its own records are affected                    | Accounts, orders, data that must stay in a country |
+| Every region writes         | Fast, may be old             | Fast                   | The others go on; the last writes may be missing     | Likes, carts, presence, sessions         |
+| Agree first                 | Old is fast, current is slow | Slow everywhere        | A short pause, nothing confirmed is lost             | Money, unique names, stock               |
+
+**How much is “the last ones”?** If 200 writes per second are confirmed in one region and copies arrive one second later,
+a sudden loss of that region loses about 200 × 1 = 200 confirmed writes. (Both numbers are assumptions.) If the delay
+grows to 30 seconds during a busy hour, it is 6,000. Measure this delay and set an alarm on it.
+
+## Choose per kind of data, not once for everything
+
+Your booking site has several kinds of data, and they need different designs:
+
+| Data                             | How it is used                                      | Design                               |
+| -------------------------------- | --------------------------------------------------- | ------------------------------------ |
+| Hotel descriptions and photos    | Read all the time from everywhere, rarely changed   | One region writes, copies everywhere |
+| Rooms that are free tonight      | Must never be sold twice                            | Home region: where the hotel is      |
+| Customer profile and bookings    | Mostly used by one customer                         | Home region: where the customer lives |
+| Recently viewed hotels           | Harmless if one is lost                             | Every region writes                  |
+| Unique login names               | Must be unique in the whole world                   | Agree first; it happens once per customer |
+
+A customer in Singapore who books a room in Paris writes to Paris. That one click takes 200 ms or so, and nobody minds.
+What people notice is a slow page on every click.
+
+CockroachDB, a database for several regions, offers this choice for each table: one home region for the table, one home
+region per row, or a “global” table that reads fast everywhere and writes slowly.
+
+## Do you need this at all?
+
+Going to several regions is one of the most expensive decisions in this field. Try the cheaper steps first:
+
+1. **Fewer trips.** Load everything a page needs with one request.
+2. **A [content delivery network](./content-delivery-network.mdx).** It keeps images, scripts and public pages near the
+   users.
+3. **Read copies in one distant region.** This is design 1, and most sites can stop here.
+
+Three good reasons to go further: users far away change data all day; the law or a contract says that data must stay in a
+country; or the business cannot accept a pause when a region fails. For the last one alone, a standby region is cheaper.
+See [Disaster recovery](../reliability-and-operations/disaster-recovery.md).
+
+### Common mistakes
+
+- **Moving the servers but not the data.** Every read then crosses the ocean, one after the other.
+- **No room for the users of a failed region.** With two regions that are each 70% busy, one cannot take over: it would
+  need 140%. Keep the space free, and test it.
+- **Two regions and automatic switching.** If the link breaks, each region thinks that the other is dead. A third place
+  must decide which one goes on.
+- **Forgetting the hidden trips.** Login checks, settings and feature switches may still call the first region. Then it
+  is slow for everyone far away, and when it fails, everything fails.
+- **Copying personal data everywhere by default.** Decide for each kind of data whether it may leave its country, before
+  you switch on replication.
+
+## Check yourself
+
+<Quiz
+  question="A page makes eight reads, one after the other. The web servers are in East US and the database is in West Europe. You move the web servers to West Europe. The users are in East US. What happens?"
+  options={[
+    {
+      text: 'The page gets slower, because the server is now farther from the user.',
+      why: 'The user now pays one trip of 85 ms, but the eight trips between server and database become local.',
+    },
+    {
+      text: 'The page gets much faster.',
+      correct: true,
+      why: 'Before: 8 × 85 = 680 ms. After: one trip of 85 ms and eight local reads. A copy of the data in East US would be faster still.',
+    },
+    {
+      text: 'Nothing changes, because the distance is the same.',
+      why: 'The distance is the same, but the number of times you cross it drops from eight to one.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two people must never buy the same concert seat, wherever they are. Which design fits, and is cheap to run?"
+  options={[
+    {
+      text: 'Every region writes, and the later purchase wins.',
+      why: 'Both buyers would get a confirmation, and one of them would lose the seat afterwards.',
+    },
+    {
+      text: 'Sell from the nearest copy, because copies are under a second old.',
+      why: 'Popular seats are bought in the same second. An old copy still shows the seat as free.',
+    },
+    {
+      text: 'Give each concert a home region, and sell its seats only there.',
+      correct: true,
+      why: 'One leader puts all purchases in order. Distant buyers wait one or two trips, once.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You use “agree first” with regions in West Europe, East US and Southeast Asia. The leader is in West Europe. What does a write from a European user wait for?"
+  options={[
+    {
+      text: 'About 85 ms, for East US.',
+      correct: true,
+      why: 'The leader has one copy and needs one more for a majority. The nearest region answers first.',
+    },
+    {
+      text: 'About 169 ms, for the slowest region.',
+      why: 'A majority of three is two, so the leader does not wait for the last one.',
+    },
+    {
+      text: 'Almost nothing, because the user and the leader are both in Europe.',
+      why: 'The request arrives quickly, but it may only be confirmed after a second region has it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Microsoft, [Azure network round-trip latency
+  statistics](https://learn.microsoft.com/en-us/azure/networking/azure-network-latency): medians between regions. They
+  change, so look them up for your own regions and provider.
+- Amazon Web Services, [Aurora Global
+  Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html): one region writes,
+  the others read.
+- Google Cloud, [Spanner instance configurations](https://cloud.google.com/spanner/docs/instance-configurations): a write
+  needs a majority of the voting copies.
+- Cockroach Labs, [Table localities](https://www.cockroachlabs.com/docs/stable/table-localities): a home region per table
+  or row, and global tables.

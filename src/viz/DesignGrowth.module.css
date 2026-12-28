@@ -1,0 +1,98 @@
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.sizes button[aria-pressed='true'] {
+  border-color: var(--atlas-brand);
+  background: var(--atlas-brand-soft);
+  font-weight: 700;
+}
+.picture {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  background: var(--atlas-surface);
+}
+.title {
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+}
+.row {
+  margin-top: 0.75rem;
+}
+.row > p {
+  margin: 0 0 0.3rem;
+  color: var(--atlas-muted);
+  font-size: 0.9rem;
+}
+.row ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row li {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-bg);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+.row li[data-added] {
+  border: 3px solid var(--atlas-brand);
+}
+.new {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-brand);
+  color: var(--atlas-on-brand);
+  font-size: 0.875rem;
+}
+.why {
+  display: block;
+  color: var(--atlas-muted);
+  font-size: 0.9rem;
+}
+.bars ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bars li {
+  margin: 0 0 0.75rem;
+}
+.bar {
+  position: relative;
+  display: block;
+  height: 0.9rem;
+  margin: 0.25rem 0;
+  border: 1px solid var(--atlas-line-strong);
+  background: var(--atlas-bg);
+}
+.bar::after {
+  position: absolute;
+  inset-block: -0.2rem;
+  left: 70%;
+  border-left: 2px dashed var(--atlas-wait);
+  content: '';
+}
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--atlas-brand);
+}
+.reset {
+  margin: 1rem 0;
+}
+@container visual (max-width: 30rem) {
+  /* Five buttons fit in fewer lines without the word. The group label still says what they are. */
+  .unit {
+    display: none;
+  }
+}

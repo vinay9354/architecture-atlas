@@ -1,0 +1,238 @@
+---
+title: What happens when you open a web page
+description: Follow one request from the address bar to the database and back, see where the time goes, and learn to tell which stop is broken.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {httpRequest} from '@site/src/viz/scenarios/http-request';
+
+A customer writes: "Your site is slow." The team checks its application, and the graphs say every request takes 50 ms.
+Both are right. The application is only one stop on a much longer trip.
+
+An **HTTP request** is a message in which a client, such as your browser, asks a server for something. HTTP is short for
+Hypertext Transfer Protocol, the set of rules both sides follow. Before the browser can send that message it has to find
+the server, connect to it, and make the connection private. This lesson follows the whole trip once.
+
+After this lesson you can:
+
+- name each stop of a request, in order, and say what it is for;
+- estimate how long a first visit takes, and why the second click is faster;
+- use an error message to tell which stop failed.
+
+You need no earlier lesson. It helps to know that data crosses a network in small pieces called **packets**, and that a
+packet takes time to arrive.
+
+## The trip, stop by stop
+
+<FlowPlayer scenario={httpRequest} />
+
+Notice how late the real question comes. Three things happen first, and each has its own lesson:
+
+1. **Find the address.** The Domain Name System (DNS) turns a name into a number. See
+   [how DNS works](./how-dns-works.mdx).
+2. **Open a connection.** The Transmission Control Protocol (TCP) makes sure that packets arrive complete and in order.
+   See [how TCP works](./how-tcp-works.mdx).
+3. **Make it private.** Transport Layer Security (TLS) encrypts the connection and proves who the server is. See
+   [TLS and QUIC](./tls-and-quic.mdx).
+
+The machine that answers is rarely the one that runs the application. It is usually a proxy: a server that takes
+requests and passes them on. [The front door](../system-design/reverse-proxy-and-api-gateway.mdx) explains what it
+should and should not do.
+
+## What the two messages look like
+
+Once the connection is open, the conversation is simple. This is a request and its response, written the way HTTP
+version 1.1 sends them:
+
+```http
+GET /shoes HTTP/1.1
+Host: shop.example
+Accept-Language: en
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+Cache-Control: max-age=60
+
+<!doctype html> ...
+```
+
+The first word is the **method**: what the client wants done. `GET` means "give me this and change nothing". `POST`
+means "here is something to process", for example an order. That difference matters when a connection breaks. The
+browser can safely repeat a `GET`. Repeating a `POST` might place a second order.
+
+The response starts with a **status code**. Its first digit tells you most of the story:
+
+| Code starts with | Meaning                       | Example                 |
+| ---------------- | ----------------------------- | ----------------------- |
+| 2                | It worked                     | 200 OK                  |
+| 3                | Look somewhere else           | 301 Moved Permanently   |
+| 4                | The request has a problem     | 404 Not Found           |
+| 5                | The server side has a problem | 503 Service Unavailable |
+
+**Headers** are the lines in between. They carry facts about the message, such as its type and how long a copy may be
+kept. Newer versions, HTTP/2 and HTTP/3, pack the same methods, codes and headers in a more compact form.
+
+## Where the time goes
+
+A message needs time to reach the server, and the answer needs time to come back. Together that is one **round trip**.
+You cannot make a round trip shorter with a faster processor. You can only make fewer of them, or move the two ends
+closer together.
+
+Take a visitor who is far from the server. These numbers are assumptions for the example:
+
+- a round trip to the server takes 80 ms;
+- a round trip to the resolver takes 20 ms, and it already knows the address;
+- the server side needs 50 ms to build the page.
+
+| Step on the first visit              |       Time |
+| ------------------------------------ | ---------: |
+| Look up the name                     |      20 ms |
+| Open the TCP connection              |      80 ms |
+| Agree on keys with TLS 1.3           |      80 ms |
+| Send the request, wait for an answer | 80 + 50 ms |
+| **First byte of the page arrives**   | **310 ms** |
+
+The application used 50 of those 310 ms, about 16%. Making it twice as fast would save 25 ms. Now look at the next
+click. The address is known and the connection is still open, so only the last row remains: **130 ms**.
+
+That is why three habits help almost every site:
+
+- **Keep connections open** and use them again. A new one costs two round trips here.
+- **Answer from nearby.** A [content delivery network](../system-design/content-delivery-network.mdx) puts servers close
+  to visitors, which shortens every round trip.
+- **Do not ask at all.** A file the browser may keep needs no trip.
+
+After the first byte, more work follows. The HTML names other files: styles, scripts, images. The browser fetches them,
+and then draws the page. [Web rendering choices](../software-and-apis/web-rendering-choices.mdx) covers that part.
+
+## Measure it yourself
+
+The command-line tool curl can print a clock for each stop. Asking for the same page twice shows what an open connection
+is worth:
+
+```bash
+curl -s -o /dev/null -o /dev/null \
+  -w "dns %{time_namelookup}  tcp %{time_connect}  tls %{time_appconnect}  first byte %{time_starttransfer}\n" \
+  https://example.com/ https://example.com/
+```
+
+One run on a home connection, on 28 December 2026, printed this (rounded, in seconds):
+
+```text
+dns 0.120  tcp 0.130  tls 0.186  first byte 0.223
+dns 0.000  tcp 0.000  tls 0.000  first byte 0.034
+```
+
+Every number counts from the start, so subtract to get one step. In this run the name lookup took 120 ms, more than half
+of the wait. Opening the TCP connection took only 10 ms, because the server was close. The second request skipped the
+first three steps and needed 34 ms.
+
+<details>
+<summary>Exercise: how long did TLS take, and how long did the server take to answer the request?</summary>
+
+TLS took 0.186 − 0.130 = 0.056 s, or 56 ms. The request and its answer took 0.223 − 0.186 = 0.037 s, or 37 ms. That is
+close to the 34 ms of the second request, which makes sense: it is the same step.
+
+</details>
+
+## When it breaks, ask how far you got
+
+Each stop fails in its own way. The message tells you which stops you can already rule out.
+
+| What you see                | How far the request got                                    | Look at                                           |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------------------- |
+| "Could not resolve host"    | Nowhere: the name gave no address                          | DNS records, the resolver                         |
+| "Failed to connect"         | The address is known, nothing accepted there               | Is the server running, is a firewall in the way?  |
+| A long wait, then a timeout | Unknown: something is silent                               | Firewall rules, an overloaded server, the network |
+| A certificate warning       | Connected, but the proof of identity failed                | Expiry date, the names in the certificate         |
+| 502 Bad Gateway             | The proxy answered; the application's reply was invalid    | A crashed or restarting application               |
+| 504 Gateway Timeout         | The proxy answered; it waited too long for the application | A slow query, a stuck dependency                  |
+| 500 Internal Server Error   | Usually all the way to the application                     | The application's own logs                        |
+
+A 502 is good news in one way. It proves that the name, the network, the connection and the certificate all work.
+
+### Common mistakes
+
+- **Measuring only at the server.** The server starts its clock when the request arrives. The lookup and the handshakes
+  have already happened, so its graphs cannot show them. Measure in the browser as well.
+- **Opening a new connection for every call.** Many programs that call other services do this by accident. Each call
+  then pays for the handshakes again. Use a client that keeps a pool of open connections.
+- **Collecting redirects.** Going from `http://shop.example` to `https://shop.example` to `https://www.shop.example`
+  costs at least one extra round trip each time, and often a new lookup and connection. Send people to the final address
+  in one step.
+- **Blaming the last thing that changed.** First find out how far the request got. It takes a minute and narrows the
+  search.
+
+## Check yourself
+
+<Quiz
+  question="With the assumed numbers above, you make the application answer in 25 ms instead of 50 ms. What does a first-time visitor notice?"
+  options={[
+    {
+      text: 'The first byte arrives in half the time.',
+      why: 'Only the application part is halved. The lookup, the two handshakes and the travel time of the request stay the same.',
+    },
+    {
+      text: 'Very little: 285 ms instead of 310 ms.',
+      correct: true,
+      why: 'The other 260 ms are the lookup and round trips. To shorten those, use fewer round trips or answer from closer by.',
+    },
+    {
+      text: 'Nothing, because the network hides it.',
+      why: 'The time is added, not hidden. The visitor gains exactly 25 ms, which is just a small part of the total.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Visitors get “504 Gateway Timeout”. Which part can you rule out first?"
+  options={[
+    {
+      text: 'The name lookup and the certificate.',
+      correct: true,
+      why: 'A gateway answered with a proper HTTP status, so the visitor found it, connected to it and trusted it. The delay is behind the gateway.',
+    },
+    {
+      text: 'The application, because the gateway sent the error.',
+      why: 'The gateway sends a 504 precisely because something behind it did not answer in time. That is often the application or its database.',
+    },
+    {
+      text: 'The database, because the page never loaded.',
+      why: 'A slow database query is one of the most common reasons why an application answers too late.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The browser sent a request and the connection dropped before the answer came. Which request can it repeat without asking you?"
+  options={[
+    {
+      text: 'Any request, because the server never answered.',
+      why: 'No answer does not mean that nothing happened. The server may have done the work before the connection broke.',
+    },
+    {
+      text: 'A POST that places an order, because it is the important one.',
+      why: 'The first attempt may have worked. Sending it again could place the order twice.',
+    },
+    {
+      text: 'A GET for a product page.',
+      correct: true,
+      why: 'A GET only reads. Doing it twice leaves everything as it was.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110): methods and which are safe to repeat
+  (section 9.2), status codes (section 15), proxies and gateways (section 3.7).
+- IETF, [RFC 9112: HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112): how the messages look on the wire.
+- IETF, [RFC 9293: Transmission Control Protocol](https://www.rfc-editor.org/rfc/rfc9293): the opening handshake.
+- IETF, [RFC 9846: The Transport Layer Security Protocol Version 1.3](https://www.rfc-editor.org/rfc/rfc9846): the
+  one-round-trip handshake.
+- curl, [manual page](https://curl.se/docs/manpage.html): the timing variables and the error messages.

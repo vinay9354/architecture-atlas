@@ -1,0 +1,256 @@
+---
+title: Precomputing results
+description: When to calculate an answer before anyone asks for it, four ways to keep it up to date, and how to stop the numbers from drifting.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A book site shows the average rating on every book page: "4.3 stars, 80,000 reviews". The first version calculates it
+for each visitor. That was fine with ten reviews. Now a popular page reads 80,000 rows to show two numbers, and it does
+so again for the next visitor, who sees exactly the same.
+
+**Precomputing** means doing the work before the question comes, and storing the result. The stored result is called a
+**materialized view**, or simply a summary table. You trade many repeated calculations for one calculation, some
+storage, and a new duty: the result must change when the data changes.
+
+After this lesson you can:
+
+- calculate whether precomputing pays off for a given question;
+- choose one of four ways to keep a result up to date;
+- prevent the usual errors: double counting, late data and wrong averages.
+
+You should know what a database query and a transaction are. It helps to have read [caching](../data/caching.md) first.
+
+## Do the sum before you decide
+
+Compare the work of a question with and without a stored result. Assume these numbers for the book site:
+
+- 2,000 book pages are opened per second, and 20 reviews are written per second.
+- A page view reads 1,000 reviews on average, because popular books are opened more often.
+
+**Calculated for each visitor:** 2,000 × 1,000 = 2 million rows read per second.
+
+**Stored per book:** 2,000 reads of one small row, plus 20 updates of a row per second.
+
+The work moves from the side that happens often to the side that happens rarely. Here there are 100 reads for each
+write, and each read gets 1,000 times cheaper. That is a clear win.
+
+Turn the numbers around and it is a loss. A factory stores 50,000 measurements per second, and an engineer looks at a
+chart twice a day. Updating ten summaries for each measurement would cost 500,000 updates per second for two readers.
+
+So precompute when the question is asked often, is expensive, and is **known in advance**. A summary per book does not
+help the person who asks for ratings per country.
+
+### How this differs from a cache
+
+A cache also stores results. It fills itself when the first person asks, and forgets when space or time runs out. If an
+entry is missing, somebody waits. A precomputed result is complete before anyone asks, and it is a planned part of your
+data. Use a cache for answers that are quick to calculate again. Precompute when even the first person cannot wait, or
+when the work is too large to do during a request.
+
+## Four ways to keep the result up to date
+
+```mermaid title="Where the work can happen"
+flowchart TB
+    W["New review"] --> T["Reviews table<br/>the truth"]
+    T -->|"every night:<br/>calculate all again"| S["Summary table"]
+    W -->|"same transaction:<br/>add to the total"| S
+    T -->|"stream of changes:<br/>add a little later"| S
+    S -->|"one small row"| P["Book page"]
+    T -->|"no summary:<br/>calculate on request"| P
+```
+
+### On request: no summary at all
+
+Keep this as long as it is fast enough. A good index may be all you need. The answer is always right, and there is
+nothing to repair.
+
+### On a schedule: calculate everything again
+
+PostgreSQL has this built in. A materialized view stores the result of a query, and a command replaces it with a new
+one:
+
+```sql
+CREATE MATERIALIZED VIEW book_rating AS
+SELECT book_id, count(*) AS reviews, sum(stars) AS stars
+FROM review
+GROUP BY book_id;
+
+CREATE UNIQUE INDEX ON book_rating (book_id);
+
+REFRESH MATERIALIZED VIEW CONCURRENTLY book_rating;
+```
+
+The word `CONCURRENTLY` lets people read the old result while the new one is made. It only works with a unique index,
+which is why the example creates one. A refresh without this word can make readers wait.
+
+This is the simplest way, and it repairs itself: each run starts from the truth. The cost is that every refresh reads
+everything, and the result is as old as the last run. For a report about yesterday that is perfect.
+
+### In the same transaction: update as you write
+
+```sql
+BEGIN;
+INSERT INTO review (book_id, person_id, stars) VALUES (42, 7, 5);
+UPDATE book_total SET reviews = reviews + 1, stars = stars + 5 WHERE book_id = 42;
+COMMIT;
+```
+
+The summary is never behind, because both changes appear together. But everybody who reviews book 42 now changes the
+same row, and they must wait for each other. If each transaction holds the row for 5 milliseconds, one book can take at
+most 200 reviews per second. That is plenty for reviews, and too little for counting views of a viral video.
+
+If one row is too busy, spread it over several, for example ten rows per book, and add them up when you read.
+
+### From a stream of changes: update a little later
+
+The write only stores the review. A separate program reads the changes in order and updates the summaries. Writers do
+not wait, one program can group a hundred changes into one update, and new summaries can be added without touching the
+application.
+
+In return, the page is some seconds behind. And you must handle the errors described below, because this program can
+crash and repeat work.
+
+Some databases do this part for you. ClickHouse runs the query of a materialized view on each block of new rows.
+TimescaleDB remembers which time ranges have changed and calculates only those again.
+
+| Way               | How old is the result?           | Cost of a write      | Main risk                                 |
+| ----------------- | -------------------------------- | -------------------- | ----------------------------------------- |
+| On request        | Always current                   | None                 | Slow, repeated work                       |
+| On a schedule     | Up to one interval, plus the run | None                 | A failed run that nobody notices          |
+| Same transaction  | Always current                   | Higher, with waiting | One busy row                              |
+| Stream of changes | Seconds                          | Small                | Double counting, late data, a slow reader |
+
+## Keep the numbers right
+
+**Store parts that can be added.** Keep the count and the sum, not the average. Then two summaries can be combined, and a
+new review is a simple addition. The number of different visitors cannot be added, but [approximate
+counting](./approximate-counting.mdx) offers a way.
+
+**Expect every change twice.** The program adds 5 stars, crashes before it notes that it has done so, and adds 5 stars
+again after the restart. There are two safe solutions. Either save the position in the stream in the same transaction as
+the new totals, so that both are kept or both are lost. Or do not add at all: when something changes for book 42,
+calculate the total of book 42 again.
+
+**Handle edits and deletes.** When a reader changes 5 stars to 2, you must subtract 5 and add 2. So the change must
+carry the old value as well. Calculating the one book again avoids this too.
+
+**Expect late data.** A phone was offline and sends a purchase from yesterday. A daily total that was closed at midnight
+is now wrong. Decide how long a day stays open, and calculate a day again when something arrives for it.
+
+**Be able to start over.** Sooner or later a bug will spoil the summary. Keep the original data, and write a job that
+rebuilds everything into a new table and then switches to it. Compare a sample of the summaries with a fresh calculation
+every night, and raise an alarm when they differ.
+
+**Show how old it is.** Store the time of the last update with the result. "As of 08:00" on a report prevents many
+arguments. Alert when the time gets too old, since a scheduled job that stops fails silently.
+
+## Build large summaries from small ones
+
+A shop wants sales for any period: today, last week, this year. You cannot store every possible period. Store one row
+per product and hour, and add up what you need.
+
+Assume 2 million sales per day and 5,000 products. The summary gets at most 5,000 × 24 = 120,000 rows per day. A chart
+of one product for 30 days then reads 30 × 24 = 720 rows, no matter how often the product was sold. If yearly charts are
+common, make a second summary per day from the hourly one: 365 rows for a year.
+
+For numbers that must include the last minutes, combine two parts: the stored hours up to the last full one, and the raw
+sales since then. The raw part is small, so it is quick to read. TimescaleDB calls this real-time aggregation, and leaves
+it switched off unless you ask for it.
+
+## When the result is a list
+
+A summary is often a number, but it can be any answer. A search index is a precomputed list of texts for each word: see
+[how a search index works](./search-index.mdx). A home page with "the newest posts of people you follow" can be prepared
+for each person. That has its own difficulty when one author has millions of followers, which is the subject of
+[fan-out](./fan-out-on-write-or-read.mdx).
+
+Be careful with results per person. If only 5 percent of the people come back each day, 95 percent of the daily work is
+wasted. Prepare the results for active people, and calculate the others on request.
+
+### Common mistakes
+
+- **Precomputing before measuring.** A missing index is often the whole problem, and costs one line.
+- **A new summary for each chart.** Twenty summaries of one table make every change expensive. Build one that is fine
+  enough for several charts.
+- **Letting people edit the summary.** It then differs from the truth, and the next rebuild deletes the correction.
+- **Forgetting deletes that the law requires.** If a person's data must go, it must also go from the summaries that can
+  identify them.
+
+## Check yourself
+
+<Quiz
+  question="A stream program updates sales totals by adding each new sale. After a crash the totals are slightly too high. What is the best fix?"
+  options={[
+    {
+      text: 'Restart the program faster after a crash.',
+      why: 'The error comes from repeating the last changes after a restart. A faster restart repeats them just the same.',
+    },
+    {
+      text: 'Save the position in the stream together with the totals.',
+      correct: true,
+      why: 'If both are in one transaction, a repeated change is recognized: either it was fully counted or not at all.',
+    },
+    {
+      text: 'Round the totals, so that small errors do not show.',
+      why: 'The error grows with every crash. Hiding it only delays the moment when somebody notices.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Which of these is the best candidate for precomputing?"
+  options={[
+    {
+      text: 'A free search over all orders that support staff use in many different ways.',
+      why: 'You cannot prepare answers to questions that you do not know. Good indexes or a search index help more.',
+    },
+    {
+      text: 'The current balance shown right after each payment, from an account with ten entries.',
+      why: 'Adding ten rows is quick and always right. There is nothing to gain.',
+    },
+    {
+      text: 'The ten best-selling books of the week, shown on every page.',
+      correct: true,
+      why: 'It is asked all the time, expensive to calculate, the same for everyone, and may be some minutes old.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You update a like counter in the same transaction as each like. A star posts a photo, and likes become slow only for this photo. Why?"
+  options={[
+    {
+      text: 'All transactions wait for the same counter row.',
+      correct: true,
+      why: 'Only one transaction at a time can change a row. Spread the counter over several rows, or update it from a stream.',
+    },
+    {
+      text: 'The table of likes has grown too large.',
+      why: 'Then other photos would be slow as well. The delay follows one row, not the size of the table.',
+    },
+    {
+      text: 'The summary is calculated from all likes each time.',
+      why: 'It only adds one to the stored number. The cost is the queue in front of that row.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- PostgreSQL, [Materialized Views](https://www.postgresql.org/docs/current/rules-materializedviews.html) and [REFRESH
+  MATERIALIZED VIEW](https://www.postgresql.org/docs/current/sql-refreshmaterializedview.html): stored results, and
+  reading during a refresh.
+- PostgreSQL, [Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html): why writers of one row
+  wait for each other.
+- Microsoft, [Materialized View pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/materialized-view):
+  rebuilding, and refreshes that fail unnoticed.
+- ClickHouse, [Incremental materialized
+  views](https://clickhouse.com/docs/materialized-view/incremental-materialized-view): work moved to the moment of
+  writing.
+- TimescaleDB, [Continuous
+  aggregates](https://docs.timescale.com/use-timescale/latest/continuous-aggregates/about-continuous-aggregates/):
+  calculating only changed ranges, and real-time aggregation.

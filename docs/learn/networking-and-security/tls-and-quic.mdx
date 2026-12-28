@@ -1,0 +1,257 @@
+---
+title: TLS and QUIC
+description: How a connection becomes private, what a certificate proves, why certificates must renew themselves, and what QUIC and HTTP/3 change.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+You open your bank's site on the Wi-Fi of a café. The café's router sees every packet you send. It could copy them,
+change them, or answer in the bank's place. Yet your password is safe. Why?
+
+**Transport Layer Security (TLS)** is the protocol that makes a connection private between two parties who have never
+met, over a network that neither of them trusts. It gives you three things: nobody in between can read the data, nobody
+can change it unnoticed, and you know which server you are talking to. The S in HTTPS stands for it.
+
+After this lesson you can:
+
+- explain what a certificate proves, and what it does not;
+- compare the waiting time of a new, a resumed and an open connection;
+- decide whether HTTP/3 will help your users, and what must work before you switch it on.
+
+You should know why a new connection costs round trips. [How TCP works](./how-tcp-works.mdx) shows the TCP and TLS
+handshakes together, step by step.
+
+## Two problems, two solutions
+
+**How can two strangers share a secret in public?** Each side makes up a private number and sends out a value derived
+from it. By combining its own private number with the value it received, each side arrives at the same secret. Someone
+who saw both values pass by cannot work it out. This is a **key exchange**. The result is used to encrypt everything
+that follows. TLS 1.3 makes a new secret for every full handshake, so someone who steals the server's private key next
+year still cannot read what was recorded today.
+
+**How do you know the other side is your bank?** The key exchange alone would also work with the café's router. So the
+server must show a **certificate**: a statement that a certain name, such as `bank.example`, belongs to a certain public
+key. The server also signs the handshake with the matching private key, which only the real owner has.
+
+### Why you believe a certificate
+
+Anyone can write "I am bank.example". What counts is who signed it.
+
+```mermaid title="The chain that makes a certificate believable"
+flowchart TB
+  root["Root certificate<br/>already in your browser or system"]
+  inter["Intermediate certificate<br/>sent by the server"]
+  leaf["Certificate for bank.example<br/>sent by the server"]
+  sig["Signature on this handshake"]
+  root -->|signed| inter
+  inter -->|signed| leaf
+  leaf -->|its key made| sig
+```
+
+A **certificate authority (CA)** is an organization that checks that you control a name, and then signs a certificate
+for it. Browsers and operating systems come with a list of authorities they trust. Your browser follows the signatures
+from the site up to one of those. It also checks that the name matches and that the dates are valid.
+
+Be careful with what this proves. It proves you are connected to whoever controls that name. It does not prove that they
+are honest. A fake shop with its own domain name can have a perfectly valid certificate.
+
+## What each kind of connection costs
+
+TLS version 1.3 needs one round trip. Version 1.2 needs two. TCP needs one before that. **QUIC** is a newer protocol
+that takes over the jobs of TCP and has TLS 1.3 built in, so both handshakes happen in the same round trip.
+
+```mermaid title="A new QUIC connection carries the request after one round trip"
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+  C->>S: hello and key share
+  S->>C: key share, certificate, finished
+  Note over C,S: one round trip, both have keys
+  C->>S: finished and GET /shoes
+  S->>C: 200 OK and data
+```
+
+A server can also hand out a ticket at the end of a connection. When the client comes back, the ticket proves that they
+already know each other. This is **resumption**. It may be used for up to seven days. With it, a client can even put a
+request into its very first packet. That is called early data, or **0-RTT**, for zero round-trip time.
+
+Here is the difference for a visitor with a round trip of 80 ms and a server that needs 50 ms. Both numbers are
+assumptions. The table leaves out the name lookup.
+
+| Connection                    | Round trips before the request | First byte after |
+| ----------------------------- | -----------------------------: | ---------------: |
+| New, TCP and TLS 1.2          |                              3 |           370 ms |
+| New, TCP and TLS 1.3          |                              2 |           290 ms |
+| New, QUIC                     |                              1 |           210 ms |
+| Resumed, QUIC with early data |                              0 |           130 ms |
+| Already open, any version     |                              0 |           130 ms |
+
+Look at the last row. Once a connection is open, the version makes no difference to a single request. Keeping
+connections open saves more than any upgrade.
+
+### Early data can be played back
+
+Early data has a weakness. Someone who records that first packet can send it to the server again, and the server may not
+notice. For "show me the shoes" that is harmless. For "transfer 100 euros" it is not. Clients may therefore use early
+data only for requests that change nothing, such as `GET`. If your `GET` requests do change something, turn early data
+off. A server that is unsure can answer with status 425, Too Early, and the client asks again in the normal way.
+
+## What QUIC changes besides the handshake
+
+QUIC runs on top of UDP, the bare packet protocol. HTTP/3 is HTTP carried by QUIC. Three differences matter to you:
+
+- **A lost packet stops only what was in it.** QUIC knows that a connection carries separate streams. If a piece of a
+  photo is missing, the style sheet is still delivered. With HTTP/2 over TCP, both would wait.
+- **The connection survives a change of network.** TCP identifies a connection by the addresses and ports of both sides.
+  When your phone leaves the Wi-Fi, its address changes and the TCP connection is lost. QUIC uses a connection ID
+  instead, so the same connection can go on over the mobile network.
+- **Almost everything is encrypted,** including most of the control information. Middle devices cannot depend on it. For
+  your own network team that also means less to see.
+
+### How a browser gets to HTTP/3
+
+A browser does not know in advance that a site speaks HTTP/3. Often it connects with TCP first, and the response
+contains a header such as `Alt-Svc: h3=":443"`. The next connection can then use QUIC. A DNS record of type `HTTPS` can
+announce it even earlier, before the first connection.
+
+Some networks block UDP. Studies quoted by the standard found 3% to 5% of networks doing so. Browsers then fall back to
+TCP, so offer HTTP/3 next to HTTP/2, never instead of it. The fallback works quietly, so check in your logs how many
+requests really use HTTP/3.
+
+| Situation                                | Does HTTP/3 help?                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| Phones, poor networks, visitors far away | Yes: fewer round trips, and losses hurt less                         |
+| Office computers on a good fixed line    | A little, on the first connection                                    |
+| Services inside one data center          | Rarely: round trips are short and loss is rare, so HTTP/2 is simpler |
+
+You seldom build this yourself. A content delivery network or load balancer speaks HTTP/3 to the visitor and an older
+version to your servers. [The front door](../system-design/reverse-proxy-and-api-gateway.mdx) covers where TLS should
+end.
+
+## Certificates expire, and soon much faster
+
+An expired certificate stops every visitor at once. No code changed and no server failed, so teams often look in the
+wrong place first. Renewing by hand used to be an annual chore. That is ending. The rules for public certificates, set
+by browser makers and certificate authorities together, shorten the longest allowed lifetime in steps:
+
+| Issued on or after | Longest lifetime |
+| ------------------ | ---------------: |
+| 15 March 2026      |         200 days |
+| 15 March 2027      |         100 days |
+| 15 March 2029      |          47 days |
+
+Let's Encrypt, a free certificate authority, moves faster. Its certificates last 90 days today, 64 days from 10 February
+2027, and 45 days from 16 February 2028. It advises renewing after about two thirds of the lifetime. For 45 days, that
+is every 30 days.
+
+Suppose you have 100 certificates. Renewing each one every 30 days means about 1,200 renewals a year. Nobody should do
+that by hand. A protocol called ACME (Automatic Certificate Management Environment) lets a server prove control of its
+name and fetch a new certificate by itself. Most proxies, cloud load balancers and Kubernetes add-ons can do it, or
+something similar.
+
+Automation can fail silently, so also **watch from the outside**. Connect to each public name every day, read the expiry
+date, and raise an alarm when less than a quarter of the lifetime is left. That catches a renewal that failed. It also
+catches one that worked but was never loaded by the server.
+
+## Common mistakes
+
+- **Allowing old versions for one old client.** TLS 1.0 and 1.1 are forbidden by the standards, and so is everything
+  called SSL. Accept 1.2 and 1.3. If one partner cannot follow, give that partner a separate address with an end date.
+- **Turning off certificate checks to make an error go away.** The connection is still encrypted, but perhaps to an
+  attacker. For internal services, install your own authority's root certificate instead.
+- **Forgetting the intermediate certificate.** Some browsers find it on their own, so the site seems fine. Other
+  programs then fail with "unable to get local issuer certificate". Have the server send the whole chain.
+- **Believing that TLS hides everything.** An observer still sees the addresses, the amount of data and usually the name
+  of the site. An extension called Encrypted Client Hello, standardized in 2026, can hide the name as well.
+
+One change is under way in the background. A future quantum computer could break today's key exchange, and someone could
+store your traffic now to read it then. Browsers and large providers have therefore started to add a second,
+quantum-resistant method to the exchange. For most teams the work is to keep their TLS software up to date.
+
+## Check yourself
+
+<Quiz
+  question="A site has a valid certificate and your browser shows no warning. What do you know for certain?"
+  options={[
+    {
+      text: 'The company behind the site is trustworthy.',
+      why: 'A certificate authority checks control of the name, not honesty. Criminals can get certificates for their own domains.',
+    },
+    {
+      text: 'You are connected to whoever controls that domain name, and the connection is private.',
+      correct: true,
+      why: 'That is all the certificate and the encryption promise. Whether the name is the one you meant is still up to you.',
+    },
+    {
+      text: 'The site stores your data encrypted.',
+      why: 'TLS protects data while it travels. What the server does with it afterwards is a separate question.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your app keeps one connection open all day and sends small requests over a good network. You switch from HTTP/2 to HTTP/3. How much faster is a typical request?"
+  options={[
+    {
+      text: 'Hardly at all.',
+      correct: true,
+      why: 'The gains come when a connection is opened, when packets are lost, or when the network changes. None of that happens here.',
+    },
+    {
+      text: 'One round trip faster, because the handshakes are merged.',
+      why: 'The handshake happens once a day in this app. An ordinary request does not include it.',
+    },
+    {
+      text: 'Two round trips faster, because of early data.',
+      why: 'Early data only helps on the first packet of a new, resumed connection. An open connection already sends requests without waiting.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Automatic renewal reported success last week, but today all visitors get a certificate error. What would have warned you?"
+  options={[
+    {
+      text: 'An alarm on failed renewals.',
+      why: 'The renewal did not fail. The new certificate was fetched, but the running server probably still used the old one.',
+    },
+    {
+      text: 'A reminder in the calendar, a year after the first purchase.',
+      why: 'With lifetimes of weeks or months, a yearly reminder comes far too late.',
+    },
+    {
+      text: 'A daily check that connects like a visitor and reads the expiry date.',
+      correct: true,
+      why: 'It tests what visitors really receive, so it catches every cause: a failed renewal, a server that did not reload, or one forgotten machine.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9846: The Transport Layer Security Protocol Version 1.3](https://www.rfc-editor.org/rfc/rfc9846), July
+  2026: the handshake, resumption, tickets of at most seven days, and the replay risk of early data. It replaces
+  RFC 8446.
+- IETF, [RFC 5246: TLS 1.2](https://www.rfc-editor.org/rfc/rfc5246): the older handshake with two round trips.
+- IETF, [RFC 9325: Recommendations for Secure Use of TLS](https://www.rfc-editor.org/rfc/rfc9325) and
+  [RFC 8996](https://www.rfc-editor.org/rfc/rfc8996): which versions are allowed.
+- IETF, [RFC 8470: Using Early Data in HTTP](https://www.rfc-editor.org/rfc/rfc8470): safe requests and status 425.
+- IETF, [RFC 9000: QUIC](https://www.rfc-editor.org/rfc/rfc9000) and
+  [RFC 9001: Using TLS to Secure QUIC](https://www.rfc-editor.org/rfc/rfc9001): streams, connection IDs and the combined
+  handshake.
+- IETF, [RFC 9114: HTTP/3](https://www.rfc-editor.org/rfc/rfc9114) and
+  [RFC 9460: SVCB and HTTPS records](https://www.rfc-editor.org/rfc/rfc9460): how a browser finds HTTP/3.
+- IETF, [RFC 9308: Applicability of the QUIC Transport Protocol](https://www.rfc-editor.org/rfc/rfc9308): networks that
+  block UDP, and the need for a fallback.
+- IETF, [RFC 8555: ACME](https://www.rfc-editor.org/rfc/rfc8555): automatic certificates.
+- IETF, [RFC 9849: TLS Encrypted Client Hello](https://www.rfc-editor.org/rfc/rfc9849), March 2026.
+- CA/Browser Forum,
+  [Baseline Requirements for TLS server certificates](https://github.com/cabforum/servercert/blob/main/docs/BR.md),
+  section 6.3.2: the longest lifetimes.
+- Let's Encrypt, [Upcoming features](https://letsencrypt.org/upcoming-features/) and
+  [Certificate lifetime rationale and plans](https://letsencrypt.org/docs/cert-lifetimes/): its schedule.
+- Cloudflare, [Post-quantum cryptography](https://developers.cloudflare.com/ssl/post-quantum-cryptography/): why the key
+  exchange is changing now.

@@ -1,0 +1,98 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.result {
+  margin-top: 1rem;
+}
+.stage {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 1.5rem;
+  align-items: center;
+}
+.title {
+  margin-bottom: 0.5rem;
+  color: var(--atlas-muted);
+  font-size: 0.95rem;
+}
+.ring svg {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 auto;
+}
+.ring .title {
+  text-align: center;
+}
+.circle {
+  fill: none;
+  stroke: var(--atlas-line-strong);
+  stroke-width: 2;
+}
+.moved {
+  fill: none;
+  stroke: var(--atlas-wait);
+  stroke-width: 14;
+}
+.point {
+  fill: var(--atlas-brand);
+  stroke: var(--atlas-bg);
+  stroke-width: 1.5;
+}
+.name,
+.note {
+  fill: var(--atlas-ink);
+  font-family: var(--ifm-font-family-base);
+  text-anchor: middle;
+}
+.name {
+  font-size: 18px;
+  font-weight: 700;
+}
+.note {
+  font-size: 16px;
+}
+.load {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.load li {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) 3rem auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.25rem 0;
+}
+.track {
+  position: relative;
+  height: 1.4rem;
+  background: var(--atlas-surface);
+}
+.bar {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  background: var(--atlas-brand);
+}
+.fair {
+  position: absolute;
+  inset-block: -0.3rem;
+  margin-left: -1px;
+  border-left: 2px dashed var(--atlas-wait);
+}
+.count {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@container visual (max-width: 34rem) {
+  .stage {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+}

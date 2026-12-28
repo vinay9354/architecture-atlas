@@ -1,0 +1,258 @@
+---
+title: Cell-based architecture
+description: How to split a system into complete, separate copies so that a failure reaches only some of your customers, and what those copies cost.
+level: advanced
+minutes: 18
+checked: 2026-12-28
+---
+
+You have done everything right. There are twenty servers in three data centers and a database with a standby. Then one
+customer uploads a strange file. The server that opens it crashes. The load balancer sends the file to the next server,
+and that one crashes too. Ten minutes later all twenty servers are down, for all customers.
+
+More servers did not help, because every server can receive every request. What is shared can fail for everyone.
+
+A **cell** is a complete, independent copy of your system that serves a fixed part of the customers. In a **cell-based
+architecture** there are many cells, and they share as little as possible. How far a failure reaches is called its
+**blast radius**. With ten cells, the strange file takes down one cell, and nine customers in ten notice nothing.
+
+After this lesson you can:
+
+- decide what belongs in a cell, and what must stay outside;
+- choose a key that keeps each request inside one cell;
+- say when cells are worth their price, and what to do instead if they are not.
+
+You should know [load balancing](./load-balancing.mdx) and why one splits data into
+[partitions](./partitioning-and-hot-partitions.mdx).
+
+## Copies of everything, and one thin layer in front
+
+```mermaid title="The router sends each customer to one cell"
+flowchart TB
+  R["Cell router: customer 4711 is in cell 2"]
+  R --> C1
+  R --> C2
+  R --> C3
+  subgraph C1[Cell 1: customers A]
+    S1[Servers] --> D1[(Database)]
+  end
+  subgraph C2[Cell 2: customers B]
+    S2[Servers] --> D2[(Database)]
+  end
+  subgraph C3[Cell 3: customers C]
+    S3[Servers] --> D3[(Database)]
+  end
+```
+
+Each cell has its own servers, its own database, its own queue and its own cache. The **cell router** looks at a request,
+finds out which customer it belongs to, and passes it to the right cell.
+
+Three rules make this work. If you break one, you pay for cells and do not get their benefit.
+
+1. **Cells do not call each other.** If cell 1 waits for cell 2, a failure in cell 2 has reached cell 1.
+2. **The router does almost nothing.** It is the only part that all customers share, so it must be the simplest part you
+   have. It has no business rules. It keeps its table of customers and cells in memory, so that it still works when the
+   system that maintains the table is down.
+3. **Changes go to one cell at a time.** Most failures are caused by changes. A new version that reaches all cells at
+   once has a blast radius of everyone.
+
+### How this differs from things you know
+
+**Several servers behind a load balancer** protect against a broken machine. They do not protect against a request or a
+version that breaks every server, because they are all the same and all share the traffic.
+
+**Partitioning a database** splits the data, but the servers in front of it are still shared. Cells split the whole
+system, from the entrance to the disk.
+
+**Several zones** protect against the loss of a data center. Cells protect against your own mistakes as well. Many
+systems use both.
+
+## Choosing the key
+
+The router needs a value that is in almost every request and decides the cell. For software that is sold to companies,
+the customer number is a natural choice: people in one company work with each other's data, and hardly ever with data
+from another company.
+
+Test a key with three questions:
+
+- **Is it in every request?** If the router must first ask a database whom an order belongs to, it is no longer simple.
+- **Does most work stay inside one cell?** A shop fits, because orders, carts and invoices belong to one customer. A
+  social network fits badly, because friends would live in different cells.
+- **Is any single value too big?** One customer may be larger than a whole cell. Then you need a cell of its own, or a
+  finer key, such as customer and department.
+
+Some work always crosses the border. The finance team wants one report over all customers. Do not let cells ask each
+other for it. Let each cell copy its data to a separate system for reports, which may be some minutes behind and may
+fail without stopping a cell.
+
+## How many cells, and how big?
+
+Give a cell a **fixed maximum size**, for example 200 customers or 2,000 requests per second. Growth then means more
+cells, not bigger ones. This has a benefit that is easy to miss: you can test a full cell. Nobody can build a second copy
+of a whole large system to see how it breaks, but one cell at its limit is affordable.
+
+| | Few large cells | Many small cells |
+| --- | --- | --- |
+| Customers hit by one failure | More | Fewer |
+| Cost of spare capacity | Lower | Higher, each cell needs its own |
+| Work to run them | Moderate by hand | Impossible without automation |
+| Room for a very big customer | Yes | Perhaps not |
+
+### An example with numbers
+
+A company sells planning software to 2,000 firms (all numbers here are assumptions). It has one large system with 60
+servers at peak, and runs 20% more in case some fail: 72.
+
+It moves to 10 cells with 200 firms each. A cell needs 6 servers at peak. A spare of 20% would be 1.2 servers, so it
+rounds up to 2. Each cell runs 8 servers, and all ten together run 80.
+
+- **Cost:** 80 servers instead of 72, about 11% more. In addition there are ten small databases instead of one large, the
+  router, and the tools to run all this.
+- **A bad release:** before, all 2,000 firms were hit. Now the first cell gets the release and the others wait. 200 firms
+  are hit, and the release stops there.
+- **Total harm:** an hour of failure used to cost 2,000 firm-hours. Now it costs 200.
+
+Look at what did not change. The number of failures is not lower. It may even be higher, because there are more parts.
+Cells make failures **smaller**, not rarer.
+
+## Moving a customer
+
+Sooner or later a cell is full, or one customer grows too big. You need a way to move a customer while people are
+working. The usual steps are:
+
+1. Copy the data to the new cell, and keep the copy up to date.
+2. Stop the customer's writes for a moment, and let the copy catch up.
+3. Change the router's table, so that requests go to the new cell.
+4. Allow writes again, and delete the old data after some days.
+
+Build this **before** you need it, and use it often, for example to fill new cells. A tool that runs once a year will fail
+on the day you need it.
+
+## Shuffle sharding: a lighter idea
+
+Full cells are expensive. For servers that keep no data there is a cheaper trick.
+
+Take 8 servers. If you form 4 fixed pairs and give each customer a pair, a customer who sends harmful requests takes
+down a pair and a quarter of all customers with it.
+
+**Shuffle sharding** gives each customer **a different mix** of two servers. From 8 servers you can form 28 different
+pairs. If the harmful customer takes down servers 1 and 4, only customers with exactly that pair lose everything. That is
+one in 28, or less than 4%. About 43% share one server with the harmful customer. They still have their other server, so
+for them the service goes on, **if** their requests are tried again on the second one.
+
+More servers and larger mixes make a full overlap extremely rare. Amazon Route 53, the DNS service, gives each domain 4
+out of 2,048 virtual name servers. That makes 730 billion possible mixes.
+
+The two ideas go together well: cells for the parts with data, shuffle sharding inside a cell for the servers.
+
+## In practice: Slack's zones as cells
+
+In June 2021, network trouble in a single data center zone caused errors for Slack's users. The confusing part was that
+different servers disagreed about what was broken. Those inside the zone could reach each other, and those outside could
+not reach them. Automatic checks could not sort this out.
+
+Slack then turned each zone into a cell for its most important services: they talk only to services in their own zone.
+That gives the people on duty one simple button: send no more users to this zone. They do not need to know the cause
+first. The goals were to move the traffic within 5 minutes, without errors, and to bring it back in steps as small as 1%.
+
+Notice the difference from cells by customer. A zone at Slack can be emptied, because the other zones can serve the same
+users. A cell that holds the only data of its customers cannot. For such cells you still need a standby and backups. See
+[High availability](../reliability-and-operations/high-availability.md).
+
+## When it is worth it
+
+| Your situation | Better choice |
+| --- | --- |
+| A new product with a few hundred users | One simple system. Release to a few users first |
+| Data that everyone shares, such as a social network | Careful releases, limits and [load shedding](./load-shedding-and-backpressure.mdx) |
+| Servers without data, and customers who may harm each other | Shuffle sharding |
+| Many business customers, and a full outage would be a disaster | Cells |
+| Laws that keep some customers' data in one country | Cells, one or more for each country |
+
+Ask one more question first: can you create a complete copy of your system with one command? If not, start there. Without
+that, ten cells mean ten times the manual work, and ten systems that slowly become different from each other.
+
+### Common mistakes
+
+- **A shared part that nobody drew.** All cells use one login service, one configuration service or one account limit at
+  the cloud provider. That is the real blast radius. Go through every dependency and ask who else uses it.
+- **A router that becomes clever.** First it checks logins, then it rewrites requests, then it needs a database. Keep it
+  boring.
+- **Looking only at totals.** If one cell of ten is down, the overall error rate is 10%, and a dashboard may still look
+  acceptable. Show every number for each cell.
+- **Releasing to all cells on the same evening.** Wait between cells, long enough to see the errors of the first one.
+
+## Check yourself
+
+<Quiz
+  question="You have ten cells. All of them ask one shared database who the user is at each request. What is the blast radius when that database fails?"
+  options={[
+    {
+      text: 'One cell, because cells are independent.',
+      why: 'They are independent only in the parts that they do not share. All of them need this database.',
+    },
+    {
+      text: 'All customers.',
+      correct: true,
+      why: 'Every request in every cell depends on it. Give each cell its own copy of the login data, or use tokens that a cell can check alone.',
+    },
+    {
+      text: 'About half the customers, because some are already logged in.',
+      why: 'The question says that it is asked at each request, so being logged in does not help.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Which key suits an online tool in which the employees of a company edit documents together?"
+  options={[
+    {
+      text: 'The number of the document.',
+      why: 'The list of all documents of a company, its users and its settings would then be spread over many cells.',
+    },
+    {
+      text: 'The number of the user.',
+      why: 'Colleagues would be in different cells, but they work on the same documents.',
+    },
+    {
+      text: 'The number of the company.',
+      correct: true,
+      why: 'People share documents within their company, so nearly every request stays in one cell.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="What do you gain by moving from one system to ten cells?"
+  options={[
+    {
+      text: 'A failure reaches about a tenth of the customers.',
+      correct: true,
+      why: 'That is the purpose. The price is more parts, more spare capacity and more automation.',
+    },
+    {
+      text: 'Failures become ten times rarer.',
+      why: 'There are more parts now, so something fails at least as often. It just hurts fewer people.',
+    },
+    {
+      text: 'Costs fall, because each cell is small and cheap.',
+      why: 'Ten small systems need more spare capacity in total than one large one, and a router on top.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS Well-Architected, Reducing the Scope of Impact with Cell-Based Architecture: [What is a cell-based
+  architecture?](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/what-is-a-cell-based-architecture.html),
+  [Cell sizing](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/cell-sizing.html),
+  [Cell routing](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/cell-routing.html)
+  and [Cell migration](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/cell-migration.html).
+- Colm MacCárthaigh, Amazon Builders' Library, [Workload isolation using
+  shuffle-sharding](https://aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding/): 28 pairs, and
+  Route 53.
+- Slack Engineering, [Slack's migration to a cellular
+  architecture](https://slack.engineering/slacks-migration-to-a-cellular-architecture/), 2023: the incident, the goals and
+  zones as cells.

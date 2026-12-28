@@ -1,0 +1,305 @@
+---
+title: Queues and logs
+description: How to put work between two services, choose a queue or a log, predict how long a backlog takes to drain, and handle messages that keep failing.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import QueueLag from '@site/src/viz/QueueLagOnDemand';
+
+People upload photos to your site, and each photo needs a small preview. Making one takes a fifth of a second. On a
+normal evening that is fine. Then a festival ends, thousands of photos arrive within two minutes, and every upload hangs
+because the preview service cannot keep up.
+
+The upload does not need the preview right away. It only needs to know that somebody will make it. A **message queue** is
+a service that keeps such tasks safe until a worker has done them. The upload service, called the **producer**, puts a
+message in the queue and answers the visitor at once. The preview service, called the **consumer**, takes messages out at
+its own speed.
+
+After this lesson you can:
+
+- choose between a queue and a log for a given job;
+- calculate how long consumers need to catch up after a burst or an outage;
+- decide what happens to a message that fails again and again.
+
+You only need to know that services call each other over a network, and that such a call can fail.
+
+## A queue hands out work, a log keeps history
+
+Two kinds of systems carry messages, and they differ in one thing: what happens after a message is read.
+
+In a **queue**, each message is a task for one consumer. When the task is done, the message is deleted.
+
+In a **log**, messages are written one after another and stay there, whether or not somebody has read them. Each reader
+remembers its own position. A log is usually split into **partitions**, which are separate logs that can be read in
+parallel.
+
+```mermaid title="The same messages in a queue and in a log"
+flowchart TB
+  subgraph queue["Queue: each message goes to one worker"]
+    direction TB
+    Q["Messages 4, 5, 6 waiting"] -->|"message 2"| W1["Worker A"]
+    Q -->|"message 3"| W2["Worker B"]
+  end
+  subgraph log["Log: every reader sees every message"]
+    direction TB
+    L["Messages 1 to 6 kept in order"] -->|"has read up to 5"| R1["Search index"]
+    L -->|"has read up to 2"| R2["Statistics"]
+  end
+  queue ~~~ log
+```
+
+That one difference leads to others:
+
+| Question                        | Queue                                               | Log                                                             |
+| ------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| Who gets a message?             | One of the workers                                  | Every group of readers                                          |
+| Can I read it again?            | No, it is deleted when done                         | Yes, until it is too old                                        |
+| How do I go faster?             | Add workers                                         | Add readers, up to one per partition in a group                 |
+| In which order is it processed? | Not strictly, because workers finish at other times | In order within a partition                                     |
+| What does one failure do?       | The message comes back later; others carry on       | It holds up its partition until you skip it or it works         |
+
+Previews are tasks, so a queue fits. If search and statistics both need to see every new photo, a log fits. Products blur
+the line: Kafka is a log, but its share groups let several consumers work on one partition, much like a queue.
+
+## A message leaves only when the work is done
+
+Suppose a worker takes a message and then crashes. If the queue had deleted the message when it handed it out, the
+photo would never get a preview. So a queue waits for a confirmation, called an **acknowledgment**.
+
+```mermaid title="The life of one message in a queue"
+stateDiagram-v2
+  direction TB
+  [*] --> Waiting: producer sends
+  Waiting --> Hidden: worker takes it
+  Hidden --> Deleted: worker confirms
+  Hidden --> Waiting: no confirmation in time
+  Waiting --> DeadLetters: too many attempts
+  Deleted --> [*]
+```
+
+While one worker has the message, the others cannot see it. If no confirmation arrives in time, the queue assumes the
+worker is gone and shows the message again. Amazon SQS calls this time the **visibility timeout**. It is 30 seconds
+unless you change it.
+
+A log does the same with less bookkeeping. The reader saves its position after it has finished the work. If it crashes,
+the next reader starts from the last saved position.
+
+Both have the same consequence. A message can be processed twice. The worker may finish the preview and crash just
+before it confirms. The queue cannot know that, so it hands the message out again. This is called **at-least-once
+delivery**, and your consumer has to cope with it. Writing the same preview twice is harmless. Charging a card twice is
+not, so such a consumer first checks whether it has already handled that message. [Transactions and
+sagas](../distributed-systems/transactions-and-sagas.md) shows how to do that safely.
+
+## Lag tells you how far behind you are
+
+**Lag** is the number of messages that have arrived but have not been processed yet. A little lag is normal. It is the
+reason to have a queue: the burst waits there, and nothing breaks.
+
+What matters is whether it goes away again, and when. Take these assumed numbers for the photo site:
+
+- 20 photos arrive per second on a normal evening.
+- 6 workers need 200 ms per photo. Each handles 5 per second, so together they handle 30.
+- The festival adds 6,000 photos within 2 minutes, which is 50 more per second.
+
+During the burst, 70 arrive per second and 30 leave. The lag grows by 40 per second for 120 seconds, to 4,800
+messages. A photo that joins the queue at that moment waits 4,800 ÷ 30 = 160 seconds for its preview.
+
+After the burst, the workers do not have 30 per second for the backlog, because 20 new photos per second still arrive.
+They have 10 to spare. The 4,800 messages need 4,800 ÷ 10 = 480 seconds. Together with the 2 minutes of the burst,
+that is 10 minutes.
+
+There is a shortcut. The burst is extra work, and only spare capacity can do extra work:
+
+> time to catch up = extra messages ÷ (capacity − normal arrivals)
+
+Here that is 6,000 ÷ (30 − 20) = 600 seconds, counted from the start of the burst. An outage works the same way. If the
+workers stand still for 5 minutes, 5 × 60 × 20 = 6,000 messages pile up, and after the repair it takes 600 seconds to
+clear them.
+
+### Measure lag in time, not only in messages
+
+A lag of 5,000 messages is one second of work if you process 5,000 per second, and 17 minutes if you process 5. So set
+your alarm on the age of the oldest message. It says directly how late your results are.
+
+## Try it yourself: predict first
+
+Write down your guess before each experiment. The simulator starts with the numbers from above.
+
+1. **Change the workers.** The lag is gone after 10 minutes with 6 consumers. What do you expect with 7? With 5? With 4?
+2. **Break some messages.** Go back to 6 consumers. Now 10% of the photos are damaged and fail every time. Each is tried 5
+   times. How long does it take now? And with 3 attempts?
+3. **Try forever.** Pick “Broken messages, no limit”. There is no burst, and only 2% are damaged. Will the lag stay at zero?
+
+<details>
+<summary>What you should see</summary>
+
+1. With 7 consumers the lag is gone after 6.7 minutes, because the spare capacity is 15 per second instead of 10. With 5
+   it takes 20 minutes. With 4 there is nothing to spare, so the 6,000 extra messages stay for good. One worker more or
+   less changes a lot when you are close to the limit.
+2. About 70 minutes. A damaged photo costs 5 attempts, so the average is 0.9 × 1 + 0.1 × 5 = 1.4 attempts per photo. Normal
+   traffic then needs 20 × 1.4 = 28 of the 30 attempts per second. With 3 attempts the average is 1.2, and it takes 20
+   minutes.
+3. No. The damaged photos never leave, so their number grows, and each one uses up a try every 30 seconds. After about 13
+   minutes they have eaten all the spare capacity, and healthy photos start to wait.
+
+</details>
+
+<QueueLag>
+
+The simulator follows a queue for 30 minutes. A burst starts after 2 minutes. You set the arrivals, the burst, the number
+of consumers, the time per attempt, the share of broken messages and the number of attempts. It draws the lag as bars and
+shows the sums behind it. It also counts where the messages are at the end: processed, waiting, waiting for another
+attempt, or in the dead letter queue.
+
+With the first settings the lag climbs to 4,800 messages and is gone 10 minutes after the burst began. The three
+experiments above, with their results, cover everything the simulator is meant to teach.
+
+</QueueLag>
+
+## Retry what may pass, set aside what will not
+
+Messages fail for two very different reasons.
+
+**The problem goes away.** The image store was restarting. Trying again later works. Wait longer after each failure, and
+add a random amount, so that thousands of failed messages do not return in the same second. [Timeouts, retries and
+backpressure](../distributed-systems/timeouts-retries-and-backpressure.md) explains why the randomness matters.
+
+**The problem stays.** The file is damaged, or your code has a bug. No number of attempts will help. Such a message is
+called a **poison message**.
+
+The queue cannot tell which case it is looking at. So you give each message a limited number of attempts. After the last
+one it moves to a **dead letter queue**, a separate queue for messages that need a person. There it no longer costs
+capacity, and it is not lost.
+
+A dead letter queue is only useful if somebody looks at it. Raise an alarm when a message arrives there, store the error
+with it, and have a way to send messages back after you fix the cause.
+
+**In a log, a poison message is worse.** The messages of a partition are read in order, so a reader that keeps retrying
+one message never reaches the next. You can copy the message to a separate topic and continue, or stop and wait for a
+person. If you continue, later messages overtake the failed one. That is wrong for the steps of a bank account, and fine
+for photos.
+
+How many attempts? Enough to outlast a normal hiccup, such as a restart. If a restart takes 1 minute and your 3 attempts
+happen within 10 seconds, one restart sends perfectly good messages to the dead letter queue.
+
+## In practice: settings that surprise people
+
+These are the documented values at the time of checking.
+
+- **Amazon SQS keeps a message for 4 days** unless you change it, and for 14 days at most. A consumer that is broken for
+  longer than that loses messages.
+- **The clock does not restart in the dead letter queue** of a standard SQS queue. A message that spent one day in the
+  main queue has one day less there. Give the dead letter queue the longer time.
+- **Kafka keeps messages for 7 days by default**, read or not. If a reader falls further behind than that, the messages
+  can be deleted before it sees them.
+- **Order costs speed.** An SQS FIFO queue keeps the order within a message group, and holds back the rest of the group
+  while one message is being worked on. Use many small groups, such as one per customer, not one group for everything.
+
+An Amazon engineer gives this rule of thumb: after an outage of one hour, you need twice your normal capacity for another
+hour to catch up. The shortcut above says the same, because twice the capacity leaves exactly the normal load to spare.
+
+## When to use one, and what it costs
+
+| Situation                                                   | Good choice                | Why                                                      |
+| ----------------------------------------------------------- | -------------------------- | -------------------------------------------------------- |
+| The caller needs the answer to continue                     | A direct call              | A queue only adds waiting and a second path for the reply |
+| Slow or bursty work that may finish later                   | A queue                    | Users get a quick answer, and bursts are smoothed out    |
+| Several systems need the same events, or must reread them   | A log                      | Readers do not affect each other, and history stays      |
+| Changes to one item must be handled in order                | A log, or a FIFO queue     | Order holds within a partition or a group                |
+| Arrivals are above capacity all day                         | More capacity, or less work | A queue only hides the problem, and the lag never shrinks |
+
+You pay with one more system to run, with results that come later, and with errors that no user sees directly. Without an
+alarm on lag and on dead letters, a broken consumer can go unnoticed for days.
+
+### Common mistakes
+
+- **Confirming before the work is done.** If the worker then crashes, the work is lost.
+- **A visibility timeout shorter than the work.** The queue shows the message to a second worker while the first is still
+  busy. Set it well above your slowest normal case, or extend it while you work.
+- **Adding consumers when the database is the slow part.** They all wait for the same database, and it gets slower. Find
+  out what limits the speed first.
+- **More readers than partitions.** In a normal Kafka consumer group, one partition has one reader. The extra readers do
+  nothing.
+- **Letting the queue grow without a limit.** Very old work is often useless. Decide early what to drop or refuse.
+  [Load shedding and backpressure](./load-shedding-and-backpressure.mdx) shows how.
+
+## Check yourself
+
+<Quiz
+  question="40 messages arrive per second, and your consumers can handle 50. They stop for 10 minutes. How long after the restart is the lag gone?"
+  options={[
+    {
+      text: 'About 8 minutes, because 24,000 ÷ 50 is 480 seconds.',
+      why: 'The 24,000 is right, but the consumers also have to handle the 40 new messages that arrive every second.',
+    },
+    {
+      text: 'About 10 minutes, as long as the outage.',
+      why: 'That needs spare capacity equal to the arrivals, so 80 per second in total. Here only 10 per second are spare.',
+    },
+    {
+      text: 'About 40 minutes.',
+      correct: true,
+      why: '10 minutes × 60 × 40 = 24,000 messages. The spare capacity is 50 − 40 = 10 per second, so it takes 2,400 seconds.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A worker makes a preview, saves it, and crashes before it confirms the message. What happens?"
+  options={[
+    {
+      text: 'Another worker makes the same preview again.',
+      correct: true,
+      why: 'The queue never got a confirmation, so it shows the message again. Your consumer must be able to do the same work twice without harm.',
+    },
+    {
+      text: 'Nothing. The queue sees that the preview exists.',
+      why: 'The queue only knows about messages and confirmations. It cannot look into your storage.',
+    },
+    {
+      text: 'The message goes to the dead letter queue.',
+      why: 'That happens only after the last allowed attempt. This was a single one.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Orders are written to a log. Billing already reads them. Now a new statistics service needs all orders of the last three days. What do you do?"
+  options={[
+    {
+      text: 'Let billing forward each order to the statistics service.',
+      why: 'That ties the two together, and the last three days have already passed through billing.',
+    },
+    {
+      text: 'Add the service as its own group of readers and start it three days back.',
+      correct: true,
+      why: 'A log keeps messages after they are read, and each group has its own position. This works as long as the log keeps at least three days.',
+    },
+    {
+      text: 'Add it to the group that billing uses.',
+      why: 'Readers in one group share the partitions, so each service would see only some of the orders.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon SQS, [Visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html):
+  the 30-second default, repeated delivery, extending the timeout.
+- Amazon SQS, [Dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html):
+  attempts, and how long messages are kept after the move.
+- Amazon SQS, [Message quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html):
+  4 days by default, 14 days at most.
+- Amazon SQS, [FIFO delivery logic](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html):
+  order within a message group.
+- Apache Kafka 4.4, [Introduction](https://kafka.apache.org/44/getting-started/introduction/): topics, partitions, and events that
+  stay after they are read.
+- Apache Kafka 4.4, [Design](https://kafka.apache.org/44/design/design/): saved positions, at-least-once processing, share groups.
+- Apache Kafka 4.4, [Topic configuration](https://kafka.apache.org/44/configuration/topic-configs/): `retention.ms`, 7 days by default.
+- David Yanacek, [Avoiding insurmountable queue
+  backlogs](https://aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs/), Amazon Builders' Library:
+  catching up after an outage, and measuring the age of messages.

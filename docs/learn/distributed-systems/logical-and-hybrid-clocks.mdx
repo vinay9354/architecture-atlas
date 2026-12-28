@@ -1,0 +1,252 @@
+---
+title: Logical and hybrid clocks
+description: Why the time of day cannot order events on different servers, and how Lamport clocks, vector clocks and hybrid logical clocks do it with simple counters.
+level: advanced
+minutes: 25
+checked: 2026-12-28
+---
+
+Ana writes in a group chat: “Is anyone free on Friday?” Her message is saved on server 1, whose clock shows 10:00:05. Ben
+reads it and answers “Yes, I am”. His message is saved on server 2 one second later. But the clock of server 2 is three
+seconds slow and shows 10:00:03.
+
+The app sorts messages by time. So Ben's answer now stands **above** the question. In a chat this is funny. In a database
+that keeps the change with the latest time, Ben's change would silently disappear.
+
+A **logical clock** does not measure time. It counts events, in such a way that a cause always gets a smaller number than
+its effect. A **hybrid logical clock** does the same, and stays close to the real time.
+
+After this lesson you can:
+
+- say when two events have an order at all, and when they do not;
+- work out Lamport, vector and hybrid timestamps by hand;
+- choose the simplest clock that answers your question.
+
+You should already know that several servers can [hold copies of the same data](../system-design/choosing-replication.mdx).
+
+## Why not just set the clocks correctly?
+
+Servers set their clocks over the network, usually with NTP, the Network Time Protocol. This works well, but never
+perfectly. Its specification speaks of errors below a millisecond inside one fast network, and up to a few tens of
+milliseconds with relaxed settings. If the error is large, it can move a clock suddenly, even backwards. A busy server
+handles many events in those milliseconds. And sometimes the synchronization is broken, and nobody notices for weeks.
+
+So a time of day is good for people, and good enough for “about when”. It is no proof of “which came first”.
+
+## What “before” means without a clock
+
+In 1978 Leslie Lamport asked what we can know for certain. His answer has three rules. Event A **happened before** event
+B if:
+
+1. both are on the same server, and A came first there; or
+2. A is the sending of a message, and B is its arrival; or
+3. you can get from A to B by a chain of such steps.
+
+If there is no chain in either direction, the events are **concurrent**. This does not mean “at the same moment”. It means
+that neither could have known about the other, so neither can have caused the other.
+
+Ana's question happened before Ben's answer: it was sent to server 2, and Ben read it there. If Cara posts a photo on
+server 3 without having seen either message, her photo is concurrent with both.
+
+## Lamport clocks: one number
+
+Each server keeps a counter, starting at 0.
+
+- For each event of your own, add 1. A message that you send carries this number.
+- When a message arrives, take the larger of your counter and the number in the message, and add 1.
+
+```mermaid title="Lamport clocks in the group chat"
+sequenceDiagram
+  participant S1 as Server 1
+  participant S2 as Server 2
+  participant S3 as Server 3
+  Note over S1: question: 1
+  Note over S3: photo: 1
+  S1->>S2: question, 1
+  Note over S2: arrives: max(0, 1) + 1 = 2
+  Note over S2: answer: 3
+  S2->>S3: answer, 3
+  Note over S3: arrives: max(1, 3) + 1 = 4
+```
+
+Server 2 adds 1 when the question arrives, and 1 again when Ben answers. The question has 1 and the answer has 3. **If A happened before B, A always has the smaller number.** The slow clock of
+server 2 no longer matters, because nobody looked at it.
+
+If you also need one fixed order for all events, sort by the number, and by the server's name if two are equal. Every
+server gets the same order.
+
+But you cannot read the rule backwards. The photo has 1 and the answer has 3, yet the photo did not come “before” the
+answer. They are concurrent. **From two Lamport numbers alone, you cannot tell whether one event knew about the other.**
+
+## Vector clocks: one number per server
+
+To see the difference, keep a counter for **every** server. This list is a **vector clock**. Server 2 now remembers how
+much it knows from each of the others.
+
+- For each event of your own, add 1 to your own entry.
+- When a message arrives, take the larger number for each entry, and then add 1 to your own.
+
+The same chat, with the entries in the order server 1, server 2, server 3:
+
+| Event                       | Calculation                              | Vector clock |
+| --------------------------- | ---------------------------------------- | ------------ |
+| Question on server 1        | own entry + 1                            | [1, 0, 0]    |
+| Photo on server 3           | own entry + 1                            | [0, 0, 1]    |
+| Question arrives, server 2  | larger of [0,0,0] and [1,0,0], then + 1  | [1, 1, 0]    |
+| Answer on server 2          | own entry + 1                            | [1, 2, 0]    |
+| Answer arrives, server 3    | larger of [0,0,1] and [1,2,0], then + 1  | [1, 2, 2]    |
+
+To compare two clocks, compare entry by entry:
+
+- **Question [1, 0, 0] and answer [1, 2, 0].** No entry of the question is larger. So the question happened before the
+  answer.
+- **Photo [0, 0, 1] and answer [1, 2, 0].** The photo is larger in the third entry, the answer in the first two. Neither
+  contains the other. They are concurrent.
+
+This is what a database needs in order to notice a conflict. If one version contains the other, keep the newer. If they are
+concurrent, two people changed the same record without knowing of each other, and [somebody has to settle
+it](./write-conflicts.mdx). Databases often keep one such list per record that counts only the writes. It is then called a
+**version vector**.
+
+The price is size. The list has one entry for each server that writes. Amazon's Dynamo, which stored a clock with each
+value, had to limit it: when it reached a set size, for example 10 entries, the oldest entry was dropped.
+
+## Hybrid logical clocks: close to real time
+
+A Lamport number has one more weakness. The number 48,213 does not tell you whether something happened today or last year.
+You cannot ask for “the data as it was at noon”.
+
+A **hybrid logical clock** has two parts: a time and a small counter. The time is the latest one that the server has seen,
+on its own clock **or in any message**. The counter separates events with the same time.
+
+- For each event, look at your own clock. If it is ahead of the stored time, use it and set the counter to 0.
+- Otherwise keep the stored time and add 1 to the counter.
+- When a message arrives, do the same, but also consider the time in the message. If the message has the latest time,
+  take over that time, and its counter plus 1. If your stored time and the message have the same time, take the larger
+  counter plus 1.
+
+Compare the time first, then the counter. Back to Ana and Ben, who now edit the same record. The clock of server 2 is three
+seconds slow:
+
+| Event                                  | Server's own clock | Hybrid clock (time, counter) |
+| -------------------------------------- | ------------------ | ---------------------------- |
+| Ana's change on server 1               | 10:00:05.0         | (10:00:05.0, 0)              |
+| Her change arrives on server 2         | 10:00:02.5         | (10:00:05.0, 1)              |
+| Ben's change on server 2               | 10:00:03.0         | (10:00:05.0, 2)              |
+| Another change there, 2.2 s later      | 10:00:05.2         | (10:00:05.2, 0)              |
+
+With plain clocks, Ben's change at 10:00:03 would have lost against Ana's at 10:00:05. Now it has the larger timestamp
+and wins, as it should, because Ben had seen Ana's change. As soon as the slow clock passes the stored time, the counter
+returns to 0.
+
+The whole timestamp fits into 64 bits, the size of an ordinary large number. CockroachDB uses hybrid logical clocks to
+order its transactions. It still needs clocks that are roughly right: by default it allows 500 ms of difference, and a
+server that sees that it is too far off stops itself.
+
+Google's Spanner takes another path. Its clocks report how wrong they can be, and a transaction waits until that small
+uncertainty has passed. This needs a time service built for the purpose.
+
+## Which clock for which question?
+
+| Your question                                        | Use                    | Size                    | What it cannot do                            |
+| ---------------------------------------------------- | ---------------------- | ----------------------- | -------------------------------------------- |
+| When, roughly, for people and reports?               | Time of day            | One time                | Prove an order between servers               |
+| How long did it take, on one server?                 | A monotonic clock      | One number              | Mean anything on another server              |
+| An order for everything that respects causes?        | Lamport clock          | One number              | Show whether two events were concurrent      |
+| Did these two changes know of each other?            | Vector clock           | One number per server   | Stay small with many writers                 |
+| An order that respects causes and is close to time?  | Hybrid logical clock   | 64 bits                 | Show for certain that events were concurrent |
+
+A **monotonic clock** only ever goes forward. Your programming language has one. Use it to measure how long something
+takes, because the time of day may jump in between.
+
+Often you need none of these. If all changes to a record go through one server, that server can simply number them: 1, 2,
+3. Look for that solution first.
+
+### Common mistakes
+
+- **“The latest time wins” with the server's clock.** The server with the fastest clock then wins every argument, and
+  nobody sees an error.
+- **Taking the time from the user's phone.** People set their clocks wrong, sometimes on purpose.
+- **Reading a Lamport number as proof.** A smaller number does not mean “caused it” or even “was earlier”.
+- **Forgetting messages on other paths.** If Ben reads Ana's text on her screen and then types on server 2, no message
+  carried the number. The clocks see two concurrent events. Pass the timestamp along wherever information travels.
+- **Believing that a logical clock settles conflicts.** It can tell you that two changes are concurrent. Which one is
+  right is a question about your business.
+
+## Check yourself
+
+<Quiz
+  question="Event X has Lamport number 5 and event Y has number 9. They are on different servers. What do you know for certain?"
+  options={[
+    {
+      text: 'X happened before Y.',
+      why: 'The rule only works in one direction. Concurrent events can have any numbers.',
+    },
+    {
+      text: 'Y did not happen before X.',
+      correct: true,
+      why: 'If Y had happened before X, Y would have the smaller number. X may have come before Y, or they are concurrent.',
+    },
+    {
+      text: 'Nothing, because the servers count separately.',
+      why: 'The counters are linked by the messages. That excludes one of the possible orders.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two versions of a customer record have the vector clocks [3, 1, 0] and [2, 2, 0]. What happened?"
+  options={[
+    {
+      text: 'The first is newer, because 3 is the largest number.',
+      why: 'You must compare entry by entry. The second version is ahead in the second entry.',
+    },
+    {
+      text: 'They are equal, because both add up to 4.',
+      why: 'The sum has no meaning. Different entries stand for different servers.',
+    },
+    {
+      text: 'They were changed at the same time, without knowing of each other.',
+      correct: true,
+      why: 'Each is ahead in one entry, so neither contains the other. The changes are concurrent, and somebody must settle them.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A server has the hybrid timestamp (12:00:10.0, 4). Its own clock shows 12:00:09.8. It now saves a change. What is the new timestamp?"
+  options={[
+    {
+      text: '(12:00:10.0, 5)',
+      correct: true,
+      why: 'Its own clock is behind the stored time, so the time stays and the counter goes up by 1.',
+    },
+    {
+      text: '(12:00:09.8, 0)',
+      why: 'That would go backwards. A later change would then look older than an earlier one.',
+    },
+    {
+      text: '(12:00:09.8, 5)',
+      why: 'The time part never goes back to a smaller value. It is the latest time that the server has seen.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Leslie Lamport, [Time, Clocks, and the Ordering of Events in a Distributed
+  System](https://lamport.azurewebsites.net/pubs/time-clocks.pdf), 1978.
+- Friedemann Mattern, [Virtual Time and Global States of Distributed
+  Systems](https://www.vs.inf.ethz.ch/publ/papers/VirtTimeGlobStates.pdf), 1989: vector clocks.
+- Sandeep Kulkarni and others, [Logical Physical Clocks and Consistent Snapshots in Globally Distributed
+  Databases](https://cse.buffalo.edu/tech-reports/2014-04.pdf), 2014: hybrid logical clocks, with the rules in figure 5.
+- Giuseppe DeCandia and others, [Dynamo: Amazon’s Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007: vector clocks in a store, section
+  4.4.
+- IETF, [RFC 5905: Network Time Protocol Version 4](https://www.rfc-editor.org/rfc/rfc5905).
+- Cockroach Labs, [Transaction layer](https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer) and
+  [cockroach start](https://www.cockroachlabs.com/docs/stable/cockroach-start): hybrid clocks and the 500 ms.
+- Google Cloud, [TrueTime and external
+  consistency](https://cloud.google.com/spanner/docs/true-time-external-consistency).

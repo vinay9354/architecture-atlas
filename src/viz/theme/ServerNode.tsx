@@ -4,8 +4,8 @@ export interface ServerNodeProps {
   x: number;
   y: number;
   name: string;
-  /** 'client' draws a square; everything else is a server and draws a circle. */
-  look: 'leader' | 'candidate' | 'follower' | 'down' | 'client';
+  /** 'client' draws a box; everything else is a server and draws a circle. A plain 'server' has no role to write out. */
+  look: 'leader' | 'candidate' | 'follower' | 'down' | 'server' | 'client';
   detail?: string;
   /** 0 to 1: how much of the election timer is left. */
   timer?: number;
@@ -16,11 +16,14 @@ export const NODE_RADIUS = 33;
 /** One look per role, everywhere on the site. The role is always written out, never color alone. */
 export function ServerNode({x, y, name, look, detail, timer}: ServerNodeProps) {
   const r = NODE_RADIUS;
+  // A box grows with its name, and stops before it reaches the entry drawn beside it.
+  const half = Math.min(40, Math.max(r, name.length * 4.3 + 6));
+  const role = look !== 'client' && look !== 'server';
   const ring = 2 * Math.PI * (r + 6);
   return (
     <g transform={`translate(${x} ${y})`} className={styles[look]}>
       {look === 'client' ? (
-        <rect className={styles.body} x={-r} y={-r * 0.75} width={r * 2} height={r * 1.5} rx={6} />
+        <rect className={styles.body} x={-half} y={-r * 0.75} width={half * 2} height={r * 1.5} rx={6} />
       ) : (
         <circle className={styles.body} r={r} />
       )}
@@ -32,19 +35,20 @@ export function ServerNode({x, y, name, look, detail, timer}: ServerNodeProps) {
           strokeDasharray={`${Math.max(0, timer) * ring} ${ring}`}
         />
       )}
-      <text className={styles.name} y={look === 'client' ? 5 : -7}>
+      <text
+        className={styles.name}
+        y={role ? -7 : detail ? -2 : 5}
+        style={name.length > 8 ? {fontSize: 12} : undefined}>
         {name}
       </text>
-      {look !== 'client' && (
-        <>
-          <text className={styles.role} y={8}>
-            {look}
-          </text>
-          <text className={styles.role} y={21}>
-            {detail}
-          </text>
-        </>
+      {role && (
+        <text className={styles.role} y={8}>
+          {look}
+        </text>
       )}
+      <text className={styles.role} y={role ? 21 : 14}>
+        {detail}
+      </text>
     </g>
   );
 }

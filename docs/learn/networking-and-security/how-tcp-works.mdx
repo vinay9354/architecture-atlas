@@ -1,0 +1,253 @@
+---
+title: How TCP works
+description: How a connection is opened, how lost packets are repaired, and why a new connection starts slowly even on a fast line.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {tcpTlsConnection} from '@site/src/viz/scenarios/tcp-tls-connection';
+
+You pay for a line of 100 megabits per second. A 200-kilobyte page should need 16 milliseconds on it. You measure more
+than 300. The line is not busy and the server is not slow. The missing time is spent by the protocol that carries the
+page, and it is spent on purpose.
+
+A network delivers small packets of data. It may lose them, delay them or deliver them in a different order. The
+**Transmission Control Protocol (TCP)** turns that into something a program can rely on: a stream of bytes that arrives
+complete and in order, or an error if that cannot be done.
+
+After this lesson you can:
+
+- count the round trips a new connection costs;
+- explain why a transfer speeds up while it runs, and what one lost packet does to it;
+- recognize three common problems: slow starts, stalls, and connections that die while idle.
+
+You should know what a round trip is. [What happens when you open a web page](./opening-a-web-page.mdx) explains it.
+
+## Opening a connection
+
+Both sides must agree on a starting point before they can count bytes. That takes three messages, so it is called the
+**three-way handshake**. For an encrypted connection the TLS handshake follows. The player shows both, because a visitor
+always waits for both.
+
+<FlowPlayer scenario={tcpTlsConnection} />
+
+[TLS and QUIC](./tls-and-quic.mdx) explains the certificate and the keys, and how QUIC merges the two round trips into
+one. The rest of this lesson is about what TCP does next.
+
+## Repairing what was lost
+
+TCP numbers every byte. The receiver answers with an **acknowledgment (ACK)**, which says: I have everything up to this
+number. If a packet is missing, that number stops moving, and the sender notices.
+
+```mermaid title="One packet is lost and sent again"
+sequenceDiagram
+  participant S as Sender
+  participant R as Receiver
+  S-xR: packet 1 (lost)
+  S->>R: packet 2
+  S->>R: packet 3
+  S->>R: packet 4
+  R->>S: still waiting for 1 (three times)
+  Note over R: 2, 3 and 4 wait in memory
+  S->>R: packet 1 again
+  R->>S: have everything up to 4
+```
+
+There are two ways to find out:
+
+- **Fast retransmit.** Later packets still arrive, and each one makes the receiver repeat the same acknowledgment. After
+  three repeats the sender sends the missing packet again. This costs about one extra round trip.
+- **Timeout.** If nothing comes back at all, the sender waits for a timer. The standard sets it to one second for a new
+  connection, and doubles it after each failure. A lost first packet therefore costs a full second, even on a fast
+  network.
+
+### One gap holds up everything behind it
+
+Look at packets 2, 3 and 4 in the diagram. They arrived, but the program does not get them yet, because TCP promises
+order. This is **head-of-line blocking**: one missing item at the front holds back everything behind it.
+
+It matters most when one connection carries many things at once. HTTP/2 sends all the files of a page over a single TCP
+connection. If a packet with a piece of an image is lost, the style sheet behind it waits too, even though it is
+complete. TCP cannot know that they are separate files. HTTP/3 solves this by using QUIC instead of TCP.
+
+## Two limits on the speed
+
+A sender does not wait for each acknowledgment. It keeps a number of bytes on the way at the same time. That amount is
+the **window**. Two different limits apply to it, and the smaller one wins.
+
+### Flow control protects the receiver
+
+In every ACK the receiver says how much free memory it has. A sender may not have more bytes on the way than that. If
+the receiving program is slow to read, the space shrinks to zero and the sender must stop. This is **flow control**.
+
+The original field for this holds at most about 64 kilobytes. That is small for a long line. Within one round trip you
+can send one window, so with a round trip of 80 ms the limit is:
+
+> 65,535 bytes ÷ 0.08 s = 819,000 bytes per second, or about 6.6 megabits per second
+
+To fill 100 megabits per second over that distance, a million bytes must be on the way at once. An option called window
+scaling makes this possible, up to one gigabyte. Linux has it on by default. If an old network device on the way removes
+the option, a fast long-distance line stays slow.
+
+### Congestion control protects the network
+
+The sender cannot see how busy the network is. So it starts carefully and learns from the acknowledgments. This is
+**congestion control**. It works in phases:
+
+1. **Slow start.** Begin with a small window, about 10 packets. Every round trip without loss, double it.
+2. **Careful growth.** Near the point where trouble started last time, grow more slowly.
+3. **Back off.** A lost packet is taken as a sign that the network is full. Make the window smaller and grow again.
+
+How far it backs off depends on the algorithm. CUBIC, the default on Linux, Windows and Apple systems, goes down to 70%
+of the window. BBR, developed at Google, does not wait for loss. It estimates the speed of the path and the round trip,
+and aims for those. It copes better with links that lose packets for reasons other than being full, such as some
+wireless links.
+
+## Where the 300 milliseconds went
+
+Now the page from the start of this lesson can be worked out. Assume a 200,000-byte page, a round trip of 80 ms, 1,460
+bytes of data per packet, a first window of 10 packets, and no loss. The first round trip carries the request and brings
+back the first packets.
+
+| Round trip | Packets sent | Total delivered |   Time |
+| ---------: | -----------: | --------------: | -----: |
+|          1 |           10 |    14,600 bytes |  80 ms |
+|          2 |           20 |    43,800 bytes | 160 ms |
+|          3 |           40 |   102,200 bytes | 240 ms |
+|          4 |           80 |   219,000 bytes | 320 ms |
+
+The page is complete after four round trips, or 320 ms. On top of that come 160 ms for the two handshakes. The line
+could have carried it all in 16 ms. **For small transfers the distance decides, not the bandwidth.** A line that is ten
+times faster would change nothing in this table.
+
+This leads to four things you can do:
+
+- **Reuse connections.** An open connection has done its handshakes and has a larger window already.
+- **Send less.** A page of 100,000 bytes needs three round trips instead of four. The first 14,600 bytes arrive in one.
+- **Move closer.** At 20 ms per round trip the same page takes 80 ms. This is the main reason to use a
+  [content delivery network](../system-design/content-delivery-network.mdx).
+- **Do not open many connections to go faster** without measuring. Each one starts small, and together they compete.
+
+## When TCP is the right choice
+
+| You need                                             | Choose                              | Because                                              |
+| ---------------------------------------------------- | ----------------------------------- | ---------------------------------------------------- |
+| Every byte, in order: files, database queries, email | TCP                                 | Repairing and ordering is done for you               |
+| One tiny question and answer, such as a name lookup  | UDP                                 | No handshake; if the answer is lost, ask again       |
+| Live voice or video                                  | UDP, usually with a protocol on top | A repaired packet would arrive too late to be useful |
+| Many independent transfers over a poor network       | HTTP/3, which uses QUIC             | A loss holds up one transfer, not all                |
+
+UDP, the User Datagram Protocol, sends single packets and promises nothing about them. The program decides what to do
+about loss.
+
+What TCP costs is mainly time at the start, and memory. Both ends keep a record for each connection, open or idle. A
+server with 100,000 connected clients holds 100,000 of those records, even when nobody is sending anything.
+
+## Common mistakes
+
+- **Reading an ACK as "done".** It means the other machine has received the bytes. The program there may crash before it
+  uses them. If you need to know that an order was saved, the application must say so.
+- **Expecting messages to stay whole.** TCP delivers a stream, not messages. Two sends of 100 bytes may arrive as one
+  read of 200, or as 150 and 50. A protocol on top must mark where each message ends. HTTP does this with a length.
+- **Letting idle connections die in silence.** Firewalls and load balancers forget connections that stay quiet. An AWS
+  Application Load Balancer does so after 60 seconds by default. Linux sends its first keepalive check only after two
+  hours, and only if the program asked for it. Let your client close idle connections earlier than anything in between,
+  or send a small message now and then.
+- **Setting no timeout of your own.** By default, Linux keeps trying to open a connection for about two minutes before
+  it gives up. A user will not wait that long. See
+  [timeouts and retries](../distributed-systems/timeouts-retries-and-backpressure.md).
+
+### Read the symptom
+
+| What you see                       | Likely meaning                                                    |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| "Connection refused", at once      | The machine is there, but no program listens on that port         |
+| No answer, then a timeout          | Packets are dropped: a firewall, a wrong route, or a dead machine |
+| "Connection reset" on a quiet link | Something in between forgot the connection                        |
+| Fast at home, slow far away        | Too many round trips, or a window that is too small               |
+
+## Check yourself
+
+<Quiz
+  question="A 40-kilobyte reply takes 160 ms to a visitor with an 80 ms round trip, on an open but new connection. You double the bandwidth of the line. What happens?"
+  options={[
+    {
+      text: 'It takes about 80 ms, because the line is twice as fast.',
+      why: 'The time is not spent pushing bytes onto the line. It is spent waiting for acknowledgments, and those travel at the same speed as before.',
+    },
+    {
+      text: 'It still takes about 160 ms.',
+      correct: true,
+      why: 'The first window carries 14,600 bytes and the second brings the total to 43,800. That is two round trips on any line that is fast enough.',
+    },
+    {
+      text: 'It gets slower, because more packets are lost.',
+      why: 'A line with more room does not lose more packets. It just does not help here.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A page loads 20 files over one HTTP/2 connection. One packet, holding part of a photo, is lost. What waits?"
+  options={[
+    {
+      text: 'All data sent after that packet, whichever file it belongs to.',
+      correct: true,
+      why: 'TCP sees one stream of bytes and delivers it in order. It does not know that the stream contains 20 separate files.',
+    },
+    {
+      text: 'Only the photo, because HTTP/2 keeps files apart.',
+      why: 'HTTP/2 does label the files, but TCP sits below it and holds the bytes back before HTTP/2 can see them. With HTTP/3 this answer would be right.',
+    },
+    {
+      text: 'Nothing, because the photo simply gets a damaged spot.',
+      why: 'TCP never delivers data with a gap. It repairs the gap or reports an error.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your service sends an order to a partner. TCP confirms that all bytes arrived, and then the partner’s program crashes. What do you know?"
+  options={[
+    {
+      text: 'The order is stored, because it was acknowledged.',
+      why: 'The acknowledgment comes from the operating system of the other machine. The program may never have read the bytes.',
+    },
+    {
+      text: 'The order is lost, because the program crashed.',
+      why: 'It may have been stored just before the crash. You cannot tell from here.',
+    },
+    {
+      text: 'Only that the partner’s machine received it.',
+      correct: true,
+      why: 'You need an answer from the application itself. Until you have one, be ready to send the order again in a way that cannot count it twice.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9293: Transmission Control Protocol](https://www.rfc-editor.org/rfc/rfc9293): the handshake,
+  acknowledgments, resets and the receive window.
+- IETF, [RFC 5681: TCP Congestion Control](https://www.rfc-editor.org/rfc/rfc5681): slow start, congestion avoidance and
+  fast retransmit after three duplicate acknowledgments.
+- IETF, [RFC 6928: Increasing TCP's Initial Window](https://www.rfc-editor.org/rfc/rfc6928): the first window of up to
+  10 packets.
+- IETF, [RFC 6298: Computing TCP's Retransmission Timer](https://www.rfc-editor.org/rfc/rfc6298): one second at first,
+  doubled after each failure.
+- IETF, [RFC 7323: TCP Extensions for High Performance](https://www.rfc-editor.org/rfc/rfc7323): the 64-kilobyte limit
+  and window scaling.
+- IETF, [RFC 9438: CUBIC](https://www.rfc-editor.org/rfc/rfc9438): the default algorithm and its factor of 0.7.
+- IETF, [BBR Congestion Control](https://www.ietf.org/archive/id/draft-ietf-ccwg-bbr-07.html), a draft from November
+  2026 that may still change.
+- IETF, [RFC 768: User Datagram Protocol](https://www.rfc-editor.org/rfc/rfc768): what UDP does not promise.
+- IETF, [RFC 9114: HTTP/3](https://www.rfc-editor.org/rfc/rfc9114): why a lost packet stalls all of HTTP/2.
+- Linux kernel documentation, [IP sysctl](https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html): defaults
+  for window scaling, keepalive and connection attempts.
+- Amazon Web Services,
+  [Application Load Balancer attributes](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html):
+  the idle timeout.

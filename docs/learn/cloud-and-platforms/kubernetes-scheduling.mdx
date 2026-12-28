@@ -1,0 +1,286 @@
+---
+title: How Kubernetes chooses a node
+description: How the scheduler filters and scores nodes, why a pod can stay pending in a half-empty cluster, and how to spread copies over zones.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import PodScheduler from '@site/src/viz/PodSchedulerOnDemand';
+
+You ask Kubernetes for one more copy of your service. The dashboards say the machines are only 30% busy. Yet the new
+copy does not start, and its status stays `Pending`. Who decided that, and why?
+
+The answer is the **scheduler**, the part of Kubernetes that chooses a machine for each new pod. A pod is the smallest
+thing Kubernetes runs: one or more containers that belong together. A machine in the cluster is called a node.
+
+After this lesson you can:
+
+- explain why a pod is pending, and what would let it start;
+- set requests that make placement predictable;
+- spread the copies of a service so that losing one zone does not stop it.
+
+You should already know what [containers](./containers-and-images.md) are, and that a cloud region has several separate
+data centers called [zones](../reliability-and-operations/high-availability.md).
+
+## A request is a reservation
+
+For each container you can declare a **request**: the amount of CPU and memory that is set aside for it on a node.
+
+```yaml
+resources:
+  requests:
+    cpu: '1'
+    memory: 2Gi
+```
+
+The scheduler adds up the requests of all pods on a node. A new pod fits only if its own request still fits under the
+total that the node can offer. **The scheduler does not look at how busy the node really is.**
+
+Think of a restaurant that goes by its reservation book. If every table is reserved, you get no seat, even if half the
+guests have not arrived. That explains the dashboard. Machines that are 30% busy can be 100% reserved.
+
+A **limit** is a different number. It caps what a container may use while it runs, and it plays no part in choosing a
+node. There is one trap: if you set a limit and no request, Kubernetes normally copies the limit into the request.
+
+## Filter first, then score
+
+For every pod without a node, the scheduler does the same steps.
+
+```mermaid title="From a waiting pod to a node"
+flowchart TB
+  P["Pod without a node"] --> F{"Filter: which nodes can take it?"}
+  F -->|"none"| W["Pending: try again later"]
+  F -->|"one or more"| S["Score the remaining nodes"]
+  S -->|"highest score"| B["Bind the pod to that node"]
+  B --> K["The node starts the containers"]
+```
+
+**Filtering** removes every node that cannot run the pod. A node is out if, for example:
+
+- it has too little unreserved CPU or memory for the request;
+- it has a **taint**, a mark that keeps pods away, and the pod has no matching **toleration**, the permission to ignore
+  that mark;
+- the pod asks for a label that the node does not have, such as a certain processor type;
+- putting the pod there would break a spreading rule.
+
+**Scoring** ranks the nodes that are left. Several scores are added up, each with a weight. One of them looks at free
+room. By default it prefers the node with the largest share of CPU and memory still unreserved, which spreads the load.
+
+Here is that score for a node with 4 CPU and 16 GiB of memory. Other pods have reserved 1 CPU and 4 GiB. The new pod asks
+for 1 CPU and 2 GiB.
+
+- CPU left after placing it: 4 − 1 − 1 = 2 of 4, which is 50%.
+- Memory left after placing it: 16 − 4 − 2 = 10 of 16, which is 62% after rounding down.
+- The score is the average, rounded down: 56 of 100.
+
+The highest total wins. If several nodes are equal, Kubernetes picks one of them at random. It then records the choice,
+which is called **binding**. The scheduler starts nothing itself: the software on the chosen node sees the record and
+starts the containers.
+
+## Spreading copies over zones
+
+Three copies of a service do not help much if all three run in the same zone. Requests alone will not prevent that. You
+have to say what you want, with a **topology spread constraint**:
+
+```yaml
+topologySpreadConstraints:
+  - topologyKey: topology.kubernetes.io/zone
+    maxSkew: 1
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: shop
+```
+
+Read it like this: count the pods labelled `app: shop` in each zone. After placing the new pod, its zone may have at most
+one more than the zone with the fewest. The allowed difference is the `maxSkew`.
+
+The last choice is what to do when no node satisfies the rule:
+
+| `whenUnsatisfiable` | What happens               | You accept                              |
+| ------------------- | -------------------------- | --------------------------------------- |
+| `DoNotSchedule`     | The pod stays pending      | Fewer copies, but never an uneven spread |
+| `ScheduleAnyway`    | It only lowers the score   | An uneven spread, but all copies run    |
+
+If you write no rule, a mild default applies to pods that belong to a service or a set of copies. It is only a
+preference, so it promises nothing.
+
+## Try to get a pod stuck
+
+The cluster below has four nodes: two in zone A, one in B and one in C. Other applications have already reserved part of
+each node. Predict the result of each experiment, then try it. Press "Remove all pods" before each one.
+
+1. **No rule.** Leave the settings as they are and add three pods. Which zone gets none?
+2. **A hard zone rule.** Choose "Required, at most 1 ahead" and add six pods. Which one is stuck, and is the cluster full?
+3. **A large pod.** Go back to "No rule" and ask for 4 CPU. The nodes have 9 CPU free in total. Does the pod fit?
+4. **Pack instead of spread.** Set the request back to 1 CPU, choose "Prefer the fullest node" and add six pods. Which
+   node stays free for something else?
+
+<details>
+<summary>What you should see</summary>
+
+1. The pods go to A1, A2 and B1. Zone C gets none, because C1 has the least free room. Losing zone A would now take two
+   of your three copies.
+2. Five pods start: two in zone A, two in B and one in C. The sixth is pending. C1 has no CPU left, and another pod in A
+   or B would put that zone two ahead of C. Yet 4 CPU are free in the cluster. The rule did
+   what you asked.
+3. No. A pod runs on one node, and no node has 4 CPU free. Free room in many small pieces does not help a large pod.
+4. A1. The pods fill C1, B1 and A2 first. A node with little on it is easier to empty and switch off, so packing can save
+   money. The price is more copies on the same node: B1 has three.
+
+</details>
+
+<PodScheduler>
+
+The simulator has four nodes, each with 4 CPU and 16 GiB of memory. Before you add anything, other applications have
+requested this much:
+
+| Node | Zone | CPU requested | Memory requested |
+| ---- | ---- | ------------: | ---------------: |
+| A1   | A    |             1 |            4 GiB |
+| A2   | A    |             2 |            2 GiB |
+| B1   | B    |             1 |            8 GiB |
+| C1   | C    |             3 |            4 GiB |
+
+You choose the CPU and memory request of the next pod, a zone rule and the kind of scoring. For each node, the simulator
+says why it is filtered out, or shows its score. With the first settings, a pod with 1 CPU and 2 GiB scores 56 on A1, 50
+on A2, 43 on B1 and 31 on C1, so it goes to A1. The experiments above, with their results, cover the rest.
+
+</PodScheduler>
+
+## When there is no room: preemption
+
+Not all pods are equally important. You can give a pod a **priority** through an object called a PriorityClass. Pending
+pods with a higher priority are tried first.
+
+If such a pod fits nowhere, the scheduler may use **preemption**: it looks for a node where removing pods of lower
+priority would make room, and evicts them. Suppose a payment service and a nightly report share a full cluster. With a
+higher priority for payments, a new payment pod can push out a report pod. The report pod then waits until there is room
+again.
+
+Two details matter in practice:
+
+- The evicted pods get time to shut down cleanly, so the important pod does not start at once.
+- A **disruption budget** says how many copies of a service must stay up during planned work. The scheduler tries to
+  respect it here, but will break it if it finds no other way.
+
+## Finding out why a pod is pending
+
+Ask Kubernetes instead of guessing. The command `kubectl describe pod <name>` ends with a list of events. An event named
+`FailedScheduling` says how many nodes were tried and what was missing.
+
+| The reason mentions            | Look at                                                      |
+| ------------------------------ | ------------------------------------------------------------ |
+| Not enough CPU or memory       | Requests that are too high, or a cluster that needs a node    |
+| A taint                        | Nodes reserved for other work; add a toleration only if meant |
+| Topology spread constraints    | A zone without room, or a rule that is stricter than needed   |
+| Node affinity or selector      | The pod asks for a node label that no node has, often a typing mistake |
+
+If the cluster can grow, a pending pod is also the signal to add a node. [Autoscaling](./autoscaling.mdx) explains that
+part.
+
+## What to choose
+
+| You need                                       | Use                                             | What it costs                                          |
+| ---------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------ |
+| Predictable placement                          | Requests on every container, taken from measurements | Work to measure, and to measure again after changes |
+| Survive the loss of a zone                     | A hard spread rule over zones                   | A pod can wait while other zones have room             |
+| Better odds, but always run                    | The same rule with `ScheduleAnyway`             | Copies may still gather in one zone                    |
+| Nodes for special work only, such as graphics processors      | A taint, plus a node label that the pods ask for | Unused room on those nodes cannot be shared            |
+| Important work first                           | Priorities                                      | Less important work gets interrupted                   |
+
+### Common mistakes
+
+- **Leaving requests out.** The filter then counts the pod as needing no CPU and no memory, so a node can end up with
+  more pods than it can serve.
+- **Requesting far too much "to be safe".** Every reserved but unused CPU is a CPU you pay for. Measure, then add a
+  margin.
+- **Expecting a running pod to move.** The scheduler decides once. When a zone comes back or pods are removed, the
+  others stay where they are, so the spread can become uneven.
+- **Using only a taint for special nodes.** A taint keeps other pods out, but a toleration does not pull yours in. Ask
+  for the node label too.
+- **Forgetting the failed zone in a hard rule.** By default, nodes with a taint still count, and an unreachable node gets
+  a taint. The dead zone then counts as a zone with no pods, so with `maxSkew: 1` the others may hold only one each. Set
+  `nodeTaintsPolicy: Honor` in the rule to leave such nodes out.
+
+## Check yourself
+
+<Quiz
+  question="Every node in the cluster uses about 30% of its CPU. A new pod that requests 1 CPU is pending because of insufficient CPU. What is the most likely reason?"
+  options={[
+    {
+      text: 'The scheduler is overloaded and has not reached the pod yet.',
+      why: 'Then there would be no message about CPU. The scheduler did look, and found no node that passes.',
+    },
+    {
+      text: 'The other pods have requested nearly all CPU, even though they do not use it.',
+      correct: true,
+      why: 'Placement counts requests, not use. Lower requests that are too high, or add a node.',
+    },
+    {
+      text: 'The pod needs a higher CPU limit.',
+      why: 'A limit caps a running container. It does not make room on a node.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Zones A, B and C have 2, 2 and 1 pods of your service. The rule is maxSkew 1 with DoNotSchedule. Where may the next pod go?"
+  options={[
+    {
+      text: 'Only to zone C.',
+      correct: true,
+      why: 'In C the counts become 2, 2, 2. In A or B one zone would have 3 while C has 1, a difference of 2.',
+    },
+    {
+      text: 'To any zone, because the difference is 1 now.',
+      why: 'The rule looks at the counts after placement. A third pod in A or B makes the difference 2.',
+    },
+    {
+      text: 'Nowhere, because the counts are already uneven.',
+      why: 'A difference of 1 is allowed, and placing the pod in C makes the counts equal.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your service must keep running if a zone fails. It has three copies and no spread rule, and today they happen to run in three zones. Is that enough?"
+  options={[
+    {
+      text: 'Yes. Kubernetes moves the pods if the spread becomes uneven.',
+      why: 'The scheduler places a pod once and does not move it afterwards.',
+    },
+    {
+      text: 'Yes. The default spread rule guarantees one copy per zone.',
+      why: 'The default is only a preference. Other scores or a full node can outweigh it.',
+    },
+    {
+      text: 'No. The next release may place them differently, so write the rule down.',
+      correct: true,
+      why: 'Each release creates new pods, and each is placed from scratch. Only a rule keeps the spread.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, when the newest Kubernetes version was 1.38.
+
+- Kubernetes, [Kubernetes scheduler](https://kubernetes.io/docs/concepts/scheduling-eviction/kube-scheduler/):
+  filtering, scoring, binding and random choice between equal scores.
+- Kubernetes, [Resource management for pods and
+  containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/): requests, limits and
+  pending pods.
+- Kubernetes, [Scheduler configuration](https://kubernetes.io/docs/reference/scheduling/config/): the default plugins and
+  scoring strategies.
+- Kubernetes source code, version 1.38, [the score for free
+  room](https://github.com/kubernetes/kubernetes/blob/v1.38.0/pkg/scheduler/framework/plugins/noderesources/least_allocated.go)
+  and [the default
+  weights](https://github.com/kubernetes/kubernetes/blob/v1.38.0/pkg/scheduler/apis/config/v1/default_plugins.go).
+- Kubernetes, [Pod topology spread
+  constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/): `maxSkew`, the
+  default rule, tainted nodes and known limitations.
+- Kubernetes, [Pod priority and
+  preemption](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/).
+- Kubernetes, [Taints and tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/).

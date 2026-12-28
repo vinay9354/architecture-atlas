@@ -1,0 +1,247 @@
+---
+title: eBPF, small programs inside the kernel
+description: How eBPF runs checked programs inside the Linux kernel, why networking, monitoring and security tools use it, and what it asks of you.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+A service in your cluster is slow, and nobody knows whether the network, the disk or a neighbor is to blame. The
+applications are written in five languages, and you may not change or restart them. How can you see every connection, every
+file and every new process on the machine?
+
+One program already sees all of that: the **kernel**, the core of the operating system. Every application must ask it to
+open a file or send data. If you could run a little of your own code there, you would not need to touch the applications.
+
+**eBPF** is a way to run small, checked programs inside the Linux kernel, without changing the kernel and without
+restarting the machine. The name began as "extended Berkeley Packet Filter". Today it does far more than filter packets,
+and the letters no longer stand for anything.
+
+After this lesson you can:
+
+- explain why the kernel accepts code from outside, and what stops that code from crashing it;
+- recognize when a tool based on eBPF fits a problem in networking, monitoring or security;
+- list what to check before you let such a tool onto your machines.
+
+You should already know [what an operating system does](../foundations/computers-and-operating-systems.md). For the
+Kubernetes examples, it helps to know [pods and nodes](./kubernetes-scheduling.mdx).
+
+## Why not simply change the kernel?
+
+Before eBPF you had two ways to teach the kernel something new. You could get a change accepted into Linux, and wait years
+until that version ran on your machines. Or you could write a **kernel module**, a piece of code that is loaded into the
+running kernel. A mistake in a module can bring down the whole machine, and a new kernel version can break it.
+
+eBPF adds a third way. Compare it with a browser. A web page brings its own program, and the browser runs it in a fenced
+area, so a bad page does not break your computer. In the same spirit, the kernel accepts a program only after it has
+checked it.
+
+## From source code to a running program
+
+```mermaid title="How a program gets into the kernel"
+flowchart TB
+  T["A tool, running as a normal program"] -->|"loads bytecode"| V{"Verifier: is it safe to run?"}
+  V -->|"no"| R["Rejected with an error"]
+  V -->|"yes"| J["Translated into machine code"]
+  J -->|"attached to"| H["A hook: packet arrives, file opens, process starts"]
+  H -->|"each time, the program updates"| M["Maps: shared tables"]
+  M -->|"read by"| T
+```
+
+1. **Load.** You rarely write eBPF yourself. A tool brings the program with it, in a compact form called bytecode.
+2. **Verify.** The **verifier** follows every possible path through the program before it may run. The program must
+   always come to an end, and it may read only memory that it is allowed to read. If the verifier cannot prove that, it
+   refuses the program, even if the program happens to be correct.
+3. **Compile.** The kernel turns the bytecode into machine code, so it runs about as fast as code that was built into the
+   kernel.
+4. **Attach.** The program is tied to a **hook**, a place in the kernel where something happens: a packet arrives, a file
+   is opened, a function is called. It runs at that moment and does nothing in between.
+5. **Share.** The program stores results in **maps**, tables that both the kernel program and the normal tool can use.
+   The tool can also put settings into a map, and so change what the program does while it runs.
+
+The strict check has a price. A program must be limited in size and in the number of paths. For that reason large logic
+stays in the normal tool, and only the small part that must be fast or must see everything moves into the kernel.
+
+## What people build with it
+
+### Networking: deciding close to the wire
+
+A packet normally travels through many layers of the kernel before anyone decides where it goes. An eBPF program can
+decide much earlier. The earliest point is called **XDP**, short for eXpress Data Path. It sits in the driver of the
+network card.
+
+Facebook published how its [load balancer](../system-design/load-balancing.mdx) **Katran** works this way. An eBPF program
+picks the server for each packet as soon as it leaves the network card. If no packets arrive, it uses almost no processor
+time. That made it possible to run the load balancer on the same machines as the applications, instead of on machines of
+its own.
+
+In Kubernetes, the networking tool **Cilium** uses eBPF to connect pods, to enforce rules about who may talk to whom, and to
+replace the standard component that forwards traffic to services. By default that component writes a few kernel rules for
+every service and every pod behind it. In a cluster with tens of thousands of them, updating the rules can take a long
+time. Cilium keeps services and their pods in maps, where one entry can be changed by itself.
+
+### Monitoring: seeing without changing the application
+
+Because every application goes through the kernel, one tool on the machine can observe all of them. OpenTelemetry offers an
+eBPF tool that records requests, errors and durations for programs in many languages, with no change to their code.
+
+There is a limit. The kernel sees that a request to `/checkout` took 800 ms. It does not know that the basket held 40
+articles, or which discount rule was slow. For such questions you still add
+[measurements in the application](../reliability-and-operations/monitoring-and-alerting.md).
+
+### Security: noticing, and stopping
+
+A web server that suddenly starts a command shell is suspicious. An eBPF program sees each new process and can report it.
+At certain hooks it can also refuse: the kernel asks "may this happen?", and the program answers no. Tetragon is one tool
+of this kind. It filters inside the kernel and reports only what matches your rules.
+
+This complements the [other layers of protection](../networking-and-security/infrastructure-and-supply-chain-security.md).
+It does not replace them.
+
+## Why counting in the kernel is cheap
+
+Suppose you want to know which programs open the most files. A machine performs 200,000 such operations per second, and a
+record of one operation takes 100 bytes. (These numbers are assumptions for the calculation.)
+
+**Copy every event out:** 200,000 × 100 bytes = 20 MB per second. In a day that is 20 MB × 86,400 = about 1.7 TB, which
+some other program must read, filter and mostly throw away.
+
+**Count in a map:** with 500 programs and 16 bytes for each counter, the map takes 500 × 16 = 8,000 bytes. The tool reads
+it every ten seconds, which is 800 bytes per second.
+
+The answer is the same, and 25,000 times less data leaves the kernel. The rule behind it: filter and summarize at the
+hook, and send out only the result.
+
+The program itself is not free, because it runs on every event. If it takes 100 billionths of a second, 200,000 events cost
+0.02 seconds of processor time per second, or 2% of one core. At 5 million packets per second, the same program would need
+half a core. Measure on the busiest machine, not on an idle one.
+
+## Is it for you?
+
+Most teams never write eBPF code. The real decision is whether to run a tool that contains it.
+
+| You need                                            | Consider                                        | Rather not, if                                               |
+| --------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
+| Network rules and forwarding for a large cluster    | A Kubernetes network plugin based on eBPF       | The cluster is small and the present one gives no trouble    |
+| A first view of many applications you cannot change | An eBPF monitoring agent                        | You need business details from inside the application         |
+| Notice odd behavior of processes on your machines   | An eBPF security agent                          | Nobody will read and tune its alerts                         |
+| Investigate one slow machine now                    | A tracing tool such as `bpftrace`               | You have no permission to run privileged tools there         |
+| Custom logic in the kernel                          | Your own program, with people who will maintain it | An existing tool can do it                                |
+
+Before you install one, check four things:
+
+- **The kernel version.** Each feature needs a certain version. The current Cilium, for example, asks for Linux 5.10 or
+  an equivalent. Some functions need a newer one.
+- **The platform.** You need machines whose kernel you may extend. A service that runs your container without giving you
+  the machine may forbid it. AWS Fargate, for example, allows no privileged containers.
+- **The rights of the agent.** See the next section.
+- **Who can debug it.** When forwarding happens in eBPF, familiar tools may show no rules at all. Your team must learn
+  the new ones before an incident.
+
+## The verifier protects against accidents, not against bad intent
+
+This is the point most often misunderstood. The verifier proves that a program will not crash or hang the kernel. It does
+not ask what the program is for. A program that quietly reads passwords can be perfectly safe in the sense of the
+verifier.
+
+So the protection is the right to load programs at all. By default on most systems that needs administrator rights, or a
+special permission called `CAP_BPF`. An agent with that right sees what all containers on the machine do. Treat it like
+the kernel itself:
+
+- allow only a few known agents, from a trusted source, pinned to a version;
+- keep loading by ordinary users switched off;
+- never give the permission to a normal application container.
+
+### Common mistakes
+
+- **Reading "sandboxed" as "harmless".** The program cannot crash the kernel, but it can see and change a great deal.
+- **Stacking agents.** Network, monitoring and security tools each add work to every packet or every file access. Add up
+  the cost.
+- **Expecting full insight for free.** Kernel data shows what happened on the machine, not why the application did it.
+- **Upgrading the kernel without a test.** Programs that hook into internal functions depend on them. Test your agents
+  on the new version first.
+
+## Check yourself
+
+<Quiz
+  question="The verifier rejects a program although the author is sure that it is correct. Why can that be right?"
+  options={[
+    {
+      text: 'The verifier found out that the program wants to read secret data.',
+      why: 'It does not judge purpose. It checks memory access and that the program ends.',
+    },
+    {
+      text: 'The verifier accepts only what it can prove to be safe, and it could not prove this.',
+      correct: true,
+      why: 'In doubt it refuses. An unnecessary rejection costs time, but a wrong approval could stop the machine.',
+    },
+    {
+      text: 'The verifier runs the program once, and that run took too long.',
+      why: 'It analyzes the possible paths before the program ever runs.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You want to know why some orders take long to price. An eBPF agent is already running on all machines. What does it most likely tell you?"
+  options={[
+    {
+      text: 'Which discount rule is slow.',
+      why: 'That is a detail of your own code. The kernel has no idea what a discount is.',
+    },
+    {
+      text: 'Nothing, because it sees only network packets.',
+      why: 'eBPF can observe far more than packets, such as calls into the kernel and even functions in programs.',
+    },
+    {
+      text: 'Which requests are slow, and whether time goes into the database call.',
+      correct: true,
+      why: 'Connections and durations are visible from outside. For the reason inside the pricing code, add your own measurement.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A supplier's agent needs the right to load eBPF programs. Someone says it is safe because of the verifier. What is your answer?"
+  options={[
+    {
+      text: 'The verifier only prevents crashes. We must trust the supplier as much as an administrator.',
+      correct: true,
+      why: 'With this right the agent can observe all containers on the machine. The verifier does not limit that.',
+    },
+    {
+      text: 'Agreed. A verified program cannot access data of other containers.',
+      why: 'All containers share one kernel, and the agent looks at them from there. That is the reason to use it.',
+    },
+    {
+      text: 'We should refuse every eBPF tool, because kernel code always endangers the machine.',
+      why: 'That is too strict. The crash risk is much lower than with a kernel module. The question is trust, not stability.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- eBPF Foundation, [What is eBPF?](https://ebpf.io/what-is-ebpf/): hooks, loading, the verifier, maps, required rights
+  and the comparison with kernel modules and browsers.
+- Linux kernel, [BPF design questions and answers](https://docs.kernel.org/bpf/bpf_design_QA.html): limits of the
+  verifier.
+- Linux kernel, [LSM BPF programs](https://docs.kernel.org/bpf/prog_lsm.html): programs that refuse an operation.
+- Linux manual, [capabilities](https://man7.org/linux/man-pages/man7/capabilities.7.html): `CAP_BPF`.
+- Cilium, [BPF and XDP reference
+  guide](https://docs.cilium.io/en/stable/reference-guides/bpf/progtypes/): where XDP runs.
+- Cilium, [Kubernetes without
+  kube-proxy](https://docs.cilium.io/en/stable/network/kubernetes/kubeproxy-free/), [eBPF
+  maps](https://docs.cilium.io/en/stable/network/ebpf/maps/) and [system
+  requirements](https://docs.cilium.io/en/stable/operations/system_requirements/).
+- Kubernetes, [Virtual IPs and service
+  proxies](https://kubernetes.io/docs/reference/networking/virtual-ips/): the default rules and their cost in large
+  clusters.
+- Facebook, [Open-sourcing
+  Katran](https://engineering.fb.com/2018/05/22/open-source/open-sourcing-katran-a-scalable-network-load-balancer/), 2018.
+- OpenTelemetry, [eBPF instrumentation](https://opentelemetry.io/docs/zero-code/obi/).
+- AWS, [Fargate security
+  considerations](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-security-considerations.html).
+- Tetragon, [Overview](https://tetragon.io/docs/overview/).

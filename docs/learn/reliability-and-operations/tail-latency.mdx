@@ -1,0 +1,253 @@
+---
+title: Tail latency
+description: Why the slowest one percent of requests decides how fast a large system feels, how to measure it honestly, and how to shorten it with a second request.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your dashboard says that the average answer takes 89 ms. Yet a customer writes that your site is slow, and she is right.
+Her page takes two seconds, almost every time. Both are true at once.
+
+The time from a request to its answer is its **latency**. If you sort all requests from fast to slow, the few very slow
+ones at the end are the **tail**. **Tail latency** is how long those take. It matters more than it seems, because one page
+often needs answers from many servers, and it is only as fast as the slowest of them.
+
+After this lesson you can:
+
+- read percentiles, and avoid three common ways to get them wrong;
+- calculate how the tail grows when one request needs many servers;
+- choose a way to shorten it, and know what that costs.
+
+You should know why requests wait in line. [Scaling laws and queues](./scaling-laws-and-queues.mdx) covers it.
+
+## Percentiles instead of averages
+
+Take 1,000 requests. 980 of them take 50 ms, and 20 take 2,000 ms.
+
+- The average is 89 ms. Not a single request took 89 ms.
+- The **50th percentile**, or median, is 50 ms: half of the requests are this fast or faster.
+- The **99th percentile** is 2,000 ms: 99 of 100 requests are this fast or faster. It is often written _p99_.
+
+The average hides the 20 slow requests. The percentiles show both sides: what most people see, and how bad it gets.
+
+You may think that one in a hundred is rare. But if a visit to your site makes 20 requests one after another, the chance
+of meeting at least one slow request is 18%. Nearly every regular customer meets one. And often they are not random
+customers. At Amazon, the slowest requests belonged to customers with a long history, because more data had to be read for
+them. Those are customers you want to keep. For this reason, Amazon set its internal targets at the 99.9th percentile.
+
+## One page, many servers
+
+A search page asks 100 servers at the same time, and each searches a part of the data. The page is ready when **all** of
+them have answered. This is called **fan-out**.
+
+```mermaid title="The page waits for the slowest answer"
+flowchart TB
+  P[Search page] -->|asks| A[Server 1]
+  P -->|asks| B[Server 2]
+  P -->|asks| C[97 more servers]
+  P -->|asks| D[Server 100]
+  A -->|10 ms| R[Page is ready after 1,000 ms]
+  B -->|10 ms| R
+  C -->|about 10 ms| R
+  D -->|1,000 ms| R
+```
+
+Suppose each server answers in 10 ms, but one time in 100 it takes a full second. The page is fast only if all 100 are
+fast:
+
+```text
+chance that all are fast = 0.99 × 0.99 × … (100 times) = 0.37
+chance that the page is slow = 1 − 0.37 = 63%
+```
+
+What was a rare event for one server is the normal case for the page.
+
+| Servers asked at once | Slow pages, if 1 in 100 answers is slow | If 1 in 10,000 is slow |
+| --------------------: | --------------------------------------: | ---------------------: |
+|                     1 |                                      1% |                  0.01% |
+|                    20 |                                     18% |                   0.2% |
+|                   100 |                                     63% |                   1.0% |
+
+Read the last column backwards. If you want 99 of 100 pages to be fast and each page asks 100 servers, then each server
+must be fast 9,999 times out of 10,000. With a large fan-out, the 99.99th percentile of a small service matters to every
+page that uses it.
+
+You can try this with your own numbers in the [latency budget
+calculator](../../visuals/latency-budget-calculator.mdx). Raise the number of backends that are called in parallel, and
+watch the share of slow requests.
+
+### Where the slow ones come from
+
+Often there is nothing special about a slow request. It was sent at a bad moment:
+
+- it waited behind other requests, or behind one very large one;
+- the server was cleaning up its memory (garbage collection), making a backup or rotating a log;
+- another program on the same machine used the disk or the network;
+- the data was not in the cache;
+- a packet was lost on the way and had to be sent again.
+
+You can reduce these causes, and you should. But with thousands of servers, some of them have a bad moment at any time.
+So large systems are also built to **live with** slow parts.
+
+## How to shorten the tail
+
+### Send a second request
+
+If a request is slow because of a bad moment on one server, another server will probably be fast. So wait a little. If no
+answer has come, send the same request to a second copy of the data, and take whichever answer comes first. This is a
+**hedged request**.
+
+```mermaid title="A hedged request"
+sequenceDiagram
+  participant C as Client
+  participant A as Server A
+  participant B as Server B
+  C->>A: Read item 7
+  Note over C: No answer after 20 ms
+  C->>B: Read item 7
+  B-->>C: Answer after 10 ms
+  C->>A: Cancel
+```
+
+Back to the example with 100 servers. After 20 ms the client sends a second request where the answer is missing. A part
+is now slow only if **both** servers have a bad moment: 0.01 × 0.01, or 1 in 10,000. Look at the table again. Slow pages
+fall from 63% to 1%, and only 1% more requests are sent. This assumes that the bad moments of two servers have nothing
+to do with each other.
+
+Google measured something similar with a database spread over 100 servers. It read 1,000 values and sent a second request
+after 10 ms. The 99.9th percentile fell from 1,800 ms to 74 ms, with 2% more requests.
+
+Hedging has conditions:
+
+- **Wait before the second request.** A good moment is the 95th percentile of the normal time. Then you send at most
+  about 5% more. If you send two at once, you double the load.
+- **Only for requests that may safely run twice.** Reading is fine. “Charge the card” is not, unless the server
+  recognizes the repeat.
+- **Set a limit for the whole client.** If all servers are slow because they are overloaded, every request becomes a
+  hedged one, and you make things worse. gRPC, a library for calls between services, has such a limit built in, but you
+  have to configure it.
+- **It does not help if the cause is shared.** If the request itself is expensive, or both servers use the same slow
+  disk, the second one is just as slow.
+
+### Other ways
+
+| Method | Helps when | Price |
+| --- | --- | --- |
+| Answer without the slowest parts | Results may be a little incomplete, such as search or suggestions | You must decide what may be missing |
+| Ask fewer servers | Data can be kept together, or computed before | Larger parts, more work when writing |
+| Keep long and short work apart | A few huge requests hold up many small ones | Two pools to size |
+| Send new requests to servers with short lines | Lines differ between servers | A [load balancer](../system-design/load-balancing.mdx) that counts open requests |
+| Run at lower load | Waiting in line is the main cause | More servers |
+
+A **timeout** also cuts the tail, but it turns a slow answer into an error. See [Timeouts, retries and
+backpressure](../distributed-systems/timeouts-retries-and-backpressure.md).
+
+## Three ways to measure it wrong
+
+**1. Averaging percentiles.** Server A gets 900 requests, and all take 10 ms. Server B gets 100, and 20 of them take
+1,000 ms. The 99th percentiles are 10 ms and 1,000 ms. Their average is 505 ms. But if you put all 1,000 requests
+together, 20 are slow. That is 2%, so the true 99th percentile is 1,000 ms.
+
+A percentile cannot be calculated from other percentiles. Let each server count its requests in time ranges, for example
+“up to 10 ms”, “up to 25 ms” and so on. Such a **histogram** can be added up over servers and minutes. Calculate the
+percentile from the sum.
+
+**2. A load test that waits politely.** A simple test tool sends a request, waits for the answer, and sends the next one.
+Now let the server answer in 10 ms, but freeze once for 10 seconds during a test of 100 seconds. The tool sees about 9,000
+fast answers and **one** slow one. Its 99th percentile is 10 ms.
+
+Real visitors do not wait for each other. At 100 requests per second, 1,000 of them arrive during those 10 seconds, one
+visitor in ten. The tool missed almost all of them, because it had stopped asking. This is known as **coordinated
+omission**. Use a tool that sends at a fixed rate and counts the time from the moment when the request **should** have been
+sent.
+
+**3. Too few requests.** With 200 requests per minute, the 99.9th percentile of a minute is simply the slowest request.
+It jumps up and down and means nothing. Look at a longer time, or at a lower percentile.
+
+## Which percentile to watch
+
+| Kind of system | Start with |
+| --- | --- |
+| Internal tool, few users | Median and 95th |
+| Website or public API | Median and 99th |
+| A service that others call many times per page | 99th and 99.9th |
+
+Every further nine costs more. It means more spare capacity and more special cases. Amazon looked at going beyond 99.9% and
+decided that the gain was not worth the price. Choose a target that users can notice, write it down, and stop there.
+
+### Common mistakes
+
+- **Measuring only on the server.** A server often starts its clock when it begins to work. Time spent in line before that,
+  and on the network, is missing. Measure at the caller too.
+- **Hiding errors.** A failed request that returns in 2 ms makes your numbers look better. Count errors separately.
+- **Adding up percentiles along a path.** If three steps each have a 99th percentile of 100 ms, the sum of 300 ms is a
+  careful estimate, not the real value. All three are rarely slow at the same time.
+- **Hedging before understanding.** If one server is always slow, repair it or take it out.
+
+## Check yourself
+
+<Quiz
+  question="A page asks 20 services at the same time. Each is slow for 1 in 100 requests. About how many pages are slow?"
+  options={[
+    {text: '1 in 100, as for each service.', why: 'The page waits for all 20, so it has 20 chances of meeting a slow answer.'},
+    {text: '1 in 2,000, because 20 slow answers at once are rare.', why: 'One slow answer is enough to make the page slow.'},
+    {
+      text: 'Nearly 1 in 5.',
+      correct: true,
+      why: '1 − 0.99 to the power of 20 is 18%.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Ten servers each report their own 99th percentile. How do you get the 99th percentile of the whole service?"
+  options={[
+    {
+      text: 'Add up the histograms of all servers, and calculate it from the sum.',
+      correct: true,
+      why: 'Counts can be added. The percentile of the sum is the percentile of all requests together.',
+    },
+    {
+      text: 'Take the average of the ten numbers.',
+      why: 'This gives a number that describes no real request, and it hides a server that has a problem.',
+    },
+    {
+      text: 'Take the largest of the ten numbers.',
+      why: 'That is a safe upper limit, but it can be far too high if this server gets little traffic.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="All servers are overloaded, and the client starts to send many hedged requests. What happens?"
+  options={[
+    {
+      text: 'Users get faster answers, because two servers work for them.',
+      why: 'This works only if the second server has time. Here none has.',
+    },
+    {
+      text: 'The overload gets worse.',
+      correct: true,
+      why: 'Every request is now late, so nearly every one is sent twice. Limit the share of hedged requests, and stop them when servers are busy.',
+    },
+    {
+      text: 'Nothing, because the slower request is cancelled.',
+      why: 'The servers have often started the work before the cancellation arrives.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Jeffrey Dean and Luiz André Barroso, [The Tail at Scale](https://www.barroso.org/publications/TheTailAtScale.pdf),
+  Communications of the ACM, 2013: causes, fan-out, hedged requests and their measurement, incomplete answers.
+- Giuseppe DeCandia and others, [Dynamo: Amazon's Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007, section 2.2: why the 99.9th
+  percentile.
+- gRPC, [Request hedging](https://grpc.io/docs/guides/request-hedging/): delay and limits.
+- Prometheus, [Histograms and summaries](https://prometheus.io/docs/practices/histograms/): why percentiles cannot be
+  averaged.
+- Gil Tene, [wrk2](https://github.com/giltene/wrk2): coordinated omission, and a test tool with a fixed rate.

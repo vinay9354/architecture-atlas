@@ -1,0 +1,259 @@
+---
+title: Controllers and operators in Kubernetes
+description: How Kubernetes keeps comparing what you want with what is running, and how operators use the same loop to manage databases and certificates.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {reconcileLoop} from '@site/src/viz/scenarios/reconcile-loop';
+
+A script starts three copies of your service and finishes. An hour later one of them dies. The script did its job, and
+nobody is left to notice. You could write another script that checks every minute, and one more for upgrades, and soon you
+maintain a pile of them.
+
+Kubernetes takes a different approach. You write down what should be true, and a program keeps making it true. That program
+is a **controller**: a loop that compares the state you want with the state that exists, and acts to reduce the
+difference. One pass through the loop is called **reconciliation**.
+
+After this lesson you can:
+
+- explain how Kubernetes repairs itself, and why it survives missed messages and restarts;
+- say what an operator adds, and judge whether you want one;
+- find out why a resource is stuck.
+
+You should already know what a [container](./containers-and-images.md) is. Kubernetes runs containers in groups called
+pods.
+
+## The loop, one pass at a time
+
+A thermostat works this way. You set 20 degrees. It measures, compares, and switches the heating on or off. You never tell
+it "heat for 12 minutes".
+
+In Kubernetes, the wish and the measurement are both stored behind one front door, the API server. Most objects have two
+parts: `spec` is what you want, and `status` is what was last observed. Controllers read and write these objects. They
+rarely talk to each other.
+
+<FlowPlayer scenario={reconcileLoop} />
+
+Three properties make this loop dependable.
+
+**It looks at states, not at events.** An event says "a pod was deleted". A state says "two exist, three are wanted". A
+program that depends on events goes wrong when it misses one. A program that compares states can always start again from
+what is true now. Kubernetes calls this level-based.
+
+**Repeating it is safe.** An action is **idempotent** when doing it twice has the same result as doing it once. "Make sure
+there are three" is idempotent. "Add one" is not. A controller can crash halfway, so every step has to be safe to repeat.
+
+**It is eventually right, not immediately.** When you apply a change, Kubernetes only confirms that it stored your wish.
+The work comes later. A release script must therefore wait for the status, and not treat "accepted" as "running".
+
+## Many small loops, chained together
+
+No single controller knows how to run your application. Each one owns a small step, and its output is the wish that the
+next one reads. You normally write a **Deployment**: which version of your service, and how many copies. From there the
+work is passed along. A **ReplicaSet**, the next link, is the wish for a number of identical pods.
+
+```mermaid title="Each controller writes the wish that the next one reads"
+flowchart TB
+  Y["You: Deployment, version 2, three copies"] -->|"read by"| D["Deployment controller"]
+  D -->|"writes"| R["ReplicaSet: three pods of version 2"]
+  R -->|"read by"| C["ReplicaSet controller"]
+  C -->|"writes"| P["Three pods without a machine"]
+  P -->|"read by"| S["Scheduler: chooses a machine for each"]
+  S -->|"read by"| K["Kubelet on that machine: starts the containers"]
+```
+
+If one loop is slow or down, the others keep their part true, and the chain continues when it returns. The
+[scheduler](./kubernetes-scheduling.mdx) has its own lesson.
+
+Each object made along the way records its owner. Delete the Deployment, and Kubernetes cleans up what belongs to it.
+
+## Adding your own kinds of objects
+
+Kubernetes knows about pods and Deployments. It knows nothing about your database or your certificates. You can teach it,
+in two steps:
+
+1. A **custom resource definition** adds a new kind of object to the API, with its own fields. Objects of that kind are
+   stored, checked and protected like the built-in ones.
+2. A controller watches those objects and does the work.
+
+Without the second step, the new object is only a stored form that nobody reads.
+
+An **operator** is this pair, a custom resource and its controller, used to run one particular application. The name comes
+from the human operator whose knowledge it contains: how to install the database, take a backup, replace a failed copy and
+upgrade safely.
+
+## A real operator: certificates that renew themselves
+
+A web server needs a [certificate](../networking-and-security/tls-and-quic.mdx), and certificates expire. If somebody
+forgets to renew one, visitors see an error. **cert-manager** is an operator that takes over this chore. You declare the
+certificate you want:
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: shop
+spec:
+  secretName: shop-tls
+  dnsNames: ['shop.example.com']
+  duration: 2160h
+  issuerRef:
+    name: our-issuer
+```
+
+The controller asks the issuer for a certificate, stores it in the Secret `shop-tls`, and watches the date. By default it
+renews after two thirds of the lifetime. Follow the numbers:
+
+- The certificate is valid for 2,160 hours, which is 90 days.
+- Two thirds of 90 is 60, so the controller renews on day 60. There are 30 days left in case something goes wrong.
+- Suppose the controller itself is broken from day 55 to day 70. On day 70 it starts, compares, sees that renewal is due,
+  and renews with 20 days left. No alarm on day 60 had to be delivered.
+
+The last point is the loop at work. A job that runs only on day 60 would have missed its chance.
+
+## What a good reconcile step looks like
+
+You may never write an operator, but the shape helps you to judge one:
+
+```text
+reconcile(name):
+  wanted = read the object called name
+  if it is gone: stop
+  actual = read what really exists
+  create what is missing, change what differs
+  write what you saw into status
+  if something failed: report it and try again later, waiting longer each time
+```
+
+Note what is absent: there is no "if created", "if updated" or "if deleted". The function does not ask why it was called.
+
+**Cleaning up outside the cluster** needs one more tool. Suppose the object stands for a database in your cloud account.
+If the object simply vanished, the controller would no longer know what to remove. So it puts a **finalizer** on the
+object, a note that says "not before I am done". On deletion, Kubernetes only marks the object. The controller removes the
+cloud database, then takes the note away, and the object disappears.
+
+That is also the usual reason for an object that hangs in `Terminating`: the controller that should take the note away is
+missing or keeps failing. Repair the controller first. If you remove the note by hand, whatever it protected is left
+behind, and may keep costing money.
+
+## When an operator is worth it
+
+| Your situation                                             | A good fit                          | Because                                                       |
+| ---------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------- |
+| A stateless web service                                    | The built-in Deployment             | Starting, replacing and updating copies is already solved     |
+| Objects that only need to be installed together            | A package or templates, see [ecosystem tools](./cloud-native-ecosystem-tools.md) | Nothing has to be watched afterwards |
+| Steady operational work, such as renewing certificates | A widely used operator               | The work never ends, and others have tested the loop          |
+| A database in the cluster                                  | An operator, or a managed database  | Failover and backup need knowledge; compare who carries the risk |
+| An internal platform with your own building blocks         | Your own operator                   | Teams declare "a queue", and you decide how it is made         |
+
+An operator is software with great power over your cluster. Count the costs before you install one:
+
+- **Rights.** It often needs to create pods and read secrets, sometimes in every team's area. An attacker who takes over
+  the operator gets the same rights. Prefer one that can be limited to what it needs.
+- **Upgrades.** Its custom resource definition applies to the whole cluster, so one team cannot
+  upgrade it alone.
+- **Dependence.** If it stops, running applications usually go on, but nothing is repaired, renewed or changed. Alert on
+  that.
+
+### Common mistakes
+
+- **Changing by hand what a controller owns.** You delete a pod or edit a generated object, and the loop puts it back.
+  Change the wish instead.
+- **Giving one field two owners.** If a deployment tool sets the number of copies and
+  [autoscaling](./autoscaling.mdx) sets it too, they overwrite each other all day. Leave the field out of one of them.
+- **Using the Kubernetes API as an application database.** Custom resources are for a modest number of small objects that
+  describe a wish. Orders and customer data belong in a real database.
+- **Running two active copies of a controller.** Both would act at once. Kubernetes components choose one active copy
+  with a [lease](../system-design/locks-and-leases.mdx), and the others wait.
+- **Treating a stored wish as a result.** A definition with a wrong image name is accepted without complaint. Look at the
+  status and the events.
+
+## Check yourself
+
+<Quiz
+  question="A controller was down for ten minutes. During that time you raised the number of copies from 3 to 5, and then changed it to 4. What does it do when it returns?"
+  options={[
+    {
+      text: 'It adds two copies, then removes one, to replay your changes in order.',
+      why: 'It does not replay a history. It only compares what is wanted now with what exists now.',
+    },
+    {
+      text: 'It adds one copy.',
+      correct: true,
+      why: 'Four are wanted and three exist, so one is missing. The step through 5 no longer matters.',
+    },
+    {
+      text: 'Nothing, because it missed both events.',
+      why: 'It reads the current state when it starts, so a missed event does no harm.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You install only the custom resource definition for a database, and create an object of that kind. What happens?"
+  options={[
+    {
+      text: 'The object is stored, and no database appears.',
+      correct: true,
+      why: 'The definition only adds a kind of object. A controller has to read it and do the work.',
+    },
+    {
+      text: 'Kubernetes rejects the object, because no controller is installed.',
+      why: 'The API server checks the fields of the object. It does not check whether a controller is watching.',
+    },
+    {
+      text: 'Kubernetes starts a database with default settings.',
+      why: 'Kubernetes has no idea what a database is. That knowledge is in the operator.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An object has been in the state Terminating for two days. What do you check first?"
+  options={[
+    {
+      text: 'Whether the machines have enough memory to finish the deletion.',
+      why: 'The object is only a record that waits for a finalizer to be removed. More memory does not remove it.',
+    },
+    {
+      text: 'Whether the object has a finalizer and I can delete that entry.',
+      why: 'That makes the object go away, but the thing it protected, such as a cloud disk, stays behind without an owner.',
+    },
+    {
+      text: 'Whether the controller that handles its finalizer is running and what error it reports.',
+      correct: true,
+      why: 'The object waits until that controller has cleaned up. Fix the cause and the deletion completes by itself.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Kubernetes, [Controllers](https://kubernetes.io/docs/concepts/architecture/controller/): the control loop, the
+  thermostat comparison, and many simple controllers.
+- Kubernetes, [Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/).
+- Kubernetes, [Custom
+  resources](https://kubernetes.io/docs/concepts/extend-kubernetes/api-extension/custom-resources/): what they are for,
+  and what not to store in them.
+- Kubernetes, [Finalizers](https://kubernetes.io/docs/concepts/overview/working-with-objects/finalizers/): deletion and
+  owner references.
+- Kubernetes, [Efficient detection of
+  changes](https://kubernetes.io/docs/reference/using-api/api-concepts/#efficient-detection-of-changes): how a watch
+  works.
+- Kubernetes, [API
+  conventions](https://github.com/kubernetes/community/blob/main/contributors/devel/sig-architecture/api-conventions.md):
+  spec, status and level-based behavior.
+- Kubernetes, [Leases](https://kubernetes.io/docs/concepts/architecture/leases/): one active controller manager.
+- Kubernetes, [Good practices for role-based access
+  control](https://kubernetes.io/docs/concepts/security/rbac-good-practices/): the risk of wide rights.
+- controller-runtime, [Frequently asked
+  questions](https://github.com/kubernetes-sigs/controller-runtime/blob/main/FAQ.md): idempotent steps that do not depend
+  on the kind of event. Its [reconcile package](https://pkg.go.dev/sigs.k8s.io/controller-runtime/pkg/reconcile) describes
+  the growing delay after an error.
+- cert-manager, [Certificate resource](https://cert-manager.io/docs/usage/certificate/): fields and the default renewal
+  time.

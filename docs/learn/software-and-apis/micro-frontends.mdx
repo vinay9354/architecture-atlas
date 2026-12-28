@@ -1,0 +1,225 @@
+---
+title: Micro-frontends
+description: Learn how several teams can own, build and release parts of one web interface, how the parts come together, and what that independence costs.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+Six teams work on one travel website. They build search, hotels, booking, payment, reviews and the account pages. All of
+it is one front-end program, released together once a week. On Tuesday the reviews team finds a serious bug, so
+everybody waits, including the payment team with a finished improvement.
+
+The back end was split long ago and each team releases its own services. The interface is where the teams still get in
+each other's way.
+
+**Micro-frontends** split a web interface into parts that separate teams build and release on their own, while visitors
+still see one site. The aim is independence between teams. The price is paid in download size, consistency and
+operations.
+
+After this lesson you can:
+
+- decide whether your problem needs micro-frontends or something simpler;
+- compare the places where the parts can be put together;
+- set the few shared rules that keep the parts one product.
+
+It helps to know the idea of [microservices](./microservices.md), and what the browser has to download before a page
+works, from [Where should a web page be built?](./web-rendering-choices.mdx)
+
+## What waiting for each other costs
+
+Look at the weekly release with some assumed numbers. Each of six teams has a 5% chance that its change holds up the
+release. The release goes out on time only if nobody has a problem: 0.95 multiplied by itself six times is about
+**0.74**. So roughly one week in four, all six teams wait for one.
+
+With separate releases, a 5% problem in reviews delays reviews. The other five carry on.
+
+This is the whole benefit, so check that you have the problem. With one or two teams, or releases that go out on time,
+splitting adds work and solves nothing.
+
+## Cut along what the visitor does
+
+Give each team a piece that means something to a visitor, from the screen down to the data. In the travel site, the
+booking team owns the booking pages and the services behind them.
+
+```mermaid title="Each team owns a slice, and a small shell joins them"
+flowchart TB
+  V["Visitor's browser"] -->|opens a page| H["Shell: header, sign-in, navigation"]
+  H -->|"loads for /hotels"| A["Hotel pages"]
+  H -->|"loads for /booking"| B["Booking pages"]
+  H -->|"loads for /account"| C["Account pages"]
+  A -->|asks| A2["Hotel team's service"]
+  B -->|asks| B2["Booking team's service"]
+  C -->|asks| C2["Account team's service"]
+```
+
+The **shell** is the small program that is always present. It shows the header, knows who is signed in, and loads the
+right part for each address. Keep it dull. If every new feature needs a change in the shell, the shell team becomes the
+new queue.
+
+Two cuts usually go wrong. The first is by technical layer, such as a "forms team" and a "styling team", because each
+feature then needs all of them. The second is too fine. If one screen holds eight parts from eight teams, somebody must
+still design that screen as a whole. One part per page, or per group of pages, is a good start.
+
+## Where the parts come together
+
+| Place                 | How it works                                                              | Good for                                            | Weak point                                              |
+| --------------------- | ------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| Separate pages        | A proxy sends `/hotels` and `/booking` to different applications           | Parts that visitors use one after the other         | A full page load between parts                          |
+| On the server         | A server inserts HTML pieces from several teams into one page             | Public pages that must appear fast                  | One slow piece can hold up the page: set time limits    |
+| In the browser        | The shell loads each team's JavaScript when it is needed                  | Interactive areas behind a sign-in                  | More code to download, and conflicts between parts      |
+| In an `iframe`        | The part is a separate document inside the page                           | Strong separation, for example from another company  | Awkward size, links and accessibility                   |
+| During the build      | Each part is a package, and one build combines them                       | Sharing code                                        | **Not independent**: every change needs a joint release |
+
+Start with separate pages. It uses ordinary links, needs no special library, and gives teams their own releases. Move to
+a finer method only for screens that need it.
+
+For the browser method, two techniques are common. An **import map** is a small list in the page that tells the browser
+which address belongs to each module name. A team releases by changing the address of its module. **Module Federation**,
+a feature of the webpack build tool, lets separately built programs load code from each other and share libraries while
+the page runs.
+
+## The library problem
+
+Each part needs a user interface library. Suppose, as an assumption, that it is 60 KB after compression and a page shows
+four parts.
+
+- Each part brings its own copy: 4 × 60 = **240 KB** of the same kind of code.
+- The parts share one copy: **60 KB**. But now all four must work with that version.
+
+The second line brings back what you tried to remove. A major new version of the shared library becomes a joint project
+for all teams. There is no perfect answer, only a sensible middle. Share the one or two large libraries, agree on the
+versions and on a period in which to upgrade, and let teams bring small libraries themselves.
+
+One part per page makes this easier, because a page then rarely loads two copies.
+
+## Keep it one product
+
+Visitors do not know your teams. They notice when a button looks different on the payment page.
+
+- **Share the look, not the business rules.** A common set of buttons, colors and form fields is worth having. A shared
+  "booking card" that knows how discounts work ties the teams together again.
+- **Separate the styles.** By default a CSS rule applies to the whole page, so one team's `h2` rule can change another
+  team's headings. Use a tool that gives each part its own class names, or the browser's shadow DOM, which closes off
+  the styles of a component.
+- **Talk rarely and simply.** The best message between parts is the address: `/booking?hotel=812` says everything the
+  booking pages need. For the rest, send small events. Do not let parts read each other's memory.
+- **Plan for a missing part.** If reviews do not load, the hotel page should show the hotel without reviews. A failed
+  part must never leave an empty page.
+- **Measure the whole page.** Give each team a limit for its download size, and check the complete page as visitors get
+  it. Every part can be fast alone and the page still slow.
+
+Security has one surprise. Parts that are loaded into the same page are not protected from each other. A script from any
+team can read what is on that page, including the payment form. Teams therefore need the same review and supply rules
+as the most sensitive page they appear on. An `iframe` from a different origin is the exception: the browser keeps its
+content apart.
+
+## A company that did it, then changed course
+
+The online fashion shop Zalando moved from one large shop system to page fragments in 2015, with a project called
+Mosaic. Teams owned fragments and could work independently, and the company says this helped it deliver and experiment
+at scale.
+
+It also described the cost. Fragments used different technology and release practices, which led to an inconsistent
+experience and made it hard for teams to help each other. Adding a feature meant building and running a whole fragment,
+with its own data connections and measurements.
+
+From 2018 it designed a shared platform to replace this. Teams still own features, but write them in one repository,
+with one set of technologies, one design system and one release process. In 2021 about 90% of the traffic used it.
+
+The lesson is not that splitting is wrong. Independence helped at first and later cost more than it gave. You can also
+aim for the middle directly: one code base with clear internal borders and automatic releases many times a day.
+
+## Do you need it?
+
+| Situation                                                                      | Better choice                                             |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| One to three teams                                                             | One application with clear modules                        |
+| Releases are slow because of manual tests                                      | Automate the tests and releases first                     |
+| Many teams, clearly different areas, and they often wait for each other        | Micro-frontends, split by page                            |
+| An old interface must be replaced piece by piece                               | Micro-frontends during the change; old and new side by side |
+| Teams want to use different frameworks                                         | Usually not a good enough reason: visitors pay with larger downloads |
+
+### Common mistakes
+
+- **Splitting the interface and keeping one release.** You carry all the costs and get none of the benefit.
+- **Forgetting the back end.** If the booking pages need three other teams' services for each change, the booking team
+  is still waiting.
+- **Nobody owns the whole.** Someone must be responsible for the speed, accessibility and flow of the complete site.
+
+## Check yourself
+
+<Quiz
+  question="Four teams publish their parts as packages. A central build combines them and releases the site on Thursdays. What did they gain?"
+  options={[
+    {
+      text: 'Separate code, but not independent releases.',
+      correct: true,
+      why: 'Each change still waits for the shared build and release. The parts only become independent when they are combined after the build.',
+    },
+    {
+      text: 'Independent releases, because each package has its own version.',
+      why: 'A new version reaches visitors only when the central build picks it up and is released.',
+    },
+    {
+      text: 'Nothing, because packages are the same as one code base.',
+      why: 'Borders in the code can help. The missing part is releasing alone.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The hotel page must tell the booking pages which hotel was picked. What is the best first choice?"
+  options={[
+    {
+      text: 'A shared store in memory that both parts read and write.',
+      why: 'Then both depend on its structure, and neither can change it alone.',
+    },
+    {
+      text: 'A shared booking component that both teams maintain.',
+      why: 'Shared business logic ties their releases together.',
+    },
+    {
+      text: 'The hotel number in the address of the booking page.',
+      correct: true,
+      why: 'Both sides depend only on the address. It also survives a reload and can be tested alone.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A startup has eight developers in two teams and releases several times a day. A new colleague suggests micro-frontends. What is the best answer?"
+  options={[
+    {
+      text: 'Yes, because it is easier to split early than late.',
+      why: 'An early split fixes borders before you know where they belong, and adds pipelines and shared rules.',
+    },
+    {
+      text: 'No. The teams do not wait for each other, so there is nothing to solve.',
+      correct: true,
+      why: 'The benefit is independent releases, which they already have in practice. Clear modules are enough.',
+    },
+    {
+      text: 'Yes, if each team may choose its own framework.',
+      why: 'That raises the download size for visitors and does not solve a problem the company has.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Cam Jackson, [Micro Frontends](https://martinfowler.com/articles/micro-frontends.html), martinfowler.com, 2019:
+  definition, ways to combine parts, styling, shared libraries and downsides.
+- webpack, [Module Federation](https://webpack.js.org/concepts/module-federation/): loading and sharing code between
+  builds.
+- MDN, [Import maps](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap): module
+  names and addresses.
+- single-spa, [Recommended setup](https://single-spa.js.org/docs/recommended-setup/): which libraries to share.
+- MDN, [Web Components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components) and [Same-origin
+  policy](https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy): shadow DOM, and keeping documents
+  apart.
+- Zalando Engineering, [Micro Frontends: from Fragments to
+  Renderers](https://engineering.zalando.com/posts/2021/03/micro-frontends-part1.html), 2021: the change from fragments
+  to a shared platform.

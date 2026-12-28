@@ -1,0 +1,254 @@
+---
+title: Content delivery network
+description: How copies near your visitors make a site fast, how to choose what counts as the same request, and how to change content that is already cached everywhere.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your servers are in Frankfurt. A visitor in Sydney opens your shop, and every picture crosses half the planet. The next
+visitor in Sydney asks for the same pictures, and they cross it again. Faster servers do not help, because the distance
+is the problem.
+
+A **content delivery network (CDN)** is a group of servers in many places that keep copies of your content close to
+visitors. A location of the CDN is called an **edge**. Your own server, where the content really comes from, is the
+**origin**.
+
+After this lesson you can:
+
+- work out what a CDN saves, in time and in load on your origin;
+- choose a cache key that is neither too narrow nor too wide;
+- publish a change without waiting for old copies to expire, and keep private pages out of shared caches.
+
+You should know why distance costs time: see [how TCP works](../networking-and-security/how-tcp-works.mdx). What a cache
+is in general, and how entries expire, is in [caching architecture](../data/caching.md).
+
+## What happens at the edge
+
+DNS or the network's own routing sends each visitor to a nearby edge. That edge looks for a copy.
+
+- **Hit:** there is a fresh copy, and the edge answers at once.
+- **Miss:** there is none. The edge fetches the content from the origin, passes it on, and keeps a copy for the next
+  visitor.
+
+How much time does it save? Assume that a round trip takes 80 ms to the origin and 20 ms to the edge, that the origin
+needs 50 ms to build an answer, and that the connection is new. TCP and TLS cost one round trip each, and the request
+costs one more. The edge's own work is short enough to leave out.
+
+| Path      | Calculation      | First byte after |
+| --------- | ---------------- | ---------------: |
+| No CDN    | 3 × 80 + 50      |           290 ms |
+| CDN, hit  | 3 × 20           |            60 ms |
+| CDN, miss | 3 × 20 + 80 + 50 |           190 ms |
+
+Look at the last row. **Even a miss is faster**, as long as the edge keeps connections to the origin open. The visitor's
+handshakes stay short, and the long distance is crossed only once. So a CDN also helps for pages that can never be
+cached.
+
+### The number that matters to your origin
+
+The **hit ratio** is the share of requests answered from a copy. Your origin only sees the rest. With 1,000 requests per
+second:
+
+| Hit ratio | Requests per second that reach the origin |
+| --------: | ----------------------------------------: |
+|       90% |                                       100 |
+|       95% |                                        50 |
+|       99% |                                        10 |
+
+Going from 95% to 99% sounds small, but it removes four fifths of the load. Watch the misses, not the hits.
+
+## Why an origin shield helps
+
+Every edge has its own cache. A picture that is popular in 50 locations is fetched from your origin 50 times, once for
+each, and again each time the copies expire. Content that few people want is worse. If 100 requests an hour are spread
+over 50 locations, each one sees about two. By the time the second visitor comes, the copy has often expired or made
+room for something else.
+
+An **origin shield** is one extra cache that all edges ask before they go to the origin.
+
+```mermaid title="Many edges, one shield, one request to the origin"
+flowchart TB
+  a["Visitors in Sydney"] --> ea["Edge Sydney"]
+  b["Visitors in Madrid"] --> eb["Edge Madrid"]
+  c["Visitors in Lima"] --> ec["Edge Lima"]
+  ea -->|miss| shield["Origin shield<br/>one shared cache"]
+  eb -->|miss| shield
+  ec -->|miss| shield
+  shield -->|one request| origin["Your origin"]
+```
+
+The 50 fetches become one. If many edges ask for the same new file at the same moment, the shield can combine them into
+a single request to your origin. Put the shield close to the origin. It adds a stop for misses, and providers usually
+charge for it. It is worth it when your visitors are spread over the world, or when each answer is expensive to make.
+
+## Choosing the cache key
+
+The edge must decide whether two requests are for the same thing. It compares their **cache key**: the parts of the
+request that count. By default, Amazon CloudFront uses the host name and the path of the address. Cookies, most headers
+and everything after the question mark are left out unless you add them.
+
+There are two ways to get this wrong:
+
+- **Too wide.** The key contains things that do not change the answer, such as `?utm_source=newsletter`. Each value gets
+  its own copy of the same page. The hit ratio falls and the origin gets busy.
+- **Too narrow.** The key misses something that does change the answer. If your pages depend on a language header and
+  the key does not contain it, the first visitor decides the language for everybody after.
+
+The rule is short: **everything that changes the answer belongs in the key, and nothing else.** The second mistake is
+the dangerous one. If the forgotten part is the login cookie, one customer sees another customer's account page.
+
+A server can also name the headers that matter in its response, for example `Vary: Accept-Encoding`. Do not use
+`Vary: Cookie` or `Vary: User-Agent` for pages you want to share. Almost every visitor has a different value, so almost
+nothing is ever shared.
+
+## Telling caches what to do
+
+Your origin controls the caches with one response header, `Cache-Control`:
+
+| Content                                                     | Header                        | Effect                                               |
+| ----------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- |
+| `app.3f9c2a.js`, a file whose name changes with its content | `max-age=31536000, immutable` | Everyone may keep it for a year                      |
+| A product page, the same for everyone                       | `max-age=0, s-maxage=60`      | The CDN keeps it 60 seconds. Browsers ask every time |
+| An account page                                             | `private, no-store`           | Nobody keeps it                                      |
+
+- `s-maxage` is for shared caches such as a CDN. There it replaces `max-age`.
+- `stale-while-revalidate=30`, added to a header such as `max-age=60`, lets a cache hand out the old copy for up to 30
+  seconds more, while it fetches a new one. No visitor has to wait for the refresh. Browsers may do this too, and not
+  every CDN supports it, so check yours.
+- `private` means only the visitor's own browser may keep a copy. `no-store` forbids keeping it at all. Take care with
+  `no-cache`: despite its name, it allows a copy, but the copy must be checked with the origin before each use.
+
+Set these headers yourself. If you send none, each CDN follows its own rules. Cloudflare, for example, decides by file
+extension and does not cache HTML or JSON by default.
+
+## Changing content that is already out there
+
+You find a wrong price in a cached page, or an old logo. You have three tools.
+
+1. **Give the file a new name.** Put a fingerprint of the content in the name, as in `logo.8d21.svg`. A new version is a
+   new address, so no cache has an old copy of it. You can return to the old version by pointing to the old name. This
+   is the best tool for pictures, scripts and styles.
+2. **Use a short lifetime.** For a page that may be one minute old, 60 seconds is enough. You do nothing at all.
+3. **Purge.** Tell the CDN to forget a copy now. You can purge one address, or everything with a certain label if your
+   CDN supports labels. Label each page with the products on it, and one price change can purge every page that shows
+   it.
+
+Purging has a limit that people discover too late: **it does not reach browsers.** If you let browsers keep a page for a
+day, you cannot take it back. That is why the product page above has `max-age=0` for browsers and a longer time for the
+CDN.
+
+After a purge of everything, all requests miss at once and your origin gets the full load. Purge small parts.
+[Cache tiers and hot keys](./cache-tiers-and-hot-keys.mdx) explains how to survive such a moment.
+
+## When to use one
+
+| Situation                                              | Use a CDN?                                                  |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| Public site with images, scripts, video or downloads   | Yes. This is what it is made for                            |
+| Pages that are the same for everyone for a few seconds | Yes. Even 10 seconds removes most of the load during a peak |
+| Personal pages and APIs, visitors far away             | Often yes, for the shorter handshakes. Turn storing off     |
+| All users in one building or city, near the server     | Probably not. There is little distance to save              |
+| Files that change on every request                     | No gain from caching                                        |
+
+You pay for the traffic the CDN delivers and sometimes for each request. In return your origin sends less. You also
+depend on another company for every visit, and it can read the traffic, because it ends the encryption. Check that this
+is allowed for your data.
+
+## Common mistakes
+
+- **Caching a response that sets a login cookie.** The next visitor may receive that cookie, and with it the session.
+  Mark such responses `private, no-store`, and test it with two accounts.
+- **Caching by file ending alone.** An attacker sends a victim to `/account/x.css`. If your application ignores the last
+  part and shows the account page, while the CDN sees a style sheet and stores it, the attacker can then fetch the
+  stored page. This is called web cache deception. Let your headers decide, not the ending of the address.
+- **Leaving the origin open.** If anyone can reach your server directly, attackers can go around the CDN and its
+  protection. Accept only requests that come through it.
+- **Caching errors for a long time.** A short failure at the origin turns into a long one if the edge keeps the error
+  page. Give errors a lifetime of a few seconds. With `stale-if-error`, a CDN that supports it can show the last good
+  copy instead.
+- **Testing only once.** The first request is a miss, so you see the slow case. Ask twice and look at the response
+  headers. Many CDNs report a hit or miss there, and the `Age` header shows how many seconds old the copy is.
+
+## Check yourself
+
+<Quiz
+  question="Your hit ratio rises from 98% to 99%. What happens to the load on your origin?"
+  options={[
+    {
+      text: 'It falls by about 1%.',
+      why: 'The hits rose by one point. The origin only sees misses, and those went from 2% to 1% of all requests.',
+    },
+    {
+      text: 'It is cut in half.',
+      correct: true,
+      why: 'Misses go from 2% to 1%, so half as many requests reach the origin. Near the top, every point counts.',
+    },
+    {
+      text: 'Nothing, because hits never touch the origin.',
+      why: 'That is true for hits. But a higher share of hits means fewer misses, and those do reach the origin.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="After a campaign with links such as /sale?utm_source=mail7, the origin is overloaded although all these pages are identical. What is the best fix?"
+  options={[
+    {
+      text: 'Purge the page whenever the load rises.',
+      why: 'That removes the copies you do have, and so creates even more misses.',
+    },
+    {
+      text: 'Keep the page in the cache for a day instead of a minute.',
+      why: 'Each link would still get its own copy, and each first request would still miss. You also could not change the page quickly.',
+    },
+    {
+      text: 'Take the utm parameters out of the cache key.',
+      correct: true,
+      why: 'They do not change the answer, so they do not belong in the key. All links then share one copy.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You sent a page with max-age=86400 by mistake and purged it from the CDN five minutes later. Who still sees the old page?"
+  options={[
+    {
+      text: 'Visitors who opened it before the purge, for up to a day.',
+      correct: true,
+      why: 'Their browsers have their own copy and do not ask again until it expires. A purge only reaches the CDN.',
+    },
+    {
+      text: 'Nobody, because the purge removed every copy.',
+      why: 'It removed the copies on the CDN. The ones in browsers are out of your reach.',
+    },
+    {
+      text: 'Everyone, until the day is over.',
+      why: 'New visitors get the new page, because the CDN has to fetch it again.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9111: HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111): freshness, cache keys, `Vary`, `s-maxage`,
+  `private`, `no-store` and `no-cache`.
+- IETF, [RFC 5861: Cache-Control Extensions for Stale Content](https://www.rfc-editor.org/rfc/rfc5861):
+  `stale-while-revalidate` and `stale-if-error`.
+- IETF, [RFC 8246: HTTP Immutable Responses](https://www.rfc-editor.org/rfc/rfc8246): `immutable`.
+- Amazon Web Services,
+  [Use Amazon CloudFront Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html):
+  the extra layer, combined requests and charges.
+- Amazon Web Services,
+  [Understand the cache key](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-the-cache-key.html):
+  what the default key contains.
+- Amazon Web Services,
+  [Invalidate files to remove content](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html):
+  versioned names compared with removing files.
+- Cloudflare, [Default cache behavior](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/), and
+  [Purge cache](https://developers.cloudflare.com/cache/how-to/purge-cache/): file extensions, and purging by address or
+  label.
+- PortSwigger, [Web cache deception](https://portswigger.net/web-security/web-cache-deception): how a private page ends
+  up in a shared cache.

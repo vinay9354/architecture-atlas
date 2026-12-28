@@ -1,0 +1,260 @@
+---
+title: Growing a design from 1,000 to 100 million users
+description: Follow one photo service through five sizes, find the first limit of each design, and add only the part that removes it.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import DesignGrowth from '@site/src/viz/DesignGrowthOnDemand';
+
+Two friends start a photo-sharing service. Before the first user arrives, they have drawn six services, three databases
+and two regions, "because it must scale". Four months later they have no product. Another pair puts everything on one
+server, launches in two weeks, and one morning finds the disk full of photos.
+
+Both pairs skipped the same question: **what is the first limit that we will hit, and when?**
+
+**Growing a design** means starting with the simplest one that carries the expected load, knowing which limit ends it,
+and adding the part that removes this limit before it is reached. Each part you add solves one problem and brings its
+own work. So the reason has to come first.
+
+After this lesson you can:
+
+- find the first limit of a design with a short calculation;
+- name the usual order in which parts are added, and why each one comes;
+- explain why your own numbers may lead to a different order.
+
+You should know how to estimate requests and storage. [Capacity estimation](./capacity-estimation.md) shows the method.
+
+## From users to load
+
+Servers do not feel users. They feel requests, writes and stored data. The example uses these **assumptions**, which you
+can change below:
+
+- 20% of the registered users are active on a day. Each makes 50 requests and uploads one photo of 0.5 MB.
+- The busiest moment has three times the average load.
+- Each request needs 10 reads from the database. Each upload needs 5 writes and stores 1 KB of data about the photo.
+
+For 1 million users: 200,000 active × 50 requests ÷ 86,400 seconds in a day = 116 requests per second on average, and
+**347 at the peak**. Photos: 200,000 × 365 × 0.5 MB = **36.5 TB a year**.
+
+The machines have assumed limits as well. One application server handles 300 requests per second. One database machine
+handles 5,000 reads and 2,000 writes per second and holds 5 TB. We plan to fill each part to 70% at most, to leave room
+for a busy hour or a broken server.
+
+**These limits are invented round numbers.** Real ones depend on your program, your queries and your machines, and can
+be ten times higher or lower. Only a load test and measurements in operation tell you. Take the way of reasoning from
+this page, not the user counts.
+
+## Walk through the five sizes
+
+Choose a size, then read which part was added and which limit forced it.
+
+<DesignGrowth>
+
+The table shows the five sizes with the assumptions above. "First limit" is the part that the previous design could not
+carry any more.
+
+| Users       | Peak requests per second | New photos a year | First limit of the design before           | Design that is enough                                      |
+| ----------- | -----------------------: | ----------------: | ------------------------------------------ | ---------------------------------------------------------- |
+| 1,000       |                     0.35 |           36.5 GB | None                                       | One server with everything on it                           |
+| 100,000     |                       35 |           3.65 TB | Disk: 365% of 1 TB                         | Separate database, photo storage, backups                  |
+| 1 million   |                      347 |           36.5 TB | Application server: 116%                   | 2 servers, load balancer, cache, content delivery network  |
+| 10 million  |                    3,470 |            365 TB | Database reads: 139%, although 80% come from the cache | 17 servers, 2 read replicas, queue and workers |
+| 100 million |                   34,700 |           3.65 PB | Database writes: 174%                      | 166 servers, 3 partitions with 7 replicas each, 2 regions  |
+
+</DesignGrowth>
+
+### 1,000 users: one server
+
+The load is less than one request per second. One machine runs the program, the database and the photos. It is easy to
+understand, cheap and quick to change, and that matters most now.
+
+Its weakness is not speed. If the disk breaks, everything is gone. So one thing cannot wait for growth: **a backup in
+another place**, restored once to prove that it works. The explorer shows backups from the second design on, but you
+need them from the first real user.
+
+### 100,000 users: give the data its own place
+
+There are still only 35 requests per second at the peak. The photos are the problem. At 3.65 TB a year, they do not fit
+on the 1 TB disk.
+
+Photos move to [object storage](./object-storage.mdx), a service made for files, which grows without anyone buying
+disks. The database moves to its own machine, usually as a managed service. The program can now be restarted, replaced
+or made larger without touching the data. That step makes the next one possible.
+
+### 1 million users: more than one server
+
+The peak of 347 requests per second is more than one application server can take. You could rent a larger one, and often
+you should: it takes an hour and changes nothing in the design. But a single server is also a single point of failure,
+so now you run at least two behind a [load balancer](./load-balancing.mdx).
+
+This has one condition: any server must be able to answer any request. Nothing that matters may live only in the memory
+or on the disk of one server, such as who is signed in.
+
+Two more parts take work away. A [cache](../data/caching.md) answers repeated reads from memory. A [content delivery
+network](./content-delivery-network.mdx) sends the photos from places near the users, so your servers do not send them
+at all.
+
+### 10 million users: spread the reads, delay the rest
+
+Application servers are easy now: you add more. The database is not. Even with 80% of the reads answered by the cache,
+6,940 a second remain for a machine that handles 5,000.
+
+**Read replicas** are copies of the database that answer reads. Two are enough here. The price is that a copy can be a
+moment behind. A user who has just changed her name may still see the old one. [Choosing
+replication](./choosing-replication.mdx) explains how to deal with that.
+
+A [queue](./queues-and-logs.mdx) and workers come at about the same time, for a reason that the model does not
+calculate. Making small versions of a photo takes seconds. The user should not wait for it, and a rush of uploads should
+wait in line instead of slowing everyone down.
+
+### 100 million users: split the writes
+
+Replicas do not help with writes, because every copy has to store each of them. At 3,470 writes a second, one machine is
+not enough, however many copies it has.
+
+Now the data itself is split. With [partitioning](./partitioning-and-hot-partitions.mdx), each machine holds some of the
+users and takes only their writes. This is the most expensive step on the page. Questions that cross partitions, such as
+"the ten most popular photos of all", become slow or need a separate solution, and moving data between machines is
+delicate work. Delay it as long as larger machines, a better cache or tidier queries still help.
+
+**Several regions** come for other reasons: users far away wait less, and a disaster in one place does not stop
+everything. They raise hard questions about where each write goes. See [Reads and writes in several
+regions](./multi-region-reads-and-writes.mdx).
+
+## Try it yourself: predict first
+
+Reset the assumptions before each experiment.
+
+1. Choose 1 million users. Now assume that each active user makes only 10 requests a day instead of 50. Which design is
+   enough?
+2. Choose 100,000 users. Make the photos ten times larger, 5 MB. Does the design change?
+3. Choose 10 million users. A better cache answers 95% of the reads instead of 80%. What does that save?
+
+<details>
+<summary>What you should see</summary>
+
+1. Design 2, with one application server. The peak is 69 requests per second. The number of users did not change. The
+   load did.
+2. No. Photos grow to 36.5 TB a year, but object storage takes them. The size of a photo matters only while photos sit
+   on the server's own disk. It does raise the storage bill.
+3. Design 3 is enough again, up to about 20 million users. From 80% to 95% sounds small. But the reads that reach the
+   database fall from 20% to 5%, a quarter of what they were.
+
+</details>
+
+## Two real histories
+
+**Figma** went through much of this order. In 2020 the design tool ran on a single PostgreSQL database, on the largest
+machine that its cloud provider offered. By the end of 2022 it had added caching, read replicas, and a dozen databases
+that each held a different group of tables. Only then did it start to split single tables across machines, and the team
+needed nine months for the first one. What pushed it there was measured, not guessed: tables with billions of rows, and
+the number of disk operations that a machine allows.
+
+**Stack Overflow** shows that a large audience does not need a large design. On one day in February 2016, its group of
+sites received 209 million requests, about 2,400 per second on average. Nine main web servers and four database servers
+were enough, with separate machines for caching, search and internal services. Even so, the author wrote that the web
+servers had capacity to spare on purpose.
+
+## How to use this in your own design
+
+1. Calculate the load for today, and for the size you honestly expect in one to two years.
+2. Take the simplest design. For each part, divide the load by its limit. The highest result is your first limit.
+3. Ask in this order: can we remove the work, with a cache, a better query or smaller files? Can we use a larger
+   machine? Only then: which part do we add?
+4. Write down the next limit and the number that warns you, such as "database reads above 70% at the peak".
+5. Measure, and correct the assumptions.
+
+A few choices are worth making early, because they are cheap now and painful later: servers that keep nothing important
+to themselves, photos outside the database, identifiers that stay unique across machines, and tested backups. The rest
+can wait until the numbers ask for it.
+
+### Common mistakes
+
+- **Designing for 100 million users on the first day.** You pay for the hardest design while you still do not know
+  whether anyone wants the product.
+- **Counting users instead of load.** One million people who visit once a month are lighter than 50,000 who work with
+  the product all day.
+- **Adding servers in front of a full database.** More application servers send more queries. The queue in front of the
+  database gets longer.
+- **Forgetting that growth is uneven.** One star with 30 million followers can overload one partition while the others
+  are idle.
+
+## Check yourself
+
+<Quiz
+  question="The database is at 90% of its write limit. Reads are at 20%. A colleague wants to add three read replicas. What happens to the problem?"
+  options={[
+    {
+      text: 'It is solved, because the work is now shared by four machines.',
+      why: 'Only reads are shared. Each replica also has to carry out every write.',
+    },
+    {
+      text: 'It stays, because replicas do not take writes away.',
+      correct: true,
+      why: 'All writes still go through the main copy. Fewer writes, a larger machine or partitioning would help.',
+    },
+    {
+      text: 'It is solved if the replicas are in another region.',
+      why: 'Distance does not change how many writes the main copy must handle.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your service has 40,000 users and one application server at 15% of its measured limit. What is the most useful next step?"
+  options={[
+    {
+      text: 'Prepare partitions, because changing the database later is hard.',
+      why: 'That is the most expensive step, for a limit that may be years away or never come.',
+    },
+    {
+      text: 'Move to several regions, so that growth is no problem.',
+      why: 'Regions help with distance and disasters. They do not solve a load problem, and you do not have one.',
+    },
+    {
+      text: 'Make sure that backups can be restored, and watch the load.',
+      correct: true,
+      why: 'There is plenty of room. Losing the data is the larger risk, and the measurement tells you when to act.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Why does the design move photos out of the server before it adds a second server?"
+  options={[
+    {
+      text: 'With photos on its own disk, one server has files that the other cannot see.',
+      correct: true,
+      why: 'Several servers work only if each can answer any request. Shared storage makes that possible.',
+    },
+    {
+      text: 'Object storage is always faster than a disk.',
+      why: 'A local disk is often faster. The reasons are growth, safety and access from every server.',
+    },
+    {
+      text: 'A load balancer cannot send photos.',
+      why: 'It can pass on any answer. The problem is where the file is stored.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Figma, [How Figma's databases team lived to tell the
+  scale](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/), 2024: the order of steps, and
+  the measured limits.
+- Nick Craver, [Stack Overflow: The Architecture, 2016
+  Edition](https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/): requests and machines.
+- Notion, [Lessons learned from sharding Postgres](https://www.notion.com/blog/sharding-postgres-at-notion), 2021: a
+  third history, on when to split and what it costs.
+- PostgreSQL, [Log-shipping standby servers](https://www.postgresql.org/docs/current/warm-standby.html): copies that
+  answer reads and can be behind.
+- Microsoft, [Design to scale
+  out](https://learn.microsoft.com/en-us/azure/architecture/guide/design-principles/scale-out): servers that can answer
+  any request.
+
+The numbers in the example and in the explorer are assumptions made for this lesson.

@@ -1,0 +1,243 @@
+---
+title: Choosing how to replicate data
+description: Four ways to keep copies of data on several servers, what each one does when a server fails, and how to choose between them.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your database runs on one server. If its disk dies tonight, you lose the data and the site is down. So you want a second
+copy, always up to date, on another server.
+
+Now a customer changes an address. Which server takes the change? Does the customer wait until both have it? What if one
+of them does not answer?
+
+**Replication** means keeping copies of the same data on several servers. A server that holds a copy is a **replica**.
+Copies help you survive a failure, answer more reads, and answer from a place near the user. The hard part is not making
+the copies. It is what happens when the data **changes**.
+
+After this lesson you can:
+
+- explain four ways to replicate by one question: who may accept a write?
+- say what a user can lose when a server fails in each of them;
+- choose one for your own system, and defend the choice.
+
+You should already know what a database transaction is ([Relational databases](../data/relational-databases.md)).
+Replication is not the same as [partitioning](./partitioning-and-hot-partitions.mdx), which splits data into different
+parts. Large systems do both: they split the data, and copy every part.
+
+## One leader: every write goes to the same place
+
+One server is the **leader**. It accepts all writes, puts them in one order, and sends them to the **followers**.
+Followers apply the changes in the same order. Clients may read from the leader, and also from followers if slightly old
+data is fine.
+
+```mermaid title="One leader"
+flowchart TB
+  C["Client"] -->|"all writes"| L["Leader"]
+  L -->|"changes, in order"| F1["Follower 1"]
+  L -->|"changes, in order"| F2["Follower 2"]
+  C -->|"reads that may be old"| F1
+```
+
+This is the usual way in relational databases, and the easiest to reason about. Two writes cannot conflict, because one
+server decides their order. Two things need care.
+
+**When does the leader say “saved”?** It has two options.
+
+- **Asynchronous:** it answers at once and sends the change afterwards. This is fast. But if the leader dies in between,
+  a change that the client believed saved is gone.
+- **Synchronous:** it waits until a follower has the change. Nothing is lost when one server dies. But each write takes
+  longer, and if that follower stops, writes stop too.
+
+PostgreSQL is asynchronous unless you change it. A good middle way is to have two followers and wait for whichever answers
+first. Then one of them may fail without stopping anything.
+
+**What if the leader dies?** Somebody must notice, choose a follower, and send clients there. This is a **failover**.
+Writes stop until it is done. If the old leader comes back and still believes it is in charge, two servers accept writes.
+Good systems prevent that by letting a majority decide who leads. See [Consensus with
+Raft](../distributed-systems/consensus-with-raft.mdx).
+
+## Several leaders: write in more than one place
+
+With **multi-leader** replication, two or more servers accept writes, and each sends its changes to the others. A typical
+setup has one leader per region. Users write to the nearest one, and it answers at once.
+
+```mermaid title="Several leaders"
+flowchart TB
+  C1["Client in Europe"] -->|"writes"| A["Leader in Europe"]
+  C2["Client in Asia"] -->|"writes"| B["Leader in Asia"]
+  A -->|"changes, later"| B
+  B -->|"changes, later"| A
+```
+
+Each region keeps working if the other one, or the link between them, fails. A phone app that works without a network is
+the same idea: every phone is a small leader.
+
+The price is **conflicts**. Two leaders can accept different changes to the same record at the same moment, and both
+clients were told “saved”. Something must decide what the record becomes. [Write
+conflicts](../distributed-systems/write-conflicts.mdx) works through one.
+
+## No leader: ask several at once
+
+With **leaderless** replication, any replica accepts a write. The client, or a server acting for it, sends each write to
+all replicas and waits for some of them, for example two of three. Reads also ask several replicas and take the newest
+answer.
+
+If one replica is down, nothing has to be elected or switched. The other two still answer. Cassandra works like this,
+following Amazon's Dynamo. The price is that replicas drift apart and must be repaired all the time, and that two clients
+can write the same record at once. [Leaderless replication](../distributed-systems/leaderless-replication.mdx) shows how.
+
+## A chain: one after the other
+
+In **chain replication**, the servers stand in a line. Writes enter at the first server, the **head**. Each server saves
+the change and passes it on. When the last one, the **tail**, has it, the client gets its answer. All reads go to the
+tail.
+
+```mermaid title="A chain of three"
+flowchart TB
+  W["Client writes"] --> H["Head"]
+  H -->|"passes it on"| M["Middle"]
+  M -->|"passes it on"| T["Tail"]
+  T -->|"saved"| W
+  R["Client reads"] --> T
+```
+
+The tail only has changes that every server has. So a read is never too old, and never shows something that could still be
+lost. Writing and reading are done by different servers, so they do not slow each other down.
+
+The weak point is waiting. One slow server slows every write. If a server fails, writes pause until a separate service
+takes it out of the line. You will find chains inside storage systems more often than as a choice in a menu.
+
+## The four side by side
+
+| Question                          | One leader                              | Several leaders                  | No leader                               | Chain                            |
+| --------------------------------- | --------------------------------------- | -------------------------------- | --------------------------------------- | -------------------------------- |
+| Who accepts a write?              | One server                              | One per region or device         | Any replica                             | The head                         |
+| Can two writes conflict?          | No                                      | Yes                              | Yes                                     | No                               |
+| Which reads are up to date?       | From the leader                         | None for sure                    | Usually, if enough replicas are asked   | From the tail                    |
+| What if one server fails?         | Follower: no effect. Leader: a pause    | Its users go to another leader   | No pause                                | A short pause                    |
+| Where do extra servers help?      | More reads                              | Writes near the user             | Reads and writes that survive failures  | More reads, with several chains  |
+
+### What a confirmed write costs, in numbers
+
+Assume that saving a change takes 1 ms and that a message between two servers in the same region takes 0.5 ms one way.
+Count from the moment the first server has the write until the client can be told “saved”.
+
+| Method, with three copies             | Calculation                                   |  Time | Copies when the client hears “saved” |
+| ------------------------------------- | --------------------------------------------- | ----: | -----------------------------------: |
+| One leader, asynchronous              | 1 save                                        |  1 ms |                                    1 |
+| One leader, waits for one follower    | 0.5 there + 1 save + 0.5 back                 |  2 ms |                                    2 |
+| No leader, waits for two              | the same, the first server is one of the two  |  2 ms |                                    2 |
+| Chain                                 | 3 saves + 2 messages of 0.5                   |  4 ms |                                    3 |
+
+The leader saves its own copy while the message travels, so that adds nothing. Now put the follower in another region with
+a round trip of 85 ms. The second row becomes 86 ms. Distance, not the method, decides the price. [Multi-region reads and
+writes](./multi-region-reads-and-writes.mdx) continues from here.
+
+## How to choose
+
+```mermaid title="Which replication fits?"
+flowchart TB
+  A{"Must writes work in several regions, even if the link fails?"}
+  A -->|"no"| L["One leader, one synchronous follower"]
+  A -->|"yes"| B{"Can two versions of a record be merged safely?"}
+  B -->|"no"| P["One leader per record, near its users"]
+  B -->|"yes"| M["Several leaders, or no leader"]
+```
+
+**Start with one leader.** Most systems never need more. AtlasMart, the shop used as an example on this site, plans for
+70 writes and 210 reads per second at its busiest. One database server handles that. It has a synchronous copy in another
+zone for failures, and backups for mistakes.
+
+**Too many reads?** Add followers or a cache. **Too many writes?** More copies do not help, because every copy must do every
+write. Partition the data, with one leader for each part.
+
+**Move to several leaders or none** only if a pause in writes costs more than settling conflicts, and only for data that
+can be merged. A shopping cart can. A bank balance cannot.
+
+### Common mistakes
+
+- **Thinking that a replica is a backup.** A replica copies a mistaken delete within a second. You need both. See
+  [Disaster recovery](../reliability-and-operations/disaster-recovery.md).
+- **Reading your own change from a follower.** You save a new address, the next page reads from a follower that is behind,
+  and the old address appears. Read from the leader for a while after a write.
+- **One synchronous follower.** When it stops, all writes stop. Have a second one that can take its place.
+- **Never practicing the failover.** You then find out during an outage that clients still use the old address.
+- **Choosing several leaders for speed at home.** Inside one region, the leader is a millisecond away. You would get
+  conflicts and save nothing.
+
+## Check yourself
+
+<Quiz
+  question="Your database has one leader and one asynchronous follower. The leader's disk fails, and the follower takes over. What can happen?"
+  options={[
+    {
+      text: 'Nothing is lost, because the follower has every confirmed write.',
+      why: 'The leader confirms before the follower has the change. The last moments before the failure may be missing.',
+    },
+    {
+      text: 'A few of the last confirmed writes may be missing.',
+      correct: true,
+      why: 'An asynchronous leader answers first and copies later. Whatever was not copied yet died with the disk.',
+    },
+    {
+      text: 'The two servers now hold conflicting versions to merge.',
+      why: 'Conflicts need two servers that both accept writes. Here the old leader is gone.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your single leader is at its limit because of the number of writes. What helps?"
+  options={[
+    {
+      text: 'Split the data into partitions, each with its own leader.',
+      correct: true,
+      why: 'Each leader then takes only a part of the writes. This is the only option here that divides the write work.',
+    },
+    {
+      text: 'Add three more followers.',
+      why: 'Every follower must apply every write too, and the leader has more to send. Followers only help with reads.',
+    },
+    {
+      text: 'Make a second server a leader for the same data.',
+      why: 'Both servers still have to apply all writes in the end, and now they can also conflict.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Technicians edit repair reports on tablets in basements without a network. Which model describes this?"
+  options={[
+    {
+      text: 'A chain, with the tablet as the head.',
+      why: 'In a chain, a write is only confirmed when the last server has it. Without a network, that would never happen.',
+    },
+    {
+      text: 'One leader, with the tablets as followers.',
+      why: 'Followers cannot accept changes. The technicians could read old reports but not edit them.',
+    },
+    {
+      text: 'Several leaders, so plan for conflicts.',
+      correct: true,
+      why: 'Each tablet accepts changes alone and sends them later. Two people can change the same report in the meantime.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- PostgreSQL, [Log-shipping standby servers](https://www.postgresql.org/docs/current/warm-standby.html): asynchronous by
+  default, what can be lost, and why commits wait if a synchronous standby stops.
+- PostgreSQL, [Comparison of different
+  solutions](https://www.postgresql.org/docs/current/different-replication-solutions.html): one and several leaders.
+- Robbert van Renesse and Fred Schneider, [Chain Replication for Supporting High Throughput and
+  Availability](https://www.cs.cornell.edu/home/rvr/papers/OSDI04.pdf), 2004.
+- Giuseppe DeCandia and others, [Dynamo: Amazon’s Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007, and Apache Cassandra,
+  [Dynamo](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html): replication without a leader.
+- Microsoft, [Azure network round-trip latency
+  statistics](https://learn.microsoft.com/en-us/azure/networking/azure-network-latency): 85 ms from West Europe to East US.
