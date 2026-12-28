@@ -1,6 +1,19 @@
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import redirects from './plugins/redirects';
+import remarkHeadingIds from './plugins/remark-heading-ids';
 import remarkMermaid from './plugins/remark-mermaid';
+
+/** Code colors, taken from the site's own colors so that they are readable in the light and the dark theme. */
+const codeColors = {
+  plain: {color: 'var(--atlas-ink)', backgroundColor: 'var(--atlas-surface)'},
+  styles: [
+    {types: ['comment', 'prolog', 'cdata', 'punctuation', 'operator'], style: {color: 'var(--atlas-muted)'}},
+    {types: ['keyword', 'function', 'class-name', 'tag', 'atrule', 'property'], style: {color: 'var(--atlas-brand)'}},
+    {types: ['string', 'char', 'attr-value', 'url'], style: {color: 'var(--atlas-wait)'}},
+    {types: ['number', 'boolean', 'constant'], style: {color: 'var(--atlas-stop)'}},
+  ],
+};
 
 const repository = 'https://github.com/vinay9354/architecture-atlas';
 
@@ -15,7 +28,7 @@ const config: Config = {
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
   onDuplicateRoutes: 'throw',
-  markdown: {hooks: {onBrokenMarkdownLinks: 'throw', onBrokenMarkdownImages: 'throw'}},
+  markdown: {format: 'detect', hooks: {onBrokenMarkdownLinks: 'throw', onBrokenMarkdownImages: 'throw'}},
 
   future: {v4: true, faster: true},
 
@@ -24,9 +37,10 @@ const config: Config = {
       'classic',
       {
         docs: {
-          routeBasePath: 'learn',
+          routeBasePath: '/',
           sidebarPath: './sidebars.ts',
-          beforeDefaultRemarkPlugins: [remarkMermaid],
+          beforeDefaultRemarkPlugins: [remarkMermaid, remarkHeadingIds],
+          editUrl: `${repository}/edit/main/`,
         },
         blog: false,
         theme: {customCss: './src/css/custom.css'},
@@ -35,6 +49,7 @@ const config: Config = {
   ],
 
   plugins: [
+    redirects,
     // Docusaurus shares code used by half of all pages. On a small site that rounds down to one page, which
     // would send every lesson's visuals to every reader.
     function shareOnlySharedCode() {
@@ -58,6 +73,10 @@ const config: Config = {
       logo: {alt: '', src: 'img/logo.svg', srcDark: 'img/logo-dark.svg'},
       items: [
         {type: 'docSidebar', sidebarId: 'learn', label: 'Learn', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'visuals', label: 'Visualize', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'practice', label: 'Practice', position: 'left'},
+        {type: 'docSidebar', sidebarId: 'cases', label: 'Case studies', position: 'left'},
+        {to: '/paths/', label: 'Paths', position: 'left'},
         {type: 'search', position: 'right'},
         {href: repository, label: 'GitHub', position: 'right'},
       ],
@@ -66,8 +85,10 @@ const config: Config = {
       copyright:
         `Text and diagrams: <a href="${repository}/blob/main/LICENSE-DOCS.md">CC BY 4.0</a>. ` +
         `Code: <a href="${repository}/blob/main/LICENSE">MIT</a>. ` +
-        'Lessons are drafted with AI help; each page says whether a person has reviewed it.',
+        'Lessons are drafted with AI help; each page says whether a person has reviewed it. ' +
+        '<a href="/architecture-atlas/about/">About this site</a>',
     },
+    prism: {theme: codeColors, darkTheme: codeColors},
     tableOfContents: {minHeadingLevel: 2, maxHeadingLevel: 3},
   } satisfies Preset.ThemeConfig,
 };

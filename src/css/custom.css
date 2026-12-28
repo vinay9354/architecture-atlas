@@ -105,6 +105,11 @@
   text-align: start;
   vertical-align: top;
 }
+.atlas-table caption {
+  margin-block: 1rem 0.25rem;
+  font-weight: 700;
+  text-align: start;
+}
 .atlas-table thead tr {
   border-bottom: 2px solid var(--atlas-ink);
   background: none;
@@ -115,8 +120,22 @@
 }
 
 /* Diagrams drawn by plugins/remark-mermaid.ts */
-.atlas-diagram {
+.atlas-figure {
   margin: 1.75rem 0;
+}
+.atlas-diagram-text {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--atlas-muted);
+  font-size: 0.9rem;
+}
+.atlas-diagram-text ol,
+.atlas-diagram-text ul {
+  margin: 0.5rem 0 0;
+}
+.atlas-diagram {
   overflow-x: auto;
   --mermaid-background: var(--atlas-bg);
   --mermaid-mainBkg: var(--atlas-surface);
@@ -148,6 +167,60 @@
   --mermaid-noteBkgColor: var(--atlas-wait-soft);
   --mermaid-noteBorderColor: var(--atlas-wait);
   --mermaid-noteTextColor: var(--atlas-ink);
+  --mermaid-clusterBkg: transparent;
+  --mermaid-clusterBorder: var(--atlas-line);
+  --mermaid-canvasBkg: var(--atlas-bg);
+  --mermaid-canvasTextColor: var(--atlas-ink);
+  --mermaid-primaryColor: var(--atlas-surface);
+  --mermaid-gridColor: var(--atlas-line);
+  --mermaid-altSectionBkgColor: var(--atlas-bg);
+  --mermaid-taskTextOutsideColor: var(--atlas-ink);
+  --mermaid-quadrant1Fill: var(--atlas-brand-soft);
+  --mermaid-quadrant2Fill: var(--atlas-surface);
+  --mermaid-quadrant3Fill: var(--atlas-bg);
+  --mermaid-quadrant4Fill: var(--atlas-surface);
+  --mermaid-quadrantPointFill: var(--atlas-brand);
+  --mermaid-pie1: var(--atlas-brand-soft);
+  --mermaid-pie2: var(--atlas-wait-soft);
+  --mermaid-pie3: var(--atlas-stop-soft);
+  --mermaid-pie4: var(--atlas-surface);
+  --mermaid-pie5: var(--atlas-bg);
+  --mermaid-sequenceNumberColor: var(--atlas-bg);
+  --mermaid-timelineSlotFill0: var(--atlas-surface);
+  --mermaid-timelineSlotBorder0: var(--atlas-line-strong);
+  --mermaid-timelineSlotFill1: var(--atlas-surface);
+  --mermaid-timelineSlotBorder1: var(--atlas-line-strong);
+  --mermaid-timelineSlotFill2: var(--atlas-surface);
+  --mermaid-timelineSlotBorder2: var(--atlas-line-strong);
+  --mermaid-timelineSlotFill3: var(--atlas-surface);
+  --mermaid-timelineSlotBorder3: var(--atlas-line-strong);
+  --mermaid-timelineSlotFill4: var(--atlas-surface);
+  --mermaid-timelineSlotBorder4: var(--atlas-line-strong);
+  --mermaid-pie6: var(--atlas-brand-soft);
+  --mermaid-pie7: var(--atlas-wait-soft);
+  --mermaid-pie8: var(--atlas-stop-soft);
+  --mermaid-pie9: var(--atlas-surface);
+  --mermaid-pie10: var(--atlas-bg);
+  --mermaid-pie11: var(--atlas-brand-soft);
+  --mermaid-pie12: var(--atlas-wait-soft);
+  --mermaid-pieSectionTextColor: var(--atlas-ink);
+  --mermaid-pieStrokeColor: var(--atlas-line-strong);
+}
+/* Mermaid paints participants, tables and groups in a rainbow that carries no meaning. Use one plain style. */
+.atlas-diagram [data-color-id] :is(rect, path, polygon, circle)[fill^='#'],
+.atlas-diagram :is(rect, path, polygon, circle)[data-color-id][fill^='#'] {
+  fill: var(--atlas-surface);
+}
+.atlas-diagram [data-color-id] :is(rect, path, polygon, circle, line)[stroke^='#'],
+.atlas-diagram :is(rect, path, polygon, circle, line)[data-color-id][stroke^='#'] {
+  stroke: var(--atlas-line-strong);
+}
+.atlas-diagram [data-ast^='plot:'] rect {
+  fill: var(--atlas-brand);
+  stroke: var(--atlas-brand);
+}
+.atlas-diagram [data-ast^='plot:'] path {
+  stroke: var(--atlas-wait);
 }
 .atlas-diagram svg {
   display: block;

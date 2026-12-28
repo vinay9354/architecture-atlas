@@ -1,0 +1,24 @@
+name: Page review
+description: Say that you are reviewing a page, or report what you found.
+labels: [review]
+body:
+  - type: markdown
+    attributes:
+      value: The steps and the checklist are in [REVIEWING.md](https://github.com/vinay9354/architecture-atlas/blob/main/REVIEWING.md).
+  - type: input
+    id: page
+    attributes:
+      label: Page
+    validations:
+      required: true
+  - type: checkboxes
+    id: independent
+    attributes:
+      label: Independence
+      options:
+        - label: I did not write this page, and the review is my own judgment, not the answer of an AI tool.
+          required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: What did you check, and what did you find?

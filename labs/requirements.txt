@@ -1,0 +1,2 @@
+# The only package the labs need (labs 12, 13 and 14).
+PyYAML==6.0.3

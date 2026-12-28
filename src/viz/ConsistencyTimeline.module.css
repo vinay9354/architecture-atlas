@@ -1,0 +1,113 @@
+.timeline {
+  margin-bottom: 1.25rem;
+}
+.lanes {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  padding-right: 0.75rem;
+}
+.row {
+  display: contents;
+}
+.lanes p {
+  align-self: center;
+  margin: 0;
+  font-size: 0.95rem;
+}
+.lane {
+  position: relative;
+  height: 4.5rem;
+}
+.cut {
+  position: absolute;
+  inset-block: 0.15rem;
+  right: 0;
+  background: repeating-linear-gradient(-45deg, var(--atlas-stop-soft) 0 6px, transparent 6px 12px);
+}
+.old,
+.new {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed var(--atlas-line-strong);
+}
+.new {
+  height: 6px;
+  margin-top: -2px;
+  border: 0;
+  background: var(--atlas-brand);
+}
+.label {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.label[data-side='before'] {
+  transform: translateX(-100%);
+}
+.ask,
+.answer {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-left: -0.675rem;
+  border: 2px solid var(--atlas-wait);
+  border-radius: 50%;
+  background: var(--atlas-bg);
+  color: var(--atlas-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: calc(1.35rem - 4px);
+  text-align: center;
+}
+.ask {
+  top: 0.35rem;
+}
+.ask[data-low] {
+  top: 1.9rem;
+}
+.answer {
+  top: calc(50% - 1rem);
+}
+.answer[data-low] {
+  top: calc(50% - 0.3rem);
+}
+.ask[data-status='fresh'],
+.answer[data-new] {
+  border-color: var(--atlas-brand);
+  background: var(--atlas-brand);
+  color: var(--atlas-on-brand);
+}
+.answer {
+  outline: 2px solid var(--atlas-bg);
+}
+.ask[data-status='rejected'] {
+  border-color: var(--atlas-stop);
+  border-style: dashed;
+  text-decoration: line-through 2px;
+}
+.lanes .axis {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--atlas-line);
+  color: var(--atlas-muted);
+  font-size: 0.875rem;
+}
+.key {
+  margin: 0.75rem 0 0;
+  color: var(--atlas-muted);
+  font-size: 0.95rem;
+}
+.read {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 0.6rem;
+}

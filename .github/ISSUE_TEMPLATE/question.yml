@@ -1,0 +1,18 @@
+name: Question
+description: Something is unclear.
+labels: [question]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Its address, and the section if it is a long page.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: What is unclear?
+      description: Please leave out private and company data.
+    validations:
+      required: true

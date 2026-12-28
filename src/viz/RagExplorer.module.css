@@ -1,0 +1,122 @@
+.own {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.2rem;
+  font-size: 0.95rem;
+}
+.own input {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-bg);
+  color: var(--atlas-ink);
+  font: inherit;
+}
+.cuts p,
+.budget p {
+  margin-bottom: 0.4rem;
+}
+.cuts ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cuts li {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+  gap: 0.2rem 0.75rem;
+  align-items: center;
+  margin: 0;
+  font-size: 0.95rem;
+}
+.track {
+  position: relative;
+  height: 2rem;
+}
+.band {
+  position: absolute;
+  inset-block: 0;
+  background: var(--atlas-wait-soft);
+  outline: 1px solid var(--atlas-wait);
+}
+.chunk {
+  position: absolute;
+  inset-block: 0.5rem;
+  box-sizing: border-box;
+  border: 2px solid var(--atlas-brand);
+}
+.chunk[data-fate='in'] {
+  background: var(--atlas-brand);
+}
+.chunk[data-fate='dropped'] {
+  background: var(--atlas-bg);
+}
+.chunk[data-fate='missed'] {
+  border: 2px dashed var(--atlas-line-strong);
+}
+.cuts .key {
+  margin: 0.5rem 0 1rem;
+  color: var(--atlas-muted);
+  font-size: 0.95rem;
+}
+.budget {
+  margin-bottom: 1.25rem;
+}
+.meter {
+  position: relative;
+  display: flex;
+  height: 2rem;
+  margin-block: 0.4rem;
+  background: var(--atlas-surface);
+}
+.meter > span:not(.limit) {
+  container-type: inline-size;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--atlas-line-strong);
+  color: var(--atlas-on-brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.meter > [data-in]:not(.limit) {
+  border: 0;
+  border-right: 2px solid var(--atlas-bg);
+  background: var(--atlas-brand);
+}
+@container (max-width: 1.4rem) {
+  .meter > span > span {
+    display: none;
+  }
+}
+.limit {
+  position: absolute;
+  inset-block: -0.4rem;
+  width: 3px;
+  margin-left: -3px;
+  background: var(--atlas-ink);
+}
+.sources ul {
+  padding: 0;
+  list-style: none;
+}
+.sources li {
+  margin-bottom: 0.75rem;
+}
+.sources mark {
+  background: var(--atlas-wait-soft);
+  color: inherit;
+}
+.cut {
+  color: var(--atlas-muted);
+}
+.prompt {
+  white-space: pre-wrap;
+}
+@container visual (max-width: 40rem) {
+  .cuts li {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 0.4rem;
+  }
+}

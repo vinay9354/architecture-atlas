@@ -8,3 +8,8 @@ export default function Table(props: ComponentProps<'table'>) {
     </div>
   );
 }
+
+/** The empty corner of a table with row and column names is not the header of anything. */
+export function HeaderCell(props: ComponentProps<'th'>) {
+  return props.children ? <th {...props} /> : <td {...props} />;
+}

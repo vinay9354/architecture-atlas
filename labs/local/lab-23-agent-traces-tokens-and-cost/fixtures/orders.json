@@ -1,0 +1,24 @@
+{
+  "AM-1001": {
+    "status": "shipped", "carrier": "carrier-04", "ordered": "2026-11-24", "shipped": "2026-11-25",
+    "promised_delivery": "2026-11-28", "customer": "masked",
+    "lines": [{"sku": "KT-2210", "item": "kettle, 1.7 litre", "qty": 1, "amount": "39.90"}]
+  },
+  "AM-1002": {
+    "status": "delivered", "carrier": "carrier-01", "ordered": "2026-11-10", "shipped": "2026-11-11",
+    "delivered": "2026-11-13", "customer": "masked",
+    "lines": [{"sku": "BL-0870", "item": "blender, 1.2 litre", "qty": 1, "amount": "89.00"},
+              {"sku": "BL-0871", "item": "spare blender jug", "qty": 1, "amount": "19.50"}]
+  },
+  "AM-1003": {
+    "status": "shipped", "carrier": "carrier-07", "ordered": "2026-11-20", "shipped": "2026-11-21",
+    "promised_delivery": "2026-11-25", "customer": "masked",
+    "lines": [{"sku": "HD-3300", "item": "over-ear headphones", "qty": 1, "amount": "129.00"}]
+  },
+  "AM-1005": {
+    "status": "delivered", "carrier": "carrier-01", "ordered": "2026-10-30", "shipped": "2026-10-31",
+    "delivered": "2026-11-03", "customer": "masked",
+    "lines": [{"sku": "TV-5502", "item": "television, 55 inch", "qty": 1, "amount": "549.00"},
+              {"sku": "WM-0102", "item": "wall mount", "qty": 1, "amount": "45.00"}]
+  }
+}

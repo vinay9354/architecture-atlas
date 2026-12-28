@@ -25,3 +25,14 @@
 .start:hover {
   color: var(--atlas-on-brand);
 }
+.links {
+  padding: 0;
+  list-style: none;
+}
+.links li {
+  margin-bottom: 1rem;
+}
+.links a {
+  font-size: 1.15rem;
+  font-weight: 700;
+}

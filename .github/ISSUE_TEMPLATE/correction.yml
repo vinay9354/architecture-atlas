@@ -1,0 +1,23 @@
+name: Correction
+description: Something is wrong, misleading or out of date, or a link is broken.
+labels: [correction]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Its address, and the section if it is a long page.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong?
+      description: Quote the sentence, or name the link or the part of the diagram.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: What is your source?
+      description: A standard, a paper or official documentation is best.

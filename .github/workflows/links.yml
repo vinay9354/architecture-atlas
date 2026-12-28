@@ -1,0 +1,20 @@
+# Reports broken links to other sites once a week. It never changes a page and never blocks a pull request.
+name: External links
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config lychee.toml --no-progress 'docs/**/*.md' 'docs/**/*.mdx' '*.md'
+          fail: true

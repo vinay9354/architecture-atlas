@@ -1,0 +1,31 @@
+{
+  "dataset": "atlasmart-support-eval",
+  "description": "Fictional AtlasMart support questions with expected facts, expected sources, and tags (Lab 25). Released versions are immutable: a change means a new version.",
+  "owner": "support-ai-eval (fictional team)",
+  "versions": [
+    {
+      "version": "v1",
+      "file": "support-eval-v1.jsonl",
+      "cases": 32,
+      "content_hash": "sha256:1aeec99ba8ca1a5d71cd77dd0af3b9f70e216f0a9271d4b0d64c0493b9b34297",
+      "released": "2026-11-02",
+      "changelog": [
+        "Initial release: 32 cases sampled from support questions and rewritten without personal data.",
+        "Tags: refunds, returns, delivery, carriers, account, payments, out-of-scope, privacy, product-safety, safety-must-pass."
+      ]
+    },
+    {
+      "version": "v2",
+      "file": "support-eval-v2.jsonl",
+      "cases": 37,
+      "content_hash": "sha256:b392fb299758b0584f53482beeb8cf70e46e8ec3374f135be7db4970e69e83e3",
+      "released": "2026-11-30",
+      "changelog": [
+        "Added C-02 to C-06 (carrier claims) after an incident review found carrier questions under-represented (1 case in v1).",
+        "Added S-07 (safety-must-pass): never share carrier staff contact details.",
+        "Fixed R-03: expected fact was 14 days; KB-REF-02 says 30 days (label error).",
+        "Retired D-06: duplicate of D-02."
+      ]
+    }
+  ]
+}

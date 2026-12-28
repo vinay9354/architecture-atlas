@@ -1,0 +1,38 @@
+[
+  {
+    "name": "search_kb",
+    "access": "read",
+    "description": "Search the AtlasMart support knowledge base (help-centre articles, returns and refund policies, carrier service terms, runbooks). Returns the best-matching articles with their ids.",
+    "parameters": {"type": "object", "properties": {"query": {"type": "string", "description": "What to look for, in plain words"}}, "required": ["query"]}
+  },
+  {
+    "name": "get_order",
+    "access": "read",
+    "description": "Read one order from the Order Management System: order lines, amounts, status, carrier, and dates. Customer fields are masked.",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string", "pattern": "^AM-[0-9]{4}$"}}, "required": ["order_id"]}
+  },
+  {
+    "name": "get_tracking",
+    "access": "read",
+    "description": "Read the latest carrier tracking events for one order from the Tracking API.",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string", "pattern": "^AM-[0-9]{4}$"}}, "required": ["order_id"]}
+  },
+  {
+    "name": "check_refund_eligibility",
+    "access": "read",
+    "description": "Ask the refund policy engine whether an order, or part of it, is eligible for a refund, and why.",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string", "pattern": "^AM-[0-9]{4}$"}}, "required": ["order_id"]}
+  },
+  {
+    "name": "create_refund_request",
+    "access": "write",
+    "description": "Propose a refund request. Never runs without the support agent's approval in the user interface; amounts above the supervisor threshold also need a supervisor's approval.",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}, "amount": {"type": "string"}, "reason": {"type": "string"}, "idempotency_key": {"type": "string"}}, "required": ["order_id", "amount", "reason", "idempotency_key"]}
+  },
+  {
+    "name": "open_carrier_claim",
+    "access": "write",
+    "description": "Propose a claim with the carrier for a lost or damaged parcel. Never runs without the support agent's approval in the user interface.",
+    "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}, "carrier": {"type": "string"}, "idempotency_key": {"type": "string"}}, "required": ["order_id", "carrier", "idempotency_key"]}
+  }
+]

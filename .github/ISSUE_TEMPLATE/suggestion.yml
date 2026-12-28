@@ -1,0 +1,21 @@
+name: Suggestion
+description: A lesson, case study, lab or visual that is missing.
+labels: [suggestion]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: What is missing, and who would it help?
+    validations:
+      required: true
+  - type: textarea
+    id: outline
+    attributes:
+      label: How could it look?
+      description: Main points, a diagram, an exercise.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to make this myself

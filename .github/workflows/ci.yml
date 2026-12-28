@@ -29,9 +29,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
   site:
-    name: Build, browser tests and page sizes
+    name: Browser tests (${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,13 +48,35 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:browser
+      - run: pnpm test:browser --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-test-traces
+          name: browser-test-traces-${{ matrix.part }}
           path: test-results/
           retention-days: 7
+  labs:
+    name: Labs (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      # Lab 15 checks a module that uses no provider, so nothing is downloaded or created.
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: '1.15.6'
+          terraform_wrapper: false
+      - run: pip install -r labs/requirements.txt
+      - run: python -m unittest discover -s tests -t .
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

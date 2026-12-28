@@ -11,3 +11,7 @@ copyright. Development tools that send nothing to readers are listed in `package
 | [Pagefind](https://pagefind.app) | Search | MIT |
 | [Mermaid](https://mermaid.js.org) | Draws diagrams while the site is built; not sent to readers | MIT |
 | [Atkinson Hyperlegible Next and Mono](https://github.com/googlefonts/atkinson-hyperlegible-next) | Fonts | [SIL Open Font License 1.1](static/licenses/atkinson-hyperlegible-next.txt) |
+
+The labs use Python's standard library. Labs 12, 13 and 14 also need [PyYAML](https://pyyaml.org) (MIT), which readers
+install themselves. Some labs offer optional steps with Docker, Kubernetes or Terraform; nothing from those tools is
+included here.

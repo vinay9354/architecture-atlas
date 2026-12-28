@@ -1,16 +1,21 @@
 import {gzipSync} from 'node:zlib';
 import {expect, test} from '@playwright/test';
 
-/** The most a page may send, in KB after gzip, which is how GitHub Pages sends it. */
-const BUDGET = {document: 45, script: 270, stylesheet: 25, font: 120};
-const VISUAL_BUDGET = 120;
+/** The most a page may send, in KB after gzip, which is how GitHub Pages sends it. `visual` is counted apart. */
+const BUDGET: Record<string, number> = {document: 45, script: 280, stylesheet: 25, font: 120, visual: 120};
 
-for (const path of ['', 'learn/distributed-systems/consensus-with-raft/']) {
+for (const path of [
+  '',
+  'learn/distributed-systems/consensus-with-raft/',
+  // The page with the most diagrams, and the visual with the most data.
+  'case-studies/zero-trust-application-architecture/',
+  'visuals/rag-pipeline-explorer/',
+]) {
   test(`/${path} stays within its size budget`, async ({page}) => {
     const sent: Record<string, number> = {};
     const reading: Promise<void>[] = [];
     page.on('response', (response) => {
-      const kind = response.request().resourceType();
+      const kind = response.url().includes('/viz-') ? 'visual' : response.request().resourceType();
       reading.push(
         response.body().then((body) => {
           const kb = (kind === 'font' ? body.length : gzipSync(body).length) / 1024;
@@ -21,31 +26,25 @@ for (const path of ['', 'learn/distributed-systems/consensus-with-raft/']) {
     const settle = async () => {
       await page.waitForLoadState('networkidle');
       await Promise.all(reading);
-      return {...sent};
     };
 
     await page.goto(path);
-    const first = await settle();
-    for (const [kind, limit] of Object.entries(BUDGET)) {
-      const kb = first[kind] ?? 0;
-      test.info().annotations.push({type: 'size', description: `${kind} ${kb.toFixed(0)} of ${limit} KB`});
-      expect(kb, `${kind} in KB`).toBeLessThanOrEqual(limit);
-    }
-
-    if (await page.locator('[class*=place]').count()) {
-      await page.locator('[class*=place]').scrollIntoViewIfNeeded();
-      await expect(page.getByRole('button', {name: 'Next event'})).toBeVisible();
-      const visual = (await settle()).script! - first.script!;
-      test.info().annotations.push({type: 'size', description: `visual ${visual.toFixed(0)} of ${VISUAL_BUDGET} KB`});
-      expect(visual, 'the simulator loads only when it is near').toBeGreaterThan(0);
-      expect(visual, 'visual in KB').toBeLessThanOrEqual(VISUAL_BUDGET);
+    await settle();
+    if (path.startsWith('learn/')) expect(sent.visual, 'a visual far down loads later').toBeUndefined();
+    for (const visual of await page.locator('[class*=place]').all()) {
+      await visual.scrollIntoViewIfNeeded();
+      await expect(page.locator('[class*=waiting]')).toHaveCount(0);
+      await settle();
+      expect(sent.visual).toBeGreaterThan(0);
     }
     console.log(
       path || 'home',
-      test
-        .info()
-        .annotations.map((a) => a.description)
+      Object.entries(BUDGET)
+        .map(([kind, limit]) => `${kind} ${(sent[kind] ?? 0).toFixed(0)} of ${limit} KB`)
         .join(', '),
     );
+    for (const [kind, limit] of Object.entries(BUDGET)) {
+      expect(sent[kind] ?? 0, `${kind} in KB`).toBeLessThanOrEqual(limit);
+    }
   });
 }

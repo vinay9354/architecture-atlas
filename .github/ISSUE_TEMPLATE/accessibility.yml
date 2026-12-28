@@ -1,0 +1,18 @@
+name: Accessibility
+description: Something is hard to use with a keyboard, a screen reader, a small screen or less motion.
+labels: [accessibility]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Its address, and the section if it is a long page.
+    validations:
+      required: true
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What stopped you?
+      description: What did you want to do, and with which device or assistive technology?
+    validations:
+      required: true

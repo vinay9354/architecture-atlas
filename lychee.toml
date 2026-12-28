@@ -1,0 +1,17 @@
+# Settings of the weekly link check (https://github.com/lycheeverse/lychee). Before you change a link, find out why it
+# failed: gone, moved, down for a while, behind a login, or refusing automated visits.
+max_concurrency = 8
+timeout = 20
+max_retries = 2
+accept = ["200..=299", "403", "429"]
+exclude_path = ["build", ".venv", "node_modules"]
+exclude = [
+  # Local development and example hostnames
+  "^https?://localhost",
+  "^https?://127\\.0\\.0\\.1",
+  "^https?://[^/]*\\.example(\\.com)?",
+  "^https?://[^/]*\\.internal",
+  # Linked in text as illustrations, not real destinations
+  "^https?://api\\.atlasmart\\.example",
+]
+exclude_all_private = true

@@ -1,0 +1,28 @@
+name: Lab problem
+description: A lab does not work as described.
+labels: [lab]
+body:
+  - type: input
+    id: lab
+    attributes:
+      label: Which lab?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Your system
+      description: Operating system, and the versions of the tools that the lab lists.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do, and what happened?
+      description: Paste the output. Remove secrets and personal data first.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?

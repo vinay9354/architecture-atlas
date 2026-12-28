@@ -1,0 +1,110 @@
+.pick {
+  margin: 1rem 0;
+}
+.steps {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.panes {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.5rem;
+}
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  margin: 0;
+}
+.timeline button {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) 4.5rem;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  min-height: 1.9rem;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: var(--atlas-radius);
+  background: none;
+  color: var(--atlas-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.timeline button:hover {
+  background: var(--atlas-surface);
+}
+.timeline button[aria-pressed='true'] {
+  background: var(--atlas-brand-soft);
+  font-weight: 700;
+}
+.track {
+  position: relative;
+  height: 0.9rem;
+  border-bottom: 1px solid var(--atlas-line);
+}
+.bar {
+  position: absolute;
+  inset-block: 0;
+  min-width: 3px;
+  background: var(--atlas-line-strong);
+}
+.bar:is([data-type='plan'], [data-type='final']) {
+  background: var(--atlas-brand);
+}
+.bar[data-type='approval'] {
+  background: repeating-linear-gradient(-45deg, var(--atlas-wait) 0 3px, var(--atlas-wait-soft) 3px 7px);
+}
+.bar[data-failed] {
+  background: var(--atlas-stop);
+}
+.name strong {
+  color: var(--atlas-stop);
+}
+.time {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stepName {
+  margin-bottom: 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.details dl {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.details dt {
+  float: left;
+  clear: left;
+  margin-right: 0.5rem;
+  font-weight: 700;
+}
+.details dd {
+  margin: 0 0 0.35rem;
+}
+.key {
+  margin: 1rem 0 0;
+  color: var(--atlas-muted);
+  font-size: 0.95rem;
+}
+@container visual (max-width: 40rem) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The step the reader picked comes first, so it is visible next to the buttons. */
+  .details {
+    order: -1;
+    min-height: 16rem;
+  }
+}
