@@ -23,10 +23,10 @@ atomic statement) and see every result come out exact.
 
 - Race conditions, critical sections, mutual exclusion with a lock, and why a passing test does not
   prove a race is absent
-  ([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.md)).
+  ([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx)).
 - The lost update anomaly, optimistic concurrency control with a version column, and atomic
   read-modify-write in SQL
-  ([Relational databases and SQL internals](../../learn/data/relational-databases.md)).
+  ([Relational databases and SQL internals](../../learn/data/relational-databases.mdx)).
 - Check-then-act versus a single conditional write, which is also how the idempotency key in
   [Lab 04](./lab-04-idempotency-and-duplicates.md) stays safe.
 

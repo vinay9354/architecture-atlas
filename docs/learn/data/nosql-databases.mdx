@@ -1,0 +1,209 @@
+---
+title: "NoSQL databases: key-value, document and wide-column"
+description: How three families of databases arrange the same data, what each arrangement makes fast, and what you lose compared with tables and joins.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A recipe site shows a recipe: the title, eight ingredients, six steps, four photos and the newest reviews. In a relational database
+these facts live in five tables, and each view of the page puts them together again. The page is read 5,000 times for every change.
+Why take it apart, if nearly everybody wants it whole?
+
+**NoSQL** is a loose name for databases that do not start from tables and joins. Most of them share one idea: **store the data in the
+shape in which you will read it**, and spread it over many servers by a key. This lesson is about the three most common families: key-value,
+document and wide-column.
+
+After this lesson you can:
+
+- say how each family arranges data, and which questions that makes fast;
+- decide what belongs in one document and what does not;
+- name what you give up, before you find out in production.
+
+You should know tables, keys and joins ([Relational databases](./relational-databases.mdx)).
+
+## The same recipe in four shapes
+
+```mermaid title="Where the parts of one recipe live"
+flowchart TB
+  R["Relational"] -->|"each fact once"| R1["Rows in five tables,<br/>joined when read"]
+  K["Key-value"] -->|"one key"| K1["One value that the<br/>database does not look into"]
+  D["Document"] -->|"one ID"| D1["Nested fields that you<br/>can search and change"]
+  W["Wide-column"] -->|"one partition"| W1["Many small rows, sorted,<br/>read as a piece"]
+```
+
+| Family      | You ask                                             | Fast because                                   | Poor at                              | Examples             |
+| ----------- | --------------------------------------------------- | ---------------------------------------------- | ------------------------------------ | -------------------- |
+| Key-value   | “Give me the value for `session:9f2c`”              | The key says which server and where            | Any question without the key         | Redis, DynamoDB      |
+| Document    | “Give me recipe 812”, “all recipes with `basil`”    | One read brings the whole thing                | Rules and joins across documents     | MongoDB              |
+| Wide-column | “The 20 newest reviews of recipe 812”               | The rows of one key lie together, sorted       | Questions that you did not plan for  | Cassandra, Bigtable  |
+
+The borders are not sharp. DynamoDB finds items by key, sorts them within a key, and stores nested fields. Look at what a product can
+do, not at its label.
+
+Other families have their own lessons: [search indexes](../system-design/search-index.mdx), [time
+series](./time-series-and-geospatial-modeling.mdx), and [graph and vector databases](./advanced-databases.mdx).
+
+## Key-value: the simplest contract
+
+You save a value under a key, and you get it back with that key. For the database, the value is just bytes. So it can spread keys
+over many servers, and a lookup takes one step whether you have a thousand keys or a billion.
+
+Use it for sessions, settings, shopping carts, and results that were expensive to calculate.
+
+Some products know more about the value. Redis offers lists, sets, counters and sorted sets. A **sorted set** keeps members in the
+order of a number, so the ten best players of a game are one short command. Redis works in memory, so check what a crash may cost you
+before you store the only copy of something.
+
+Put a type in front of each key, such as `session:9f2c` and `cart:4711`. Otherwise two teams will use the same key one day.
+
+## Document: what belongs together is stored together
+
+A **document** is a record with fields, lists and fields inside fields, usually written like JSON:
+
+```json
+{
+  "_id": 812,
+  "title": "Basil soup",
+  "minutes": 25,
+  "ingredients": [
+    { "name": "basil", "grams": 60 },
+    { "name": "potato", "grams": 300 }
+  ],
+  "author": { "id": 77, "name": "Kim" },
+  "review_count": 1240
+}
+```
+
+One read brings the page. You can create an index on `ingredients.name` and search for basil. And since one document changes as a
+whole or not at all, you often need no larger transaction.
+
+### Inside the document, or beside it?
+
+This is the main decision. **Embed** a part in the document, or store it elsewhere and keep only a **reference**.
+
+| Ask                                        | Embed                                  | Reference                                        |
+| ------------------------------------------ | -------------------------------------- | ------------------------------------------------ |
+| Is it read together with the rest?         | Nearly always: ingredients, steps      | Rarely: the full history of changes              |
+| How many can there be?                     | A few, with a natural limit            | No limit: reviews, events, log lines             |
+| Does it have a life of its own?            | No: a step belongs to its recipe       | Yes: an author has many recipes                  |
+| Does it change more often than the rest?   | No                                     | Yes                                              |
+
+**Watch for lists without an end.** Suppose you embed the reviews, and each has 1 kB. A MongoDB document holds at most 16 MiB, so a
+popular recipe stops accepting reviews at about 16,000. Long before that, each view loads megabytes to show five reviews. So keep the
+reviews in their own collection, and perhaps copy the five newest into the recipe.
+
+**The author's name above is a copy.** It saves a second read. If Kim changes her name, somebody must change it in all her recipes. That
+is fine if you have decided who does it, and how old the copy may be.
+
+### “Without a schema” is only half true
+
+The database accepts documents with different fields. Your program still expects certain fields, so there is a schema. It just lives
+in the code, and in all the old documents. After three years you will find `minutes: 25`, `minutes: "25"` and `time: 25`.
+
+Let the database check the important fields. MongoDB can refuse documents that break rules you define. Give each document a version
+number, so that your program knows which form it is reading.
+
+## Wide-column: long sorted lists for each key
+
+In Cassandra you define a table, but its key has two jobs:
+
+```sql
+CREATE TABLE reviews_by_recipe (
+  recipe_id  int,
+  written_at timestamp,
+  review_id  uuid,
+  stars      int,
+  text       text,
+  PRIMARY KEY ((recipe_id), written_at, review_id)
+) WITH CLUSTERING ORDER BY (written_at DESC, review_id ASC);
+```
+
+- The **partition key**, here `recipe_id`, decides which servers hold the rows. All reviews of one recipe are together.
+- The **clustering columns** decide the order inside. “The 20 newest reviews of recipe 812” reads one short piece from one place.
+
+The order is part of the table. If you also want the best reviews first, you create a second table, sorted by stars, and write each
+review into both. “All reviews that Kim wrote” is a third. There are no joins, and nothing checks that a review belongs to an existing
+recipe. **One table for each question** is normal here, and not a mistake.
+
+This family accepts very many writes, because of the way it [stores data on disk](./storage-engines.mdx). It suits messages, events and
+measurements. A partition should not grow without end, so long lists get a time slot in the key ([Partitioning and hot
+partitions](../system-design/partitioning-and-hot-partitions.mdx)).
+
+## What you give up
+
+| In a relational database                         | Here                                                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| New questions need at most a new index           | A new question may need a new table or index, filled from all existing data               |
+| Foreign keys keep references correct             | Your program does, and a check that runs regularly                                        |
+| Transactions over any rows                       | Easy within one document or item; beyond that limited, or at a higher price               |
+| Each fact once                                   | Copies, and a plan to keep them in step                                                   |
+| A read after a write sees it, on the main server | Often a choice for each request: a cheap answer that may be old, or a current one         |
+
+The last line surprises people most. In DynamoDB, for example, a query may return data from before your last change, unless you ask for a
+current read. [Consistency models](../distributed-systems/consistency-models.mdx) helps you to choose.
+
+## When is it the right choice?
+
+Choose one of these families if you can write down the questions in advance, if they start with a key, **and** if their number or the
+amount of data is too much for one server with copies. Then continue with [modeling by access
+pattern](./modeling-by-access-pattern.mdx).
+
+Stay relational if people keep inventing questions, or if rules cover several records. PostgreSQL also stores nested JSON in a column,
+so a few flexible fields are no reason to move. [Choosing a data store](../system-design/choosing-a-data-store.mdx) works through a
+complete example.
+
+### Common mistakes
+
+- **Copying the tables one to one.** You then join in your program, with one request for each row, and have the disadvantages of both
+  worlds.
+- **One huge document for everything about a customer.** Every small change rewrites it, and two changes at the same time collide.
+- **Choosing it because it is “faster”.** A lookup by primary key is fast in a relational database too. The difference is what
+  happens at a size that one server cannot hold.
+
+## Check yourself
+
+<Quiz
+  question="An online shop stores orders as documents. An order has 1 to 30 lines and a list of delivery events, normally fewer than 20. What do you embed?"
+  options={[
+    {text: 'Nothing. Lines and events get their own collections.', why: 'Every view of an order would then need several reads, although the parts are few and belong only to this order.'},
+    {
+      text: 'The lines and the events.',
+      correct: true,
+      why: 'Both are read with the order, both have a natural limit, and neither has a life of its own.',
+    },
+    {text: 'The lines, the events and the customer with all earlier orders.', why: 'The earlier orders grow without limit and exist by themselves. Keep a reference to the customer.'},
+  ]}
+/>
+
+<Quiz
+  question="In the table reviews_by_recipe above, somebody wants all reviews with one star, over all recipes. What happens?"
+  options={[
+    {
+      text: 'The database has to look into every partition.',
+      correct: true,
+      why: 'The question does not name a recipe. If it is asked often, it needs its own table, with a key that fits.',
+    },
+    {text: 'It is fast, because stars is a column of the table.', why: 'A column is only helpful for finding rows if it is part of the key, in the right place.'},
+    {text: 'It is fast after you change the sort order of the table.', why: 'The order only counts inside one recipe. It also cannot be changed later.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The numbers of the recipe site are assumptions.
+
+- MongoDB manual, [Best practices for data modeling](https://www.mongodb.com/docs/manual/data-modeling/best-practices/): embedding,
+  references, lists without an end, and changes to one document. [Limits](https://www.mongodb.com/docs/manual/reference/limits/): 16
+  MiB. [Schema validation](https://www.mongodb.com/docs/manual/core/schema-validation/).
+- Apache Cassandra, [RDBMS design](https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/data-modeling_rdbms.html):
+  no joins, design from the queries, order as a decision. [Data
+  definition](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/ddl.html): partition key and clustering columns.
+- Redis, [Data types](https://redis.io/docs/latest/develop/data-types/): sorted sets and others.
+- Amazon DynamoDB, [Other aspects of
+  queries](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Other.html): reads that may be old.
+- Giuseppe DeCandia and others, [Dynamo: Amazon's Highly Available Key-value
+  Store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf), 2007, and Fay Chang and others, [Bigtable: A
+  Distributed Storage System for Structured
+  Data](https://research.google/pubs/bigtable-a-distributed-storage-system-for-structured-data/), 2006: the papers that started two of
+  the families.

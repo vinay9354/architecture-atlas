@@ -1,0 +1,224 @@
+---
+title: Processing data on many machines
+description: How engines such as Spark and Flink split one calculation over many machines, why moving data between them is the slow part, and what to do when one machine gets all the work.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A web shop has 1 TB of click records and wants to know how often each product was viewed. One computer that reads 200 MB
+per second needs 5,000 seconds, well over an hour. A hundred computers should need 50 seconds.
+
+But clicks on the same blue sofa are spread over all hundred machines. Each knows only its own part of the
+answer. Somehow the parts must come together, and that is where the time goes.
+
+A **processing engine** is software that splits one calculation into many small tasks, runs them on a group of machines, and
+combines the results. Apache Spark and Apache Flink are well-known ones.
+
+After this lesson you can:
+
+- read a job as steps with a shuffle between them, and see which step is expensive;
+- recognize a job that is slow because of one overloaded task, and fix it;
+- decide between a batch engine, a streaming engine and a single machine.
+
+You should know what `GROUP BY` and `JOIN` do in a database.
+
+## Split, shuffle, combine
+
+Google described the idea in 2004 under the name MapReduce. Almost every engine still works this way:
+
+```mermaid title="Counting views per product on several machines"
+flowchart TB
+    A["Task 1 reads<br/>its part of the clicks"]
+    B["Task 2 reads<br/>its part of the clicks"]
+    C["Task 3 reads<br/>its part of the clicks"]
+    X["Task X adds up<br/>products A to M"]
+    Y["Task Y adds up<br/>products N to Z"]
+    A -->|"A to M"| X
+    A -->|"N to Z"| Y
+    B -->|"A to M"| X
+    B -->|"N to Z"| Y
+    C -->|"A to M"| X
+    C -->|"N to Z"| Y
+```
+
+1. **Split.** Each task reads one part of the input and does everything it can do alone: filter, pick columns, convert.
+2. **Shuffle.** Each record travels to the task that is responsible for its key, here the product. The engine usually
+   calculates that task from a hash of the key, not from its first letter.
+3. **Combine.** Each task now has **all** records for its keys, and can finish the sum.
+
+If a machine dies, the engine does not start again from zero. It gives the lost tasks to another machine. This works because
+the same task on the same input gives the same result.
+
+### The shuffle is the expensive part
+
+Look at the arrows. Every task on top sends data to every task below. The data is written to disk, sent over the network and
+read again. And the next step has to wait for the slowest sender. So the first question about a slow job is not “how many
+machines?” but “how much do we shuffle, and must we?”
+
+**Drop early.** If you need two columns of last week, do not send twenty columns of last year.
+
+**Add up before you send.** Assume that the 1 TB is 10 billion clicks, read by 8,000 tasks, and that there are 50,000
+products. A product number and a count take 16 bytes.
+
+- Sent click by click: 10 billion × 16 bytes = 160 GB.
+- Each task first adds up its own part: at most 8,000 × 50,000 × 16 bytes = 6.4 GB.
+
+That is 25 times less, for the same answer. Engines do this by themselves for sums and counts. They cannot do it for a
+median, since medians of parts cannot be combined.
+
+**Send the small table, not the large one.** To add the category to each click, you join with the product table. If that
+table is small, the engine copies it to every machine, and the clicks stay where they are. This is a **broadcast join**.
+Spark does it by itself for tables up to 10 MB, unless you change the limit.
+
+## When one task gets all the work
+
+You look at a job. 199 of 200 tasks finished after a minute, and the last one has been running for twenty. That is **skew**:
+one key has far more records than the others.
+
+Take a join that must shuffle 160 GB over 200 tasks, which is Spark's default number. A fair share is 0.8 GB. Now assume that
+10% of all clicks are for one product, today's special offer:
+
+- All of its 16 GB go to one task, because a key is never split.
+- The other 144 GB are spread over all tasks, 0.72 GB each.
+- The unlucky task gets 16.7 GB, about 21 times the fair share.
+
+If a fair share takes one minute, the job takes 21 minutes. More machines do not help, since 199 of them are already waiting.
+
+Try these remedies in this order:
+
+| Remedy                        | How it works                                                                   | Helps with                          |
+| ----------------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
+| Broadcast the small table     | The large table is not shuffled at all                                         | Joins with one small side           |
+| Let the engine split it       | Spark cuts a part that is over 256 MB and over 5 times the median, by default  | Joins of two large tables           |
+| **Salting**                   | Add a number from 0 to 19 to the hot key, work on 20 parts, then combine them  | Counts in streams; joins, if the matching row is copied 20 times |
+| Treat the hot key separately  | A path of its own for the few known giants                                     | Everything else                     |
+
+With 20 salts, the 16 GB become 20 parts of 0.8 GB. Even a task that gets one of them has only about 1.5 GB to do.
+
+Before all that, look at the key. Often the giant is no product but an empty value or “unknown”. Then the right fix is a
+filter. Hot keys also exist in databases: see [hot partitions](../system-design/partitioning-and-hot-partitions.mdx).
+
+## When the input never ends
+
+A nightly job has a beginning and an end. A stream of clicks has none. The task that counts must stay alive and keep its
+numbers in memory. These numbers are called **state**. What if its machine dies after six hours?
+
+Repeating six hours is not acceptable. So the engine saves a **checkpoint** at short intervals: the state of all tasks,
+together with the position in the input at that moment. After a crash it loads the last checkpoint, goes back to the saved
+position and continues.
+
+- **Flink** sends a marker through the stream. When a task has seen it on all inputs, it saves its state. So all
+  saved states belong to the same point in the input. You must switch checkpoints on. They are off by default.
+- **Spark** treats a stream as a table that keeps growing, and by default processes it as a series of small batches.
+
+Both need an input that can be read again, such as a [log](../system-design/queues-and-logs.mdx). “Exactly once” then holds
+for the state inside the engine. An email sent from a task goes out again after a crash. [Idempotency and
+delivery](../distributed-systems/idempotency-and-delivery.mdx) explains where the promise ends.
+
+When a result counts as complete, although late events may follow, is explained in [incremental
+processing](./incremental-processing.mdx).
+
+## Which engine?
+
+| Engine             | Good at                                                            | Think twice when                                      |
+| ------------------ | ------------------------------------------------------------------ | ----------------------------------------------------- |
+| **One machine**    | Data that fits on its disk, results within minutes                 | The job no longer finishes in time                    |
+| **Spark**          | Large batch jobs and SQL; streams where some seconds are fine      | You must react to each event at once                  |
+| **Flink**          | Streams with a lot of state and quick reactions                    | Nearly all of your work is a nightly batch            |
+| **Beam**           | One program that can run on several engines                         | You need a special feature of one engine              |
+| **Hadoop MapReduce** | Old clusters that still run                                      | You start something new                               |
+
+Take the first row seriously. A cluster brings network, shuffles, versions and failures of parts. If the job reads 20 GB, one
+machine at 200 MB per second is done in 100 seconds.
+
+For a small team, one engine for batch and streams is usually worth more than the best engine for each. With Beam, look at the
+table on its website first: engines support different parts of it.
+
+### What do you pay for?
+
+For the time the machines are there, busy or not. In the example with skew, 200 tasks are reserved for 21 minutes and 199 of
+them wait for 20. Fixing it makes the job faster **and** cheaper. A streaming job is paid for around the clock.
+
+### Common mistakes
+
+- **Judging a job by its average.** The average task took one minute, and the job 21. Look at the slowest task.
+- **Many tiny files as input.** Opening 100,000 small files takes longer than reading them. [Table
+  formats](./open-table-formats.mdx) shows the cure.
+- **Believing published speed comparisons.** Test with your own data.
+
+## Check yourself
+
+<Quiz
+  question="A job with 200 tasks takes 30 minutes. 199 tasks are done after 2 minutes. What do you do first?"
+  options={[
+    {
+      text: 'Double the number of machines.',
+      why: 'Nearly all machines are already idle. The slow task still runs on one of them.',
+    },
+    {
+      text: 'Raise the number of tasks to 400.',
+      why: 'That makes the normal tasks smaller. All records with the same key still go to one task.',
+    },
+    {
+      text: 'Find out which key the slow task is working on.',
+      correct: true,
+      why: 'It is probably one very common key, or an empty value. Then you can filter it, broadcast the other table, or split the key.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You join 1 TB of clicks with a table of 40,000 products (5 MB). What moves over the network in a good plan?"
+  options={[
+    {
+      text: 'The product table, to every machine.',
+      correct: true,
+      why: 'With 100 machines that is 500 MB in total. The clicks can stay where they are.',
+    },
+    {
+      text: 'The clicks, sorted by product.',
+      why: 'That would work, but it moves up to 1 TB and suffers when one product is very popular.',
+    },
+    {
+      text: 'Both tables, so that they meet in the middle.',
+      why: 'This is the usual way for two large tables. For a small one it is a waste.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A Flink job counts orders and sends a text message for every hundredth order. It crashes and recovers from a checkpoint. What can happen?"
+  options={[
+    {
+      text: 'The count is wrong, and no message is lost.',
+      why: 'The count is state. It is restored together with the position in the input, so it is right.',
+    },
+    {
+      text: 'The count is right, and a message is sent twice.',
+      correct: true,
+      why: 'The job repeats the events since the checkpoint. The state is restored, but the message had already left.',
+    },
+    {
+      text: 'Nothing, because Flink works exactly once.',
+      why: 'That holds for the state inside Flink. The text message service is outside.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Jeffrey Dean and Sanjay Ghemawat, [MapReduce: simplified data processing on large
+  clusters](https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/), 2004: split and combine,
+  with the engine handling failed machines.
+- Apache Spark 4.3, [Performance tuning](https://spark.apache.org/docs/latest/sql-performance-tuning.html): 200 shuffle
+  partitions, the 10 MB limit for broadcast joins, and the splitting of skewed parts.
+- Apache Spark 4.3, [Structured Streaming](https://spark.apache.org/docs/latest/streaming/getting-started.html) and its
+  [triggers](https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html): a stream as a growing table,
+  handled in small batches by default.
+- Apache Flink, [Stateful stream
+  processing](https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/): checkpoints,
+  markers and recovery.
+- Apache Beam, [Capability matrix](https://beam.apache.org/documentation/runners/capability-matrix/): what each engine supports.

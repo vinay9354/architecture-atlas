@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the Tracking
 Event Store, the Status Cache, and AtlasMart's storage map from the [databases and
-storage](../../learn/data/databases.md) pages.
+storage](../../learn/data/index.md) pages.
 
 **Questions:** 12 (4 per level)
 
@@ -27,7 +27,7 @@ wildcard); the column may have low selectivity, so the query returns enough of t
 scanning is cheaper; or the planner estimates it so. The planner never reads the data, only
 statistics about it, so after a bulk load its row estimates can be far off, and a join strategy
 chosen on a wrong estimate is usually the real problem. Compare estimated and actual rows.
-([Relational databases and SQL internals](../../learn/data/relational-databases.md))
+([Relational databases and SQL internals](../../learn/data/relational-databases.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ partition key value, and anything else is a scan or an extra index. So the hot q
 their rates, decide the keys. Changing the partition key later means writing every item again
 under new keys, through a backfill and a dual-write period. Unsupported questions get a named home
 (an index, a search index, an analytics copy).
-([NoSQL databases](../../learn/data/nosql-databases.md))
+([NoSQL databases](../../learn/data/nosql-databases.mdx))
 
 </details>
 
@@ -58,7 +58,7 @@ Application-consistent tells the application to flush and mark a consistent poin
 restores without crash recovery. Replication copies deletions and corruption faithfully, and a
 snapshot in the same account dies with it; a backup needs an independent, locked, cross-region,
 restore-tested copy.
-([Storage architecture](../../learn/data/storage.md))
+([Storage architecture](../../learn/data/storage.mdx))
 
 </details>
 
@@ -73,7 +73,7 @@ every write goes to the cache and synchronously to the database, so written keys
 than the source. Write-behind: the cache acknowledges and the database is updated later, often in
 batches. Only write-behind puts unflushed writes solely in the cache, so it needs a durable write
 log or an explicit tolerance for losing them.
-([Caching architecture](../../learn/data/caching.md))
+([Caching architecture](../../learn/data/caching.mdx))
 
 </details>
 
@@ -93,7 +93,7 @@ Direct total = 10 × 10 + 3 × 5 + 10 = 125. The rule 125 ≤ 0.8 × (C − r) g
 application connections reconnect at once after a failover. With the pooler, 20 + 10 = 30 ≤
 0.8 × (C − r), so C ≥ 38 + r, and a failover reconnects 20 server connections, at the cost of a hop
 and transaction-mode rules.
-([Advanced database architecture](../../learn/data/advanced-databases.md))
+([Advanced database architecture](../../learn/data/advanced-databases.mdx))
 
 </details>
 
@@ -109,7 +109,7 @@ safe?
 Tiered: 60 × 30 = 1,800 GB in standard (90 CU) plus 20,100 GB in archive (20,100 × 0.005 = 100.5
 CU) = 190.5 CU, a saving of 1 − 190.5 ÷ 1,095 ≈ 83%. It is safe only if investigators rarely need
 logs older than 30 days, because archive reads need a restore step and retrieval charges.
-([Storage architecture](../../learn/data/storage.md))
+([Storage architecture](../../learn/data/storage.mdx))
 
 </details>
 
@@ -125,7 +125,7 @@ budget, how hot is carrier-a's key, how many write shards do you choose, and wha
 suffixes share physical partitions with other keys, so choose 8: 1,400 ÷ 8 = 175/s, 35% of budget.
 Readers of the logical key now issue 8 queries and merge, acceptable for a query run a few times
 an hour; a calculated suffix lets a reader who knows the shipment go straight to one.
-([NoSQL databases](../../learn/data/nosql-databases.md))
+([NoSQL databases](../../learn/data/nosql-databases.mdx))
 
 </details>
 
@@ -141,7 +141,7 @@ Working set: 300,000 × 4 KB ≈ 1.2 GB, about 1.8 GB with overhead, one small n
 one shipment are hours apart, a 30 s entry has almost always expired, so the average read misses;
 the database is sized for these tens of reads per second. The cache protects bursts: refreshes, a
 notification wave, the sale-day 210 reads/s, and a viral order at 150 reads/s on one key.
-([Caching architecture](../../learn/data/caching.md))
+([Caching architecture](../../learn/data/caching.mdx))
 
 </details>
 
@@ -159,7 +159,7 @@ booking insert with a conditional update (`booked < 20`), or locked with `SELECT
 so writers serialize on one row. Serializable with a retry loop is the alternative when no natural
 row to lock exists. Trade-off accepted: contention on popular slots. What would change it: very
 hot slots (split the counter) or an invariant spanning many rows.
-([Relational databases and SQL internals](../../learn/data/relational-databases.md))
+([Relational databases and SQL internals](../../learn/data/relational-databases.mdx))
 
 </details>
 
@@ -175,7 +175,7 @@ It alerts on slot lag and decides deliberately between capping retained WAL (pro
 re-snapshot) and never losing the stream. DDL is not replicated, so schema changes follow
 expand-migrate-contract with the consumer, and weekly partition drops never reach the index, which
 must enforce the 180-day rule itself. Trade-off: one more copy to secure, retain, and monitor.
-([Advanced database architecture](../../learn/data/advanced-databases.md))
+([Advanced database architecture](../../learn/data/advanced-databases.mdx))
 
 </details>
 
@@ -191,7 +191,7 @@ archive tier, because a dispute needs a photo in minutes. Photos are personal da
 regions only (C-4), customer-managed keys, no compliance-mode WORM that would block erasure on
 request, and noncurrent-version expiry if versioning is on. Trade-off: retrieval charges on cooler
 reads. What would change it: a legal duty to keep proof (lock plus per-subject encryption).
-([Storage architecture](../../learn/data/storage.md))
+([Storage architecture](../../learn/data/storage.mdx))
 
 </details>
 
@@ -208,19 +208,19 @@ commit with a version guard (so an older value cannot overwrite a newer one), st
 notifications, single-flight or serve-stale per key for refresh bursts, and keep the fail-open
 path behind a per-instance concurrency limit with short timeouts and a circuit breaker. Trade-off:
 more write-path logic. What would change it: a database sized to absorb the wave unaided.
-([Caching architecture](../../learn/data/caching.md))
+([Caching architecture](../../learn/data/caching.mdx))
 
 </details>
 
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready for the
-  [data engineering](../../learn/data/data-modeling-and-governance.md) and
-  [messaging and streaming](../../learn/software-and-apis/message-queues-and-brokers.md) domains.
+  [data engineering](../../learn/data/data-modeling-and-governance.mdx) and
+  [messaging and streaming](../../learn/software-and-apis/message-queues-and-brokers.mdx) domains.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 06: indexing and query plans](../labs/lab-06-indexing-and-query-plans.md) and
   [Lab 02: cache hit and miss](../labs/lab-02-cache-hit-and-miss.md).
 - Under 6: start again from
-  [Relational databases and SQL internals](../../learn/data/relational-databases.md)
+  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
   and do [Lab 07: SQL versus NoSQL access patterns](../labs/lab-07-sql-vs-nosql-access-patterns.md)
   and [Lab 09: replication lag](../labs/lab-09-replication-lag.md) rather than reading only.

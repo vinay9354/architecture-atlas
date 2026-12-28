@@ -1,0 +1,230 @@
+---
+title: Star schemas for reports
+description: How to arrange data into facts and dimensions so that anyone can ask questions, totals stay correct, and last year's report does not change.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+“Which carriers deliver late, and in which regions?” It sounds simple. In the shop's database the answer is spread over
+orders, shipments, scans and carriers. One analyst joins four tables and gets 91% on time. Another one joins them slightly
+differently and gets 88%.
+
+A **star schema** arranges data for such questions. In the middle is a **fact table** with what happened: one row per
+event, with its numbers. Around it are **dimension tables** with the words you use to filter and group: which carrier, which
+region, which day. This way of working, called **dimensional modeling**, was made popular by Ralph Kimball.
+
+After this lesson you can:
+
+- design a star schema in four decisions;
+- tell which numbers may be added up, and which may not;
+- keep old reports correct when a carrier or a customer changes.
+
+You should know SQL with `JOIN` and `GROUP BY`. It helps to know why such tables are [stored by column](./column-storage.mdx).
+
+## Four decisions, in this order
+
+Take [AtlasMart](../../case-studies/atlasmart.md), our fictional shop. Twelve carriers send 480,000 scans of parcels a day.
+
+1. **Which activity do you measure?** “Carriers scan parcels.” Choose something that happens, not a report that somebody wants.
+   The next report will need the same activity.
+2. **What is one row?** “One row per scan of one parcel.” This is called the **grain**. Say it in one sentence before you choose
+   any column.
+3. **What describes it?** Day, carrier, region, parcel. These become dimensions.
+4. **What can be measured?** The number of scans, minutes since the last scan, days late.
+
+```mermaid title="A star schema for parcel scans"
+erDiagram
+    CALENDAR ||--o{ SCAN_FACT : "happened on"
+    CARRIER ||--o{ SCAN_FACT : "scanned by"
+    REGION ||--o{ SCAN_FACT : "delivered in"
+    PARCEL ||--o{ SCAN_FACT : "belongs to"
+    SCAN_FACT {
+        int date_key
+        int carrier_key
+        int region_key
+        bigint parcel_key
+        string status
+        int minutes_since_last_scan
+        int days_late
+    }
+    CARRIER {
+        int carrier_key
+        string code
+        string name
+        string tier
+    }
+    CALENDAR {
+        int date_key
+        date day
+        int week
+        int month
+        int year
+    }
+```
+
+The second decision matters most. A fine grain can answer questions that nobody has asked yet, because you can always add up
+later. From one row per day and carrier, you can never get back to the single parcel.
+
+**Never mix grains in one table.** If some rows are scans and others are daily totals, every sum counts double.
+
+### Three kinds of fact tables
+
+| Kind             | One row is                       | Example                                              | Answers                         |
+| ---------------- | -------------------------------- | ---------------------------------------------------- | ------------------------------- |
+| **Transaction**  | Something that happened          | A scan                                               | How often, how much, when       |
+| **Snapshot**     | A state at regular times         | Parcels on the way per carrier, every midnight       | How much is there, and is it growing |
+| **Process**      | One thing with several milestones | A parcel with dates for pickup, sorting and delivery | How long does each step take    |
+
+Kimball calls the last two “periodic” and “accumulating” snapshots. Only rows of the last kind are changed after they are
+written.
+
+## The question becomes simple
+
+```sql
+SELECT c.name, r.name AS region,
+       COUNT(*) AS delivered,
+       AVG(CASE WHEN f.days_late <= 0 THEN 1.0 ELSE 0.0 END) AS on_time
+FROM scan_fact f
+JOIN calendar d ON d.date_key = f.date_key
+JOIN carrier c  ON c.carrier_key = f.carrier_key
+JOIN region r   ON r.region_key = f.region_key
+WHERE f.status = 'delivered' AND d.month = 11 AND d.year = 2026
+GROUP BY c.name, r.name;
+```
+
+Every question has the same form: join the dimensions you need, filter, group, add up. Reporting tools can write such
+queries by themselves.
+
+You may notice that the dimensions repeat themselves. The country stands in every region row. That is intended. Splitting
+dimensions further into sub-tables, a **snowflake schema**, saves a little space in tables that are small anyway, and costs a
+join and some understanding each time. Kimball advises against it.
+
+## Which numbers may you add up?
+
+| Kind            | Example                               | Rule                                                        |
+| --------------- | ------------------------------------- | ----------------------------------------------------------- |
+| Additive        | Number of scans                       | Add across everything                                       |
+| Semi-additive   | Parcels on the way at midnight        | Add across carriers, but **not across days**                |
+| Non-additive    | Share delivered on time               | Never add or average. Calculate it from its parts           |
+
+The last row causes the most wrong reports. Assume two regions:
+
+| Region | Delivered | On time | Share   |
+| ------ | --------: | ------: | ------: |
+| North  |     9,000 |   8,550 |   95%   |
+| South  |     1,000 |     750 |   75%   |
+
+The average of the two shares is 85%. But 9,300 of 10,000 parcels were on time, which is **93%**. So store the two counts, and
+divide at the very end.
+
+## When descriptions change
+
+On 1 September, Carrier G moves from the “standard” tier to “express”. What should a report about August show? There are
+three usual answers.
+
+| Type                            | What you do                                 | August shows              | Choose it when                                       |
+| ------------------------------- | ------------------------------------------- | ------------------------- | ---------------------------------------------------- |
+| **Type 1**: overwrite           | Replace the old value                       | Express, which is wrong   | You correct a spelling mistake                       |
+| **Type 2**: add a row           | Keep the old row, and add one for the new time | Standard, as it was    | People group by this value                           |
+| **Type 3**: add a column        | Store “previous tier” next to “tier”        | Either, but only one step back | There is one planned change, such as new sales regions |
+
+Type 2 needs dates, and a key of its own for each version:
+
+| carrier_key | code | tier     | valid_from | valid_to   |
+| ----------: | ---- | -------- | ---------- | ---------- |
+|           7 | C07  | standard | 2024-01-01 | 2026-09-01 |
+|          13 | C07  | express  | 2026-09-01 | 9999-12-31 |
+
+Scans from August point to key 7, scans from September to key 13. When you load a scan, look up the version that was valid **when
+the scan happened**: `valid_from <= scan_time AND scan_time < valid_to`. A scan from 31 August that arrives two days late then
+still gets key 7.
+
+This is why the fact table must not use the carrier's own code as its key. The code C07 now matches two rows, and a join
+would count each scan twice.
+
+## One definition for everybody
+
+The star makes questions easy. It does not stop two teams from defining “on time” differently. Two things do:
+
+- **Shared dimensions.** Sales, scans and returns use the same tables for dates, regions and products. Then their numbers can
+  stand side by side in one report.
+- **A semantic layer.** This is one place where “on time” is defined as a formula, and from which all reporting tools take it.
+  Who may change that formula is a question of [ownership](./data-modeling-and-governance.mdx).
+
+**Popular reports deserve a small table.** With 12 carriers and an assumed 20 regions, one day of totals has at most 12 × 20 = 240 rows
+instead of 480,000 scans. It contains no parcel numbers, so it may usually be kept longer than the scans. [Precomputing
+results](../system-design/precomputing-results.mdx) shows how to keep it correct.
+
+## When is it worth it?
+
+| Situation                                                    | Advice                                                                 |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Many people ask different questions about the same activity  | A star schema                                                          |
+| One fixed report                                             | One flat table can do                                                  |
+| Data scientists explore raw events                           | Give them cleaned events, and the star as a reference                  |
+| Somebody must react within a minute                          | A separate stream with provisional numbers. The star has the final ones |
+
+You pay with a nightly load, and with thinking about the grain before you see the first chart.
+
+### Common mistakes
+
+- **Overwriting by accident.** A simple load replaces old values. Run last year's report twice, some months apart. If it
+  changes, you have found one.
+- **Averages of averages.** See above. It happens again in every new dashboard.
+- **Adding up snapshots.** The parcels on the way on seven evenings are mostly the same parcels.
+- **Tiny groups.** One region, one day and one rare status can point to a single customer. Do not publish groups below a
+  minimum size.
+
+## Check yourself
+
+<Quiz
+  question="A dashboard adds up “parcels on the way at midnight” for all days of a week and shows 2.1 million. The shop ships 60,000 parcels a day. What went wrong?"
+  options={[
+    {
+      text: 'The table contains duplicates and must be cleaned.',
+      why: 'Each midnight row can be right. The error is in adding them.',
+    },
+    {
+      text: 'A state was added across time.',
+      correct: true,
+      why: 'A parcel that travels for five days is counted on five evenings. Show the last value or the average instead.',
+    },
+    {
+      text: 'The grain is too fine for this question.',
+      why: 'A finer grain would not hurt. Any snapshot gives this result if you add it up over days.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A customer moves from Berlin to Munich. Your report shows sales per city and year. How should the customer table store the move?"
+  options={[
+    {
+      text: 'Overwrite the city.',
+      why: 'All earlier purchases would move to Munich too, and last year’s report for Berlin would shrink.',
+    },
+    {
+      text: 'Put both cities into one column.',
+      why: 'Then the report gets a third “city” that does not exist.',
+    },
+    {
+      text: 'Add a second row with a new key and dates.',
+      correct: true,
+      why: 'Old purchases keep pointing to the Berlin row, new ones to the Munich row.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026, except the book.
+
+- Kimball Group, [Dimensional modeling
+  techniques](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/):
+  the four steps, the kinds of fact tables, and the types of change.
+- Kimball Group on [grain](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/grain/),
+  [adding up facts](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/additive-semi-additive-non-additive-fact/),
+  [type 2 changes](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/type-2/)
+  and [snowflakes](https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/kimball-techniques/dimensional-modeling-techniques/snowflake-dimension/).
+- Ralph Kimball and Margy Ross, *The Data Warehouse Toolkit*, 3rd edition (Wiley, 2013).

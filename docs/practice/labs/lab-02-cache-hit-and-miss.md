@@ -25,10 +25,10 @@ predict database load and average latency.
 ## Concepts practiced
 
 - Cache-aside, TTL, delete-on-write invalidation, LRU eviction, stampedes, and hot keys from
-  [Caching architecture](../../learn/data/caching.md).
+  [Caching architecture](../../learn/data/caching.mdx).
 - Working set and read rate from [Capacity estimation](../../learn/system-design/capacity-estimation.mdx).
 - Average latency as a weighted mix of fast and slow paths from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md).
+  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
 - Bounded staleness from [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx).
 
 ## Prerequisites
@@ -72,7 +72,7 @@ The AtlasMart framing, with lab assumptions labelled:
 |---|---|---|
 | Tracking reads | 210 per second | AtlasMart sale-day design peak |
 | Carrier scans (status changes) | 70 per second, uniform over shipments | AtlasMart scan-event peak |
-| Status Cache TTL | 30 s, delete-on-write from the Event Processor | AtlasMart design ([caching page](../../learn/data/caching.md)) |
+| Status Cache TTL | 30 s, delete-on-write from the Event Processor | AtlasMart design ([caching page](../../learn/data/caching.mdx)) |
 | Cached entry size | 4 KB | Capacity page |
 | Shipments in the lab | 50,000 (a sample of the 300,000 in transit) | Lab assumption |
 | Popularity | Zipf-like, exponent 1.0 | Lab assumption (a skewed burst: campaign, sale day) |
@@ -82,7 +82,7 @@ The AtlasMart framing, with lab assumptions labelled:
 
 :::note[Why a skewed workload]
 
-The [caching page](../../learn/data/caching.md) found that AtlasMart's
+The [caching page](../../learn/data/caching.mdx) found that AtlasMart's
 *average* tracking reads (about four per shipment per day, hours apart) cache poorly with a 30 s
 TTL, and that the Status Cache exists for bursts and hot keys. This lab replays the burst case,
 where popularity is skewed, so that cache behavior is visible.

@@ -13,12 +13,12 @@ checked: 2026-12-12
 > then moves two parts out, each for a reason that can be written down and checked. Most of the
 > system stays where it is, on purpose.
 
-**Applies:** [architecture styles](../learn/software-and-apis/architecture-styles.md), [microservices architecture](../learn/software-and-apis/microservices.md), [distributed system patterns](../learn/software-and-apis/distributed-system-patterns.md), [legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.md), [advanced database architecture](../learn/data/advanced-databases.md)
+**Applies:** [architecture styles](../learn/software-and-apis/architecture-styles.mdx), [microservices architecture](../learn/software-and-apis/microservices.mdx), [distributed system patterns](../learn/software-and-apis/cqrs-and-event-sourcing.mdx), [legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx), [advanced database architecture](../learn/data/advanced-databases.mdx)
 
 The case follows the [design method](../learn/system-design/design-method.mdx). It does not
-re-teach the styles: the [monolith, modular monolith, and microservices comparison](../learn/software-and-apis/architecture-styles.md#monolith-modular-monolith-and-microservices),
-the [strangler fig and anti-corruption layer](../learn/software-and-apis/distributed-system-patterns.md#step-3-strangler-fig-and-the-anti-corruption-layer),
-and [cutover and parallel run](../learn/enterprise-and-industry/legacy-modernization.md#cutover-validation-rollback-and-parallel-run)
+re-teach the styles: the [monolith, modular monolith, and microservices comparison](../learn/software-and-apis/architecture-styles.mdx#monolith-modular-monolith-services),
+the [strangler fig and anti-corruption layer](../learn/software-and-apis/strangler-fig-migration.mdx),
+and [cutover and parallel run](../learn/enterprise-and-industry/migration-waves-and-cutover.mdx#four-kinds-of-switch)
 are explained on their own pages. This page is about sequencing, evidence, and the decisions in
 between. Every number is a labelled **Dunmarrow assumption** (DM-n) or arithmetic from one.
 
@@ -70,7 +70,7 @@ and the monolith that remains is one the teams are happy to keep.
 ## Non-functional requirements (measurable targets)
 
 Delivery targets use DORA's five software delivery metrics, measured **per deployable**, as DORA's
-guidance recommends (see [DORA metrics](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md#measuring-the-delivery-system-dora-metrics)).
+guidance recommends (see [DORA metrics](../learn/cloud-and-platforms/delivery-metrics.mdx)).
 Targets are Dunmarrow assumptions set by the CTO.
 
 | ID | Attribute | Baseline (DM-8) | Target | How measured |
@@ -474,7 +474,7 @@ shape for unchanged readers. Neither direction lets legacy names leak into new c
 - **Card data scope.** The Payments service serves the PSP's hosted payment fields, so card numbers
   go from the browser to the PSP and the service receives only a PSP token. The monolith stops
   seeing card numbers; whether it then leaves scope, and what "connected-to" status the service's
-  neighbors have, is for the QSA (C-4; see [compliance frameworks](../learn/networking-and-security/compliance.md)).
+  neighbors have, is for the QSA (C-4; see [compliance frameworks](../learn/networking-and-security/compliance.mdx)).
 - **Database roles per module** are also a security control: a SQL injection in Content cannot
   write Booking tables. Migration and CDC roles are separate and read-only where possible.
 - **Service-to-service calls** use workload identity and mutual TLS; Booking may call capture and
@@ -523,7 +523,7 @@ restored.
 
 - **Stage 1 changes how the monolith ships before anything is extracted:** trunk-based development,
   feature flags, and one deployment per working day, with each module's suite gating its own changes
-  (the transition is the one described in [the AtlasMart trunk-based example](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md#worked-example-atlasmart-moves-from-release-branches-to-trunk-based-development)).
+  (the transition is the one described in [the AtlasMart trunk-based example](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx#a-worked-example-from-20-days-to-one)).
 - **Strangler routing at the edge:** search moves by share (1%, 5%, 25%, 50%, 100%) and by market;
   the router config is versioned and its change is the rollback.
 - **Services deploy independently** with canaries; the payments service additionally requires a
@@ -636,10 +636,10 @@ default for the eight modules that stay. It would have won for Dunmarrow as a wh
 
 ## Related topics
 
-- **Before:** [Architecture styles](../learn/software-and-apis/architecture-styles.md); [Microservices architecture](../learn/software-and-apis/microservices.md); [Distributed system patterns](../learn/software-and-apis/distributed-system-patterns.md); [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.md).
-- **Alongside:** [Advanced database architecture](../learn/data/advanced-databases.md#transaction-logs-and-change-data-capture); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [DevOps lifecycle and source control](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Exercise: CDC pipeline](../practice/design-exercises/cdc-pipeline.md); [Trade-offs, principles, ADRs, and governance](../learn/architecture-practice/decisions-and-governance.md); [Case study 05: payment and order saga with idempotency](./payment-and-order-saga-with-idempotency.md); [Case study 03: multi-tenant SaaS with tenant isolation](./multi-tenant-saas-platform-with-tenant-isolation.md); [Case study 09: hybrid migration](./hybrid-migration-with-private-connectivity.md).
-- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md);
-  [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md).
+- **Before:** [Architecture styles](../learn/software-and-apis/architecture-styles.mdx); [Microservices architecture](../learn/software-and-apis/microservices.mdx); [Distributed system patterns](../learn/software-and-apis/cqrs-and-event-sourcing.mdx); [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx).
+- **Alongside:** [Advanced database architecture](../learn/data/running-a-relational-database.mdx#one-log-several-readers); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [DevOps lifecycle and source control](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Exercise: CDC pipeline](../practice/design-exercises/cdc-pipeline.md); [Trade-offs, principles, ADRs, and governance](../learn/architecture-practice/decisions-and-governance.mdx); [Case study 05: payment and order saga with idempotency](./payment-and-order-saga-with-idempotency.md); [Case study 03: multi-tenant SaaS with tenant isolation](./multi-tenant-saas-platform-with-tenant-isolation.md); [Case study 09: hybrid migration](./hybrid-migration-with-private-connectivity.md).
+- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx);
+  [scaling and optimization techniques](../learn/distributed-systems/partitioning-and-replication.mdx).
 
 ## References
 

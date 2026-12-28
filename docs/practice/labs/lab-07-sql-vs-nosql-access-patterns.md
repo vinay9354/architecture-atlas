@@ -29,9 +29,9 @@ the speed of any database product.
 
 - Access-pattern-first design, partition and sort keys, single-table design, local and global
   secondary indexes, and hot-partition management from
-  [NoSQL databases](../../learn/data/nosql-databases.md).
+  [NoSQL databases](../../learn/data/nosql-databases.mdx).
 - Normalization, composite indexes, and reading a query plan from
-  [Relational databases and SQL internals](../../learn/data/relational-databases.md).
+  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx).
 - Hash placement and hot partitions from
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx).
 - Eventual consistency and read-your-writes from

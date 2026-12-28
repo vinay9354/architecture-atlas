@@ -1,0 +1,178 @@
+---
+title: Model serving
+description: What happens on the GPU between a prompt and the last token of the answer, and why memory decides how many people a language model can serve at once.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {tokenGeneration} from '@site/src/viz/scenarios/token-generation';
+
+A team puts a language model on its own GPU, a processor made for many calculations at the same time. One person tries it: 120 tokens a second, wonderful. On Monday, 40 people use it. The first gets an answer, and the
+others look at an empty page for a minute. The strange part is that the GPU does hardly any calculating. It mostly moves data.
+
+**Model serving** is running a trained model so that many requests are answered fast and at a bearable price. For language models it has its own rules, because an answer is
+made token by token and nobody knows beforehand how long it will be.
+
+After this lesson you can:
+
+- name the two phases of an answer and what each one is waiting for;
+- calculate how many requests fit into the memory of a GPU;
+- explain why requests should join and leave at any time.
+
+You should know what a token is ([How a language model works](./llm-fundamentals.mdx)). The lesson on [attention](./attention-and-transformers.mdx) explains what is stored in the cache, but you can go without it.
+
+## Two phases, two bottlenecks
+
+Step through two requests that share one GPU. Watch when the first token appears, and how the caches grow.
+
+<FlowPlayer scenario={tokenGeneration} />
+
+**Prefill** reads the prompt. All its tokens are known, so the GPU handles them together. The limit is how fast it can **calculate**.
+
+**Decode** writes the answer, one token in each pass. To produce a single token, the GPU must read all the weights of the model from its memory. The limit is how fast it can **read**.
+
+An example that we use in the whole lesson. The model has 8 billion parameters of 2 bytes, so 16 GB of weights. The GPU is invented: it reads 2,000 GB in a second and does
+400 trillion calculations in a second.
+
+- **Prefill** of 2,000 tokens takes about 16 billion calculations for each token. That is 32 trillion, or 0.08 seconds.
+- **Decode** for one request reads 16 GB for each token. 2,000 / 16 = **125 tokens a second at most**. The calculations for one token would take 0.04 milliseconds, and reading takes 8. So the calculating part is idle for more than 99 percent of the time.
+
+Real values are lower, because no GPU reaches its limits. But the pattern holds, and it leads to the most important idea.
+
+## Read the weights once, use them for many
+
+If the weights must be read for each pass anyway, one pass should serve as many requests as possible. This is **batching**.
+
+The simple way is to collect some requests, start them together and wait until all are finished. That is bad for language models. One answer has 10 tokens, another has 500. The short one is done early, and its
+place stays empty until the long one ends. New requests wait outside.
+
+**Continuous batching** decides again before **each pass**: whoever is finished leaves, and whoever waits comes in. You saw it in steps 5 to 7. The idea was published in 2022 under the name
+Orca, and today all important serving programs work like this.
+
+How much does it matter? A small simulation with 20 requests, four places and a mix of short and long answers gave:
+
+| Batching            | Passes until all are done | Places in use | 19 of 20 short answers done within |
+| ------------------- | ------------------------: | ------------: | ----------------------------: |
+| All start together  |                       391 |          35 % |                    291 passes |
+| Join at any time    |                       174 |          79 % |                     83 passes |
+
+## The cache decides how many fit
+
+For every token of a request, the GPU keeps intermediate results: a key and a value for each layer. This is the **key-value cache (KV cache)**. Without it, each new token would mean working through
+the whole text again. With it, each request needs more memory with every token.
+
+The size for one token is:
+
+`2 × layers × key-value heads × numbers in each head × bytes in each number`
+
+The 2 stands for key and value. The 8-billion version of Llama 3 has 32 layers, 8 key-value heads and 128 numbers in each. With 2 bytes for each number:
+
+2 × 32 × 8 × 128 × 2 = **131,072 bytes for each token**.
+
+Now give the GPU 48 GB of memory. 16 GB are for the weights, and we keep 4 GB for the work itself. That leaves 28 GB for caches.
+
+- Requests with 2,000 tokens of prompt and 500 tokens of answer need 2,500 × 131,072 bytes = 328 MB each. **85 fit.**
+- With prompts of 20,000 tokens, each one needs 2.7 GB. **Only 10 fit.**
+
+Same model, same GPU. Long prompts are paid for in places. This is why a [budget for the context](./prompt-and-context-engineering.mdx) is also a decision about hardware.
+
+### Small pieces instead of one block
+
+How much memory do you reserve for an answer of unknown length? Early programs reserved the maximum, and measurements showed that only 20 to 38 percent of the reserved cache held real data. A method called
+**PagedAttention** gives out memory in small blocks, when they are needed, like an operating system does. Almost nothing is wasted. Its authors measured 2 to 4 times as many requests with the same delay. It became the basis
+of the program vLLM.
+
+What if the memory is full in the middle of an answer? Then the program throws out one request, frees its cache and calculates it again later. The user sees a pause. If that happens often, let fewer requests in.
+
+## Two waiting times, not one
+
+- **Time to first token**: waiting in the queue, plus prefill. It decides whether the service feels alive.
+- **Time between tokens**: how fast the text runs. A fast reader needs about 7 tokens a second.
+
+If you send each token as soon as it exists, which is called **streaming**, people start reading after the first one. A complete answer of 500 tokens may take seven seconds and still feel quick.
+
+The two pull against each other. More requests in one pass mean more tokens in total and slower text for each. With our numbers, each pass also reads the cache of every request:
+
+| Requests at the same time | One pass | Tokens a second for each | Tokens a second in total |
+| ------------------------: | -------: | -----------------------: | -----------------------: |
+|                         1 |   8.2 ms |                      122 |                      122 |
+|                         8 |   9.3 ms |                      107 |                      859 |
+|                        32 |  13.2 ms |                       76 |                    2,416 |
+|                        64 |  18.5 ms |                       54 |                    3,462 |
+
+From 1 to 32 requests, the text for each person gets 38 percent slower, and the GPU does 20 times as much.
+
+So decide first what people need, for example “first token within one second, then at least 20 tokens a second, for 95 of 100 requests”. Then raise the number of requests until one of the two limits is reached.
+
+## Do you need to serve it yourself?
+
+| Situation                                                            | Good start                                       |
+| -------------------------------------------------------------------- | ------------------------------------------------ |
+| Few or irregular requests                                            | A hosted model, paid by the token                |
+| Data may not leave your machines, or you need your own model         | Your own GPU, and a program with continuous batching |
+| Large steady load, and people who can run it at night                | Calculate both                                   |
+| Work that can wait until tomorrow                                    | A batch offer, often much cheaper                |
+
+[Choosing a language model](./llm-architecture-decisions.mdx) does the calculation. If you serve it yourself, [Scaling model serving](./scaling-model-serving.mdx) shows what to do when one GPU is not enough, and
+[Serving technologies](./serving-technologies.mdx) sorts the programs.
+
+### Common mistakes
+
+- **Testing with one user.** That measures the best case. Test with the expected number of requests, and with real lengths.
+- **Letting requests in without a limit.** The queue grows, everybody waits, and people press “again”. Limit the queue and the length of answers, and refuse early with a clear message.
+- **Continuing for nobody.** If a user closes the page, stop the request. Otherwise it occupies its place until the end.
+
+## Check yourself
+
+<Quiz
+  question="The first token arrives after four seconds, then the text runs fast. The queue is empty. What do you look at?"
+  options={[
+    {
+      text: 'The length of the prompt.',
+      correct: true,
+      why: 'Without a queue, the time to first token is mostly prefill, and that grows with the prompt.',
+    },
+    {text: 'The length of the answer.', why: 'It affects the end of the answer, not its beginning.'},
+    {text: 'How fast the GPU reads its memory.', why: 'That limits decode, and decode is fast here.'},
+  ]}
+/>
+
+<Quiz
+  question="A GPU has 30 GB free for caches. A token needs 100 KB, and each request has 6,000 tokens. How many requests fit?"
+  options={[
+    {text: 'About 5', why: 'Each request needs 0.6 GB, not 6 GB.'},
+    {
+      text: 'About 50',
+      correct: true,
+      why: '6,000 × 100 KB = 0.6 GB for each request, and 30 / 0.6 = 50. With prompts of half the length, it would be about twice as many.',
+    },
+    {text: 'About 300,000', why: 'That is the number of tokens that fit, not of requests.'},
+  ]}
+/>
+
+<Quiz
+  question="Why does continuous batching help more with language models than with models that sort pictures?"
+  options={[
+    {text: 'Pictures are larger than text.', why: 'The size of the input is not the point.'},
+    {text: 'Models for pictures cannot process several at once.', why: 'They can, and they do.'},
+    {
+      text: 'Answers have very different lengths.',
+      correct: true,
+      why: 'Each picture takes the same time, so a batch ends together. With text, short answers would leave empty places behind.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- Gyeong-In Yu and others, [Orca](https://www.usenix.org/conference/osdi22/presentation/yu), 2022: deciding before each pass who takes part.
+- Woosuk Kwon and others, [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180), 2023: wasted cache memory, blocks, and 2 to
+  4 times the throughput.
+- Pratyush Patel and others, [Splitwise](https://arxiv.org/abs/2311.18677), 2023: prefill is limited by calculating, decode by memory.
+- vLLM, [Optimization and tuning](https://docs.vllm.ai/en/latest/configuration/optimization/): what happens when the cache is full.
+- Meta, [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783), 2024: layers and heads of the example.
+- The simulation counts passes and leaves prefill out. It was run again for this page.

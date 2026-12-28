@@ -20,14 +20,14 @@ timers inside services. Three examples show the range:
 
 - the **retention deletion job**, which every night removes tracking events past their retention
   period from the Tracking Event Store (13 months on the
-  [gap analysis page](../../learn/architecture-practice/current-and-target-architecture.md);
-  the [data security page](../../learn/networking-and-security/data-security-and-privacy.md) later set 180 days
+  [gap analysis page](../../learn/architecture-practice/current-and-target-architecture.mdx);
+  the [data security page](../../learn/networking-and-security/data-security-and-privacy.mdx) later set 180 days
   after delivery, and the
-  [advanced database page](../../learn/data/advanced-databases.md) replaces row
+  [advanced database page](../../learn/data/advanced-databases.mdx) replaces row
   deletion with weekly partition drops, which still need a scheduler);
 - the **nightly carrier reconciliation**, one run per carrier per business date, which compares the
   carrier's daily file with the events AtlasMart received (the reconciliation step from the
-  [integration architecture page](../../learn/software-and-apis/integration.md));
+  [integration architecture page](../../learn/software-and-apis/integration.mdx));
 - **scheduled reminder notifications**: "your parcel arrives tomorrow" the evening before delivery,
   "how was your delivery?" two days after it, and Checkout's abandoned-cart reminder a day after a
   cart is left.
@@ -573,19 +573,19 @@ only with explicit gap and overlap policies.
 ## Related topics
 
 - **Before:** [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
-  — leases, fencing tokens, clock skew; [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Relational databases and SQL internals](../../learn/data/relational-databases.md);
+  — leases, fencing tokens, clock skew; [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx);
   [Capacity estimation](../../learn/system-design/capacity-estimation.mdx); [Design method](../../learn/system-design/design-method.mdx).
 - **Alongside:** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
   [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md);
   [Lab 05: race condition](../labs/lab-05-race-condition.md);
-  [Integration architecture](../../learn/software-and-apis/integration.md) — reconciliation;
+  [Integration architecture](../../learn/software-and-apis/integration.mdx) — reconciliation;
   [Distributed cache exercise](./distributed-cache.md); [Rate limiter exercise](./rate-limiter.md);
   [Infrastructure component exercises](./infrastructure-component-exercises.md).
-- **Next:** [observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md);
-  [monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md).
+- **Next:** [observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
+  [monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx).
 
 ## References
 

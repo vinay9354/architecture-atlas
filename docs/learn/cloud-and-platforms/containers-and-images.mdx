@@ -1,0 +1,221 @@
+---
+title: What a container really is
+description: What Linux isolates for a container and what it still shares, how an image is built from layers, and why a tag can point to different software tomorrow.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+Your program works on your laptop. On the server it fails: another version of Python, a missing library, a different time
+zone file. You could write down every installation step and hope that everybody follows it. Or you could ship the program
+together with the files it needs.
+
+A **container** is a normal program that runs with its own private view of the machine: its own files, its own network, its
+own list of processes. An **image** is the package it starts from: all the files, plus a note that says which program to
+start.
+
+After this lesson you can:
+
+- say what is separated between two containers, and what they share;
+- explain why the second image downloads faster than the first;
+- choose between a tag and a digest when you deploy.
+
+You should know that an operating system has a **kernel**, the part that talks to the hardware and starts processes
+([Computers and operating systems](../foundations/computers-and-operating-systems.mdx)).
+
+## It is a process, not a small machine
+
+People often describe a container as a light virtual machine. That picture leads to wrong decisions. A virtual machine has
+its own kernel and believes that it owns a computer. A container has no kernel. It is a process on the machine, next to all
+the others, and it uses the kernel that is already running.
+
+```mermaid title="Where the kernel is"
+flowchart TB
+  subgraph V["Two virtual machines"]
+    A1["Program A"] -->|"uses"| K1["Kernel A"]
+    A2["Program B"] -->|"uses"| K2["Kernel B"]
+    K1 -->|"runs on"| H["Hypervisor and hardware"]
+    K2 -->|"runs on"| H
+  end
+  subgraph C["Two containers"]
+    B1["Program A"] -->|"uses"| K["One shared kernel"]
+    B2["Program B"] -->|"uses"| K
+  end
+  V ~~~ C
+```
+
+That explains both the strength and the weakness. Nothing has to boot, so a container starts about as fast as the program
+itself. But only one kernel stands between the two programs. If an attacker finds a hole in it, the wall is gone.
+
+It also explains a surprise on a Mac or on Windows. A Linux container needs a Linux kernel, so tools such as Docker Desktop
+run a small Linux virtual machine in the background.
+
+## What is separated, and what is not
+
+Linux has a feature called **namespaces**. A process in its own namespace sees a private copy of one kind of thing.
+
+| The program sees its own | So it cannot                                                   |
+| ------------------------ | -------------------------------------------------------------- |
+| Process list             | See or stop the processes of its neighbors                     |
+| Files                    | Read the files of the machine, unless you mount them           |
+| Network                  | Collide with a neighbor that also uses port 8080               |
+| Host name                | Rename the machine                                             |
+| Users, if switched on    | Be the real administrator, even if it is “root” in its own view |
+
+Look at the same program from two sides. Inside the container it is process number 1, and almost alone. On the machine it is an
+ordinary process with an ordinary number, for example 48,213, and the administrator can see it and stop it.
+
+Namespaces only hide things. They do not ration them. For that there is a second feature, **control groups** (cgroups). They
+limit how much processor time and memory a group of processes may use. **Without a limit, one container can take all the
+memory of the machine.** Docker sets no limit unless you ask for one.
+
+A third group of rules limits what a program may ask of the kernel. By default Docker takes away most of the special powers
+of the administrator, and blocks about 44 of more than 300 kernel calls.
+
+So a container is a good wall between programs that trust each other. For code from strangers, use a stronger one: a
+virtual machine of its own, or a runtime that puts a small virtual machine or a second kernel around each container, such as
+Kata Containers or gVisor.
+
+## An image is a stack of layers
+
+An image is not one large file. It is a stack of **layers**. Each layer holds only the changes to the one below: files added,
+changed or removed.
+
+```mermaid title="Two images share their lower layers"
+flowchart TB
+  W1["Container 1: writable layer"] -->|"on top of"| S["Shop: code, 2 MB"]
+  W2["Container 2: writable layer"] -->|"on top of"| S
+  W3["Container 3: writable layer"] -->|"on top of"| P["Payments: code, 3 MB"]
+  S -->|"on top of"| L["Libraries, 60 MB"]
+  P -->|"on top of"| L
+  L -->|"on top of"| B["Small Linux and Python, 44 MB"]
+```
+
+When a container starts, it sees the whole stack as one file system. The layers of the image are read-only. On top comes a thin
+**writable layer** that belongs to this container alone. If the program changes a file from the image, the file is first
+copied up into that layer.
+
+Three things follow from this.
+
+**Shared layers are stored and sent once.** Take the picture above, with sizes that we made up except for the base. The first
+image needs 44 + 60 + 2 = 106 MB. The second needs only 3 MB more, because the machine has the rest. A new version of the
+shop with changed code needs 2 MB.
+
+**What a container writes is gone when the container is removed.** The writable layer is deleted with it. Data that must
+survive belongs in a database, or in a **volume**, which is storage that lives outside the container.
+
+**Deleting does not shrink an image.** Suppose layer 3 adds a file of 200 MB, and layer 4 deletes it. Layer 4 only contains a
+note that says “hide this file”. The 200 MB are still in layer 3, and everybody downloads them. If the file was a password,
+anybody who has the image can read it.
+
+## How an image gets a name
+
+Images are kept in a **registry**, a server that stores layers and hands them out. A machine asks for an image, compares the list
+of layers with those it has, and downloads what is missing. An image has two kinds of names:
+
+- A **tag** is a label for people, such as `python:3.14-slim-trixie`. The owner can move it. Next month the same tag may
+  point to newer files. The tag `latest` promises nothing at all: it is only the name that is used when you give none.
+- A **digest** is a fingerprint, calculated from the content, such as `sha256:9f2c…`. If one byte changes, the digest changes.
+
+```text
+registry.example/shop:1.4.2                 a tag: can be moved
+registry.example/shop@sha256:9f2c…          a digest: always the same bytes
+```
+
+Here is what goes wrong with a tag. You deploy `shop:stable` on Monday, and three copies start. On Tuesday a colleague
+publishes a new image under the same tag. On Wednesday one machine fails, and the replacement copy downloads `stable` again. Now
+two copies run Monday's code and one runs Tuesday's. Nobody deployed anything.
+
+**So give each build its own tag for people, and deploy by digest.** Then what runs is exactly what you tested, and going back
+means naming the old digest.
+
+## Who does what
+
+“Docker” is the name of a company and of several tools, so the words get mixed up. The formats are open standards of the Open
+Container Initiative (OCI). An image built with one tool runs with another.
+
+| Job                                    | Examples                    |
+| -------------------------------------- | --------------------------- |
+| Build an image                         | Docker, Podman              |
+| Store and deliver images               | Docker Hub, the registry of your cloud |
+| Look after images and containers on a machine | containerd, CRI-O    |
+| Ask the kernel to start the process    | runc                        |
+
+This is why [Kubernetes](./kubernetes.mdx) can run images that were built with Docker, although no Docker is
+installed on its machines.
+
+## When a container helps
+
+| Situation                                        | A good fit        | Because                                                     |
+| ------------------------------------------------ | ----------------- | ----------------------------------------------------------- |
+| The same program on laptops, tests and servers   | Container         | The files travel with the program                           |
+| Many small services on a few machines            | Containers        | No separate operating system for each                       |
+| Code from customers or strangers                 | Virtual machine, or a runtime with a second wall | A shared kernel is too thin a wall |
+| A program that needs its own kernel or driver    | Virtual machine   | A container cannot bring a kernel                           |
+
+More on that choice is in [Virtual machine, container or function?](./compute-options.mdx)
+
+### Common mistakes
+
+- **Keeping data inside.** An upload folder in the writable layer works for weeks, until the first update.
+- **Repairing a running container.** The repair disappears with the container. Change the image and start a new one.
+- **Starting without a memory limit.** One leak then harms every neighbor on the machine.
+- **Believing that “root” inside is harmless.** By default it is the same user number as the administrator of the machine, with fewer
+  powers. Run the program as an ordinary user. [Building a small and safe image](./building-container-images.mdx) shows how.
+
+## Check yourself
+
+<Quiz
+  question="Two containers run on the same Linux server. Which of these do they share?"
+  options={[
+    {text: 'The list of processes.', why: 'Each has its own process namespace and sees only its own processes.'},
+    {
+      text: 'The kernel.',
+      correct: true,
+      why: 'A container has no kernel of its own. That makes it light, and it makes the wall thinner than that of a virtual machine.',
+    },
+    {text: 'Port 8080, so only one of them can use it.', why: 'Each has its own network, so both can listen on 8080. Only a port that you publish on the machine can collide.'},
+  ]}
+/>
+
+<Quiz
+  question="A build step copies a key file into the image. The next step deletes it. Is the key safe?"
+  options={[
+    {text: 'Yes, the file is not visible in the container.', why: 'It is hidden in the top view, but the lower layer still contains it.'},
+    {text: 'Yes, as long as the registry is private.', why: 'Everybody and every machine that may download the image can still read the key.'},
+    {
+      text: 'No, the key is still in the earlier layer.',
+      correct: true,
+      why: 'Layers are never changed afterwards. Treat the key as stolen, replace it, and keep it out of the build.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Three copies of your service run from the tag shop:stable. After a machine failure, one copy behaves differently. What is the likely cause?"
+  options={[
+    {
+      text: 'The tag was moved, and the new copy downloaded other files.',
+      correct: true,
+      why: 'A tag is a movable label. A digest would have given the new copy the same bytes as the old ones.',
+    },
+    {text: 'The image was damaged on the way.', why: 'The machine checks every layer against its digest, so damaged layers are refused.'},
+    {text: 'The new machine has other libraries installed.', why: 'The libraries come from the image, not from the machine. That is the point of a container.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Linux manual, [namespaces](https://man7.org/linux/man-pages/man7/namespaces.7.html) and
+  [cgroups](https://man7.org/linux/man-pages/man7/cgroups.7.html): what is separated and what is limited.
+- Docker, [Security](https://docs.docker.com/engine/security/) and [Seccomp
+  profiles](https://docs.docker.com/engine/security/seccomp/): special powers and blocked kernel calls.
+- Docker, [Resource constraints](https://docs.docker.com/engine/containers/resource_constraints/): no limits by default.
+- Docker, [Storage drivers](https://docs.docker.com/engine/storage/drivers/): layers, the writable layer and copying up.
+- Open Container Initiative, [Image layers](https://github.com/opencontainers/image-spec/blob/main/layer.md): how a
+  deletion is recorded.
+- Kubernetes, [Images](https://kubernetes.io/docs/concepts/containers/images/): tags, digests and mixed versions.
+- Docker Hub, [Python image](https://hub.docker.com/_/python): the compressed size of `3.14-slim-trixie`, 43.8 MB for 64-bit Intel and
+  AMD processors.

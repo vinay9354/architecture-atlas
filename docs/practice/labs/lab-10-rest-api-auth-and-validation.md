@@ -33,16 +33,16 @@ to explain each rejection, and why the client sees less than the server log.
 
 - Authentication versus authorization, bearer tokens, scopes, JWT validation rules (algorithm
   allow-list, `iss`, `aud`, `exp`, signature, key id), and why asymmetric keys from a JWKS are the
-  production answer ([Identity and access management](../../learn/networking-and-security/identity-and-access-management.md)).
+  production answer ([Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx)).
 - Broken object-level authorization (BOLA, also called IDOR), input validation, and safe error
-  responses ([Application security](../../learn/networking-and-security/application-security.md)).
+  responses ([Application security](../../learn/networking-and-security/application-security.mdx)).
 - Resource-oriented HTTP APIs, status codes, and machine-readable errors with RFC 9457 problem
-  details ([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.md)).
+  details ([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx)).
 
 ## Prerequisites
 
 - Knowledge: how to run a Python script; what an HTTP status code and a request header are; the
-  "How it works" section of [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md).
+  "How it works" section of [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
 - Completed labs: none required. [Lab 01](./lab-01-latency-and-throughput.md) uses the same `http.server`
   approach if you want a gentler start.
 

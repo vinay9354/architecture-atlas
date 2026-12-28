@@ -350,7 +350,7 @@ compliance, so nobody works in the management account day to day.
 ### Vending: teams and tenants
 
 Team accounts are vended from a pull request to the account-definitions repository through AFT, as
-on the [multi-account strategy page](../../learn/cloud-and-platforms/multi-account-strategy.md).
+on the [multi-account strategy page](../../learn/cloud-and-platforms/multi-account-strategy.mdx).
 Dedicated tenants are vended by the product: the control plane emits a provisioning event when a
 contract is activated.
 
@@ -481,21 +481,21 @@ to Suspended (all access denied by SCP), and close it after the retention period
 ## Related topics
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.md)
+- [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx)
   — silo, pool, and bridge tenancy; guardrail types.
-- [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md)
+- [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx)
   — account vending and lifecycle.
-- [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md)
+- [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx)
   — transit routers, private endpoints, central egress.
-- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md) —
+- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) —
   federation, permission sets, JIT access.
 - [Case study 08](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md)
   — a regulated enterprise version of the same problem.
 - [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md) — the
   collection this exercise belongs to.
 - **Next:** [Case study 03: multi-tenant SaaS](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md);
-  [FinOps and sustainability](../../learn/reliability-and-operations/cost-and-sustainability.md);
-  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.md).
+  [FinOps and sustainability](../../learn/reliability-and-operations/index.md);
+  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx).
 
 ## References
 

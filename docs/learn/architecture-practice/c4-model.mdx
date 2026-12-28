@@ -1,0 +1,199 @@
+---
+title: Draw a system with the C4 model
+description: Show a system at the right distance, first with its neighbors, then with its running parts, in diagrams that people understand without you standing next to them.
+level: beginner
+minutes: 18
+checked: 2026-12-28
+---
+
+You are new in a team and ask for a picture of the system. You get one with 40 boxes. A table from the database is next to a partner company. Some lines have
+arrows, others do not. One box is red. “Why red?” “Oh, no idea. That was before my time.”
+
+The drawing contains everything, and it explains nothing. A map of a country does not show front doors either, and a floor plan does not show
+the neighboring country. Each map has **one distance**.
+
+The **C4 model** by Simon Brown brings this idea to software. It has four distances, and each has its own diagram: **context, containers, components and
+code**. Four times C, that is the name.
+
+After this lesson you can:
+
+- draw a system from two distances: with its neighbors, and with its running parts;
+- label boxes and arrows so that the diagram speaks for itself;
+- decide which diagrams are worth your time.
+
+You need no previous knowledge, just a system that you know.
+
+## Four distances
+
+| Level              | Shows                                                       | For whom                                |
+| ------------------ | ----------------------------------------------------------- | --------------------------------------- |
+| **1. Context**     | Your system as one box, its users and the systems around it | Everybody, also people without technical knowledge |
+| **2. Containers**  | The running parts inside: programs and data stores          | Developers, architects, operations      |
+| **3. Components**  | The building blocks inside **one** container                | Developers of this container            |
+| **4. Code**        | Classes or tables inside one component                      | Hardly anybody; tools can draw it when needed |
+
+One word causes confusion. A **container** in C4 is a program or a data store that has to be running for the system to work: a website, an app, a service, a database, a
+queue. It has nothing to do with Docker. A database that your cloud provider runs for you is a container in C4, if the data in it is yours. A library is not one,
+because it never runs alone.
+
+## Level 1: who and what is around it?
+
+Here is the parcel tracking of an online shop, in the first diagram. Your system is **one** box in the middle.
+
+```mermaid title="Context diagram: order tracking"
+flowchart TB
+  C(["Person: customer"]) -->|"looks at the parcel status"| T["Order tracking (our system): shows where each parcel is"]
+  A(["Person: support agent"]) -->|"looks up any order"| T
+  L["Logistics vendor (external system)"] -->|"sends news about parcels"| T
+  T -->|"asks who owns an order"| O["Order management (other team)"]
+  T -->|"checks the sign-in"| I["Identity provider (other team)"]
+  T -->|"sends emails and texts through"| N["Notification provider (external system)"]
+```
+
+There is no database here, no programming language and no server. But you can already read a lot: the system depends on four others, and two of them do not belong
+to the company. If the logistics vendor sends nothing, the customers see nothing new.
+
+This picture is the best start for a conversation. It is so simple that the head of support can say: “The warehouse is missing. They look at it too.”
+
+## Level 2: what runs inside?
+
+Now open the box. The people and systems around it stay at the edge, so that everybody recognizes the place.
+
+```mermaid title="Container diagram: order tracking"
+flowchart TB
+  C(["Customer, support agent"]) -->|"opens the page, HTTPS"| W["Tracking web page (JavaScript)"]
+  W -->|"asks for the status, JSON over HTTPS"| A["Tracking API (Python)"]
+  A -->|"reads first"| K[("Status cache (Redis)")]
+  A -->|"reads if not in the cache, SQL"| D[("Event store (PostgreSQL)")]
+  L["Logistics vendor (external system)"] -->|"sends signed messages, HTTPS"| R["Webhook ingestor (Python)"]
+  R -->|"puts each message into"| Q["Event queue (managed service)"]
+  Q -->|"delivers to"| P["Event processor (Python)"]
+  P -->|"saves, SQL"| D
+  P -->|"renews the status"| K
+```
+
+Two paths are now visible. On one, somebody asks. On the other, news arrives. They meet only in the two data stores. You can also see a decision: between receiving
+and processing, there is a queue. If the vendor sends a lot at once, the messages wait there.
+
+Three systems from the first diagram are missing here: order management, the identity provider and the notifications. The title or a note should say so. A diagram
+may leave things out. It just must not keep quiet about it.
+
+With this picture, you can ask useful questions. Write the number of requests on each arrow. Then cover one box with your hand: what still works? That is the beginning of a [failure
+analysis](../system-design/failure-analysis.mdx).
+
+## Levels 3 and 4: only when needed
+
+A component diagram opens **one** container, such as the tracking API: check the sign-in, check the owner, collect the status. It is worth it if several people work on it and
+the inside is hard to understand. Simon Brown's advice is to draw one only if it adds value.
+
+Do not draw level 4 by hand. It changes with every commit, and the development tools can produce it.
+
+Two diagrams are enough for most teams: context and containers.
+
+## Two more views that often help
+
+- A **deployment diagram** shows where the containers run: regions, zones, networks, number of copies. Draw one for each environment, because the test system usually looks
+  different from the real one. Mark the borders that can be reached from the internet. Security people ask for this first.
+- A **dynamic diagram** shows one case in order: “A customer opens the order page.” The steps are numbered. Use it for the one or two cases that are difficult.
+
+## Six rules for each diagram
+
+They do not cost anything, and they make the difference between a puzzle and an explanation.
+
+1. **A title with level and system.** “Container diagram: order tracking”, not “Architecture, new, v3”.
+2. **In each box: name, kind and task.** For containers, also the technology. “Processor” alone says nothing.
+3. **A verb on each arrow.** “Reads”, “sends orders to”. “Uses” is nearly always too vague. Between containers, add how: HTTPS, SQL.
+4. **One direction for each arrow.** It points the way the sentence reads: customer → looks at → page.
+5. **A key** for shapes, colors and dashed lines. Never explain something **only** by color. Not everybody sees the difference, and some people print it in black and white.
+6. **One level for each diagram.** If a table shows up next to a partner company, one of the two does not belong there.
+
+A test: give the diagram to somebody who does not know the system, and say nothing. Each question they ask is a missing label.
+
+## What is worth the effort?
+
+| Situation                                      | Draw                                                      |
+| ---------------------------------------------- | --------------------------------------------------------- |
+| Every system that lives longer than a few months | Context and containers                                  |
+| It runs in several zones or networks           | A deployment diagram as well                              |
+| A process that nobody can explain in one go    | One dynamic diagram for it                                |
+| A large container with several developers      | A component diagram, if somebody looks after it           |
+| 30 systems in one company                      | A **landscape**: like the context, but with all systems   |
+
+Each diagram is also a promise to keep it up to date. Two correct ones are better than eight old ones. How to store them so that they stay correct is shown in [Diagram
+tools](./diagram-tools.mdx). Why the system looks like this is not in the picture. That belongs in a [decision record](./decisions-and-governance.mdx).
+
+### Common mistakes
+
+- **The picture of everything.** From about 15 boxes on, nobody reads it. Move one level out, or show only one path.
+- **Only logos of cloud services.** They show what was bought, not what it is for. A logo can be added to a name, but it cannot replace it.
+- **Teams as boxes.** C4 shows systems. Who looks after what can be written in the box.
+- **Real addresses in a public picture.** Server names, network addresses and versions help an attacker. Leave them out if the diagram leaves the team.
+
+## Your turn
+
+Somebody describes a system to you:
+
+> “Employees enter their travel expenses on a website. Behind it is a program that saves the data in PostgreSQL and the photos of the receipts in a file store. People sign
+> in through the company login. When a manager has approved something, the payroll system gets it. And managers get an email if something is waiting for them.”
+
+Which people, systems and containers are there? Draw both diagrams before you look.
+
+<details>
+<summary>One possible answer</summary>
+
+**Context:** two persons, employee and manager. One system in the middle, “travel expenses”. Around it are the company login, the payroll system and the email service.
+
+```mermaid title="Container diagram: travel expenses"
+flowchart TB
+  E(["Employee"]) -->|"enters expenses"| W["Website"]
+  M(["Manager"]) -->|"approves expenses"| W
+  W -->|"sends entries"| S["Expense service"]
+  S -->|"saves entries"| D[("Database (PostgreSQL)")]
+  S -->|"saves photos"| F[("File store")]
+  S -->|"checks the sign-in"| L["Company login (other system)"]
+  S -->|"passes on approved expenses"| P["Payroll (other system)"]
+  S -->|"asks to send a message"| N["Email service (other system)"]
+```
+
+The description leaves something open: who sends the email, and what happens if payroll cannot be reached? Drawing has helped you to find the questions.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="Which of these is a container in the C4 model?"
+  options={[
+    {text: 'A library that calculates taxes and is built into two programs.', why: 'It does not run by itself. It is part of the programs that use it.'},
+    {
+      text: 'A PostgreSQL database that the cloud provider runs for you.',
+      correct: true,
+      why: 'It stores your data and has to be running for your system to work. Who runs the machine does not matter.',
+    },
+    {text: 'Only what is started with Docker.', why: 'The word means something else here. A website or an app is a container, with or without Docker.'},
+  ]}
+/>
+
+<Quiz
+  question="You have ten minutes with a director who wants to know what the new system does. What do you show?"
+  options={[
+    {
+      text: 'The context diagram.',
+      correct: true,
+      why: 'It shows who uses the system and what it is connected with, without any technology.',
+    },
+    {text: 'The container diagram, because it is more complete.', why: 'More complete for developers. The director now looks at Redis and asks what that is.'},
+    {text: 'All four, one after the other.', why: 'After the second, nobody remembers the first. Take the distance that fits the question.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Simon Brown, [The C4 model: diagrams](https://c4model.com/diagrams): four levels, three additional diagrams, and why two are enough for most teams.
+- [Container](https://c4model.com/abstractions/container): what it is, and why it is not Docker.
+- [Component diagram](https://c4model.com/diagrams/component) and [code diagram](https://c4model.com/diagrams/code): only when they add value, or
+  drawn by tools.
+- [Deployment diagram](https://c4model.com/diagrams/deployment): one for each environment.
+- [Notation](https://c4model.com/diagrams/notation): title, key, labels, and arrows in one direction.

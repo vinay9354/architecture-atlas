@@ -1,0 +1,208 @@
+---
+title: API design
+description: How to design an interface that strangers can use safely, choose between REST, GraphQL and gRPC, page through long lists, and change it without breaking anybody.
+level: beginner
+minutes: 25
+checked: 2026-12-28
+---
+
+A city library has a small web service. Its own website uses it to show books and loans. One day, a school writes an app that uses
+the service too. A month later, a developer at the library renames the field `due` to `dueDate`, because it
+reads better. The website is updated the same day. The school's app is not, and it shows every loan as overdue.
+
+An **API** (application programming interface) is the set of operations and data that one program offers to others. For the people who
+use it, it is a promise. The code behind it may change every day. The promise may not, because you cannot update their programs.
+
+After this lesson you can:
+
+- design operations, errors and lists that a stranger can predict;
+- choose between REST, GraphQL and gRPC for a given group of users;
+- tell a harmless change from a breaking one, and retire an old version politely.
+
+You should know what an HTTP request and a status code are ([Opening a web page](../networking-and-security/opening-a-web-page.mdx)).
+
+## Start with things, not with screens
+
+It is tempting to build one operation for each screen: `/getLoanPageData`. Each new screen then needs another one. Start with the
+things that your users talk about instead. In a library those are books, members, loans and reservations. This is the main
+idea of **REST**: each thing is a **resource** with its own address, and a few standard methods work on all of them.
+
+```mermaid title="Resources of the library API"
+flowchart TB
+  M["/members/m_71"] -->|"has many"| L["/members/m_71/loans"]
+  L -->|"each is one"| O["/loans/l_502"]
+  O -->|"is about one"| B["/books/b_88"]
+  O -->|"can have many"| R["/loans/l_502/renewals"]
+```
+
+| Request                       | Meaning                       | Safe to repeat?               |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| `GET /loans/l_502`            | Read one loan                 | Yes, it changes nothing       |
+| `PUT /members/m_71/address`   | Replace the address           | Yes, the result is the same   |
+| `DELETE /reservations/r_9`    | Cancel a reservation          | Yes, it stays cancelled       |
+| `POST /loans/l_502/renewals`  | Add a renewal                 | No, each one adds another     |
+
+The last row shows how to handle an action that is not simply “change a field”. “Renew” becomes a thing: a renewal, which you
+create. Because `POST` is not safe to repeat, let the caller send [a key that recognizes a
+repeat](../distributed-systems/idempotency-and-delivery.mdx).
+
+## Write the contract first
+
+The **contract** is a file that describes every operation, field and error in a form that machines can read. For HTTP APIs the usual
+format is OpenAPI. Write it before the code. Then the app team can work against a fake server, and names are still cheap to change.
+
+A few decisions are worth making once, for all operations:
+
+- **Identifiers are text without a meaning.** `l_502` stays valid if you change the database. Numbers that count up also tell
+  everybody how many loans you have.
+- **Clear times and money.** Send `2026-12-28T14:05:00Z`, and 1250 cents with the currency.
+- **One shape for all errors.** The standard RFC 9457 defines fields such as `type`, `title`, `status` and `detail`. A caller then
+  writes the error handling once.
+- **“Not yours” looks like “not there”.** If the answer is 403 for a stranger's loan and 404 for a missing one, anyone can find out which
+  numbers exist.
+
+The server must check on **every** request that this caller may see this loan.
+
+## Long lists need a bookmark
+
+A member has 3 loans, a library has 3 million. So every list has a maximum page size, from the first day. If you add one later, old
+apps will take the first page for the whole list.
+
+The obvious way to page is to count: “skip 3, give me 3”. Watch what happens when somebody borrows a book between two requests.
+
+| Step                       | The list, newest first | The app gets |
+| -------------------------- | ---------------------- | ------------ |
+| Skip 0, take 3             | E D C B A              | E D C        |
+| A new loan F arrives       | F E D C B A            |              |
+| Skip 3, take 3             | F E D C B A            | C B A        |
+
+Loan C appears twice. If a loan had been removed instead, one would have been skipped. Counting is also slow: to skip 100,000 rows, the
+database must first go through them.
+
+A **cursor** is a bookmark instead of a count. The answer contains a piece of text that means “after loan C”, and the next request
+sends it back. New loans at the top no longer matter. With an index on date and number, the database jumps directly to
+the place.
+
+Make the cursor unreadable for callers. If they can take it apart, some will, and then you can never change it. The price of a cursor is
+that nobody can jump to page 57.
+
+## REST, GraphQL or gRPC?
+
+| Style       | How it works                                                          | Good for                                                  | Watch out for                                                                       |
+| ----------- | --------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **REST**    | Resources with addresses; the server decides the fields               | Outside partners and mixed clients; answers that can be cached | A screen may need several requests                                              |
+| **GraphQL** | One address; the caller lists exactly the fields it wants             | Many screens that need different parts of connected data  | One query can cause a huge amount of work, so limit depth and size                  |
+| **gRPC**    | Calls like functions, described in a typed file, sent in a compact form | Calls between your own services, also as streams         | A browser needs a proxy or a gateway in between                                     |
+
+If in doubt and strangers will use it, take REST. Every language and tool can speak HTTP with JSON.
+
+To push news to a browser, see [real-time
+connections](../system-design/real-time-connections.mdx). For work that takes minutes, see [long-running
+operations](./long-running-operations.mdx). To tell many services that something happened, see [events](./event-driven-architecture.mdx).
+
+## Changing an API without breaking anyone
+
+A change is **backward compatible** if every program that worked yesterday still works, and means the same.
+
+| Usually harmless                                 | Breaking                                           |
+| ------------------------------------------------ | -------------------------------------------------- |
+| A new operation                                  | Removing or renaming a field or an operation       |
+| A new optional field in a request                | A new required field                               |
+| A new field in an answer                         | A field that changes its type or its meaning       |
+
+**A new value in a list of values** is in between. If the status can suddenly be `lost`, a program that knows only `open` and `returned` may
+crash. Say in the contract, from the start, that new values can come and how to treat an unknown one.
+
+### Most renames need no new version
+
+Send both fields, `due` and `dueDate`, with the same value. Mark the old one as outdated in the contract. Look at who still uses
+the API, talk to them, and remove the old field much later, or never.
+
+### When you must break it
+
+Then run two versions side by side. The version can be in the address (`/v2/loans`), which is easy to see and to route, or in a header,
+which keeps addresses stable. Keep few, because each one must be tested, repaired and secured.
+
+GitHub shows how this looks for a public API. A version is a date, sent in a header. Only breaking
+changes get a new one. The previous version works for at least 24 more months. After that, a request that asks for it gets
+the status 410, “gone”.
+
+Two standard headers announce the end: `Deprecation` says since when an operation is outdated, and `Sunset` when it is expected to
+stop working. Write to the people too, and **count the callers of the old version before you switch it
+off**. That number, not the date, tells you whether you are ready.
+
+## When it is worth the effort
+
+Versions and announcements pay off when you **cannot update the callers yourself**. If one team owns both sides and releases them
+together, a shared test is enough.
+
+### Common mistakes
+
+- **The database as the API.** Each change of a table then breaks somebody.
+- **Errors with status 200.** Monitoring believes that all is well. Use 4xx if the caller can fix it and 5xx if not.
+- **No limits.** One caller asks for everything, in a loop. Set a page size and a [rate limit](../system-design/rate-limiting.mdx).
+- **Secrets in the address.** Addresses end up in logs. Put tokens in a header.
+- **A contract that nobody checks.** Compare the real answers with it in every build.
+
+In the [lab on a REST API](../../practice/labs/lab-10-rest-api-auth-and-validation.md) you build one.
+
+## Check yourself
+
+<Quiz
+  question="You want to rename a field in the answer of a public API. What is the best first step?"
+  options={[
+    {text: 'Rename it and announce it in the release notes.', why: 'Programs do not read release notes. Every caller that uses the old name breaks at once.'},
+    {
+      text: 'Add the new field and keep the old one with the same value.',
+      correct: true,
+      why: 'Nobody breaks, and callers can move when they have time. You can remove the old field once hardly anyone depends on it.',
+    },
+    {text: 'Publish version 2 of the whole API.', why: 'It works, but you now run and secure two versions for years because of one name.'},
+  ]}
+/>
+
+<Quiz
+  question="An app reads a list with “skip 40, take 20”. Meanwhile, one of the first 40 entries is deleted. What happens?"
+  options={[
+    {
+      text: 'The app misses one entry.',
+      correct: true,
+      why: 'All later entries move up by one place. The one that was at place 41 is now at 40, and is skipped.',
+    },
+    {text: 'The app gets one entry twice.', why: 'That happens when an entry is added in front, not when one is removed.'},
+    {text: 'Nothing, because the page was already read.', why: 'The next request counts again, and it counts in the changed list.'},
+  ]}
+/>
+
+<Quiz
+  question="Which change can break a program, although you only add something?"
+  options={[
+    {text: 'A new operation', why: 'Nobody calls it yet, so nothing changes for them.'},
+    {text: 'A new optional field in the request', why: 'Old programs do not send it, and get the same behavior as before.'},
+    {
+      text: 'A new status value in the answer',
+      correct: true,
+      why: 'A program that knows only the old values may fail on it. Announce in the contract that new values can appear.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026.
+
+- Roy Fielding, [Representational State Transfer](https://ics.uci.edu/~fielding/pubs/dissertation/rest_arch_style.htm), 2000: the
+  origin of REST.
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110): status codes, and which methods can be repeated.
+- [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457): one shape for errors.
+- [RFC 9745: Deprecation header](https://www.rfc-editor.org/rfc/rfc9745) and [RFC 8594: Sunset
+  header](https://www.rfc-editor.org/rfc/rfc8594): announcing the end of an operation.
+- [OpenAPI Specification](https://spec.openapis.org/oas/latest.html): the contract format.
+- Google, [AIP-180: Backwards compatibility](https://google.aip.dev/180) and [AIP-158: Pagination](https://google.aip.dev/158): which
+  changes break callers, new values in lists, page limits and unreadable cursors.
+- GitHub, [API versions](https://docs.github.com/en/rest/about-the-rest-api/api-versions): dates as versions, breaking and harmless
+  changes, 24 months, and status 410.
+- PostgreSQL, [LIMIT and OFFSET](https://www.postgresql.org/docs/current/queries-limit.html): skipped rows are still computed.
+- GraphQL Foundation, [Performance](https://graphql.org/learn/performance/): heavy queries and limits.
+- gRPC, [Introduction](https://grpc.io/docs/what-is-grpc/introduction/) and [gRPC in the
+  browser](https://grpc.io/docs/platforms/web/basics/): typed calls, and the proxy for browsers.

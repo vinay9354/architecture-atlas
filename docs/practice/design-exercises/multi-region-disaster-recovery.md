@@ -25,7 +25,7 @@ AtlasMart's architects for a plan that recovers the platform from the loss of it
 different targets for different services, at a standing cost Finance can see, and with evidence
 that it works rather than a document that says it should.
 
-[Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md)
+[Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)
 already chose the strategy per tier and proved tier 1 for one service, Order Tracking. This
 exercise is the portfolio: classify all 40 services, recover them in the right order and at the
 right time, keep cross-service data consistent after the failover, and fail back. Contrast
@@ -102,7 +102,7 @@ Values from earlier pages are cited; new ones are **exercise assumptions**.
 | S6 | Tier 2 change volume per day (assumption) | 4 GB |
 | S7 | Logs (brief) and share that must survive in region B (assumption) | 300 GB/day; 20% (audit and security) |
 | S8 | Usable cross-region bulk copy rate (assumption) | 500 Mbit/s |
-| S9 | Restore throughput ([DR strategies](../../learn/reliability-and-operations/disaster-recovery.md)) | 200 MB/s |
+| S9 | Restore throughput ([DR strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)) | 200 MB/s |
 | S10 | Node size and allocatable CPU (node from the platform; allocatable is an assumption) | 4 vCPU / 16 GiB, 3.5 vCPU allocatable |
 | S11 | Tier 1 CPU requests (assumption): minimum replicas, normal evening peak, sale-day peak | 9, 20, 40 vCPU |
 | S12 | Tier 2 CPU requests after recovery; tier 3 (assumption) | 24 vCPU; 12 vCPU |
@@ -328,7 +328,7 @@ reservations and their terms in its current documentation.
 
 Recovery is one workflow, started per tier by the IC, whose mechanical steps are automated and
 whose gates are checks, not opinions. Waves follow the dependency order of
-[recovery sequencing](../../learn/reliability-and-operations/failure-containment.md#step-7-recovery-sequencing-and-priorities).
+[recovery sequencing](../../learn/reliability-and-operations/failure-containment.mdx#coming-back-in-the-right-order).
 
 **Figure 3 — Recovery waves for the portfolio.** Each arrow is a gate that must pass before the next
 wave starts; tiers 2 and 3 wait for their own declarations.
@@ -376,7 +376,7 @@ scale their deployments to zero if region A's control plane answers, remove regi
 answers, and rotate the database credentials region A's services use. A region that half-returns
 during wave 1 must not accept orders; from the moment of declaration the runbook says "committed
 to region B" and region A is rebuilt later, never merged (see
-[split-brain prevention](../../learn/reliability-and-operations/failure-containment.md#step-5-prevent-split-brain-fencing-quorum-witness)).
+[split-brain prevention](../../learn/reliability-and-operations/failover.mdx#two-in-charge-are-worse-than-none)).
 
 ### Reconciliation: six databases, six cut points
 
@@ -539,22 +539,22 @@ price.
 ## Related topics
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md)
+- [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)
   — strategies per tier, tier 1 proof for Order Tracking, backups, runbooks.
-- [Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.md)
+- [Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.mdx)
   — split brain, recovery sequencing, degraded modes.
-- [High availability design](../../learn/reliability-and-operations/high-availability.md) and
-  [Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.md) — zone
+- [High availability design](../../learn/reliability-and-operations/high-availability.mdx) and
+  [Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.mdx) — zone
   design and game days.
 - [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md)
   — one system's active-active and single-writer split.
 - [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
   — the outbox and idempotent reconciliation.
-- [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md) —
+- [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) —
   showback by tag; [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
   — the brief this exercise expands.
-- **Next:** [NoSQL and multi-region data stores](../../learn/data/nosql-databases.md);
-  [event-driven architecture and replay](../../learn/software-and-apis/event-driven-architecture.md).
+- **Next:** [NoSQL and multi-region data stores](../../learn/data/nosql-databases.mdx);
+  [event-driven architecture and replay](../../learn/software-and-apis/event-driven-architecture.mdx).
 
 ## References
 

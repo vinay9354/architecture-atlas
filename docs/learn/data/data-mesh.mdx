@@ -1,0 +1,190 @@
+---
+title: Central data team or data mesh
+description: Who should own the data for analysis, what the four principles of data mesh ask from an organization, and how to take only the part you need.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A company has one data team. Every new report starts there: the team fetches the data, cleans it and builds the table. With
+three departments this worked well. Now there are twenty, and a request waits eleven weeks.
+
+When something arrives at last, it is often wrong. The data team does not know that orders with status 7 are test orders. The
+people who do know sit in the order team, and nobody asked them.
+
+**Data mesh** is a way to organize this differently. The teams that create data also publish it for analysis, as a
+product with a promise, on a common platform and under a few common rules. The term comes from Zhamak Dehghani, who described
+it in 2019.
+
+After this lesson you can:
+
+- tell whether your problem is one of organization or of technology;
+- explain the four principles, and what goes wrong if one is missing;
+- pick a lighter version for a smaller company.
+
+You should know what [owners and catalogs](./data-modeling-and-governance.mdx) are for.
+
+## Look at the queue first
+
+Assume that a data team of 4 people completes 2 requests per person each week, so 8 in total. How many arrive?
+
+| Departments | Requests a week, one each | Completed | The queue grows by      |
+| ----------: | ------------------------: | --------: | ----------------------- |
+|           3 |                         3 |         8 | Nothing                 |
+|           8 |                         8 |         8 | Little, but no reserve  |
+|          20 |                        20 |         8 | 12 every week           |
+
+At twenty departments, two more people change little: 12 completed, and still 8 more in the queue every week. A better
+tool does not change it either. The work needs knowledge that sits in twenty places, and passes through one.
+
+This is the problem that data mesh solves. If your queue is short, you do not have this problem.
+
+## Four principles that need each other
+
+```mermaid title="Who does what in a data mesh"
+flowchart TB
+    G["Common rules<br/>agreed by all teams"]
+    P["Platform team<br/>storage, jobs, catalog, access"]
+    O["Order team"]
+    L["Delivery team"]
+    DO[("Data product:<br/>orders")]
+    DL[("Data product:<br/>deliveries")]
+    C["Analysts and<br/>other teams"]
+    G -->|"built in and checked by"| P
+    P -->|"tools for"| O
+    P -->|"tools for"| L
+    O -->|"owns, publishes"| DO
+    L -->|"owns, publishes"| DL
+    DO -->|"is read by"| C
+    DL -->|"is read by"| C
+```
+
+**1. The business teams own their data.** The order team knows what status 7 means, and it knows on Monday that the status will
+change on Friday.
+
+**2. Data is a product.** Other teams are its customers. They can find it, understand it without a meeting, and rely on it.
+There is a responsible person and a [contract](./data-contracts.mdx).
+
+**3. A platform makes it easy.** No order team wants to run storage and job servers. A platform team offers these as ready-made
+building blocks, so that publishing a table takes a day and not a quarter.
+
+**4. Common rules, checked by machines.** Some things must be the same everywhere: how a customer number looks, how
+personal data is marked. Representatives of the teams agree on these rules, and the platform enforces them.
+
+Take one away, and you can predict the result:
+
+| Missing            | What happens                                                                     |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Ownership          | The platform team still builds every table. Only its name is new                 |
+| Product thinking   | Teams dump internal tables. Every change breaks somebody                         |
+| Platform           | Twenty teams build twenty different solutions                                    |
+| Common rules       | “Customer” means something else in each product, and nothing can be joined       |
+
+None of this is a kind of storage. A mesh can run on [a warehouse or a lakehouse](./warehouses-lakes-and-lakehouses.mdx). You
+cannot buy it, although some products are advertised that way.
+
+## What makes a table a product
+
+A simple test before you publish. Can a stranger answer these questions without calling you?
+
+- Where do I find it, and will it have the same address next year?
+- What is one row, and what does each column mean?
+- How complete and how fresh is it, and where do I see that today?
+- Who may read it, and how do I get access?
+- Which key connects it to other products?
+- Who helps me, and how do I hear about changes?
+
+Publish less than you have. A good product hides the inner life of your system. If it contains 140 columns named as in your
+database, it is a copy, and you can never change that database again.
+
+## A lighter version: AtlasMart
+
+AtlasMart, our fictional shop, has 8 product teams and a data platform team of 4. Only three teams have data that others need:
+orders, website visits and deliveries. A full mesh would be too much. This is what it does:
+
+| Principle             | Done                                                                    | Left out                                            |
+| --------------------- | ----------------------------------------------------------------------- | --------------------------------------------------- |
+| Ownership             | The three teams own their clean tables and totals                       | The other five teams have no extra duty             |
+| Data as a product     | Named owner, description, checks, “ready by 16:00”                      | A marketplace, and charging each other              |
+| Platform              | One storage, one catalog, one template for jobs                         | Separate infrastructure for each team               |
+| Common rules          | Four rules in code: owner, structure, end date, no customer names       | A committee. One meeting a month is enough          |
+
+The raw data stays with the platform team, since it holds personal data and all three teams would otherwise build the same
+import. If a fourth and a fifth team want to publish, the template is there.
+
+## When does it fit?
+
+| Situation                                                          | Advice                                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| One data team, a short queue                                       | Stay central. Record an owner for each source anyway               |
+| A few teams with important data                                    | The lighter version                                                |
+| Many independent departments, and a long queue                     | A mesh, step by step, starting with two or three willing teams     |
+| Business teams have no developers of their own                     | Stay central. Nobody could take over the work                      |
+| The queue is long because the tools are slow and errors are frequent | Repair the platform first                                        |
+
+**What it costs.** Each publishing team must spend time on it every week. If nobody plans that time, the products will be out
+of date after the first busy month. Planning it is a decision for managers.
+
+### And what is a data fabric?
+
+You will hear this term next to data mesh. It has no agreed definition. Most often, vendors mean software that uses a catalog
+to find, connect and protect data across many systems. That can be useful, also as part of a mesh platform. But it answers another
+question: how to reach data, not who is responsible for it. Ask which concrete functions are meant, and judge those.
+
+### Common mistakes
+
+- **Handing over duties without tools.** Teams get responsibility first, and the platform a year later. By then, they have
+  built their own.
+- **Moving all teams at once.** Start where somebody already waits for the data and a team wants to deliver it.
+- **Counting products.** Two hundred published tables prove nothing. Measure how long a new question takes from request to
+  answer, and how many products are really used.
+
+## Check yourself
+
+<Quiz
+  question="A company renames its data team “platform team”. The order team should now own the order data. Six months later the platform team still builds all tables. What is most likely missing?"
+  options={[
+    {
+      text: 'A better storage system.',
+      why: 'The place where the tables lie does not decide who builds them.',
+    },
+    {
+      text: 'Time and tools for the order team to do it.',
+      correct: true,
+      why: 'Ownership on paper changes nothing. The team needs a simple way to publish, and hours in its plan to do so.',
+    },
+    {
+      text: 'More rules about who owns what.',
+      why: 'The rule exists already. What is missing is the ability to follow it.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A start-up with 30 people and one data engineer asks whether it should introduce a data mesh. What do you say?"
+  options={[
+    {
+      text: 'Yes, because it is easier while the company is small.',
+      why: 'It would divide the work of one person among teams that have no time for it.',
+    },
+    {
+      text: 'No, but write down for each source who answers questions about it.',
+      correct: true,
+      why: 'There is no queue to dissolve. Knowing the owners helps today, and it is the first step if the company grows.',
+    },
+    {
+      text: 'Yes, but only after buying a data mesh product.',
+      why: 'Data mesh is a way to divide work. A product can support it, but does not replace it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Zhamak Dehghani, [How to move beyond a monolithic data lake to a distributed data
+  mesh](https://martinfowler.com/articles/data-monolith-to-mesh.html), 2019: why central platforms get stuck, and what makes
+  a good data product.
+- Zhamak Dehghani, [Data mesh principles and logical
+  architecture](https://martinfowler.com/articles/data-mesh-principles.html), 2020: the four principles and the roles.

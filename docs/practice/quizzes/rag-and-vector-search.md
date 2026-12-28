@@ -26,7 +26,7 @@ directly; the fact is missing, stale, or split. Retrieval: the chunk exists but 
 candidates (recall@k on a labelled set). Ranking and context: it was retrieved but cut or buried
 (logged chunk ids and positions). Generation: it was in the prompt but the answer ignores or
 distorts it (groundedness check). Rewording the prompt fixes only the last.
-([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md))
+([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ some readable only by supervisors.
 better prompts first: a behaviour gap, not a knowledge gap. (c) Long context: one document per
 request, low volume. (d) RAG: facts that change, must be cited, and differ by permission, which an
 index can update and filter but weights cannot. They combine: RAG uses search as its retriever.
-([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md))
+([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx))
 
 </details>
 
@@ -57,7 +57,7 @@ index can be searched fast, but the two texts never "see" each other. A cross-en
 question and one candidate together, so attention spans both and scores are more accurate, but it
 must run once per pair, far too slow for 34,000 chunks. So stage 1 wins recall over the corpus and
 stage 2 wins precision on a few dozen candidates.
-([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md))
+([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx))
 
 </details>
 
@@ -71,7 +71,7 @@ and figure descriptions: it authenticates workloads, applies per-application quo
 allows only EU endpoints, logs token counts and latency (not prompts by default), and fails over
 between allowed deployments. It never decides access: the retrieval service filters by the user's
 propagated identity before any text reaches a prompt.
-([RAG platform components](../../learn/generative-ai/rag-platform-components.md))
+([RAG platform components](../../learn/generative-ai/rag-platform-components.mdx))
 
 </details>
 
@@ -89,7 +89,7 @@ full pass (overlap adds 512 ÷ 384 − 1 ≈ 33%), about 0.32 CU at 0.02 CU per 
 34,000 chunks and 13.7 million (0.27 CU). Cost is trivial either way; the prompt is not. Five
 chunks are 5 × 532 = 2,660 tokens; even four (2,128) overflow 2,100, so drop rules cut to the
 minimum of three. Decide on the labelled set, not on embedding cost.
-([Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md))
+([Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx))
 
 </details>
 
@@ -105,7 +105,7 @@ Re-embedding: 34,000 × 400 = 13.6 million tokens, about 0.27 CU. Scan: 208.9 MB
 still inside the 100 ms trigger, so exact search stays. Every chunk must be re-embedded first:
 vectors from two models are not comparable, so queries and index switch together by alias, with
 the model version recorded on every vector.
-([Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md))
+([Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))
 
 </details>
 
@@ -120,7 +120,7 @@ A: 1/62 + 1/69 ≈ 0.01613 + 0.01449 = 0.03062. B: 1/61 ≈ 0.01639. C: 1/65 + 1
 C, A, B. The vector retriever's best hit falls below anything both lists found, because RRF
 rewards agreement and ignores raw scores (which cannot simply be added: BM25 is unbounded).
 Fusion raises recall; the cross-encoder reranker repairs the order.
-([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md))
+([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx))
 
 </details>
 
@@ -135,7 +135,7 @@ Single-hop 7,200 × 0.00195 = 14.04; multi-hop 2,000 × 0.0033 = 6.60; order sta
 ≈ 0.92; figure 200 × 0.00195 = 0.39. Total ≈ 21.9 CU a day, about 658 CU a month (30 days),
 against about 20.9 and 626 before. Routing still costs far less than an agentic loop for every
 question (70.5 CU a day). Watch the share of expensive routes as a cost signal.
-([Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.md))
+([Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx))
 
 </details>
 
@@ -153,7 +153,7 @@ with parent-child for long procedures; **access**, labels read from the wiki's p
 connector (unreadable permissions: not ingested), never inferred from text; **trade-off**,
 permission changes are label-only updates with a tighter target than content; **what would
 change it**, residency terms of a managed OCR service.
-([Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md))
+([Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx))
 
 </details>
 
@@ -169,7 +169,7 @@ A strong answer contains: **decision**, HNSW (about 128 bytes of links per vecto
 post-filtering a selective label leaves too few results, so use iterative scans or per-label
 partitions; supervisors' 6,800 vectors (about 28 MB) can still be scanned exactly; **trade-off**,
 memory and build time; **what would change it**, collections beyond RAM (IVF-PQ with re-ranking).
-([Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md))
+([Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))
 
 </details>
 
@@ -185,7 +185,7 @@ caching only for low-risk FAQ content; **drivers**, without scope a supervisor's
 agent, without version answers outlive their policy, and "can" versus "cannot" share an embedding
 neighbourhood; **trade-off**, fewer hits; **what would change it**, real token rates high enough
 that hits matter more than the replica floor.
-([Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.md))
+([Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx))
 
 </details>
 
@@ -202,7 +202,7 @@ per-application quotas, one evaluation harness; each team owns prompts, routes, 
 **drivers**, replica floors (about 91%) dominate, so sharing lowers cost per question;
 **trade-off**, larger blast radius and shared change windows; **what would change it**, isolation
 or residency rules, or a managed RAG service that passes the permission checks.
-([RAG platform components](../../learn/generative-ai/rag-platform-components.md))
+([RAG platform components](../../learn/generative-ai/rag-platform-components.mdx))
 
 </details>
 
@@ -212,7 +212,7 @@ or residency rules, or a managed RAG service that passes the permission checks.
 - 6-9: reread the pages linked in the answers you missed, then run
   [Lab 18: keyword, vector, and hybrid retrieval](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md)
   and [Lab 20: citations and access filters](../labs/lab-20-citations-and-access-filters.md).
-- Under 6: start again from [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md), run
+- Under 6: start again from [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx), run
   [Lab 17: a basic RAG pipeline](../labs/lab-17-basic-rag-pipeline.md) and
   [Lab 19: chunking and similarity](../labs/lab-19-chunking-and-similarity.md), then work through the
   other five pages in order.

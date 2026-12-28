@@ -1,0 +1,160 @@
+---
+title: Windows and joins in a stream
+description: How to count and combine events that never stop arriving, with tumbling, sliding and session windows, and joins that do not fill the memory.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+“How many visitors did the shop have?” In a table, you count the rows. In a stream, new visits keep arriving, so the count
+is never finished. You have to say **which stretch of time** you mean.
+
+That stretch is called a **window**. It cuts an endless stream into pieces that have an end, so that each piece can have a
+result. A similar problem appears when you match two streams, such as clicks and purchases: how long do you wait for the
+partner?
+
+After this lesson you can:
+
+- choose between three kinds of window, and say how each one counts;
+- join two streams without storing everything forever;
+- predict which of these choices needs a lot of memory.
+
+You should know the difference between the time of an event and the time of its arrival, and what a watermark is: see
+[incremental processing](./incremental-processing.mdx).
+
+## Three windows, one visitor, three answers
+
+One visitor opens eight pages, at these minutes after 10:00: 1, 3, 4, 9, 12, 13, 31 and 33.
+
+```mermaid title="The same eight page views in three kinds of window"
+flowchart TB
+    E["Page views at 1, 3, 4, 9, 12, 13, 31, 33"]
+    E -->|"tumbling, 10 minutes"| T["0 to 10: 4<br/>10 to 20: 2<br/>30 to 40: 2"]
+    E -->|"sliding, 10 minutes, every 5"| S["0 to 10: 4<br/>5 to 15: 3<br/>10 to 20: 2<br/>and so on"]
+    E -->|"session, gap 15 minutes"| X["1 to 13: 6<br/>31 to 33: 2"]
+```
+
+A **tumbling window** has a fixed length, and the next one starts where the last one ends. Every event is in exactly one.
+The counts of all windows add up to the total, 8, so this is the window for reports and bills.
+
+A **sliding window** has a fixed length too, but a new one starts more often than one ends. The windows overlap. The view
+at minute 9 counts in “0 to 10” and again in “5 to 15”. That is right for a question such as “how many in the last 10
+minutes?”, asked every 5 minutes. It is wrong if you add the results up.
+
+A **session window** has no fixed length. It grows while events keep coming, and closes after a pause, here 15 minutes. The
+visitor came twice: once for six pages, and once for two. Neither of the other windows can tell you that.
+
+| Question                                          | Window   | Copies of each event                     |
+| ------------------------------------------------- | -------- | ---------------------------------------- |
+| Orders per hour, for a report                     | Tumbling | 1                                        |
+| Failed logins in the last 10 minutes, each minute | Sliding  | 10, because 10 windows contain it        |
+| Pages in one visit                                | Session  | 1, but nobody knows when the window ends |
+
+The number of copies is a cost. A window of 24 hours that moves every second puts each event into 86,400 windows, if the
+engine stores them separately. Usually a new result each minute is enough, which makes it 1,440.
+
+## When is a result ready?
+
+A window gives its result when the [watermark](./incremental-processing.mdx) passes its end. For a session window that end
+is the last event **plus the pause**. With a pause of 15 minutes, the first visit above ends at 10:13, and its result comes
+at 10:28 at the earliest.
+
+Sometimes that is too late. You can then ask for **early results**: a number now, and a corrected one later. Everything
+that reads it must be able to replace the first number with the second. A dashboard can. An email that was sent cannot.
+
+## Matching two streams
+
+You want to know which purchases came from an advertisement. Clicks arrive in one stream, purchases in another, both with
+the number of the customer.
+
+With tables you would write a join, and the database would look at all rows. A stream cannot do that. A click from today may
+match a purchase next year, so a join without a limit must remember **every click and every purchase forever**. It works in
+the test, and fills the memory after some weeks in production.
+
+There are two good ways out.
+
+**Give the match a time limit.** “A purchase counts if it comes at most 60 minutes after the click.” This is an **interval
+join**. A click older than that, measured by the watermark, can be forgotten. The limit is a business decision, so ask the
+people who use the result, and write it down.
+
+**Look up the version that was valid.** Sometimes the second side is not a stream of events but something that changes slowly,
+such as exchange rates. For an order from 10:05 you want the rate of 10:05, not the latest one. This is a **temporal join**.
+It keeps the versions of each rate for as long as late orders may still ask for them.
+
+```mermaid title="Two ways to limit what a join must remember"
+flowchart TB
+    C["Click, 10:02"] -->|"kept for 60 minutes"| I["Interval join"]
+    P["Purchase, 10:40"] --> I
+    I -->|"38 minutes later: match"| R1["Purchase came from the ad"]
+    O["Order, 10:05"] --> T["Temporal join"]
+    V["Rate changes at 10:00 and 10:10"] -->|"versions kept"| T
+    T -->|"valid at 10:05"| R2["Order with the 10:00 rate"]
+```
+
+### How much memory does it need?
+
+Assume 200 clicks per second, 500 bytes for each, and a limit of 60 minutes. The join must remember 200 × 3,600 = 720,000
+clicks, which is 360 MB. That fits on one machine.
+
+If the marketing team asks for 30 days, it becomes 518 million clicks and 259 GB. It can be done, but now the
+job stores more than many databases, and has to copy and restore it after a crash. A daily job over [stored
+files](./warehouses-lakes-and-lakehouses.mdx) is the simpler answer to that question.
+
+### Common mistakes
+
+- **A join without a time limit.** It is the most common reason for a streaming job that gets slower each week.
+- **Adding up sliding windows.** Every event counts several times.
+- **A session pause that is a guess.** Look at your data first: draw how long people pause between two pages, and cut where long
+  pauses become rare.
+- **One very busy key.** A robot that never pauses has a session that never ends. Set a maximum length as well.
+- **Time zones.** A tumbling window of one day usually starts at midnight UTC. Your business day may start at another hour.
+
+## Check yourself
+
+<Quiz
+  question="You add up the results of a sliding window of 10 minutes that moves every 5 minutes. What do you get?"
+  options={[
+    {text: 'The number of events.', why: 'That works for tumbling windows, where each event is in one window only.'},
+    {
+      text: 'About twice the number of events.',
+      correct: true,
+      why: 'Each event lies in two windows, because 10 divided by 5 is 2.',
+    },
+    {text: 'About half the number of events.', why: 'Overlap makes a sum larger. No event is left out.'},
+  ]}
+/>
+
+<Quiz
+  question="Two streams are joined by customer number, with no time limit. The job is fast in the first week. What happens then?"
+  options={[
+    {
+      text: 'Its memory grows without end.',
+      correct: true,
+      why: 'A partner may come at any time, so nothing can be forgotten. A time limit solves it.',
+    },
+    {text: 'It misses old matches.', why: 'It would find them. The price is that it has to remember everything.'},
+    {text: 'Nothing changes, because the watermark removes old events.', why: 'A watermark says that time has passed. Without a limit, no age is too old.'},
+  ]}
+/>
+
+<Quiz
+  question="You want to know how long people stay on your site in one visit. Which window fits?"
+  options={[
+    {text: 'Tumbling, 30 minutes', why: 'It cuts a visit from 10:20 to 10:40 into two pieces.'},
+    {text: 'Sliding, 30 minutes', why: 'It shows the last half hour at any moment, for everybody, but not where a visit starts and ends.'},
+    {
+      text: 'Session, with a pause of 30 minutes',
+      correct: true,
+      why: 'It starts with the first event and ends when nothing comes for half an hour.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Apache Flink, [Windows](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/): the three
+  kinds of window, and events that belong to several sliding windows.
+- Apache Flink, [Joins](https://nightlies.apache.org/flink/flink-docs-stable/docs/sql/reference/queries/joins/): why a regular join
+  keeps both sides, and interval and temporal joins.

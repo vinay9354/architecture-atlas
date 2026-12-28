@@ -41,7 +41,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Decisions that dominate.** (1) Partitioning and placement: consistent hashing with virtual nodes versus
   fixed slots. (2) Replication and failover semantics: what a client sees, and what is lost, when a primary
   dies. (3) Routing: smart client versus proxy tier.
-- **Read first.** [Caching architecture](../../learn/data/caching.md);
+- **Read first.** [Caching architecture](../../learn/data/caching.mdx);
   [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md).
@@ -102,8 +102,8 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   treats bursts. (2) Where counters live: local per instance, a shared store, or a hybrid with periodic
   synchronization. (3) Failure behavior: fail open or fail closed when the counter store is unavailable.
 - **Read first.** [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Caching architecture](../../learn/data/caching.md);
-  [API design](../../learn/software-and-apis/api-design.md).
+  [Caching architecture](../../learn/data/caching.mdx);
+  [API design](../../learn/software-and-apis/api-design.mdx).
 - **Status.** Full exercise: [Design a rate limiter](./rate-limiter.md).
 
 ### Configuration service
@@ -143,9 +143,9 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - The configuration service on the start-up critical path with no local cache.
 - **Self-check.** (1) A bad value reaches the canary stage; what detects it, and how many instances did it
   touch? (2) The configuration service is down for an hour; what still works, and what does not?
-- **Read first.** [Trade-offs, principles, ADRs, and architecture governance](../../learn/architecture-practice/decisions-and-governance.md);
-  [High availability design](../../learn/reliability-and-operations/high-availability.md) (static
-  stability); [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md).
+- **Read first.** [Trade-offs, principles, ADRs, and architecture governance](../../learn/architecture-practice/decisions-and-governance.mdx);
+  [High availability design](../../learn/reliability-and-operations/high-availability.mdx) (static
+  stability); [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Service discovery
@@ -182,10 +182,10 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - A strongly consistent registry that refuses lookups during a partition.
 - **Self-check.** (1) An instance is killed without warning; how many requests fail, and for how long?
   (2) The registry is down for ten minutes during a deployment; what breaks?
-- **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md);
-  [Distributed system patterns](../../learn/software-and-apis/distributed-system-patterns.md);
+- **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx);
   [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
-  [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.md).
+  [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Job scheduler
@@ -200,7 +200,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   fencing tokens, or competing dispatchers. (3) Execution semantics: at-least-once with idempotent handlers,
   plus retry, dead-letter, and catch-up policies.
 - **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx);
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
+  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md).
 - **Status.** Full exercise: [Design a distributed job scheduler](./job-scheduler.md).
@@ -239,11 +239,11 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - Commands dressed as events ("send the email"), which tie the producer to one consumer.
 - **Self-check.** (1) A consumer ran with a bug for three days; how does it rebuild correct state?
   (2) A producer must rename a field; what sequence of releases avoids breaking 30 consumer groups?
-- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Integration architecture](../../learn/software-and-apis/integration.md);
+- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Integration architecture](../../learn/software-and-apis/integration.mdx);
   [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md);
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md).
+  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx);
+  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Task queue
@@ -279,12 +279,12 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - Unlimited retries of a poison task.
 - **Self-check.** (1) A worker dies 4 minutes into a 5-minute task; when does the task run again, and
   what makes the second run safe? (2) Which metric pages the on-call engineer, and at what threshold?
-- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
+- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md);
+  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md).
 - **Status.** Guided exercise (this page); full write-up not planned. Scaling workers on queue signals is
-  covered in [Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md).
+  covered in [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx).
 
 ### API gateway
 
@@ -321,16 +321,16 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - One global timeout for every route.
 - **Self-check.** (1) The recommendations backend hangs; what happens to tracking requests in the next 30
   s? (2) A token is revoked; how long can it still be used at your gateway, and is that acceptable?
-- **Read first.** [API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.md);
-  [Transport and application protocols](../../learn/networking-and-security/protocols.md);
-  [Microservices architecture](../../learn/software-and-apis/microservices.md);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md).
+- **Read first.** [API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx);
+  [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
+  [Microservices architecture](../../learn/software-and-apis/microservices.mdx);
+  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
   [Case study 14](../../case-studies/enterprise-api-platform.md) builds an enterprise API
   platform at full depth for a different fictional company (one edge gateway, layered limits with local
   fallback and priority shedding, generated gateway configuration); concurrency limits and load shedding
-  are covered in [Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md).
+  are covered in [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx).
 
 ### Multi-region application
 
@@ -343,11 +343,11 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   (2) Cross-region data replication: asynchronous with a stated loss window, or synchronous at a latency
   cost, and how conflicts are handled. (3) Traffic routing and failover: DNS or a global load balancer,
   automated or human-triggered.
-- **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.md);
-  [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.md);
+- **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.mdx);
+  [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Lab 09: replication lag](../labs/lab-09-replication-lag.md);
-  [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md).
+  [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx).
 - **Status.** Full exercise: [Multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md),
   which recovers all of AtlasMart's services with order tracking in tier 1;
   [case study 10](../../case-studies/multi-region-disaster-recovery.md) is a full-depth case
@@ -424,10 +424,10 @@ point at it.
 | Distributed cache | Distributed systems, Databases and storage | Performance and scalability | [Full exercise](./distributed-cache.md) |
 | Distributed lock service | Distributed systems | Reliability | [Job scheduler exercise](./job-scheduler.md) (leases and fencing) |
 | Rate limiter | Application and API, Databases and storage | Security (abuse protection) | [Full exercise](./rate-limiter.md); [Case study 14](../../case-studies/enterprise-api-platform.md) |
-| Configuration service | Distributed systems, Reliability | DevOps (safe rollout) | [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md) |
-| Service discovery | Networking, Distributed systems | Containers and Kubernetes | [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.md) |
+| Configuration service | Distributed systems, Reliability | DevOps (safe rollout) | [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx) |
+| Service discovery | Networking, Distributed systems | Containers and Kubernetes | [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx) |
 | Job scheduler | Distributed systems, Messaging | Observability | [Full exercise](./job-scheduler.md) |
-| Event bus | Messaging and streaming | Integration, Data | [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md) |
-| Task queue | Messaging and streaming | Performance and scalability | [Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md) |
-| API gateway | Application and API, Networking | Security | [Case study 14](../../case-studies/enterprise-api-platform.md); [Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md) |
+| Event bus | Messaging and streaming | Integration, Data | [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx) |
+| Task queue | Messaging and streaming | Performance and scalability | [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx) |
+| API gateway | Application and API, Networking | Security | [Case study 14](../../case-studies/enterprise-api-platform.md); [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx) |
 | Multi-region application | Reliability and DR, Distributed systems | FinOps (the cost of a second region) | [Full exercise](./multi-region-disaster-recovery.md); [Case study 10](../../case-studies/multi-region-disaster-recovery.md) |

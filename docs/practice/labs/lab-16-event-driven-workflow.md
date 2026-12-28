@@ -27,9 +27,9 @@ loses one order and invents another.
 
 - Events vs commands, routing and filtering, CloudEvents-shaped envelopes, ordering rules, replay,
   choreography, CDC, and the transactional outbox from
-  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md).
+  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx).
 - At-least-once delivery, acknowledgments, and idempotent consumers from
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md).
+  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx).
 - Dual writes, sagas, and compensating transactions from
   [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx).
 

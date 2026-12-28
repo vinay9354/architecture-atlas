@@ -1,0 +1,227 @@
+---
+title: Data models, owners and catalogs
+description: How teams agree on what their data means, who answers for it, and how anyone can find out where a number came from.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Two reports show last week's deliveries. One says 418,000, the other 402,000. Nobody made a calculation error. The first
+counts a parcel as delivered when the carrier scans it at the door. The second waits until the customer confirms. Both
+teams call their column `delivered`.
+
+Which report is right? Who may decide that? Which other reports use the same column?
+
+**Data modeling** is the work of deciding which things your data describes, what their names mean, and how they are
+stored. **Data governance** is the set of rules that says who decides about data, who may use it, and how long it is kept.
+Together they answer such questions before two reports disagree.
+
+After this lesson you can:
+
+- settle a question of meaning at the right level, before it is built into tables;
+- name an owner, and describe a data set so that a stranger can use it safely;
+- write quality rules that lead to an action.
+
+You should know what a table and a key are ([Relational databases](./relational-databases.mdx)).
+
+## Decide the meaning first, the tables last
+
+A data model has three levels. Each one answers a different question for different people.
+
+```mermaid title="Three levels of a data model"
+flowchart TB
+    C["Conceptual model<br/>things and relationships"]
+    L["Logical model<br/>attributes, keys, rules"]
+    P["Physical model<br/>tables, types, files"]
+    C -->|"everyone agrees<br/>what a shipment is"| L
+    L -->|"we know what identifies<br/>and describes it"| P
+```
+
+| Level      | A question it settles                          | Who is in the room       | Result                                    |
+| ---------- | ---------------------------------------------- | ------------------------ | ----------------------------------------- |
+| Conceptual | Is a returned parcel a new shipment?           | Business and architects  | One page: a few boxes and a definition each |
+| Logical    | Can one order have several shipments?          | Architects and engineers | Attributes, keys and rules, no product    |
+| Physical   | Do we store it by month or by day?             | Engineers                | The real tables                           |
+
+The order matters because of cost. Changing a definition on a drawing takes a meeting. Changing it after three systems have
+stored it their own way means new keys, corrected history and rewritten reports.
+
+One logical model often has several physical ones. A shipment lives in the order system, in the tracking database and in
+the reporting tables. The shapes differ, and that is fine: reporting tables [repeat data on
+purpose](./analytics-and-dimensional-modeling.mdx). The shared logical model keeps all of them talking about the same thing.
+
+**Write definitions as a test.** “Delivered means that it has arrived” settles nothing. “A shipment is delivered at the time
+of the carrier's first delivery scan, in UTC” can be checked by anyone. If finance needs the other meaning, give it another
+name, such as `receipt_confirmed_at`. Two names are cheap. One name with two meanings is not.
+
+## Somebody has to answer for it
+
+Most problems with data are not technical. A column goes wrong, and there is nobody to ask. So give each data set three
+roles:
+
+| Role      | Answers for                                                    | Usually                                 |
+| --------- | -------------------------------------------------------------- | --------------------------------------- |
+| Owner     | What it means, how good it must be, who may use it, how long it is kept | The lead of the team that creates the data |
+| Steward   | Definitions, quality rules and questions, from day to day      | Somebody in that team                   |
+| Custodian | Storage, backups, access control and deletion jobs             | The data platform team                  |
+
+Do not make the platform team the owner because the tables are on its servers. It can say whether a job ran. It cannot say
+whether a parcel left with a neighbor counts as delivered.
+
+With many teams, a few rules must still be the same everywhere. Examples are “every data set has an owner” and “personal data
+is marked”. Let the platform check these rules automatically: a data set without an owner cannot be published, just as code
+that fails its tests cannot be released. How far to spread ownership is the subject of [data mesh](./data-mesh.mdx).
+
+## A catalog tells strangers what they need to know
+
+**Metadata** is data about data. There are three kinds, and they come from different places.
+
+| Kind        | Example for a shipment table                                | Where it comes from                             |
+| ----------- | ----------------------------------------------------------- | ----------------------------------------------- |
+| Technical   | Columns, types, size                                        | Read from the store automatically               |
+| Business    | The definition of “delivered”, the owner, who may see it    | Written by people                               |
+| Operational | Last load at 05:00, 60,000 new rows, all checks passed      | Sent by each job when it runs                   |
+
+A **data catalog** collects all three and makes them searchable. A tool can find a column called `dlv_ts`. Only the owner can
+say that it is the carrier's time of delivery. That makes the second kind the scarcest and the most valuable.
+
+Catalogs filled by hand are out of date within months. The entry stays correct if it lives next to the code that creates the
+table, is reviewed in the same change, and is published by the same release:
+
+```yaml
+name: shipment
+description: >-
+  One row per shipment. "Delivered" means the first delivery scan
+  of the carrier, not a confirmation by the customer.
+owner: order-tracking-team
+steward: delivery-operations # a role, not a person
+classification: confidential # can be linked to a customer
+retention: 180 days after delivery
+complete_by: "16:00 UTC, for the day before"
+built_from: [orders, scan_events]
+```
+
+### Lineage shows where a number came from
+
+**Lineage** is the recorded path of data: which inputs a job read, and which outputs it wrote. It answers four questions that
+otherwise cost days:
+
+- **Before a change:** which reports break if I rename this column?
+- **After an error:** this number is wrong, so which step upstream changed?
+- **For privacy:** in which tables did this customer's data end up?
+- **For trust:** does this come from the order system, or from somebody's spreadsheet?
+
+You can read lineage from code, which shows what should happen. Or jobs can report it while they run, which also catches the
+one that somebody started by hand. OpenLineage is an open standard for this: each run of a job sends an event with its
+inputs and outputs.
+
+Lineage between tables is a good start. Privacy questions need it per column, which is harder to collect.
+
+## A quality rule needs a limit and an action
+
+Look at your data first. Counting empty values, different values
+and extremes is called **profiling**, and it quickly shows surprises. Thirteen carrier codes for twelve carriers, for
+example, because one carrier writes its code in lower case.
+
+Then write rules with the owner. These are typical, for a table that gets 60,000 shipments a day. The limits are assumptions:
+
+| What you ask                 | Rule                                                   | Limit                   | Action                                 |
+| ---------------------------- | ------------------------------------------------------ | ----------------------- | -------------------------------------- |
+| Is anything stored twice?    | One row per shipment number                            | 0 duplicates            | Do not publish; keep yesterday's table |
+| Are the values possible?     | Known carrier, and delivery not before pickup          | 0.1% of rows, so 60     | Publish, and tell the steward          |
+| The same rule, much worse    | As above                                               | 1% of rows, so 600      | Do not publish; call the owner         |
+| Is anything missing?         | As many scans as in the source system                  | 0.1% difference         | Publish, and tell the steward          |
+
+The two right-hand columns do the work. A rule without a limit causes discussions. A rule without an action becomes a red
+light that everybody has learned to ignore.
+
+Compare the number of rows with the **source**, not with yesterday. If scans drop by a third, either your job lost them or a
+carrier had an outage. Only the source can tell you which.
+
+## Classification, retention and privacy
+
+Data gets copied. Each copy must follow the rules of the original, or the rules are worthless. The levels of confidentiality
+and the methods are explained in [Data security and privacy](../networking-and-security/data-security-and-privacy.mdx). A
+data platform adds three duties:
+
+- **The label travels with the data.** A new column gets the strictest label of the columns it was made from. Only a
+  reviewed step, such as counting per region, may lower it.
+- **Every copy has an end date.** Raw data may be kept for some weeks to repair errors, cleaned data as long as its purpose
+  lasts, and totals that point to nobody for longer.
+- **Deletion must reach all copies.** Lineage tells you which tables to visit.
+
+Replacing customer numbers with a code, called **pseudonymization**, lowers the risk. The data is still personal data,
+because whoever has the key can link it to a person again.
+
+## How much of this do you need?
+
+| Your situation                                        | Enough for now                                                        |
+| ----------------------------------------------------- | --------------------------------------------------------------------- |
+| One team makes and uses the data                      | Definitions and an owner in the code repository                       |
+| Several teams read each other's data                  | A catalog, automatic checks for owner and label, lineage per table    |
+| Personal data in many tables, or reports for regulators | Also lineage per column, and proof that deletion happened           |
+
+When another team's work depends on your data, a description is not enough. You need a promise, and a way to change it.
+That is a [data contract](./data-contracts.mdx).
+
+### Common mistakes
+
+- **Starting with the tool.** A catalog with 4,000 tables and no definitions is a longer list, not an answer. Begin with the
+  20 tables that people really use.
+- **A committee for every column.** If each change waits for a monthly meeting, teams go around it. Let owners decide, and
+  keep the central rules few.
+- **Sample values in the catalog.** They reveal a lot. Hide them for confidential columns.
+
+## Check yourself
+
+<Quiz
+  question="Sales and support argue about whether a cancelled order still counts as an order. Where should this be settled?"
+  options={[
+    {
+      text: 'In the physical model, with a column called is_cancelled.',
+      why: 'The column may well be the result. But until people agree on the meaning, each report will treat it differently.',
+    },
+    {
+      text: 'In the conceptual model, as part of the definition of an order.',
+      correct: true,
+      why: 'It is a question about meaning, and all systems need the same answer. On a drawing it costs a meeting, in finished tables it costs corrected history.',
+    },
+    {
+      text: 'In each report, so that both teams get what they need.',
+      why: 'That is how two reports end up with different numbers under the same name.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The number of scan events in your table is 30% lower than yesterday. What tells you whether data was lost?"
+  options={[
+    {
+      text: 'A comparison with the count in the source system.',
+      correct: true,
+      why: 'If the source has the same number, less happened in the real world. If it has more, your job lost something.',
+    },
+    {
+      text: 'A comparison with the average of the last 30 days.',
+      why: 'That shows that the day is unusual, which you already know. It cannot tell a lost file from a quiet day.',
+    },
+    {
+      text: 'A check that every row has valid values.',
+      why: 'All rows that arrived can be perfect while a third of them is missing.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026, except the book.
+
+- OpenLineage, [Object model](https://openlineage.io/docs/spec/object-model): jobs, runs and data sets, and the difference
+  between lineage at run time and at design time.
+- W3C, [Data Catalog Vocabulary, version 3](https://www.w3.org/TR/vocab-dcat-3/): a standard way to describe data sets, so
+  that catalogs can exchange entries.
+- Zhamak Dehghani, [Data mesh principles and logical
+  architecture](https://martinfowler.com/articles/data-mesh-principles.html): owners in the teams that create the data, and
+  a few global rules enforced by a platform.
+- Joe Reis and Matt Housley, *Fundamentals of Data Engineering* (O'Reilly, 2022), chapter 2: data management as a part of
+  every step.

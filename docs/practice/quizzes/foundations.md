@@ -26,7 +26,7 @@ Parallelism is execution: activities running at the same instant on different co
 Hazards come from concurrency, so they exist without parallelism. The lock lets only one thread
 run bytecode at a time, but `count += 1` is a read, an add, and a write; a thread switch between
 those steps loses an increment.
-([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.md))
+([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
 
 </details>
 
@@ -40,7 +40,7 @@ With `mod N`, changing N changes the bucket of nearly every key, so almost all d
 Consistent hashing puts servers and keys on a ring of hash values; a key belongs to the first
 server clockwise. Adding or removing a server moves only the keys between it and its neighbour,
 roughly 1/S of them. The ring is a sorted array, so a lookup is a binary search.
-([Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.md))
+([Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.mdx))
 
 </details>
 
@@ -55,7 +55,7 @@ All source-code dependencies point inward, toward the business logic. The domain
 composition root wires them at startup. Nothing in the core imports a driver, framework, or vendor
 SDK, so the rules can be tested with fakes and an adapter can be replaced without touching them.
 This is dependency inversion at architecture scale.
-([Software design principles and clean code](../../learn/foundations/software-design-principles.md))
+([Software design principles and clean code](../../learn/foundations/software-design-principles.mdx))
 
 </details>
 
@@ -68,7 +68,7 @@ A closed-loop generator waits for each response before sending the next request,
 system slows down it sends less and hides the queueing delay real users would see (coordinated
 omission). An open-loop generator sends at a fixed arrival rate regardless of responses, which is
 how real traffic behaves, so the measured percentiles are honest.
-([Software testing types and strategies](../../learn/foundations/software-testing.md))
+([Software testing types and strategies](../../learn/foundations/software-testing.mdx))
 
 </details>
 
@@ -86,7 +86,7 @@ CPU per request = 2 × 0.70 ÷ 300 ≈ 4.7 ms. Ceiling with both vCPUs busy = 2 
 requests/s (queueing makes latency climb well before that). A single Python worker is held to
 about one core: 1 ÷ 0.0047 ≈ 215 requests/s, with the second vCPU idle. One zone down: 105 × 4.7
 ms ≈ 0.49 vCPU, about 25% of the instance. Availability, not CPU, sizes this fleet.
-([Computers, operating systems, and Linux](../../learn/foundations/computers-and-operating-systems.md))
+([Computers, operating systems, and Linux](../../learn/foundations/computers-and-operating-systems.mdx))
 
 </details>
 
@@ -101,7 +101,7 @@ An average scan touches n/2 = 150,000 entries: 150,000 × 20 ns = 3 ms per looku
 that is 210 × 3 ms ≈ 0.63 CPU-seconds per second, 63% of a core. Against a budget of about 4.7 ms
 of CPU per request, it adds about 64%. A hash table (the Status Cache) makes the lookup O(1)
 expected; at 300,000 × 4 KB = 1.2 GB, the table is shared rather than copied into each worker.
-([Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.md))
+([Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.mdx))
 
 </details>
 
@@ -119,7 +119,7 @@ Worker B's two writes move the row to version 3. Worker A's
 no update is lost. With a row lock, the paused Worker A would hold the lock and a connection for
 the whole pause, stalling that shipment unless a lock timeout is set. The optimistic check holds
 nothing while paused.
-([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.md))
+([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
 
 </details>
 
@@ -134,7 +134,7 @@ Arrival rate = 50,000 ÷ 60 ≈ 833 events/s, more than eight times the processi
 backlog builds. Drain time ≈ 50,000 ÷ 100 = 500 s, about 8 minutes. Pass criteria besides latency:
 the event-lag alert fires (NFR-1 freshness and NFR-8 per-carrier lag are breached for a while and
 must be visible), and no event is lost (NFR-7).
-([Software testing types and strategies](../../learn/foundations/software-testing.md))
+([Software testing types and strategies](../../learn/foundations/software-testing.mdx))
 
 </details>
 
@@ -154,7 +154,7 @@ moves signature verification to the Webhook Ingestor trust boundary, then introd
 injects adapters at a composition root. Correctness fixes: dedupe by a unique constraint, a
 versioned status update, and notifications written to an outbox in the same transaction. Trade-off
 accepted: more units and indirection. What would change it: code about to be retired.
-([Software design principles and clean code](../../learn/foundations/software-design-principles.md))
+([Software design principles and clean code](../../learn/foundations/software-design-principles.mdx))
 
 </details>
 
@@ -171,7 +171,7 @@ Memory fails at a line, unlike CPU, which degrades. Drivers: the container limit
 instance, and an existing shared Status Cache. Acceptable alternative: keep the shared cache, or
 add only a small, size-bounded in-process cache with headroom over measured peak resident memory.
 What would change it: a small hot set or a much larger limit, confirmed in a long load test.
-([Computers, operating systems, and Linux](../../learn/foundations/computers-and-operating-systems.md))
+([Computers, operating systems, and Linux](../../learn/foundations/computers-and-operating-systems.mdx))
 
 </details>
 
@@ -188,7 +188,7 @@ and retry, wasting work. Better: a short pessimistic lock that never spans a net
 single writer per item (a partition or actor), with the invariant enforced atomically in the
 database (a conditional decrement or constraint), not by check-then-act in code. Trade-off
 accepted: serialized throughput per item. What would change it: low contention per item.
-([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.md))
+([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
 
 </details>
 
@@ -205,21 +205,21 @@ production major version, consumer-driven contract tests with a can-i-deploy gat
 consumers, a thin end-to-end top, and a smoke test per deploy. Speed: one container per session,
 transactional isolation, parallel runs, and slow load or soak tests on a schedule. Trade-off: less
 precise failure location than unit tests. What would change it: a rule-heavy core (more unit tests).
-([Software testing types and strategies](../../learn/foundations/software-testing.md))
+([Software testing types and strategies](../../learn/foundations/software-testing.mdx))
 
 </details>
 
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready for the
-  [software architecture styles](../../learn/software-and-apis/architecture-styles.md) and
+  [software architecture styles](../../learn/software-and-apis/architecture-styles.mdx) and
   [distributed systems](../../learn/distributed-systems/time-and-coordination.mdx)
   pages.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 05: reproduce a race condition](../labs/lab-05-race-condition.md) to make the concurrency
   questions concrete.
 - Under 6: start again from
-  [Computers, operating systems, and Linux for architects](../../learn/foundations/computers-and-operating-systems.md),
+  [Computers, operating systems, and Linux for architects](../../learn/foundations/computers-and-operating-systems.mdx),
   and do [Lab 01: latency and throughput](../labs/lab-01-latency-and-throughput.md) and
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md)
   rather than reading only.

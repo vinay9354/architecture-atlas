@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
-AtlasMart Order Tracking System that runs through the [security](../../learn/networking-and-security/security.md)
+AtlasMart Order Tracking System that runs through the [security](../../learn/networking-and-security/index.md)
 pages (the carrier webhook path, the Tracking API, and the 32-account platform). All of them are defensive: they ask
 which control belongs where and why, never how to break something.
 
@@ -27,7 +27,7 @@ Least privilege limits the blast radius of one identity: a stolen credential can
 credential was granted, scoped by action, resource, and time. Defense in depth places several
 independent controls in sequence, so one failing control is not a breach. The layers must be
 independent: two layers that share one credential or one configuration file fail together.
-([Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md))
+([Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ signed in; the access token's audience is the API and its purpose is to authoriz
 an ID token would let any token issued to any client pass as API authorization. The API rejects it
 by checking the explicit type (`typ`, for example `at+jwt`) and that the audience contains
 `tracking-api`, alongside the signature, issuer, and expiry checks.
-([Identity and access management](../../learn/networking-and-security/identity-and-access-management.md))
+([Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx))
 
 </details>
 
@@ -58,7 +58,7 @@ subnet, whereas a CIDR rule silently excludes the new subnet and silently admits
 workload in the old one. The network ACL is a coarse guard rail at the subnet boundary (the public
 tier never reaches the data tier) that still holds if someone mis-edits a security group. It is
 not the precise control, because it is stateless and sees only addresses and ports.
-([Network security architecture](../../learn/networking-and-security/network-security.md))
+([Network security architecture](../../learn/networking-and-security/network-security.mdx))
 
 </details>
 
@@ -72,7 +72,7 @@ They are the controls the report says the service's customers must operate thems
 provider's report covers only its side of the shared responsibility model, so these controls are
 AtlasMart's: they belong in its own control set, with owners and evidence, rather than being
 assumed covered by the provider's report.
-([Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.md))
+([Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.mdx))
 
 </details>
 
@@ -90,7 +90,7 @@ round trip on every read against the 300 ms p95 budget (NFR-3), and it makes the
 dependency of every read (NFR-2). Local validation needs only a cached JWKS, refetched on an unknown
 `kid`. The price is revocation delay: a revoked token keeps working until `exp`, at most 5
 minutes, which AtlasMart accepts for status reads but would not for payment or account changes.
-([Identity and access management](../../learn/networking-and-security/identity-and-access-management.md))
+([Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx))
 
 </details>
 
@@ -107,7 +107,7 @@ and drops the original text; logs are redacted and never hold raw bodies. Detect
 of the Event Store and logs for address-like patterns, plus a contract test that sends a payload
 with address fields and expects none in the store. Because no Restricted field then remains,
 storage-level encryption and owner-scoped queries suffice, without field-level encryption.
-([Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md))
+([Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx))
 
 </details>
 
@@ -123,7 +123,7 @@ the eight P2 within 14 days; the 96 P3 wait for the monthly base-image refresh. 
 suppressed with a recorded justification (build-stage only, or a supplier VEX statement), not
 silently ignored. Nodes: 6 nodes × about 10 minutes = 60 minutes, at 5 of 6 nodes' capacity,
 draining one at a time so pod disruption budgets keep at least 2 of the API's 3 replicas.
-([Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.md))
+([Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx))
 
 </details>
 
@@ -139,7 +139,7 @@ five analysts doing nothing else, which is how alert fatigue starts. Tuning to a
 suppress known-benign automation (the CI role's own actions), group repeats per principal and hour,
 and drop rules with near-zero precision. Every suppression gets an owner and an expiry date so it
 does not become a blind spot.
-([Security operations](../../learn/networking-and-security/security-operations.md))
+([Security operations](../../learn/networking-and-security/security-operations.mdx))
 
 </details>
 
@@ -158,7 +158,7 @@ domain allowlist, checks on the resolved IP address (not the hostname string), c
 checked address, no redirects, minimal cloud permissions (write to one bucket), and egress through
 the hub firewall with the same allowlist. Trade-off: one more component to run. What would change
 it: carriers agreeing to push the photo to AtlasMart, which removes outbound fetching entirely.
-([Application security](../../learn/networking-and-security/application-security.md))
+([Application security](../../learn/networking-and-security/application-security.mdx))
 
 </details>
 
@@ -176,7 +176,7 @@ into events or logs, and the API key leaking (keep it send-only in the secrets m
 it yearly). Rate likelihood × impact on a small scale, record decisions with owners, and give each
 high-rated threat a preventive and a detective control. Done means each mitigation has a test or
 alert; reopen when a flow, store, or boundary changes.
-([Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md))
+([Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx))
 
 </details>
 
@@ -192,7 +192,7 @@ decrypting device a high-value store of plaintext, adds latency, and breaks pinn
 Cheap, broad metadata usually finds more. Trade-off accepted: exfiltration to an allowed destination
 is not seen on the wire, so data controls, access logging, and least privilege must cover it. What
 would change it: a regulation or contract that requires content inspection in transit.
-([Network security architecture](../../learn/networking-and-security/network-security.md))
+([Network security architecture](../../learn/networking-and-security/network-security.mdx))
 
 </details>
 
@@ -209,8 +209,8 @@ lawful transfer plus contracts and policy. Work: list every copy (replicas, back
 keys, support access, processors), keep region-deny policies, and treat sovereignty (who can compel
 access) separately from residency. What would change it: a counsel-approved transfer mechanism and a
 business case strong enough to revise C-4.
-([Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.md)
-and [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md))
+([Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.mdx)
+and [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx))
 
 </details>
 
@@ -221,5 +221,5 @@ and [Data security and privacy](../../learn/networking-and-security/data-securit
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 14](../labs/lab-14-network-segmentation.md) to test one network control from the threat model.
 - Under 6: start again from
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md),
+  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx),
   STRIDE one flow you know using its hands-on lab, then continue in page order.

@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
 web shop, mobile app, and business portal, the Tracking API, and the carrier integration from the [APIs and
-integration](../../learn/software-and-apis/apis-and-integration.md) pages.
+integration](../../learn/software-and-apis/index.md) pages.
 
 **Questions:** 12 (4 per level)
 
@@ -26,7 +26,7 @@ attaches client behaviour to that HTML in the browser. Static generation builds 
 and serves it from a CDN almost for free, but fails when there are too many pages to rebuild or
 content changes often. ISR-style regeneration serves the stored page and rebuilds only that page in
 the background when it expires or its data changes (the `stale-while-revalidate` pattern).
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md))
+([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
 
 </details>
 
@@ -41,7 +41,7 @@ once or several times: `PUT` and `DELETE` are, by definition, when implemented c
 neither, so a client that retries after a timeout can create a duplicate. A client-generated
 idempotency key per logical operation lets the server store the first result and replay it for
 repeats.
-([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.md))
+([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx))
 
 </details>
 
@@ -55,7 +55,7 @@ Backward compatible: new consumers can read old data. Forward compatible: old co
 new data. Additive optional fields are usually safe in both directions; renames and type changes
 are not. The compatibility rule is stated per schema, with each version kept in a schema registry
 or versioned repository, so producers and consumers can check a change before it ships.
-([Integration architecture](../../learn/software-and-apis/integration.md))
+([Integration architecture](../../learn/software-and-apis/integration.mdx))
 
 </details>
 
@@ -70,7 +70,7 @@ client's screens need, trims payloads for mobile, and, for the web, holds the se
 tokens never reach browser scripts. One per experience (web shop, mobile app, partner portal)
 matches the real differences in data shape, authentication, and release cadence; one per screen
 multiplies deployables and contracts without adding any.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md))
+([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
 
 </details>
 
@@ -87,7 +87,7 @@ Busy cores at peak = 420 × 0.03 = 12.6. At 70% utilization: 12.6 ÷ 0.7 = 18 co
 lost, the remaining two must carry all 18, so 18 ÷ 2 = 9 cores per zone, and 3 × 9 = 27 cores on
 sale day. Search stays SSR because the long tail of queries cannot be built ahead, unlike product
 pages, which are served statically from the CDN.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md))
+([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
 
 </details>
 
@@ -103,7 +103,7 @@ use 100 MB parts rather than one pre-signed URL that lasts 15 minutes?
 takes 2,000 MB × 8 ÷ 20 Mbit/s = 800 s, about 13 minutes, barely inside the URL's life, and a drop
 restarts it all. With 100 MB parts there are 20 part URLs of 100 × 8 ÷ 20 = 40 s each, and a failure
 retries 40 s.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md))
+([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
 
 </details>
 
@@ -119,7 +119,7 @@ schedule change, so a crash cannot leave one without the other. For the identica
 the stored `200` response instead of applying a second change. For the same key with a different
 body it rejects the request (reuse with a different body is an error, not a new operation). If the
 shipment has already departed, the stored or fresh answer is a `409` problem response.
-([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.md))
+([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx))
 
 </details>
 
@@ -134,7 +134,7 @@ N × (N − 1) ÷ 2 = 6 × 5 ÷ 2 = 15 links; with seven systems, 7 × 6 ÷ 2 = 
 adds six private contracts. A broker reduces transport to one connection per system (six, then
 seven). An API layer reduces the number of distinct contracts by giving each system one owned
 interface that others reuse. Either way, a catalog of flows with owners comes first.
-([Integration architecture](../../learn/software-and-apis/integration.md))
+([Integration architecture](../../learn/software-and-apis/integration.mdx))
 
 </details>
 
@@ -152,7 +152,7 @@ suite runs per supported version; the old shape carries `Deprecation` and `Sunse
 is measured per version before removal; remote configuration can set a minimum version, used only
 for security fixes or after the window. Trade-off accepted: carrying both shapes and the test time
 per version. What would change it: a shorter support window.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md))
+([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
 
 </details>
 
@@ -168,7 +168,7 @@ messages back. Design points: reconnection that resumes from the last event seen
 sequence number) so missed updates are fetched, ordering by sequence, fan-out cost per open
 connection, authorization on connect, and degrading to polling rather than to an error. Trade-off:
 long-lived connections to run. What would change it: rare updates, where polling suffices.
-([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.md))
+([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx))
 
 </details>
 
@@ -185,7 +185,7 @@ versions and follows their change notices, verifies inbound webhook signatures, 
 idempotent, and adds retries, a DLQ with an owning team, and a reconciliation control. It decides
 which system owns each field, minimizes personal data, and records the flow in the catalog.
 Trade-off: a translation layer to maintain.
-([Integration architecture](../../learn/software-and-apis/integration.md))
+([Integration architecture](../../learn/software-and-apis/integration.mdx))
 
 </details>
 
@@ -201,20 +201,20 @@ delivery on a published retry schedule, so partners deduplicate on the ID and ac
 It adds per-partner queues so one slow partner cannot delay others, a dead-letter path, additive
 changes only, and no delivery addresses (NFR-6). Trade-off: per-partner retries to operate. What
 would change it: partners without a public endpoint (polling instead).
-([API design](../../learn/software-and-apis/api-design.md),
-[Integration](../../learn/software-and-apis/integration.md))
+([API design](../../learn/software-and-apis/api-design.mdx),
+[Integration](../../learn/software-and-apis/integration.mdx))
 
 </details>
 
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready for the
-  [databases and storage](../../learn/data/relational-databases.md) and
-  [messaging and streaming](../../learn/software-and-apis/message-queues-and-brokers.md) pages.
+  [databases and storage](../../learn/data/relational-databases.mdx) and
+  [messaging and streaming](../../learn/software-and-apis/message-queues-and-brokers.mdx) pages.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 10: REST API auth and validation](../labs/lab-10-rest-api-auth-and-validation.md).
 - Under 6: start again from
-  [Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md),
+  [Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx),
   run its run-once mini-lab, and do
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md) rather than
   reading only.

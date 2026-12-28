@@ -27,7 +27,7 @@ generalize to new shipments: induction from data, just without scan history. The
 written by a person from what they know, which is symbolic AI applied by deduction. The
 distinction is where the behaviour comes from, not how complex it is; both must still beat the
 carrier's promise on the same held-out weeks.
-([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.md))
+([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ predict. Self-supervised learning manufactures labels from the data itself by hi
 input and predicting it (a masked word, the next product in a session), so it can learn from far
 more data than anyone could label. Transfer learning then adapts those learned representations to
 a new task with a much smaller labelled set, such as a few thousand routed tickets.
-([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.md))
+([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.mdx))
 
 </details>
 
@@ -57,7 +57,7 @@ The validation set compares models and settings, so it is looked at often and sl
 best of many tries against it inflates the score. The ETA model predicts the future, so a random
 split would put the same week's disruptions in training and test. Training holds only shipments
 delivered before the cut-off, as on a real training day.
-([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md))
+([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx))
 
 </details>
 
@@ -72,7 +72,7 @@ product, which is cheaper. For unit vectors Euclidean distance ranks the same wa
 `|a − b|² = 2 − 2 × cos(a, b)`. Do not use it when magnitude carries meaning (how much, not
 just what kind, such as a loyal customer versus a one-off buyer), and handle all-zero vectors,
 for which cosine is undefined.
-([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md))
+([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx))
 
 </details>
 
@@ -90,7 +90,7 @@ Precision = 80 ÷ 150 ≈ 0.53; recall = 80 ÷ 100 = 0.80; F1 = 2 × 0.53 × 0.8
 Always answering "on time" scores 90% while catching nothing, so accuracy barely separates the
 model from uselessness on imbalanced classes. Set the threshold from the cost of a missed late
 parcel versus a wasted review.
-([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md))
+([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx))
 
 </details>
 
@@ -104,7 +104,7 @@ Mean = 32 ÷ 5 = 6.4 h; median = 1 h (sorted −2, 0, 1, 3, 30). MAE = (1 + 2 + 
 7.2 h; median absolute error = 2 h. RMSE = √((1 + 4 + 0 + 9 + 900) ÷ 5) = √182.8 ≈ 13.5 h. The
 median and median absolute error describe the typical customer; the mean and RMSE are driven by
 the one 30-hour miss (900 of the 914 squared-error total). Report several numbers, never one.
-([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md))
+([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx))
 
 </details>
 
@@ -120,7 +120,7 @@ that tell you about the next approach?
 the promise or give noisy averages. Every new key multiplies the cells. Gradient-boosted trees
 handle interactions between categories and numbers (including scan gaps) without enumerating
 combinations, which is why they are the next rung of the ladder.
-([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.md))
+([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.mdx))
 
 </details>
 
@@ -135,7 +135,7 @@ The model's total absolute error is 16.5M hours. Replace K's 90k × 15 = 1.35M w
 0.99M: 16.14M ÷ 1.8M ≈ 8.97 h (from 9.2). Within ±1 day: the model's 1,659.3k minus K's 78% ×
 90k = 70.2k, plus K's baseline 90% × 90k = 81k, gives 1,670.1k ÷ 1,800k ≈ 92.8% (from 92.2%).
 A per-segment fallback improves the total and, more importantly, stops K's customers getting
-worse estimates than before. ([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md))
+worse estimates than before. ([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx))
 
 </details>
 
@@ -153,7 +153,7 @@ optimization that picks staffing under shift and cost constraints, with rules gu
 output; **drivers**, the objective and constraints can be written down, while demand must be
 learned; **trade-off**, two components to operate, each beating a baseline (same week last year);
 **what would change it**, too little history, or stable demand that a lookup table already meets.
-([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.md))
+([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.mdx))
 
 </details>
 
@@ -169,7 +169,7 @@ window (the costly direction), and no carrier with enough volume worse than its 
 **online**, shadow scoring then a canary per carrier; **fallback**, the promise per segment,
 recorded with each ETA; **trade-off**, slower releases and some good models held back; **what
 would change it**, label delay or volume too small for per-segment gates.
-([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md))
+([Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx))
 
 </details>
 
@@ -186,7 +186,7 @@ since taste is direction, not volume), with precomputed or indexed neighbours ra
 per second at 185/s; **trade-off**, an index or precomputation trades freshness or exactness for
 cost; **edge cases**, zero vectors for new customers fall back to best sellers; **what would
 change it**, a catalogue small enough to scan, or magnitude that matters.
-([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md))
+([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx))
 
 </details>
 
@@ -202,8 +202,8 @@ required**, the network beats the trees on the same held-out weeks, overall and 
 with no leakage from post-prediction scans; **costs weighed**, GPU training, lower
 explainability, new serving and on-call; **what would change it**, raw inputs carrying signal
 the features cannot (label photos, free-text scan notes) and a measured gain worth that cost.
-([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.md) and
-[Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md))
+([AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.mdx) and
+[Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx))
 
 </details>
 
@@ -212,7 +212,7 @@ the features cannot (label photos, free-text scan notes) and a measured gain wor
 - 10-12 explained without opening the answers: move on to the deep learning, ML lifecycle, and
   MLOps quiz.
 - 6-9: reread the pages linked in the answers you missed, then run the in-page lab
-  [baselines, two models, and a confusion matrix](../../learn/ai-and-machine-learning/classical-machine-learning.md#hands-on-lab-baselines-two-models-and-a-confusion-matrix).
-- Under 6: start again from [AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.md),
-  then work through every worked number on [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md)
+  [baselines, two models, and a confusion matrix](../../learn/ai-and-machine-learning/precision-and-recall.mdx).
+- Under 6: start again from [AI, ML, and learning paradigms](../../learn/ai-and-machine-learning/learning-paradigms.mdx),
+  then work through every worked number on [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)
   by hand before running its lab.

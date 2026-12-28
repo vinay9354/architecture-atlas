@@ -474,7 +474,7 @@ for zone loss with 12 nodes; sampled LRU with per-namespace quotas.
 | Coordinator loses quorum | No map changes possible | Data path continues with the last map (static stability); failovers wait, which is alerted |
 | Long pause on a node (garbage collection, stalled host) | False failover, then the node resumes as primary | Indirect probes reduce false suspicion; a resumed node finds its lease expired and rejoins as a replica |
 | Hot key | One node saturates; latency rises for every tenant on it | Near cache, replica reads, key splitting, hot-key metric |
-| Cache stampede on a popular key's expiry | Many clients miss at once and hit the database | Library-side request coalescing; tenants may refresh early with jitter (see [caching architecture](../../learn/data/caching.md)) |
+| Cache stampede on a popular key's expiry | Many clients miss at once and hit the database | Library-side request coalescing; tenants may refresh early with jitter (see [caching architecture](../../learn/data/caching.mdx)) |
 | Replication lag grows | More lost writes on failover | Lag metric and alert; throttle bulk writers; synchronous deletes for sensitive namespaces |
 | Memory fragmentation or a quota misconfiguration | Out-of-memory kill of a node | 32 GB limit well under the 64 GB host; quota checks on insert; memory alert at 80% |
 | Rebalancing during peak | Latency spikes from migration traffic | Throttled, one partition at a time, pausable; done outside sale days |
@@ -510,7 +510,7 @@ for zone loss with 12 nodes; sampled LRU with per-namespace quotas.
 
 ## Related topics
 
-- **Before:** [Caching architecture](../../learn/data/caching.md) — patterns,
+- **Before:** [Caching architecture](../../learn/data/caching.mdx) — patterns,
   TTLs, eviction, stampedes, and the AtlasMart Status Cache;
   [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
   — leases, fencing, quorums, gossip; [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
@@ -518,11 +518,11 @@ for zone loss with 12 nodes; sampled LRU with per-namespace quotas.
 - **Alongside:** [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
   [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md);
-  [High availability design](../../learn/reliability-and-operations/high-availability.md);
+  [High availability design](../../learn/reliability-and-operations/high-availability.mdx);
   [Rate limiter exercise](./rate-limiter.md); [Job scheduler exercise](./job-scheduler.md);
   [Infrastructure component exercises](./infrastructure-component-exercises.md).
-- **Next:** [NoSQL databases, including in-memory stores](../../learn/data/nosql-databases.md);
-  [observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md).
+- **Next:** [NoSQL databases, including in-memory stores](../../learn/data/nosql-databases.mdx);
+  [observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
 
 ## References
 

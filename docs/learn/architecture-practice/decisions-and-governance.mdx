@@ -1,0 +1,222 @@
+---
+title: Record and review decisions
+description: Write a decision on one page so that people understand it years later, agree on a few principles, and let others look at it without slowing everybody down.
+level: beginner
+minutes: 17
+checked: 2026-12-28
+---
+
+A new developer looks at the parcel system of an online shop. Between two programs there is a queue, a waiting line for messages. “What is that for?
+One program could simply call the other.” Nobody knows. The people who built it have left. So the queue is removed, and everything gets simpler.
+
+Three weeks later, the supplier has a problem and afterwards sends 50,000 messages at once. The program can handle 100 a second. The system
+collapses. That was what the queue was for.
+
+The mistake was not the question. It was a good question. The mistake was that nobody had written down the answer.
+
+An **architecture decision record (ADR)** is one page that says what was decided, why, and what it costs. **Governance** is the way in which a company makes such
+decisions, checks them and changes them.
+
+After this lesson you can:
+
+- write a decision record that a stranger understands;
+- tell which decisions deserve one;
+- organize reviews that find mistakes, without becoming a traffic jam.
+
+You need nothing but a decision to think about. The shop and its numbers are invented.
+
+## One page, five parts
+
+The form comes from Michael Nygard, who described it in 2011: a title, the context, the decision, its status and the consequences. Many teams add the
+options that lost.
+
+```text title="0004-queue-for-parcel-messages.md"
+4. Use a queue between receiving and processing parcel messages
+
+Status: accepted, 12 March. Decided by: parcel team, with advice from the platform team.
+
+Context
+The supplier sends up to 50,000 messages within a minute after a problem on
+its side. We process about 100 a second. No message may be lost. Four people
+run the system, and nobody has experience with running a queue.
+
+Decision
+We put the queue service of our cloud provider between the two programs.
+
+Options that lost
+- A table in our database as a queue: nothing new to learn, but the burst hits
+  the database that also serves the customers' pages.
+- A streaming platform: we could read old messages again. Nobody needs that
+  today, and it is much more to learn.
+
+Consequences
++ A burst waits in the queue. After 50,000 messages, about 8 minutes.
++ If processing stops, nothing is lost.
+- A message can arrive twice. Processing must recognize it.
+- We depend on this provider's service. Moving away means changing two programs.
+
+Look at this again if somebody needs old messages, or if 8 minutes are too long.
+```
+
+*(50,000 ÷ 100 = 500 seconds, a little more than 8 minutes.)*
+
+Read it with the eyes of the new developer. Two minutes, and the queue stays. Or it goes, because the supplier has changed and the reason no longer exists. Both would be good. A record does not
+protect a decision **from** change. It makes change safe.
+
+The parts that people like to leave out are the most valuable ones:
+
+- **The options that lost**, each with an honest reason. Otherwise somebody proposes them again every six months.
+- **The minus signs.** A decision without a disadvantage is an advertisement.
+- **The last line.** It says when the reason ends.
+
+### Never change an old one
+
+If you think differently next year, do not rewrite number 4. Write number 19, “We replace the queue with a streaming platform”, and mark
+number 4 as “replaced by 19”. Then everybody can follow how the thinking changed.
+
+Keep the records as small text files next to the code. There, a search finds them, and a change to the code can include the record.
+
+## Which decisions deserve a page?
+
+Not every one. Ask three questions:
+
+1. Would it be **expensive to undo**, more than about two weeks of work?
+2. Does it affect **other teams** or their systems?
+3. Does an **important quality** depend on it, such as safety, speed or cost?
+
+One yes is enough. The choice of a queue gets three. The choice of a library that writes log lines, used in one program, gets none.
+
+Write the page **while** you decide. Writing shows you what you do not know yet. A page that is written afterwards tends to defend what has
+already happened.
+
+## Principles: decide once, not every time
+
+If the same discussion returns in every project, decide it once for all of them. A **principle** has three parts: what, why and what it costs us.
+
+> **We use the services of our provider instead of running our own.** Our 40 developers cannot also look after queues and databases at night. We accept higher
+> prices for each service, and that moving away gets harder. Exceptions need a decision record.
+
+A good principle hurts somebody. “We use the right tool” hurts nobody, because nobody would say the opposite. So it decides nothing. About ten principles are enough,
+because people have to remember them.
+
+With this principle, half of the queue discussion was over before it began.
+
+## Who looks at it?
+
+A **review** is a conversation in which people who did not design something look for its weak spots. Good questions are:
+
+- What happens if this part does not work for an hour?
+- What breaks first with ten times as many users?
+- Who gets woken up, and what do they see?
+- Which data crosses which border, and [who could abuse that](../networking-and-security/threat-modeling.mdx)?
+- How do we get out of this again?
+
+Begin with ten to fifteen minutes in which everybody silently reads the page. Amazon Web Services recommends this, and it helps a lot: afterwards everybody talks about
+the same thing.
+
+And who decides in the end? There are two common ways.
+
+| Way                | How it works                                                                              | Works well when                                                 | Danger                                             |
+| ------------------ | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------- |
+| **Review board**   | A fixed group approves designs                                                            | Laws demand proof, or a mistake would hit many teams            | Everybody waits, and the board does not know the details |
+| **Advice process** | The team decides. Before that, it **must** ask everyone affected, and people who know the subject | Teams are experienced and carry the consequences themselves | Somebody forgets to ask; quiet voices are not heard |
+
+In the advice process, the team must ask for advice and write it down. It does not have to follow it. Andrew Harmel-Law describes how whole companies work that way, with
+an open meeting every week.
+
+Many companies mix the two, depending on how much a mistake could damage:
+
+```mermaid title="The larger the possible damage, the more people look"
+flowchart TB
+  D["A decision"] --> Q1{"Easy to undo, and only our team?"}
+  Q1 -->|"yes"| T["Just do it"]
+  Q1 -->|"no"| R["Write a record"]
+  R --> Q2{"Other teams, personal data or a contract?"}
+  Q2 -->|"no"| S["Somebody from the team reviews it"]
+  Q2 -->|"yes"| A["Ask everyone affected and the experts, then decide"]
+  A -->|"exception to a principle"| B["The board decides"]
+```
+
+A simple test for each form of governance: how long does a decision wait, compared with the time it takes to think it through? If the waiting is longer, people will go
+around it. Then you have records about decisions that were made somewhere else.
+
+### Common mistakes
+
+- **A record as a novel.** Nobody reads eight pages. If it does not fit on two, it is probably several decisions.
+- **Records in a place that nobody opens.** Next to the code, not in a document system with its own password.
+- **A review of the names.** An hour about whether the service is called “parcel” or “shipment”. The person who leads the meeting asks the five
+  questions above.
+- **Rules that nobody checks.** After three months, they are only a memory. How a computer does this for you is shown in [Keep decisions
+  true](./fitness-functions-and-technical-debt.mdx).
+
+## Your turn
+
+Think of a technical decision that you know: a database, a programming language, a provider. Write its record in 20 minutes, with at least two options that lost
+and two minus signs. Then give it to somebody who was not there and ask: “Which option would you have taken?”
+
+<details>
+<summary>What the answer tells you</summary>
+
+- **The same one:** the page contains the real reasons.
+- **Another one:** something is missing, usually a condition that is so natural to you that you did not write it down. “We only have two people who know this
+  database.” Add it to the context.
+- **“I cannot tell”:** the options are not described with the same measure. Say for each of them what it does to the two or three needs that count.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="A decision from last year has turned out to be wrong. What happens to its record?"
+  options={[
+    {text: 'It is corrected, so that nobody reads something wrong.', why: 'Then nobody can see any more what was known at that time, and why the change was made.'},
+    {
+      text: 'It stays, and a new record replaces it.',
+      correct: true,
+      why: 'The old one gets the note “replaced by”, and the new one explains what has changed. Together they tell the story.',
+    },
+    {text: 'It is deleted, because it no longer applies.', why: 'Then somebody will soon have the same idea again, and will not find out that it was tried.'},
+  ]}
+/>
+
+<Quiz
+  question="Which of these is a useful principle?"
+  options={[
+    {
+      text: '“New services store no addresses. They ask the order system.”',
+      correct: true,
+      why: 'It rules something out, it costs an extra request, and everybody can check it.',
+    },
+    {text: '“We build high-quality, secure systems.”', why: 'Nobody would say the opposite. So it does not help you to choose between two options.'},
+    {text: '“We are open to every technology.”', why: 'It rules nothing out. The discussion begins again in each project.'},
+  ]}
+/>
+
+<Quiz
+  question="In a company, each design waits six weeks for the review board. What is most likely to happen?"
+  options={[
+    {text: 'The designs get better, because there is more time.', why: 'Nobody works on them while they wait. And the first real questions come after six weeks.'},
+    {text: 'The board gets more members and becomes faster.', why: 'More members make it harder to find a date. It helps to send fewer decisions there.'},
+    {
+      text: 'Teams start building and ask for approval afterwards.',
+      correct: true,
+      why: 'The review then comes when changes are expensive. Better: teams decide small things alone, and the board sees only what affects many.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Michael Nygard, [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions), 2011: the five parts, one or two
+  pages, next to the code, and replaced instead of changed.
+- Microsoft, [Maintain an architecture decision
+  record](https://learn.microsoft.com/en-us/azure/well-architected/architect-role/architecture-decision-record): options that were ruled out, and which decisions
+  to record.
+- Amazon Web Services, [Architectural decision record
+  process](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html): states, and a review that begins with
+  reading.
+- Andrew Harmel-Law, [Scaling the Practice of Architecture,
+  Conversationally](https://martinfowler.com/articles/scaling-architecture-conversationally.html), martinfowler.com, 2021: the advice process, open meetings and what
+  makes a principle good.

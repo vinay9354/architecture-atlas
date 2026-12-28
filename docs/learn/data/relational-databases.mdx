@@ -1,0 +1,225 @@
+---
+title: "Relational databases: tables, keys and joins"
+description: How to split facts into tables so that each one is stored once, let the database refuse bad data, and put the facts together again with a join.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+A music school keeps its courses in a spreadsheet. Each row is one student in one course: the student's name and phone
+number, the course, the teacher, the teacher's room. Then three things happen.
+
+- A teacher moves to another room. Her room is in 40 rows, and somebody changes 38 of them.
+- The last student leaves the flute course. The row is deleted, and with it the only record that the course exists.
+- Somebody types “Piano 1” and somebody else “piano I”. Now there are two courses.
+
+A **relational database** stores each fact once, in a table, and combines tables when you ask a question. It also checks
+rules, so that wrong data does not get in. The language for all of this is **SQL**.
+
+After this lesson you can:
+
+- split a messy list into tables, and explain why;
+- choose keys and rules that keep bad data out;
+- join tables, and avoid the two joins that quietly give wrong numbers.
+
+## One table for each kind of thing
+
+A **table** has columns, each with a type, and rows. Start with the things the school talks about: students, teachers,
+courses. Each gets its own table. A student in a course is a thing too, called an enrollment.
+
+```mermaid title="Four tables for the music school"
+erDiagram
+  TEACHER ||--o{ COURSE : "gives"
+  COURSE ||--o{ ENROLLMENT : "has"
+  STUDENT ||--o{ ENROLLMENT : "makes"
+  TEACHER {
+    int teacher_id PK
+    text name
+    text room
+  }
+  COURSE {
+    int course_id PK
+    text title
+    int teacher_id FK
+  }
+  ENROLLMENT {
+    int student_id PK, FK
+    int course_id PK, FK
+    numeric price_paid
+  }
+  STUDENT {
+    int student_id PK
+    text name
+    text phone
+  }
+```
+
+The end with three lines, like a bird's foot, means “many”. One teacher gives many courses.
+
+- A **primary key** (PK) identifies one row. No two rows have the same one, and it is never empty.
+- A **foreign key** (FK) holds the primary key of a row in another table. It says: this course belongs to that teacher.
+
+Where does the foreign key go? **On the “many” side.** One teacher has many courses, so each course stores its teacher.
+If both sides are “many”, as with students and courses, you need a table in between with both keys. Here that is
+`ENROLLMENT`.
+
+Now the teacher's room is in one place. Changing it is one change, and a course without students still exists.
+
+## Three questions that find a bad table
+
+Splitting tables until each fact has one home is called **normalization**. The rules have names, the normal forms. Three
+are enough for most applications. As questions they are easier to remember:
+
+| Form   | Ask                                                       | Bad sign in the school's list                                  | Repair                          |
+| ------ | --------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------- |
+| First  | Does each cell hold one value?                            | `course1`, `course2`, `course3`, or “piano, choir” in one cell | One row for each value          |
+| Second | Does each column depend on the **whole** key?             | The student's phone in `ENROLLMENT`: it depends on the student only | Move it to `STUDENT`       |
+| Third  | Does each column depend on **nothing but** the key?       | The teacher's room in `COURSE`: it depends on the teacher      | Move it to `TEACHER`            |
+
+**Not every repeated value is a copy.** `ENROLLMENT` has `price_paid`, although the course has a price too. These are
+two facts: what the course costs today, and what this student paid in September. If you stored only the first, a new price
+would change old invoices. Ask of each value: should it change when the original changes? If yes, link to it. If no, store
+it.
+
+Sometimes you store a real copy on purpose, to make a frequent question cheaper, such as the number of students in each
+course. This is **denormalization**. Decide who keeps the copy correct ([Precomputing
+results](../system-design/precomputing-results.mdx)).
+
+## Let the database refuse bad data
+
+A rule in your application protects one program. A rule in the database, called a **constraint**, protects the data from every
+program, every import and every hurried change by hand.
+
+```sql
+CREATE TABLE enrollment (
+  student_id  integer REFERENCES student,
+  course_id   integer REFERENCES course,
+  price_paid  numeric NOT NULL CHECK (price_paid >= 0),
+  PRIMARY KEY (student_id, course_id)
+);
+```
+
+| Rule                | What it prevents                             | Surprise in PostgreSQL                                              |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------------------- |
+| `PRIMARY KEY`       | The same student twice in one course         | It creates an index by itself                                       |
+| `REFERENCES`        | An enrollment for a course that is not there | It does **not** create an index on the column that refers           |
+| `NOT NULL`          | A missing value                              | `NULL` means “unknown”, and is not the same as 0 or an empty text   |
+| `CHECK`             | A negative price                             | An unknown value passes the check, so add `NOT NULL` too            |
+| `UNIQUE`            | Two accounts with one email address          | Several rows with `NULL` are allowed by default                     |
+
+If you delete a course that has enrollments, the database refuses. With `ON DELETE CASCADE` it deletes the enrollments too. Use
+that only for parts that have no meaning alone, such as the lines of an order.
+
+`UNIQUE` does one more job: it settles races. If two requests insert the same email address in the same millisecond, one
+fails. A check in your code (“look first, then insert”) cannot promise that.
+
+## Joins put the facts together
+
+A **join** combines rows of two tables that belong together, usually where a foreign key equals a primary key. Take this
+data:
+
+| course_id | title | teacher |
+| --------: | ----- | ------- |
+|         1 | Piano | Ada     |
+|         2 | Choir | Ben     |
+|         3 | Flute | Ben     |
+
+There are three enrollments: Kim and Lou in Piano, and Kim in Choir.
+
+An **inner join** returns only the pairs that match. That gives three rows, and Flute is missing. A **left join** keeps every
+row of the first table and fills the gaps with `NULL`:
+
+```sql
+SELECT c.title, count(e.student_id) AS students
+FROM course c
+LEFT JOIN enrollment e ON e.course_id = c.course_id
+GROUP BY c.course_id, c.title;
+```
+
+| title | students |
+| ----- | -------: |
+| Piano |        2 |
+| Choir |        1 |
+| Flute |        0 |
+
+You say **which** rows you want, and the database decides how to find them. [Indexes and query
+plans](./indexes-and-query-plans.mdx) shows how to help it.
+
+### Two joins that give wrong numbers
+
+No error appears in these cases. The report is simply wrong.
+
+**The row that disappears.** You want all courses, with the number of students who paid more than 100. If you add
+`WHERE e.price_paid > 100` to the query above, Flute vanishes. `WHERE` runs after the join, and for Flute the price is
+unknown, so the row is thrown away. Put the condition into the join: `ON e.course_id = c.course_id AND e.price_paid > 100`.
+
+**The rows that multiply.** Piano has 2 enrollments and 10 lessons in the calendar. Join the course with both tables at once,
+and each enrollment meets each lesson: 2 × 10 = 20 rows. If each student paid 150, the sum of `price_paid` is 20 × 150 =
+3,000 and not 300. Whenever you join one table with **two** “many” sides, add up each side in its own query first, and then
+join the results.
+
+## Changes that belong together
+
+Enrolling Kim may need three statements: check for a free place, insert the enrollment, record the payment. A **transaction**
+makes them one unit. Either all of them happen or none does, and once the database confirms it, a crash cannot undo it. What two
+transactions may see of each other is explained in [Transaction isolation and row versions](./isolation-and-mvcc.mdx).
+
+## When a relational database is the right choice
+
+| Your situation                                               | Relational?                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Rules that cover several records: stock, money, bookings     | Yes, this is its strength                                           |
+| People will keep asking new questions                        | Yes, you can join and filter in ways you did not plan               |
+| A few known questions, at a rate one server cannot serve     | Perhaps not. See [modeling by access pattern](./modeling-by-access-pattern.mdx) |
+
+The price is a fixed structure: changing a big table that is in use needs care ([Running a relational
+database](./running-a-relational-database.mdx)).
+
+### Common mistakes
+
+- **A list in one cell.** “piano, choir” looks easy. Then you must count the students in the choir, or rename a course.
+- **Using a real-world value as the primary key.** People change their email address, and every table that refers to it must
+  follow. Use a number or [another ID without meaning](../system-design/unique-ids.mdx), and make the email address `UNIQUE`.
+- **Building SQL from text that a user typed.** The user can then change your query. Always pass values as parameters.
+
+## Check yourself
+
+<Quiz
+  question="A table order_line has the key (order_id, product_id) and the columns quantity, product_name and unit_price_paid. Which column should move to another table?"
+  options={[
+    {
+      text: 'unit_price_paid, because the product has a price as well.',
+      why: 'The price that was paid is a fact about this order. It must stay the same when the product gets a new price.',
+    },
+    {
+      text: 'product_name, because it depends on the product alone.',
+      correct: true,
+      why: 'It depends on only one part of the key, which breaks the second form. If the product gets another name, many rows would have to change.',
+    },
+    {text: 'quantity, because it is a number.', why: 'The quantity depends on the order and the product together, so this is its home.'},
+  ]}
+/>
+
+<Quiz
+  question="You list all customers with their orders of this year, using a left join and WHERE order_date >= '2026-01-01'. Customers without orders are missing. Why?"
+  options={[
+    {
+      text: 'WHERE removes rows in which the order date is unknown.',
+      correct: true,
+      why: 'The left join kept them, with NULL as the date. The filter removed them. Move it into ON.',
+    },
+    {text: 'A left join only returns rows that match.', why: 'That is an inner join. A left join keeps all rows of the first table.'},
+    {text: 'The foreign key has no index.', why: 'A missing index makes a query slow. It never changes the result.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Microsoft, [Database normalization description](https://learn.microsoft.com/en-us/troubleshoot/microsoft-365-apps/access/database-normalization-description):
+  the three normal forms, and why the third is enough for most applications.
+- PostgreSQL documentation, [Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html): keys, checks, unknown
+  values, what happens on delete, and which rules create an index.
+- PostgreSQL documentation, [Table expressions](https://www.postgresql.org/docs/current/queries-table-expressions.html): inner and
+  left joins, and the difference between `ON` and `WHERE`.

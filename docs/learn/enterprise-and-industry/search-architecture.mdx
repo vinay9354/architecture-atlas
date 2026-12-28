@@ -1,0 +1,234 @@
+---
+title: Search that finds what people want
+description: What a search engine needs around it, from understanding the question and mixing ranking signals to filters, suggestions, typing errors and empty results.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+An outdoor shop installs a search engine. It works, and customers complain:
+
+- "rain jacket" shows a sold-out model first.
+- "hikng boots" shows nothing.
+- "raincoat" shows nothing either. The shop writes "rain jacket".
+- The filter "Size M (42)" leads to jackets that are not available in M.
+
+The engine did its job in each case. It found the words that were typed. **Search architecture** is everything around the
+engine that turns "contains these words" into "this is what I meant".
+
+After this lesson you can:
+
+- combine text, stock and popularity into one order, and explain the result;
+- design filters, suggestions and help for typing errors;
+- measure whether a change made the search better.
+
+Read [how a search index works](../system-design/search-index.mdx) first. It covers the inverted index, the text score BM25,
+fresh data and copies of the index. Here they are taken for granted.
+
+## The way of a question
+
+```mermaid title="From the typed words to the page of results"
+flowchart TB
+    Q["Typed: mens raincoat under 100"] --> U["Understand:<br/>words, filters, synonyms"]
+    U -->|"rain jacket, men, price below 100"| R["Find candidates<br/>in the index"]
+    R -->|"the best 100 by text"| K["Rank again:<br/>stock, sales, a model"]
+    R -->|"all matches"| F["Count the filters"]
+    K --> P["Page of results"]
+    F --> P
+    P -->|"what was typed, shown, clicked"| L["Search log"]
+    L -.->|"new synonyms, better ranking"| U
+```
+
+Put your own **search service** in front of the engine. It owns the synonyms and the ranking. Apps send plain words and
+filters to it, never the engine's own query language. Otherwise a stranger can send very expensive queries, and you can never
+change the engine.
+
+**Understanding** can start small. A list of synonyms turns "raincoat" into "rain jacket". Rules recognize "under 100" as
+a price and "mens" as a filter. Most shops see the same few hundred searches again and again, so a list goes far.
+
+## Mix the signals, and look at the result
+
+The text score knows words. It does not know that a jacket is sold out. So you combine it with other signals:
+
+> score = text score × sales factor × stock factor
+
+Here are three products for "rain jacket", with invented numbers. The stock factor is 1 if available and 0.5 if not.
+
+| Product          | Text | Sold last month | In stock | Factor 1 + sales / 1,000 | Factor 1 + 0.1 × log₁₀(1 + sales) |
+| ---------------- | ---: | --------------: | -------- | -----------------------: | --------------------------------: |
+| Rain jacket Pro  |  2.0 |             500 | no       |                     1.50 |                              1.27 |
+| Rain jacket Lite |  1.8 |             200 | yes      |                     1.20 |                              1.23 |
+| Denim jacket     |  1.4 |             900 | yes      |                     1.90 |                              1.30 |
+
+With the first sales factor, the scores are 1.50, 2.16 and **2.66**. The best seller wins, and customers who want to stay dry
+see denim first. With the second one, they are 1.27, **2.21** and 1.81. Rain jacket Lite comes first.
+
+The logarithm makes the difference. It lets the first hundred sales count, and hardly notices the next thousand. **Signals such
+as sales should break ties between good matches. They should not turn a poor match into a good one.**
+
+A match in the title is also worth more than one in the description. Set these weights by hand first, and keep the formula
+short enough to explain why a product is in third place.
+
+### When a model does the ranking
+
+Later, a trained model can put the best 100 candidates in order. This is called **learning to rank**. It takes the text score,
+price, sales and more, and learns the weights from examples. It needs a list of searches with results that people judged.
+
+Clicks look like free examples, but they mislead. People click on what is at the top, **because** it is at the top. A model
+that learns from raw clicks learns to repeat today's order. Correct for the place, or show some results in a random order for
+a small share of visitors.
+
+Searching by meaning helps with long descriptions, such as "something to keep me dry at a festival". It is weak for product
+codes. Combining both is explained in [retrieval and reranking](../generative-ai/retrieval-and-reranking.mdx).
+
+## Filters with numbers
+
+"Brand: Alma (12), Berg (9)" is called a **facet**: a filter together with the number of results behind each value. Two
+details cause most of the errors.
+
+**A filter must not hide its own alternatives.** A visitor chooses Alma. The results show Alma only, but Berg (9) must
+stay visible, or nobody can add it. So the numbers for brands are counted **without** the brand filter, but with all others. In
+practice, each active filter needs its own count.
+
+**Count what can be bought.** A jacket exists in red M (sold out) and blue L (available). Store it as "colors: red, blue;
+sizes: M, L; available: yes", and it appears under "M, available". That is wrong. Keep each variant's color, size and stock
+together, or store a list "sizes in stock: L".
+
+Counting costs time, because it looks at all matches and not only at the first ten. If the search is overloaded, leave out the
+numbers first. The results matter more.
+
+## Suggestions while typing
+
+People expect suggestions after two or three letters, within about a tenth of a second. That is a different job from a full
+search. It looks up beginnings of words in a small, prepared list. Engines have a structure in memory for it.
+
+- **Where the list comes from:** frequent searches that led to a result, categories, product names. Take a search only if
+  many different people typed it. Otherwise a private name or an insult may appear in front of everyone.
+- **Plan its load separately.** Assume 100 searches a second and three requests for suggestions per search: that is 300 a
+  second, three times the search itself. Wait for a short pause in typing before you ask, and cache short beginnings.
+
+## Typing errors and empty pages
+
+Engines can find words that differ by a few letters. The usual setting in Elasticsearch and OpenSearch allows no error in words
+of 1 or 2 letters, one in words of 3 to 5, and two in longer ones. "hikng" becomes "hiking" with one added letter.
+
+This help has a price. It searches many more words, and it finds things that nobody meant. **Never use it for codes**:
+`JK-4410` and `JK-4411` are different products. Try the exact words first, and be generous only if little is found.
+
+An empty page is where customers leave. Go down these steps, and stop at the first that finds something:
+
+1. The exact words, with synonyms.
+2. Words with a typing error corrected. Say so: "Showing results for hiking boots".
+3. Fewer words. Drop one, and say that too.
+4. Search by meaning.
+5. Categories and popular products, clearly marked as such.
+
+Write down which step helped. Many rescues at step 2 or 3 for the same word mean that a synonym is missing.
+
+## Is it better now?
+
+Everybody has an opinion about the search, usually based on one example. Use two measurements instead.
+
+**Before the release:** a fixed list of real searches with judged results. Include frequent ones, rare ones, codes and typing
+errors. Compare the old and the new ranking on the whole list, and also on each group. A better average can hide that codes no
+longer work. [Measuring retrieval](../generative-ai/measuring-retrieval.mdx) shows the calculation.
+
+**After the release:** give the new version to a part of the visitors, and compare how many searches lead to a click and a
+purchase.
+
+Every week, also look at the searches with no result. If a shop has 200,000 searches a day and 6 percent find nothing, 12,000
+visitors a day see an empty page. The ten most frequent of them are a good list of work for Monday.
+
+## What to build first
+
+| Step | Build                                               | When                                          |
+| ---- | --------------------------------------------------- | --------------------------------------------- |
+| 1    | Weights for fields, stock, synonyms, the search log | From the start                                |
+| 2    | Filters with numbers, typing errors, suggestions    | More than some hundred products               |
+| 3    | A judged list, and tests with visitors              | Before you change the ranking a second time   |
+| 4    | Search by meaning                                   | Many long questions, or many empty pages      |
+| 5    | A trained ranking model                             | Step 3 works, and hand-set weights no longer help |
+
+### Common mistakes
+
+- **Trusting the index at the checkout.** Its price may be a few seconds old. Read price and stock from their owner.
+- **Selling places in secret.** Mark paid results, and keep them out of the ranking formula. Otherwise you can no longer
+  measure whether the ranking is good.
+- **Filtering forbidden results at the end.** In a company search, rights belong
+  [into the query](../system-design/search-index.mdx#common-mistakes).
+- **Keeping search logs forever.** People type names and illnesses. Delete or shorten the logs.
+
+## Check yourself
+
+<Quiz
+  question="A visitor chooses the filter “Brand: Alma”. All other brands disappear from the list of filters. What is wrong?"
+  options={[
+    {
+      text: 'The index is out of date.',
+      why: 'The other brands are in the index. They vanished only when the filter was set.',
+    },
+    {
+      text: 'The brand numbers were counted with the brand filter on.',
+      correct: true,
+      why: 'Among Alma products there is only one brand. Count brands with all filters except their own.',
+    },
+    {
+      text: 'Nothing. The visitor wanted Alma.',
+      why: 'Many people want to compare two brands. They cannot add a second one that is no longer shown.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You train a ranking model with last year's clicks. In the test, it returns nearly the same order as today. Why?"
+  options={[
+    {
+      text: 'The clicks mostly show what was at the top.',
+      correct: true,
+      why: 'People click on the first results more often, even if others fit better. The model learned the old order.',
+    },
+    {
+      text: 'The old ranking was already perfect.',
+      why: 'Clicks cannot prove that. Results on page three never had a chance to be clicked.',
+    },
+    {
+      text: 'A year of clicks is not enough data.',
+      why: 'More of the same clicks have the same distortion. You must correct for the place, or show results in another order.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Customers search for “JK-4410” and also see JK-4411 and JK-4419. What do you change?"
+  options={[
+    {
+      text: 'Give popular products a higher weight.',
+      why: 'The wrong products would still be there, only in another order.',
+    },
+    {
+      text: 'Add a synonym for each code.',
+      why: 'There are thousands of codes, and the exact match already works. The problem is the tolerance for errors.',
+    },
+    {
+      text: 'Turn off the correction of typing errors for the code field.',
+      correct: true,
+      why: 'In a code, one different letter means a different product. Codes need an exact match.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Elastic, [Filter search
+  results](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/filter-search-results): counting facets before a
+  filter is applied.
+- Elastic, [Suggesters](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters): suggestions from a
+  structure in memory.
+- Elastic, [Common options](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/common-options), and OpenSearch,
+  [Fuzziness](https://docs.opensearch.org/latest/query-dsl/fuzziness/): how many typing errors are allowed.
+- Elastic, [Learning to
+  rank](https://www.elastic.co/docs/solutions/search/ranking/learning-to-rank-ltr): a model as the second stage.
+- Thorsten Joachims and others, [Unbiased Learning-to-Rank with Biased
+  Feedback](https://arxiv.org/abs/1608.04468), 2016: why clicks depend on the place.

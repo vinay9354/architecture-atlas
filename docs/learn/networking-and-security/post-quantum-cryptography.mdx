@@ -1,0 +1,234 @@
+---
+title: Moving to post-quantum cryptography
+description: Why data that is encrypted today can be read in the future, which new standards exist, and how to find and replace the cryptography in your systems.
+level: advanced
+minutes: 25
+checked: 2026-12-28
+---
+
+A clinic sends patient records to a laboratory over an encrypted connection. Somebody records the traffic. He cannot read a single
+word, so he stores it and waits. If a large quantum computer exists in fifteen years, he opens his archive. The patients are
+still alive, and a genetic disease does not go out of date.
+
+Nobody can say when such a computer will exist, or whether it will. But the recording can happen today. That is why the work begins before the
+machine is there.
+
+**Post-quantum cryptography** (PQC) is encryption and signing that runs on normal computers and is believed to withstand
+quantum computers too. You do not need a quantum computer to use it. In most cases you need newer software.
+
+After this lesson you can:
+
+- say which cryptography is in danger, and which is not;
+- decide what is urgent in your systems, and what can wait;
+- find where you use cryptography, and plan the change.
+
+You should know that a connection first agrees on a key and checks a certificate ([TLS and QUIC](./tls-and-quic.mdx)), and that
+data keys are protected by main keys ([Encryption and keys](./encryption-and-keys.mdx)).
+
+## What breaks, and what does not
+
+Two families of cryptography do different jobs:
+
+| Family                                      | Job                                                     | With a large quantum computer                      |
+| ------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| **Symmetric:** AES; also hashes such as SHA-256 | Encrypts the data itself with one shared key; hashes are fingerprints | Holds. The US standards body NIST still counts AES-128 as sufficient |
+| **Public-key:** RSA, Diffie-Hellman, elliptic curves | Agrees on a key between strangers, and signs     | Breaks                                            |
+
+So you do not have to encrypt your disks again. The weak place is the moment when two sides agree on a key, and every signature.
+
+## Two dangers with different deadlines
+
+**Harvest now, decrypt later.** An attacker records an encrypted connection today and breaks the key agreement later. This
+harms data **now**, if it must stay secret for long. No later update can protect what was already recorded.
+
+**Forged signatures.** With a quantum computer, an attacker could compute somebody's private key and sign as that person or
+company. But a signature is checked at the moment of use. Nobody can forge yesterday's sign-in. So signatures must be replaced
+**before** such a computer exists, and not yet today.
+
+There is one exception: a device that will be in use for fifteen years and accepts updates with only one kind of signature. If you
+cannot change that check later, it must be right when the device is built.
+
+A simple calculation helps to decide. Add two numbers:
+
+- **X:** how many years must this data stay secret?
+- **Y:** how many years will the change take you?
+
+If X + Y is longer than the time until such a computer exists, you are already late. Nobody knows that time, so try several values. An
+example with assumptions: patient records with X = 20 and Y = 4 need 24 years. They are at risk even if the computer comes in twenty
+years.
+
+## Which standards exist
+
+As of December 2026:
+
+| Standard     | Name    | Replaces                        | State                            |
+| ------------ | ------- | ------------------------------- | -------------------------------- |
+| FIPS 203     | ML-KEM  | Key agreement                   | Final since August 2024          |
+| FIPS 204     | ML-DSA  | Signatures, the general choice  | Final since August 2024          |
+| FIPS 205     | SLH-DSA | Signatures, built only on hashes | Final since August 2024         |
+| FIPS 206     | FN-DSA  | Signatures                      | In development                   |
+| No number yet | HQC    | A second way for key agreement  | Selected in March 2025, no final standard |
+
+Start with ML-KEM and ML-DSA. For key agreement, NIST recommends the size ML-KEM-768 as the default. The others are
+alternatives, in case somebody finds a weakness in the mathematics behind the first two.
+
+### Both at once: hybrid key agreement
+
+The new methods have been studied for a shorter time than the old ones. So many systems use both together. In TLS 1.3 the common
+combination is called X25519MLKEM768. The two results are mixed into one key, and an attacker must break **both**.
+
+```mermaid title="Hybrid key agreement: both must be broken"
+flowchart TB
+  C["Browser and server"] -->|"classical method"| X["Secret 1: X25519"]
+  C -->|"new method"| M["Secret 2: ML-KEM-768"]
+  X --> K["Both mixed into<br/>one connection key"]
+  M --> K
+  K -->|"AES"| D["Encrypted data"]
+```
+
+The price is size. The browser sends 1,216 bytes instead of 32 for this step, and the server answers with 1,120. The first message then often no longer fits into
+one packet. After that, nothing changes. Old network devices that expect a small first message can fail, so test
+through your real firewalls.
+
+### Signatures are the harder part
+
+An elliptic-curve signature has about 64 bytes. An ML-DSA-65 signature has 3,309, and its public key 1,952. A certificate chain
+contains several of them. For this reason Chrome and Cloudflare are testing a more compact kind of certificate. For public websites, then, you
+wait for browsers and certificate authorities. For certificates inside your company you can begin to test.
+
+## What the authorities expect
+
+These dates bind mostly public bodies, but suppliers and auditors will use them too.
+
+| Who                                  | Date        | What                                                                                       |
+| ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------ |
+| European Union, roadmap of the member states | End of 2026 | Each country has made its first plans and begun                                  |
+|                                      | End of 2030 | Uses with high risk are changed                                                            |
+|                                      | End of 2035 | Uses with medium risk are changed                                                          |
+| United Kingdom, NCSC                 | 2028        | You know where you use cryptography, and have a plan                                       |
+|                                      | 2031        | The most important changes are done                                                        |
+|                                      | 2035        | Everything is changed                                                                      |
+| United States, NIST                  | After 2030  | RSA and elliptic curves are “deprecated”: allowed, with a risk that you must judge   |
+|                                      | After 2035  | They are no longer allowed under NIST's standards                                         |
+
+The most sensitive systems of the US government must be faster: key agreement by the end of 2030, signatures by the end of 2031.
+
+## How to do it
+
+### 1. Find your cryptography
+
+Make a list, and look in five places:
+
+| Where                             | How to look                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------- |
+| Connections                       | Log the agreed method at your load balancers; scan your own addresses                      |
+| Certificates and keys             | Export the lists from your certificate authority, key service and secrets manager           |
+| Your code                         | Search for calls to cryptography libraries and for names such as RSA and ECDSA             |
+| Libraries and images              | Use the [list of components](./infrastructure-and-supply-chain-security.mdx) you already make for each build |
+| Bought products, devices, partners | Ask the supplier: what do you use, and when can it change?                                |
+
+For each entry write down the method, what it protects, how long that must stay secret, and who can change it. The last column is often the
+surprise: a payment terminal or a partner's connection may take longer than all your own code.
+
+### 2. Do the easy and urgent part first
+
+Connections come first. They are what can be recorded, and it is often only an update:
+
+- **Web traffic.** OpenSSL 3.5 and later offers the hybrid method by default. In December 2026, nearly 73% of the connections from
+  people to Cloudflare, a large network provider, already used it.
+- **SSH.** OpenSSH uses a post-quantum key agreement by default since version 9.0. Since 10.1 it warns if a connection does not.
+- **Inside your network.** Traffic between data centers, copies of databases and backups to another provider carry the most
+  data, and are often forgotten.
+
+Both ends must support the method. Otherwise they silently agree on the old one. So do not count updates, **measure the agreed method.**
+
+### 3. Make the next change easy
+
+This will not be the last change of a method. **Crypto agility** means that you can replace one without rebuilding your
+system:
+
+- Call one library or service in one place, instead of cryptography all over the code.
+- Store with each encrypted value which method and which key version were used.
+- Allow two methods at the same time during a change, and then **switch off the old one**. As long as it is allowed, an attacker can try
+  to push connections back to it.
+- Leave space. A database column for 64 bytes does not hold a signature of 3,309.
+
+### 4. Then plan signatures
+
+Begin with what lives longest: the keys that check updates in devices, the root certificates of your company, documents that
+must be provable for decades. Put a question about post-quantum support into every purchase that will still be running after 2030.
+
+## When not to hurry
+
+If your data is worthless after a month and you run on a current cloud platform, keep your software up to date and make the list. That is
+enough for now. Do not write your own implementation of ML-KEM, do not buy “quantum-safe” boxes that name no standard, and do not encrypt
+stored data again that uses AES. Look instead at how the data keys are protected: a data key that was locked with RSA is a
+case for your list.
+
+## Check yourself
+
+<Quiz
+  question="Why is key agreement more urgent than signatures?"
+  options={[
+    {text: 'Signatures are safe against quantum computers.', why: 'The usual ones, RSA and elliptic curves, break as well.'},
+    {
+      text: 'Traffic recorded today can be decrypted later. A signature must only hold when it is checked.',
+      correct: true,
+      why: 'The harm to recorded data begins now. Signatures must be replaced before such a computer exists.',
+    },
+    {text: 'Key agreement is used more often.', why: 'How often is not the point. The question is whether a later attack still does harm.'},
+  ]}
+/>
+
+<Quiz
+  question="Your disks are encrypted with AES-256, and the data keys are in a key service that uses AES too. What is to do there?"
+  options={[
+    {
+      text: 'Nothing urgent. Note it in the list and look at the connections.',
+      correct: true,
+      why: 'Symmetric encryption holds. The key agreement on the way to the storage is the weak place.',
+    },
+    {text: 'Encrypt all data again with ML-KEM.', why: 'ML-KEM agrees on keys. It is not made for encrypting data, and AES is not the problem.'},
+    {text: 'Move the data to a quantum computer.', why: 'Post-quantum cryptography runs on normal computers.'},
+  ]}
+/>
+
+<Quiz
+  question="You updated all your servers, and they support the hybrid method. How do you know that it protects your traffic?"
+  options={[
+    {text: 'The version number of the library shows it.', why: 'It shows what is possible. If the other side is older, both agree on the old method.'},
+    {text: 'The certificate shows it.', why: 'The certificate belongs to the signature. The key agreement is separate.'},
+    {
+      text: 'You log which method each connection agreed on.',
+      correct: true,
+      why: 'Only the result of the agreement counts, and the log also shows which partners are missing.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- NIST, [Post-quantum cryptography
+  standardization](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization): the state of each
+  standard.
+- NIST, [IR 8547, Transition to Post-Quantum Cryptography Standards](https://csrc.nist.gov/pubs/ir/8547/final), final version of October 2026:
+  what breaks, the X + Y rule, 2030 and 2035, ML-KEM-768 as default, the deadlines of the US government.
+- NIST, [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final): sizes of keys and signatures.
+- NIST, [CSWP 39, Considerations for Achieving Crypto
+  Agility](https://csrc.nist.gov/pubs/cswp/39/upd1/considerations-for-achieving-crypto-agility/final): the inventory and replaceable
+  methods.
+- IETF, [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024.html), August 2026: the hybrid methods in TLS 1.3 and their sizes.
+- European Commission, [Coordinated Implementation
+  Roadmap](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography), June
+  2025: 2026, 2030 and 2035.
+- UK National Cyber Security Centre, [Timelines for migration](https://www.ncsc.gov.uk/guidance/pqc-migration-timelines): 2028, 2031
+  and 2035.
+- OpenSSH, [Post-quantum cryptography](https://www.openssh.org/pq.html), and OpenSSL, [changes in version
+  3.5](https://github.com/openssl/openssl/blob/openssl-3.5/CHANGES.md): what is on by default.
+- Cloudflare, [2026 Year in Review](https://blog.cloudflare.com/radar-2026-year-in-review/): the share of connections. It counts only
+  traffic to Cloudflare.
+- Cloudflare, [Keeping the Internet fast and secure: introducing Merkle Tree
+  Certificates](https://blog.cloudflare.com/bootstrap-mtc/), October
+  2025: the size of today's signatures, and the test with Chrome.

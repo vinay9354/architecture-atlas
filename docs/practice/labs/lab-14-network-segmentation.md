@@ -12,7 +12,7 @@ checked: 2026-11-21
 ## Goal and expected result
 
 You will run a small simulator of one availability zone of AtlasMart's production network, using the
-zone-a subnets from the [address plan](../../learn/networking-and-security/ip-routing-and-dns.md):
+zone-a subnets from the [address plan](../../learn/networking-and-security/cloud-network-plan.mdx):
 public `10.10.0.0/22`, private-app `10.10.16.0/20`, and private-data `10.10.32.0/22`. Hosts in those
 subnets try to open TCP connections; the simulator evaluates each packet against **security groups**
 (stateful, attached to interfaces) and **network ACLs** (stateless, attached to subnets) and prints a
@@ -25,17 +25,17 @@ and why rules that reference security groups survive scaling where rules by CIDR
 ## Concepts practiced
 
 - Segmentation, security groups, network ACLs, ephemeral ports, and control placement
-  ([Network security architecture](../../learn/networking-and-security/network-security.md)).
+  ([Network security architecture](../../learn/networking-and-security/network-security.mdx)).
 - Trust boundaries, least privilege, and defense in depth, and STRIDE finding T6 (a compromised
   Webhook Ingestor must not reach the database) from
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md).
+  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx).
 - CIDR containment and subnet planning from
-  [Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.md).
+  [Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.mdx).
 
 ## Prerequisites
 
 - Knowledge: CIDR notation; what a TCP connection, a port, and a client's source port are
-  ([Transport and application protocols](../../learn/networking-and-security/protocols.md)).
+  ([Transport and application protocols](../../learn/networking-and-security/protocols.mdx)).
 - Completed labs: none required.
 
 ## Tools and versions

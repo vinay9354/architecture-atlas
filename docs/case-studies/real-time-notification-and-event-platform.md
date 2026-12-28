@@ -14,14 +14,14 @@ checked: 2026-12-12
 > fourteen times.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md),
-[Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),
+[Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx),
+[Event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx),
+[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
 [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
 [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
-and [Transport and application protocols](../learn/networking-and-security/protocols.md).
+and [Transport and application protocols](../learn/networking-and-security/protocols.mdx).
 Every number is a labelled **Cindral assumption** (CD-n) or arithmetic from one. Video and voice
-are out of scope: real-time media is on [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.md).
+are out of scope: real-time media is on [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.mdx).
 
 ## Business context and outcome
 
@@ -146,7 +146,7 @@ Outcomes agreed with the COO, the Head of Customer Experience, and the Head of C
   data protection officer and counsel confirm the rule set before launch.
 - **C-4** Seven engineers, six months; the event log, outbox relays, and Kubernetes platform exist.
 - **C-5** Domain services already publish integration events through transactional outboxes
-  (see [the outbox](../learn/software-and-apis/event-driven-architecture.md#step-9-publishing-reliably-cdc-and-the-transactional-outbox)).
+  (see [the outbox](../learn/distributed-systems/outbox-and-inbox.mdx)).
 
 ## Architecture options considered
 
@@ -303,7 +303,7 @@ record is closed and the contact registry updated. Transient failures past the a
 the lane's dead-letter queue, with a redrive tool for operators. The mechanics, including why
 retries need jitter and why the receive limit is a business decision, are in
 [Lab 03](../practice/labs/lab-03-queue-retries-and-dead-letter.md) and on the
-[queues page](../learn/software-and-apis/message-queues-and-brokers.md#retries-backoff-and-dead-letter-queues).
+[queues page](../learn/system-design/queues-and-logs.mdx#retry-what-may-pass-set-aside-what-will-not).
 
 ### Happy path: the courier picks up the order
 
@@ -427,7 +427,7 @@ delivered 90, cancelled 99, terminal); the orchestrator drops any status event w
 above the last sent, and senders re-check the stage before calling a provider, so a queued
 "on the way" is dropped once "delivered" has gone. Collapse identifiers and in-app sequence numbers
 make the device show the latest state even if frames or pushes arrive out of order (see
-[ordering](../learn/software-and-apis/event-driven-architecture.md#step-5-ordering)).
+[ordering](../learn/software-and-apis/event-driven-architecture.mdx#order-holds-only-within-one-key)).
 
 ## API and integration contracts
 
@@ -444,7 +444,7 @@ make the device show the latest state even if frames or pushes arrive out of ord
 
 - **Contact data stays in one place.** Senders resolve phone numbers, emails, and device tokens
   from the contact registry at send time; queues and logs carry only user ids
-  (see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md)).
+  (see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx)).
 - **Lock screens are public.** Push and SMS bodies carry no addresses, item lists, or health
   hints (an allergen recall names the restaurant and the order, not the condition).
 - **Who may send what.** Rules bind event types from specific producers to templates; a service
@@ -493,12 +493,12 @@ make the device show the latest state even if frames or pushes arrive out of ord
   message > 30 s; any P0 dead letter; duplicate SMS for one recipient; reconnects > 10,000/s.
 - **Support view**: per order, every notification's state history from Figure 7, with provider
   ids, so "the customer says they got nothing" takes one search (see
-  [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.md)).
+  [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx)).
 
 ## Deployment and release strategy
 
 - **Code**: canary per zone with rollback on lane SLO burn (see
-  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md)).
+  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 - **Rules and templates**: versioned data, validated against replayed events in a dry-run mode
   that records what would have been sent; P0 rule changes need two approvals.
 - **Gateways**: drained in small batches; client protocol versions negotiated at connect.
@@ -603,7 +603,7 @@ all answering "no change", and an average staleness of 5 s (half the interval) t
 144. Polling **wins when**: clients are few or updates rare (a merchant back-office dashboard
 refreshing every minute); networks or proxies break long-lived connections; or the product is
 early and a 10-30 s delay is acceptable. Server-Sent Events are a middle path for server-to-client
-streams over plain HTTP, as the [protocols page](../learn/networking-and-security/protocols.md#the-other-protocols-an-architect-meets)
+streams over plain HTTP, as the [protocols page](../learn/networking-and-security/protocols.mdx#the-others-you-will-meet)
 notes.
 
 ## Questions for the learner
@@ -621,10 +621,10 @@ notes.
 
 ## Related topics
 
-- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Transport and application protocols](../learn/networking-and-security/protocols.md).
-- **Alongside:** [Lab 03: queue retries and dead letters](../practice/labs/lab-03-queue-retries-and-dead-letter.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Messaging technologies compared](../learn/software-and-apis/messaging-technologies-compared.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Application design exercises](../practice/design-exercises/application-design-exercises.md#notification-service) (notification service and real-time messaging briefs); [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.md) (WebRTC and real-time media); [Case study 13](./real-time-fraud-detection-pipeline.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
-- **Next:** [real-time systems](../learn/enterprise-and-industry/real-time-systems.md);
-  [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md).
+- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Transport and application protocols](../learn/networking-and-security/protocols.mdx).
+- **Alongside:** [Lab 03: queue retries and dead letters](../practice/labs/lab-03-queue-retries-and-dead-letter.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Messaging technologies compared](../learn/software-and-apis/messaging-technologies-compared.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Application design exercises](../practice/design-exercises/application-design-exercises.md#notification-service) (notification service and real-time messaging briefs); [Media and streaming](../learn/enterprise-and-industry/media-and-streaming.mdx) (WebRTC and real-time media); [Case study 13](./real-time-fraud-detection-pipeline.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Next:** [real-time systems](../learn/enterprise-and-industry/real-time-systems.mdx);
+  [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx).
 
 ## References
 

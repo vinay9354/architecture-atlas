@@ -1,0 +1,197 @@
+---
+title: Identity and access management
+description: Who are you, what may you do, and when does that end? Roles and attributes, the check that only your service can make, sessions and tokens, and identities for services.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Ana left the company in March. In June somebody downloads the customer list with her account. Her email was closed on her last day, but the reporting tool had its own list of users, and nobody remembered it.
+
+**Identity and access management (IAM)** is how you know who or what is using your systems, decide what each may do, and end that at the right time. A missing right produces a complaint within minutes. A right that should be gone produces
+nothing at all.
+
+After this lesson you can:
+
+- tell apart proving who you are and being allowed to do something;
+- choose between roles, attributes and relationships, and between a session and a token;
+- give services an identity without storing a password for them.
+
+You need only a general idea of how a web application works.
+
+## Two questions, always in this order
+
+**Authentication** answers “who are you?”. You prove it with something you know (a password), something you have (a phone, a security key) or something you are (a fingerprint). Using two different kinds is called
+**multi-factor authentication (MFA)**. The strongest common form is a [passkey](./passkeys.mdx).
+
+**Authorization** answers “may you do this?”. It comes after, and it comes again with every request.
+
+HTTP has an answer for each. `401` means “I do not know who you are”, although its official name is, confusingly, _Unauthorized_. `403` means “you may not.”
+
+```mermaid title="One request, three checks"
+flowchart TB
+  R["Ana asks for<br/>order 1002"] --> Q1{"Who is it?"}
+  Q1 -->|unknown| E1["401"]
+  Q1 -->|Ana| Q2{"May customers<br/>read orders?"}
+  Q2 -->|no| E2["403"]
+  Q2 -->|yes| Q3{"Is order 1002<br/>Ana's order?"}
+  Q3 -->|no| E3["404"]
+  Q3 -->|yes| OK["The order"]
+```
+
+### The check that is forgotten most
+
+The first two questions can be answered at the door, for example by a gateway. The third needs the order itself, so only the service that holds the orders can answer it. If the check is missing, Ana changes 1002 to 1003 in the address bar and reads Ben's order. This error is
+number one on the list of API risks kept by OWASP, a well-known security community. There it is called _broken object level authorization_.
+
+Two habits prevent it:
+
+- **Put the owner into the query:** `where id = 1003 and customer = 'ana'`. What is not hers is not found.
+- **Test with two users.** For each address of your API, an automatic test asks for the first user's data with the second user's login.
+
+Answering `404` instead of `403` here is a choice. It does not reveal that order 1003 exists.
+
+## Rules for who may do what
+
+There are three common ways to write down rights. Most systems mix them.
+
+| | Rule | Good for | Gets hard when |
+| --- | --- | --- | --- |
+| **Roles** (RBAC) | “Support may read orders.” | Jobs that change rarely | Each exception becomes a new role |
+| **Attributes** (ABAC) | “Support may read orders _of their own country_.” | Rules with conditions | You ask “who can see this order?” |
+| **Relationships** | “Whoever may see the folder may see its files.” | Sharing between users | Many relations must be searched quickly |
+
+See how roles explode. A shop has 5 jobs, 12 countries and 2 levels, trainee and full. With roles alone, that could be 5 × 12 × 2 = 120 roles. With attributes it is 5 roles and two conditions. So begin with a few roles, and add a condition when you catch yourself putting a country
+into the name of a role.
+
+**Where do the rules live?** At first in the code of each service. When many services repeat them, some teams use a **policy engine**: a service or library that gets the facts and answers yes or no. Rules can then be reviewed in one place. But every request depends on it.
+If it does not answer, the answer is no.
+
+Whatever you choose, start from nothing and give only the rights the work needs. This is called **least privilege**.
+
+## People come, move and leave
+
+| Event | What must happen | What goes wrong |
+| --- | --- | --- |
+| Joins | Rights of the new job, on the first day | Someone copies a colleague's rights, with all the leftovers |
+| Moves | New rights added **and old ones removed** | Only the first half happens |
+| Leaves | All access ends, everywhere, the same day | One tool is forgotten, as with Ana |
+
+Two technical steps do most of the work:
+
+- **One login for everything (single sign-on).** Applications keep no passwords. They ask a central **identity provider** and trust its signed answer. The two usual languages for this are SAML, which is older and common in business software, and
+  [OpenID Connect](./oauth-and-openid-connect.mdx), the better choice for anything new.
+- **Accounts that follow the personnel system.** When someone leaves, the identity provider closes the account and tells the applications, often through a standard called SCIM. Single sign-on alone stops the login. It does not remove the account or its access keys
+  inside the application.
+
+Then, twice a year, let each owner of a system remove access that nobody uses.
+
+## Staying logged in: session or token
+
+After the login, the browser must show something with each request. There are two kinds.
+
+- With a **server-side session**, the browser holds only a random number. The server looks it up and finds “Ana, logged in at 9:00”.
+- With a **signed token**, often a JWT, the browser holds the statement itself: “Ana, valid until 9:05”, with a signature. Any service can check it alone.
+
+| | Server-side session | Signed token |
+| --- | --- | --- |
+| Can you end it at once? | Yes, delete it on the server | No. It works until it expires, unless services also ask a central list |
+| Cost of each request | One lookup in a shared store | A short calculation, no network call |
+| Good for | A web application with its own server | Many services or other companies' APIs |
+
+**Where does the browser keep it?** For both, a cookie marked `HttpOnly`, `Secure` and `SameSite` is the safer place: scripts in the page cannot read it. Whatever lies in `localStorage` can be read by every script on the page, including one that an attacker has slipped in.
+Because browsers send cookies by themselves, you must also [protect against forged requests](./attacks-through-browsers-and-urls.mdx).
+
+For an ordinary web application, take the session. A common mix keeps the session in the browser and uses short tokens only between the services behind it.
+
+### Blocked does not mean out
+
+Closing an account stops new logins. What is already open goes on. With assumed values: a token for up to 5 minutes, a session in some tool for 8 hours, a connection that renews itself for 30 days. So ending access has two parts: block the login, **and** end sessions and
+renewals. Know this delay for each important system. Where minutes matter, as with money, ask the central service at each request.
+
+## Powerful access, for an hour
+
+Some rights can destroy everything. If they are always switched on, one stolen laptop is enough. **Just-in-time access** switches them on only when needed. AtlasMart, the invented shop on this site, has 32 cloud accounts. Its engineers have one login and these rights:
+
+| Right | Who | Where | When |
+| --- | --- | --- | --- |
+| Develop | Each team | Its own test accounts | Always |
+| Read | Each team | Its own production account | Always |
+| Operate | People on call | Their production account | One hour, a second person agrees |
+| Everything | Two emergency accounts | All accounts | Only if the normal login is down |
+
+The last row is called **break-glass access**. Lock it away, raise an alarm whenever it is used, and try it out a few times a year.
+
+## Services need an identity too
+
+How does the order service prove to the storage who it is? Often with a password in a settings file. It is copied, checked into the code by mistake, and never changed.
+
+A **workload identity** is better. The platform on which the program runs knows which program it is, so the platform vouches for it:
+
+```mermaid title="No stored password: the platform vouches for the program"
+sequenceDiagram
+  participant P as Platform
+  participant S as Order service
+  participant C as Cloud storage
+  P->>S: signed note, short-lived:<br/>"this is the order service"
+  S->>C: note
+  Note over C: Do I trust this platform?<br/>May the order service do this?
+  C-->>S: access for a limited time
+```
+
+| Where | How |
+| --- | --- |
+| Virtual machine in a cloud | You attach a role. The platform delivers temporary keys and renews them. |
+| Kubernetes | Each pod gets a token for its _service account_, limited in time. |
+| Build pipeline | GitHub, for example, issues a signed note for each job. The cloud exchanges it for access. |
+| Service to service | Both show certificates that the platform renews. SPIFFE is an open standard for this. |
+
+Give each service **its own** identity, with an owner. If ten services share one, the weakest has the rights of all ten.
+
+Some partners offer only an **API key**, a long secret text. Keep it in a [secrets store](./encryption-and-keys.mdx#passwords-and-other-secrets). It tells you which program is calling, never which person. In a web page or
+mobile app it is not a secret.
+
+## Check yourself
+
+<Quiz
+  question="A gateway checks every login and lets only customers reach the order service. Ana can still read Ben's order. What is missing?"
+  options={[
+    {text: 'A second factor at login.', why: 'Ana is really Ana. How she logged in is not the problem.'},
+    {text: 'A role “order reader”.', why: 'Both would have this role. A role does not say whose order it is.'},
+    {
+      text: 'A check in the order service that the order is hers.',
+      correct: true,
+      why: 'Only the service with the data knows the owner. It must check at every request.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You must be able to log out a stolen browser at once. What fits best?"
+  options={[
+    {
+      text: 'A session on the server.',
+      correct: true,
+      why: 'Delete it, and the next request fails.',
+    },
+    {text: 'A signed token that is valid for a day.', why: 'Every service accepts it until tomorrow, without asking anyone.'},
+    {text: 'A signed token in localStorage, deleted by the page.', why: 'The thief has a copy. Deleting yours changes nothing.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OWASP, [API1:2023 Broken Object Level
+  Authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/), and [Session
+  Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) and [HTML5
+  Security](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html): cookies and localStorage.
+- IETF, [RFC 9110, section 15.5](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2): 401, 403 and 404.
+- IETF, [RFC 7519: JSON Web Token](https://www.rfc-editor.org/rfc/rfc7519), and [RFC 7644: SCIM Protocol](https://www.rfc-editor.org/rfc/rfc7644).
+- NIST, [SP 800-162: Guide to Attribute Based Access Control](https://csrc.nist.gov/pubs/sp/800/162/upd2/final).
+- Google, [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/), 2019: a system for rights at large scale.
+- AWS, [IAM roles for Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html), Kubernetes, [Service
+  accounts](https://kubernetes.io/docs/concepts/security/service-accounts/), GitHub, [OpenID
+  Connect](https://docs.github.com/en/actions/concepts/security/openid-connect), and SPIFFE,
+  [Concepts](https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/): identities for programs.

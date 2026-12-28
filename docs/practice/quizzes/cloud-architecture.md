@@ -26,7 +26,7 @@ are to pay it. The cost comes from proprietary APIs and semantics, data gravity 
 transfer time), identity and policy models written in one provider's language, operational
 knowledge and tooling, and multi-year contracts. A service is worth its lock-in when its value
 clearly exceeds the exit cost times the probability of exit.
-([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.md))
+([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx))
 
 </details>
 
@@ -40,7 +40,7 @@ Accounts silo each team's data services, permissions, and bills; the per-environ
 cluster is pooled, with teams separated by namespaces. The pooled layer needs bulkheads (quotas,
 network policies) and enforced tenant context so one team cannot starve or reach another. The
 siloed layer needs automation, because many copies of the same set-up drift when built by hand.
-([Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.md))
+([Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx))
 
 </details>
 
@@ -55,7 +55,7 @@ owner, stop or snapshot, wait, then delete. Mandatory `owner-team` tags make own
 expiry tags on sandbox and preview resources say when they may go, and detective rules report
 orphans such as unattached volumes or idle load balancers. Whole accounts follow the same idea:
 suspend first, keep logs for the retention period, then close.
-([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md))
+([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx))
 
 </details>
 
@@ -70,7 +70,7 @@ allocatable is the node's capacity minus reservations for the operating system, 
 eviction thresholds. The scheduler places pods by comparing requests with allocatable capacity,
 never with usage, and the HPA measures CPU utilization against the request. That is why the
 request, not the load, is the real sizing lever and the cost driver.
-([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.md))
+([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.mdx))
 
 </details>
 
@@ -88,7 +88,7 @@ Normal days: 26 × (20 × 3 + 4 × 6) = 26 × 84 = 2,184. Sale days: 4 × (12 ×
 the billed layer (six fixed nodes) stays the same size; the saving is headroom, not money. With
 three replicas per zone, losing a zone leaves 6, so by the 1.5 × N rule the design is statically
 stable for any peak needing at most 9 ÷ 1.5 = 6 replicas.
-([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.md))
+([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx))
 
 </details>
 
@@ -104,7 +104,7 @@ Capacity needed: 1.83 ÷ 0.7 ≈ 2.61 vCPU, far below the cluster. Allocatable p
 At the HPA maximum, 13.35 ÷ 21 ≈ 64% with all zones and 13.35 ÷ 14 ≈ 95% with one lost: it fits,
 tightly. Totals are not enough, though: packing works per node, and with a 2-vCPU API request
 only one such pod fits in a node's 3.5 vCPU, so the HPA maximum would leave pods pending.
-([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.md))
+([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.mdx))
 
 </details>
 
@@ -120,7 +120,7 @@ replaces every node can briefly double that to 144 vCPU. The request is 144 vCPU
 not 24. NFR-2 allows 0.1% of a month: 0.001 × 30.4 days × 1,440 minutes ≈ 43.8 minutes. Every
 hub egress outage now spends that budget for notifications, so the hub must span all three zones
 and hold a target at least as strict as the workloads behind it.
-([Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.md))
+([Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx))
 
 </details>
 
@@ -136,7 +136,7 @@ Alternative: 30 × 1 + 20 × 2 + 20 × 5 + 15 × 4 + 15 × 3 = 30 + 40 + 100 + 6
 5 on every criterion but the first, it reaches 30 + 100 + 100 + 75 + 75 = 380, still below 400.
 Fit with the existing landing zone and skills dominates, so a single attractive feature becomes a
 requirement to evaluate on the incumbent first.
-([Cloud providers: principles before catalogs](../../learn/cloud-and-platforms/choosing-cloud-services.md))
+([Cloud providers: principles before catalogs](../../learn/cloud-and-platforms/choosing-cloud-services.mdx))
 
 </details>
 
@@ -154,7 +154,7 @@ A strong answer commits only to the measured always-on baseline (the six-node mi
 a few days a month; managed databases billed per instance are baseline too. Trade-off accepted:
 paying the on-demand premium on burst hours. What would change it: measured usage showing more
 nodes busy most of the month, or other tenants raising the steady floor.
-([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.md))
+([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx))
 
 </details>
 
@@ -171,7 +171,7 @@ while correlated interruptions during a sale would threaten NFR-2 and the zone-l
 pool would need diversification, an on-demand base, and disruption budgets. Trade-off accepted:
 a higher bill. What would change it: a much larger footprint, or workloads proven to shut down
 within the interruption notice.
-([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.md))
+([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.mdx))
 
 </details>
 
@@ -187,7 +187,7 @@ radius, quotas, permissions, and bills, and this is the start of shared-account 
 "who owns this?" unanswerable. Trade-off accepted: a day's wait and baseline cost multiplied per
 account. What would change it: a tiny service sharing the same team, risk, and lifecycle as the
 host account's, where a namespace in the existing account is enough.
-([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md))
+([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx))
 
 </details>
 
@@ -203,7 +203,7 @@ or latency-only components, such as a cache or edge content. Drivers: in a singl
 region, fault domains spread hardware but do not survive a site loss. Trade-off accepted: higher
 latency for those customers. What would change it: the region gaining three isolated locations,
 or a DR design in which that region is one of two.
-([Cloud providers: principles before catalogs](../../learn/cloud-and-platforms/choosing-cloud-services.md))
+([Cloud providers: principles before catalogs](../../learn/cloud-and-platforms/choosing-cloud-services.mdx))
 
 </details>
 
@@ -217,6 +217,6 @@ or a DR design in which that region is one of two.
   [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md) (an infrastructure module with
   static checks) and run the node-packing script on the compute sizing page.
 - Under 6: start again from
-  [Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.md)
+  [Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx)
   and redo each worked example's arithmetic by hand (replica-hours, allocatable capacity, quota
   sizing) before reading on.

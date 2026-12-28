@@ -1,0 +1,193 @@
+---
+title: AI platforms and releasing changes
+description: Why a changed prompt is a release, how to test and undo it like code, and which parts of AI systems are worth sharing between teams.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+On Tuesday the support assistant gave a bad answer. On Thursday somebody asks why. The code has not changed for three weeks. But the prompt was edited
+on Monday in a web form, the documents were indexed again on Tuesday morning, and the provider replaced its model at some point. Nobody can say which
+version of what produced the answer.
+
+In ordinary software, the code decides what happens. In an AI feature, half a dozen other things decide too, and most of them can be changed without a
+release.
+
+**LLMOps** means handling every one of these changes like a change to code: with a version, a test, a careful start and a way back. An **AI platform** is the
+set of shared services that makes this easy for all teams of an organization.
+
+After this lesson you can:
+
+- list everything that determines the behavior of an AI feature, and give it one version;
+- design a release path for prompts that takes minutes and still catches mistakes;
+- decide what a platform should offer, and whether you need one yet.
+
+You should know what a golden set and a release gate are ([AI evaluation](./ai-evaluation.mdx)).
+
+## One version for everything that matters
+
+If you train a model yourself, the trained model is what you release ([MLOps](../ai-and-machine-learning/mlops.mdx)). Most teams use a model of somebody else.
+What they release is everything **around** it:
+
+| Part                     | A small change that breaks something                                          |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| Prompt                   | “Answer briefly” makes the model drop the sources                             |
+| Model and exact version  | The successor follows an instruction more literally                           |
+| Search settings and index | Five passages become three, and the right one was number four                |
+| Tools and their descriptions | A new sentence makes the agent choose the wrong tool                      |
+| Rules for input and output | A stricter filter blocks questions about medicines                          |
+
+These parts depend on each other. A prompt that was tested with one model says little about another one. So put them into one **release bundle**: a small file that names
+the exact version of each part.
+
+```yaml
+bundle: support-assistant-r16
+model: large-model-2026-10-01     # never "latest"
+prompt: answer-v9
+index: help-pages-2026-12-20
+search: { passages: 5 }
+tools: tools-v4
+output_rules: rules-v3
+```
+
+Write the number of the bundle into every [trace](./ai-observability.mdx). Then the question from Thursday has an answer: Tuesday at 14:05 it was r15, and r15 used the new prompt with the
+old index.
+
+## One path for every change
+
+```mermaid title="From an edited prompt to all users"
+flowchart TB
+  P["Change to any part, reviewed by a second person"] --> N["New bundle r16"]
+  N --> E["Test r15 and r16 on the same golden set"]
+  E --> G{"Rules met?"}
+  G -->|"no: show the broken cases"| P
+  G -->|"yes"| C["r16 for 5% of the users"]
+  C --> O{"Ratings, errors and cost fine?"}
+  O -->|"no: point back to r15"| B["r15 for everyone"]
+  O -->|"yes"| A["r16 for everyone, r15 stays ready"]
+```
+
+Four details decide whether this works:
+
+- **Test the old version again, in the same run.** Yesterday's score is not a fair comparison, because the provider or the judge may have changed since.
+- **Split users, not requests.** Compute the group from the number of the user. Otherwise a person gets another assistant with every question.
+- **Use a pointer.** The program asks for the bundle called “production”. A release moves this name to r16, and going back moves it to r15. No program has to be built
+  again. MLflow, an open-source tool, offers this for prompts: versions cannot be changed, and a movable name such as “production” points to one.
+- **Know how long the pointer is remembered.** MLflow's clients keep the answer for 60 seconds by default. So going back may take a minute.
+
+If you made a new index, keep the old one until the release is confirmed. A pointer back to a deleted index does not help.
+
+### An example
+
+A support employee wants shorter answers and edits the prompt. The path creates bundle r15 and tests it. The share of answers with a correct source falls by 3.1 points. The limit is 2, so
+the release stops, and she sees the cases that broke. The model dropped the source to be brief. She adds “always keep the source”. Bundle r16 passes, runs for two days with
+5% of the users, and then goes to all.
+
+Nobody had to discuss whether 3.1 points are bad. The rule was older than the result.
+
+What does such a test cost? With the [prices assumed before](./ai-observability.mdx), an answer costs 0.00365 €. For 300 cases, two versions and a judge that costs about the same as an
+answer, that is 300 × 2 × 2 × 0.00365 € = 4.38 €. The money is rarely the problem. The time is: if the test takes a day, people will look for a way around it.
+
+### Changes that you did not make
+
+A provider announces the end of a model version. That is a change like any other: a new bundle, the same path. Fix the exact version, so that it happens on your day and
+not on theirs ([Choosing a language model](./llm-architecture-decisions.mdx)). Run the test also once a week without any change. If the score moves, something outside has changed.
+
+## What to share between teams
+
+The second team that builds an AI feature solves the same problems again: a key for the provider, limits, logs, a search index, tests. At the third team it is worth sharing.
+
+| Shared by the platform                                                | Stays with the product team                         |
+| --------------------------------------------------------------------- | --------------------------------------------------- |
+| [Model gateway](./model-gateway.mdx): access, budgets, one list of allowed models | Which model fits the task                |
+| The release path and the service that runs the tests                  | The cases in the golden set, and what counts as good |
+| Storage for versions of prompts and bundles                           | The prompts themselves                              |
+| Search service that checks rights                                     | Its documents, and who may read them                |
+| [Runtime](./agent-components-and-runtime.mdx) and tool gateway for agents | What the agent should do, and its limits        |
+| Traces, costs for each team, storage for sensitive texts              | Reading the bad answers                             |
+
+The line is simple: the platform owns **how** something is released. The team owns **what** is right. A central group that writes the prompts of all teams becomes a queue.
+
+Offer a template that creates a new feature with all of this switched on. If the safe way is also the quickest way, you need few rules. This is the idea of the [golden
+path](../cloud-and-platforms/platform-engineering.mdx).
+
+### Teams share more than they think
+
+Shared services need walls between their users:
+
+- **Capacity.** Without limits, the nightly job of one team uses up the quota, and the customers of another team see errors.
+- **Data.** One index for each collection of documents, with rights checked before the search. Two teams with the same index also share its mistakes.
+- **Prompts.** If two features use the same prompt, a change for one breaks the other. Copy it, or test both.
+- **Traces.** A team sees its own customer texts, and no others.
+
+If a customer's contract or a law requires complete separation, give that customer an own index, own keys and possibly an own account with the provider. It costs more, so do it where it is required.
+
+## Do you need a platform?
+
+| Situation                               | A good start                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| One feature, one team                   | No platform. Prompts in Git, a golden set in the build pipeline, the version in each trace          |
+| Two or three teams                      | A shared gateway and a shared test path                                                            |
+| Many teams, or strict rules on data     | A platform team, a list of all AI systems, budgets, approval for new uses                         |
+
+Git is a good place for prompts as long as engineers edit them. A special store pays off when other people edit them too, or when you must go back faster than your
+build allows.
+
+You can buy large parts from a cloud provider or put them together from open-source tools. In both cases your golden sets, your rules for a release and your list of allowed uses are yours. Keep them in a form
+that you can take along.
+
+### Common mistakes
+
+- **A prompt that can be edited directly in production.** It saves ten minutes until the first bad day.
+- **Only the prompt has a version.** Then you still cannot repeat Tuesday's answer.
+- **One gate for all.** An internal toy does not need the test of a system that pays money. Too much ceremony teaches people to avoid it.
+- **A platform before the second feature.** You would build what you imagine teams need.
+- **A golden set that nobody extends.** The path stays green while customers find new failures.
+
+[The governance case study](../../case-studies/production-ai-platform-with-governance.md) shows such a platform for a large organization.
+
+## Check yourself
+
+<Quiz
+  question="Someone changes one word in the prompt. What should happen?"
+  options={[
+    {text: 'Nothing special, one word is not a release.', why: 'One word can make the model drop its sources. The size of the text says nothing about the effect.'},
+    {
+      text: 'The same path as for any other change.',
+      correct: true,
+      why: 'A new bundle, the same test, a small group first. If the path takes minutes, that is no burden.',
+    },
+    {text: 'A new version of the whole program is built.', why: 'That is not necessary. Moving a pointer to another bundle is enough.'},
+  ]}
+/>
+
+<Quiz
+  question="You compare today's score of the new bundle with last month's score of the old one. What is the risk?"
+  options={[
+    {text: 'None, if the golden set is the same.', why: 'The set is only one part. The model behind the name and the judge may behave differently today.'},
+    {text: 'The old bundle looks worse than it is.', why: 'It could go either way. That is the problem.'},
+    {
+      text: 'The difference may come from something else that changed.',
+      correct: true,
+      why: 'Run both versions together. Then provider, judge and settings are the same for both.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A company has one AI feature and plans an AI platform with eight services. What do you advise?"
+  options={[
+    {
+      text: 'Give this one feature a version, a test and traces first.',
+      correct: true,
+      why: 'These habits are needed anyway. What is worth sharing shows when the second and third team arrive.',
+    },
+    {text: 'Build it now, because later it will be harder.', why: 'With one user you can only guess what others need, and you must operate eight services.'},
+    {text: 'Wait with versions and tests until the platform exists.', why: 'Both work with Git and a build pipeline from the first day.'},
+  ]}
+/>
+
+## Sources
+
+- MLflow, [Prompt registry](https://mlflow.org/docs/latest/genai/prompt-registry/): fixed versions, movable names and the 60 seconds. Checked on 29 December
+  2026.

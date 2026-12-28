@@ -1,0 +1,177 @@
+---
+title: Responding to a security incident
+description: What to do in the first hours after a break-in, how to stop an attacker without destroying the evidence, and how to come back from ransomware.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+At 02:20 the phone of the person on duty rings. Somebody has uploaded a program to the production registry, and it was not the build
+system. The first impulse is to delete the file, change all passwords and restart everything.
+
+An hour later the questions come. Was the program started anywhere? What else did this person do? Since when? The answers were in the things
+that were just deleted.
+
+**Incident response** is an agreed way to stop an attack, find out what happened, and return to normal. Its difficulty is that two goals
+pull in different directions: act fast, and destroy nothing.
+
+After this lesson you can:
+
+- put the steps in the right order: preserve, stop, remove, restore;
+- limit an attack without warning the attacker or losing evidence;
+- plan backups so that ransomware does not decide about your company.
+
+You should know how a normal incident is led, with one person who decides ([Incidents](../reliability-and-operations/incidents-and-sre.mdx)).
+All of that is valid here too.
+
+## What is different when somebody is behind it
+
+A failed disk does not react. An attacker does. He may read your chat, see that you noticed him, and quickly do the damage he had planned
+for later. Three rules follow:
+
+- **Talk where he cannot listen.** If accounts or e-mail may be affected, use telephones or a prepared second channel.
+- **Look at everything first, then act at once.** Whoever closes one door while three are open only announces himself. But if data is flowing
+  out right now, stop that first.
+- **“It works again” is not the end.** The question is whether he is out.
+
+## The four steps
+
+```mermaid title="Order of the steps, and the way back"
+flowchart TB
+  D["Alarm is real:<br/>declare an incident"] --> P["Preserve<br/>copy traces"]
+  P --> C["Stop<br/>isolate, block access"]
+  C --> E["Remove<br/>close the way in"]
+  E --> R["Restore<br/>from a clean state, and watch"]
+  E -->|"found another trace"| P
+  R --> L["Learn<br/>change the system"]
+```
+
+**1. Preserve.** Save what will be gone soon: first the memory of a machine, running programs and open connections, then the
+disk, then logs that expire. Note for each piece who took it, when, and a fingerprint of the content. If it comes to court or
+insurance, you can then show that nobody changed it.
+
+**2. Stop.** Isolate, do not switch off. A machine without a network does no more harm, and its memory is still there. Block access for the
+stolen identity: end its sessions too, because a new password alone does not end what is already open.
+
+**3. Remove.** Find how he came in, and close it. Then look for what he left behind: new accounts, additional keys, scheduled
+jobs. This step is often too short. Whoever only removes what he sees will meet the same visitor again.
+
+**4. Restore.** Build new from sources you trust, instead of cleaning. Watch the systems more closely for some weeks.
+
+The US standards body NIST describes the same work in its guide of April 2025 as part of its cybersecurity framework: detect, respond, recover.
+Its most important message is that the larger part comes **before**: knowing your systems, having logs, deciding who may do what.
+
+### Decide the hard questions in advance
+
+At three in the morning nobody should have to find out who may switch off the shop. Write down now:
+
+- Who may disconnect a system that earns money, and up to which damage without asking?
+- Which accounts work if the central sign-in is down or taken over? Where are their keys?
+- Who speaks to customers, authorities, the insurance and the police?
+- Which company helps with an investigation, and is there a contract?
+
+## A case, played through
+
+A team at a parcel service plays an incident at the table. The leader reveals the story bit by bit, and nobody touches a real
+system. All times are made up for the exercise.
+
+An old build job has a permanent password for the registry. It got into foreign hands.
+
+| Time  | What happens                                                     | What the team decides                                                          |
+| ----- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 02:10 | An image is uploaded with the password                           | Nobody knows yet                                                               |
+| 02:20 | The alarm comes: upload by someone other than the build system   | Look at owner, address and age of the password                                 |
+| 02:35 | It is no mistake                                                 | Declare an incident, block the password                                        |
+| 02:45 | The image is still there                                         | Copy it to a safe place, then block it. **Do not delete it**                   |
+| 03:15 | Was it started? What else was done with the password?            | Search 90 days of logs: one test three days ago, never started                 |
+| 04:00 | How did it leak?                                                 | A failed build had printed all its settings into a log that everybody can read |
+| Next day | Close the way in                                              | Remove the job and the log, replace all other passwords that were in it        |
+
+Why did nothing bad happen? The cluster starts only images with the signature of the build ([Software supply-chain
+security](./infrastructure-and-supply-chain-security.mdx)). Even a successful theft led to nothing.
+
+The review found something more useful than a guilty person: a tool had reported the old password weeks before, and nobody had been
+responsible. The measure was a deadline for such findings and an owner. How to lead such a talk is in [Incident
+reviews](../reliability-and-operations/incident-reviews.mdx).
+
+**Play such a case twice a year.** Two hours are enough. The best moment is always the same: somebody says “then we look at the log”, and
+somebody else says “who has access to that?”
+
+## Ransomware: when the backup is the target
+
+With **ransomware**, attackers encrypt your data and demand money. Often they also copy it and threaten to publish it. They look for the
+backups first, because whoever has backups does not pay.
+
+So three assumptions of normal recovery are wrong:
+
+1. **“The backups are there.”** Not if the account that manages the database may also delete backups. They need another account, other
+   administrators, and a lock that nobody can shorten ([Backups](../reliability-and-operations/backups.mdx)).
+2. **“The newest copy is the best.”** If he was inside for ten days, ten days of copies may contain his back door. You need the last
+   **clean** state. Only the investigation tells you which one that is.
+3. **“Our tools work.”** Perhaps the sign-in service and the build system are affected as well. Then you need accounts and an environment that
+   do not depend on them.
+
+Do the calculation once. Your database can go back to any point up to 5 minutes ago, and you promise that to customers. But those copies are
+in the same account. The protected copy is made once a night. **In this case you lose up to a day, not 5 minutes.** Decide now whether that is
+acceptable, or whether a protected copy every hour is worth its price.
+
+Restore into a separate environment, look for traces of the attacker, and connect only clean systems. Expect that this takes days for
+a whole company. So make the order beforehand: sign-in first, then what earns money. How a company plans for such a case is the
+subject of [Cyber resilience](../enterprise-and-industry/cyber-resilience.mdx).
+
+## When personal data is involved
+
+If somebody could see personal data, you have duties with deadlines. Under the data protection law of the European Union, the authority must be told
+**within 72 hours** after you became aware of it, unless a risk for the people is unlikely. If the risk is high, you must tell the people
+too. Other laws and contracts have other deadlines ([Compliance](./compliance.mdx)).
+
+Lawyers decide what must be reported. But they need three answers from you: whose data, which data, how many people? This is only possible
+if your application writes down who read what. Two days after an attack is too late to begin with that.
+
+## Common mistakes
+
+- **Deleting first.** With the malicious file goes the answer to “what else?”.
+- **Blocking one account and going to bed.** Look for the second way in before you announce the end.
+- **Everybody investigates, nobody writes.** One person keeps a list with times. You need it for the authority and for the review.
+- **Restoring into the same hole.** Without closing the way in, the attacker is back within hours.
+- **The plan is only on the server that was encrypted.** Print it, with the telephone numbers.
+
+## Check yourself
+
+<Quiz
+  question="A server is behaving strangely, and you believe that an attacker is on it. What do you do first?"
+  options={[
+    {text: 'Switch it off, so that nothing more can happen.', why: 'Then the memory is lost, with programs and connections that exist nowhere else.'},
+    {
+      text: 'Cut its network and save memory and disk.',
+      correct: true,
+      why: 'Isolation stops the damage and keeps the evidence. The machine is removed afterwards.',
+    },
+    {text: 'Install the newest updates.', why: 'That changes the traces, and does not remove somebody who is already inside.'},
+  ]}
+/>
+
+<Quiz
+  question="An attacker was in your system for ten days before he encrypted it. Which backup do you restore?"
+  options={[
+    {text: 'The newest, to lose as little as possible.', why: 'It may contain his accounts and programs. Then he is back at once.'},
+    {text: 'The oldest you have, to be sure.', why: 'That loses more than necessary. The investigation can find a better point.'},
+    {
+      text: 'The last one from before the break-in.',
+      correct: true,
+      why: 'Newer data can be added after it was checked. That is why you must know when he came in.',
+    },
+  ]}
+/>
+
+## Sources
+
+This lesson is not legal advice. All sources were checked on 28 December 2026.
+
+- NIST, [SP 800-61 Revision 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final), April 2025: incident response as part of the
+  cybersecurity framework.
+- NIST, [SP 800-86](https://csrc.nist.gov/pubs/sp/800/86/final): collecting and handling evidence.
+- CISA, [#StopRansomware Guide](https://www.cisa.gov/stopransomware/ransomware-guide): isolate, do not switch off, a second channel,
+  protected backups, clean systems only.
+- European Union, [General Data Protection Regulation](https://eur-lex.europa.eu/eli/reg/2016/679/oj): reporting within 72 hours
+  (Article 33) and telling the people (Article 34).

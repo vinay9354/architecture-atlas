@@ -1,0 +1,179 @@
+---
+title: CQRS and event sourcing
+description: Two separate ideas that are often confused, a second model for reading and a log as the source of truth, and how to tell when either is worth it.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+A support agent has a customer on the phone. She needs one screen with the order, each scan of the parcel, and all messages that
+were sent. She also wants a list of all parcels without a scan for 48 hours. The tables were made for saving scans quickly and
+correctly. Her list needs a join of three tables and takes 20 seconds, and during that time saving gets slower too.
+
+More indexes help reading and slow down writing. What is good for one side is bad for the other.
+
+Two ideas are often mentioned here, usually together, although they solve different problems.
+
+- **CQRS** uses one model for changing data and another for reading it. The letters stand for Command Query Responsibility
+  Segregation: commands change something, queries only ask.
+- **Event sourcing** stores every change as an event and treats this list as the truth. The current state is calculated from it.
+
+After this lesson you can:
+
+- say which of the two somebody really means;
+- build a second model for reading, and handle that it is a little behind;
+- decide against event sourcing with good arguments, or for it.
+
+You should know [how an outbox announces changes](../distributed-systems/outbox-and-inbox.mdx).
+
+## CQRS: a second model for reading
+
+```mermaid title="Changes on one side, questions on the other"
+flowchart TB
+  C["Carrier message"] -->|"command"| W["Write model: checks the rules"]
+  W -->|"one transaction"| D[("Parcels, scans, outbox")]
+  D -->|"changes, a little later"| P["Projector"]
+  P -->|"updates one row"| R[("Table for agents")]
+  A["Support agent"] -->|"query"| R
+```
+
+The **write model** protects the rules: no double scans, only allowed steps. Its tables are made for that.
+
+The **read model** has the exact form of the question. For the agent, it is one row for each parcel, with order number, carrier,
+status, time of the last scan and the messages sent. Her list becomes a query on one table with one index.
+
+The **projector** is a small program that reads the changes and updates the rows. It must handle a change that comes twice or too
+late. Give each parcel's changes a number, and skip any that is not newer than the one in the row.
+
+You do not need a second database for this. Both models may lie in the same one, and sometimes a view is already enough. [Computing
+results early](../system-design/precomputing-results.mdx) compares four ways to keep such a table up to date.
+
+### The reader is always a little behind
+
+Normally it is less than a second. After a failure of the projector, it may be an hour. Plan for three things:
+
+- **Show the age.** “As of 14:32” is honest and prevents calls to support.
+- **Let people see their own change.** Someone who saves a new address and then sees the old one will save it again. For the one
+  thing that a person has just changed, read from the write side.
+- **Measure the delay**, and raise an alarm if it is too long.
+
+Never let the write model decide something with data from the read model. It may be old.
+
+### If the table is wrong, build it again
+
+A read model contains nothing that is not elsewhere. After a mistake in the projector, or for a new column, fill a new table from the
+beginning and then switch over. This works only if all the data needed is still there, so check it before you delete old changes.
+
+### When it is worth it
+
+Reasons are a **form** that the write tables cannot provide well, or the wish that reading must **not disturb** writing. The amount
+alone is often not the reason. Suppose there are 27,000 such queries a week (an assumption). That is one every 22 seconds. The agent
+still benefits, because each query was heavy.
+
+Martin Fowler, whose article made the term known, advises great caution. In his experience, most attempts that he saw did not go
+well, and for most systems the added complexity is a risk. If a query with an index or a read copy of the database does the job, stop
+there. And use CQRS for one part of a system, not for all of it.
+
+## Event sourcing: the list is the truth
+
+A bank account shows how it works. The balance is not simply a number that gets overwritten. There is a list of deposits and
+withdrawals, and the balance is their sum.
+
+| No. | Event | Amount | Balance, calculated |
+| ---: | --- | ---: | ---: |
+| 1 | Account opened | 0 | 0 |
+| 2 | Deposited | 100 | 100 |
+| 3 | Withdrawn | 30 | 70 |
+| 4 | Withdrawn by mistake | 20 | 50 |
+| 5 | Mistake corrected | 20 | 70 |
+
+Look at lines 4 and 5. Nothing is erased. A mistake is corrected by a new event, and the history shows both.
+
+To change something, the program loads all events of **one** account, calculates the state, checks the rule (“enough money?”) and
+adds a new event. If someone else has added one in the meantime, the store refuses, and the program starts again with the new list.
+
+If a list gets long, one saves the state now and then. Such a **snapshot** at event 10,000 means that only later events must be read.
+It can be deleted at any time.
+
+### What you gain, and what it costs
+
+| Gain | Price |
+| --- | --- |
+| You know how each state came about, and why | You cannot simply ask “all accounts below zero”. You need read models, that is, CQRS |
+| You can see the state at any point in the past | Events live forever. After five years, the program must still understand the first form |
+| New reports can use the whole history | A mistake in the program has written wrong events, and they stay. You correct with further ones |
+| A complete record for auditors | Changing to it, or back again, is expensive |
+
+Three points deserve a plan before you begin:
+
+- **Name the reason, not the result.** “Two seats reserved” tells you something. “Free seats: 42” is only a value in a new place.
+- **Old forms.** Add only optional fields. For larger changes, give the event a version, and translate old ones while reading.
+- **Deleting personal data.** People can demand that their data be deleted, but the list is not to be changed. Keep names and
+  addresses outside and store only a number in the event. Or encrypt them with a key for each person, and delete the key.
+
+And be careful when you play events again: the program must not send all old emails a second time.
+
+## How to tell them apart
+
+People say “we do event sourcing” and mean that their services send messages. There is a simple test:
+
+> Could you delete the tables with the current state and rebuild them completely from the events?
+
+If yes, and if the program **decides** on the basis of the events, it is event sourcing. If the table is the truth and the events only
+report a change, it is not. That is no fault. It is the more common way, and usually the better one.
+
+| | Only one model | CQRS | Event sourcing |
+| --- | --- | --- | --- |
+| What is the truth? | The table | The write table | The list of events |
+| Is a read model needed? | No | Yes, that is the idea | In practice yes |
+| Is reading behind? | No | Usually a little | Usually a little |
+| Fits | Most programs | Questions very unlike the write tables | Money, stock, bookings, wherever the history itself has value |
+
+A middle way serves many needs: a normal table, plus a second one into which each change is written in the same transaction. You have
+the history for people and auditors, and the current state remains easy to ask for.
+
+### Common mistakes
+
+- **Everything event-sourced.** User settings need no history. Use it for the ledger, and normal tables around it.
+- **Other teams read your event store.** Then you can never change an event again. Publish [separate events for
+  others](./event-driven-architecture.mdx).
+- **A message broker as the store.** You must be able to load the events of one account, and to refuse an event if another came first.
+  Most brokers cannot do either well.
+
+## Check yourself
+
+<Quiz
+  question="A service updates its table and then publishes “order changed”. The team calls this event sourcing. Is it?"
+  options={[
+    {text: 'Yes, because there are events.', why: 'Events are also used to inform others. The question is what the truth is.'},
+    {
+      text: 'No. The table is the truth, and the event only reports the change.',
+      correct: true,
+      why: 'Nobody could rebuild the table from the events. This is a normal design, and usually a good one.',
+    },
+    {text: 'Yes, if the events are kept for a year.', why: 'Keeping them longer does not help, if the program still decides from the table.'},
+  ]}
+/>
+
+<Quiz
+  question="A customer saves a new phone number. The next page reads from the read model and shows the old one. What is a good solution?"
+  options={[
+    {text: 'Wait two seconds before showing the page.', why: 'Everybody waits each time, and on a bad day two seconds are not enough.'},
+    {text: 'Give up the read model.', why: 'For one field after one change, this is too much. The slow lists would come back.'},
+    {
+      text: 'Read this one record from the write side after a change.',
+      correct: true,
+      why: 'People notice a delay above all with their own changes. All other pages can stay on the read model.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were opened on 28 December 2026.
+
+- Martin Fowler, [CQRS](https://martinfowler.com/bliki/CQRS.html): the two models, one or two databases, and his warnings.
+- Martin Fowler, [Event Sourcing](https://martinfowler.com/eaaDev/EventSourcing.html): rebuilding, past states, snapshots, and
+  outside systems during a replay.
+- Microsoft, [Event Sourcing pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing): naming the
+  intention, versions, personal data, conflicts, brokers, and when not to use it.

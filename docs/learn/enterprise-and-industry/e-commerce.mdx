@@ -1,0 +1,214 @@
+---
+title: E-commerce systems
+description: Why an online shop is two systems in one, how it calculates a price, when it should hold stock for a customer, and how it prepares for its busiest day.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+It is the day of the big sale. A million people look at jackets. A few thousand buy one. If looking and buying share one
+database, the curious slow down the buyers, and the shop loses money at the best moment of the year.
+
+An online shop is therefore **two systems in one**. The first shows things: it must be fast, and may be a few seconds out of date. The
+second sells things: it handles little traffic, but may never sell the last jacket twice or charge a card twice.
+
+After this lesson you can:
+
+- decide which parts of a shop may show old data and which may not;
+- calculate a price in an order that survives a return;
+- choose when to hold stock, and size a shop for its peak.
+
+You should know [caching](../data/caching.mdx) and [sagas](../distributed-systems/transactions-and-sagas.mdx).
+
+## Keep looking away from buying
+
+```mermaid title="The parts of an online shop"
+flowchart TB
+  C["Customer"] -->|"looks"| D["Delivery network,<br/>search, recommendations"]
+  C -->|"buys"| K["Checkout"]
+  CAT[("Product catalog")] -->|"changes, as events"| D
+  K -->|"1. final price"| P["Pricing"]
+  K -->|"2. hold"| I[("Stock")]
+  K -->|"3. authorize"| Z["Payment provider"]
+  K -->|"4. create"| O[("Orders")]
+  O -->|"order placed"| N["Warehouse, messages"]
+```
+
+The upper path works with **copies**. The search index, the cached product pages and the recommendations are all built from the catalog
+and can be built again. If one fails, the shop looks poorer but still sells.
+
+The lower path works with **originals**. Each fact has one owner: only the stock service knows how many jackets are left. A
+product page that says “3 left” gives a hint. The checkout asks the owner again, for the price as well as for the stock.
+
+| Part                               | May it be out of date?      | If it fails                                      |
+| ---------------------------------- | --------------------------- | ------------------------------------------------ |
+| Product pages, search              | Yes, by seconds or a minute | Show simpler lists                               |
+| Recommendations                    | Yes, by hours               | Show popular items, or nothing                   |
+| Cart                               | No, but it promises nothing | Annoying                                         |
+| Price, stock, payment, order       | No                          | Nobody can buy. Protect these most               |
+
+How to keep an index in step with the catalog is explained in [Search index](../system-design/search-index.mdx).
+
+## A price is calculated, not stored
+
+What does a cart cost? That depends on the customer, on the campaign, and on what else is in the cart. And the **order of the
+steps changes the result**, so somebody must decide it and write it down:
+
+1. Start with the list price, or the customer's own price.
+2. Apply discounts on single items (“20% off jackets”).
+3. Apply discounts on the whole cart (“10 euros off from 150”).
+4. Spread the cart discount over the lines.
+5. Add shipping, work out the tax, round to whole cents.
+
+An example with prices that include tax: a jacket for 120.00, socks for 24.00, a backpack for 60.00. Both discounts apply.
+
+| Line     | List price | After 20% off jackets | Share of the 10.00 | The customer pays |
+| -------- | ---------: | --------------------: | -----------------: | ----------------: |
+| Jacket   |     120.00 |                 96.00 |               5.34 |             90.66 |
+| Socks    |      24.00 |                 24.00 |               1.33 |             22.67 |
+| Backpack |      60.00 |                 60.00 |               3.33 |             56.67 |
+| **Sum**  |     204.00 |                180.00 |              10.00 |            170.00 |
+
+The exact shares are 5.33, 1.33 and 3.33. One cent is left over, and a fixed rule gives it to the largest line.
+
+Why spread the discount at all? Because the customer may send back only the jacket. She gets 90.66, not 96.00 and certainly not
+120.00. So the order keeps a **copy of the whole calculation**. Tomorrow the campaign is over, and nobody could work it out again.
+
+In the EU, a rule for the crossed-out price comes on top: it must be the lowest price of at least the last 30 days. Member states may allow
+exceptions, for example for food that spoils. For the architecture, this means that you need the price history of each item.
+
+## When does the jacket belong to you?
+
+Two people want the last one. The database settles that in one step, which only works while there is stock:
+
+```sql
+UPDATE stock SET available = available - 1
+WHERE sku = 'JACKET-M' AND available >= 1;
+```
+
+If no row changes, it is sold out. Reading first and writing afterwards would let both succeed, as the [lab on race
+conditions](../../practice/labs/lab-05-race-condition.md) shows.
+
+The harder question is **when** to do this. A simulation makes it visible. 1,500 people are interested in 300 jackets within two hours. Of those who put
+one in the cart, 37.5% buy, 50% give up in the cart and 12.5% give up during payment.
+
+| Hold the jacket from       | For    | Sold of 300 | Sent away although unsold jackets were on hold | Lost while paying |
+| -------------------------- | ------ | ----------: | ---------------------------------------------: | ----------------: |
+| Putting it in the cart     | 60 min |         185 |                                          1,017 |                 0 |
+| Putting it in the cart     | 15 min |         282 |                                            631 |                68 |
+| Starting the checkout      | 15 min |         300 |                                            175 |                 0 |
+| Starting the checkout      | 5 min  |         300 |                                             75 |                 0 |
+| Starting the checkout      | 3 min  |         300 |                                             79 |                 8 |
+
+Holding from the cart onwards is polite, and bad for everyone: the jackets lie in carts that nobody will pay for. **Hold at the
+start of the checkout, for a little longer than a payment takes.** In the simulation, paying takes up to 5 minutes, so 3 are too few. Real
+payments can take longer, when the bank asks for a confirmation. AtlasMart, the example below, therefore holds for 15 minutes.
+
+Tickets are different. There the seat is chosen in the cart, so it must be held there, with a clock that everybody can see.
+
+## The checkout, step by step
+
+The checkout crosses several owners, and any of them can fail. The usual order is: fix the price, hold the stock, **authorize** the payment,
+create the order. The money is taken only when the parcel leaves, so a jacket that cannot be found costs no refund.
+
+Creating the order is the point of no return. Before it, a failure is undone: release the stock, cancel the authorization. After it, problems are solved forwards, by
+people if necessary. And one [key per checkout](../distributed-systems/idempotency-and-delivery.mdx) makes a double click harmless.
+
+Card numbers never touch the shop. The payment provider shows the input fields itself. Even so, the page around them must meet
+rules of the card industry ([PCI DSS](../networking-and-security/compliance.mdx)).
+
+## Worked example: AtlasMart prepares for its sale
+
+[AtlasMart](../../case-studies/atlasmart.md) is an invented shop with 400,000 visitors and 60,000 orders a day. All numbers are assumptions.
+
+| Path                 | Per day   | Average per second | Factor on sale day | Peak per second |
+| -------------------- | --------: | -----------------: | -----------------: | --------------: |
+| Product pages        | 4,000,000 |                 46 |                 12 |             555 |
+| Searches             | 2,400,000 |                 28 |                 15 |             420 |
+| Price calculations   | 1,280,000 |               14.8 |                 15 |             222 |
+| Checkouts started    |    80,000 |               0.93 |                 20 |              19 |
+| Orders               |    60,000 |               0.69 |                 20 |              14 |
+
+Looking causes 1,197 of about 1,230 requests a second: **97%**. Buying causes 33. The checkout's database is not in danger from buyers. It is in
+danger from everybody else, if they can reach it.
+
+**Product pages.** The delivery network keeps each page for 60 seconds and answers 90% itself. The stock hint is fetched separately and
+lives 10 seconds.
+
+**Search.** AtlasMart tests with 1.5 times the expected load, so 630 searches a second. One machine manages 150, which makes 4.2, rounded up
+to **5 machines** in three zones. If a zone fails, at least 3 remain, enough for 450. The index is small: 50,000 products (in 150,000 variants) of 8 KB are
+400 MB. Queries decide the size, not data.
+
+**Prices.** With 400 campaign rules, the pricing service keeps them all in memory. No calculation reads a database.
+
+**The most wanted item.** It is in 20% of all checkouts, 3.8 holds a second on one row. If each locks the row for 5 ms, the row could take
+200 a second. That is plenty. A sale of a few rare sneakers can be fifty times larger and needs more: a [waiting room and divided
+stock](../../case-studies/e-commerce-with-flash-sale-traffic.md).
+
+**Messages.** 4 per order (confirmed, paid, out for delivery, delivered) make 240,000 a day. They wait in a queue, so the peak does not matter.
+
+### The calendar matters as much as the design
+
+| When           | What                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------- |
+| 6 weeks before | Load test at 1.5 times the forecast                                                    |
+| 2 weeks before | No more changes to checkout, stock and payment                                         |
+| The day before | Add search machines and database copies by hand. They need minutes to fill, too long for a surprise |
+| During the sale | If it gets tight, switch off recommendations first, then search filters. Never the checkout |
+
+## Buy it or build it?
+
+A finished shop platform is the better choice for most: it brings catalog, cart, prices and checkout. Building pays off where your prices, delivery or
+sellers are truly unusual. Whichever you choose, ask the vendor the questions of this lesson: when is stock held, what happens on a double click, and what
+does a partial return refund?
+
+### Common mistakes
+
+- **Trusting the price in the search result.** It is a copy. Ask the owner before the customer pays.
+- **Letting recommendations delay the page.** Give them a short time limit, and leave the space empty if they are late.
+- **Counting on automatic scaling for the sale.** It reacts after the rush has begun.
+
+## Check yourself
+
+<Quiz
+  question="A customer paid 170 euros for three items, after 10 euros off the whole cart. She returns one. How much does she get back?"
+  options={[
+    {text: 'The price on the product page today.', why: 'It may have changed since, in either direction.'},
+    {text: 'The price of the item before the 10 euros off.', why: 'Then the shop pays part of the discount twice.'},
+    {
+      text: 'What she paid for this line, including its share of the discount.',
+      correct: true,
+      why: 'That is why the discount is spread over the lines and saved with the order.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your shop shows “sold out”, yet 100 jackets are unsold in the evening. What is the likely cause?"
+  options={[
+    {
+      text: 'Carts hold stock, and most are never paid.',
+      correct: true,
+      why: 'Held units look sold to everyone else. Hold them from the start of the checkout, and only for a short time.',
+    },
+    {text: 'The search index is out of date.', why: 'That could affect a few minutes, but not a whole day of refused sales.'},
+    {text: 'Two people bought the same jacket.', why: 'Then you would have too few jackets, not too many.'},
+  ]}
+/>
+
+<Quiz
+  question="During the sale everything becomes slow. What do you switch off first?"
+  options={[
+    {text: 'New checkouts, since they cause the most work.', why: 'They are a small part of the traffic and the reason for the sale.'},
+    {text: 'Recommendations, which the sale can do without.', correct: true, why: 'They cost capacity, and no order fails without them.'},
+    {text: 'The stock check, because it locks rows.', why: 'Then you sell things you do not have.'},
+  ]}
+/>
+
+## Sources
+
+- European Union, [Directive 2019/2161](https://eur-lex.europa.eu/eli/dir/2019/2161/oj), which adds Article 6a to Directive 98/6/EC: the
+  earlier price in announcements of a reduction. Checked on 29 December 2026.
+- PCI Security Standards Council, [PCI DSS](https://www.pcisecuritystandards.org/standards/pci-dss/): rules for payment pages. Checked on 12
+  December 2026.
+- The table on holding stock comes from a simulation in Python with a fixed random seed, repeated on 29 December 2026.

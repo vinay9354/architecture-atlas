@@ -1,0 +1,219 @@
+---
+title: How a computer runs your program
+description: Why memory is so much faster than a disk or a network, what the operating system does in between, and which design rules follow from it.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+A report reads 20,000 small records from different places in a large file. The first run takes 1.7 seconds. You start it
+again, and it takes 0.03 seconds. Nobody changed the program, the file or the computer. What happened?
+
+The first time, the records came from the disk. The second time, they were still in memory. That one difference made the
+report more than 50 times faster. **Where the data is matters more than how clever the code is**, and much of architecture is
+about this.
+
+After this lesson you can:
+
+- estimate how long a step takes when it reads from memory, from a disk or from another server;
+- explain what the operating system does between your program and the disk;
+- say when saved data is really safe.
+
+You need no previous knowledge.
+
+## The parts that matter
+
+```mermaid title="The parts of a server"
+flowchart TB
+  C["Processor: several cores that calculate"]
+  M["Memory: fast, empty after a restart"]
+  D["Disk: slower, keeps its data"]
+  N["Other servers: databases, partners"]
+  C -->|"reads and writes"| M
+  M -->|"loads from and saves to"| D
+  M -->|"asks over the network"| N
+```
+
+- The **processor** does the calculating. It has several **cores**, and each core works through one list of instructions at a
+  time. In the cloud you rent **virtual processors**. One of them is often only half a core, so check what your provider means.
+- **Memory** holds the program and the data it is working on. When the power goes, its content is gone.
+- The **disk** keeps data after a restart. Today it is usually an **SSD**, which has no moving parts.
+- The **network** leads to everything else.
+
+A core can only calculate with data that has come to it. Bringing the data there is often the slow part.
+
+## How far away is the data?
+
+The table mixes two sources. Rows marked “2009” come from a well-known list by Jeff Dean of Google. Rows marked “laptop” were
+measured for this lesson with a small Python program on one laptop. Your numbers will differ. The large steps between the rows
+will not.
+
+The last column stretches time, so that you can feel it. It pretends that a trip to memory takes one second.
+
+| Step | Real time | If memory took 1 second |
+| --- | ---: | ---: |
+| Read from the small store inside the processor (2009) | 0.5 ns | 0.005 seconds |
+| Read from memory (2009) | 100 ns | 1 second |
+| Read 4 KB that the operating system still has in memory (laptop) | 1.5 µs | 15 seconds |
+| Read 4 KB from a random place on the SSD (laptop) | 84 µs | 14 minutes |
+| Ask another server in the same data center (2009) | 0.5 ms | 1 hour 23 minutes |
+| Save a little data and wait until the disk has it (laptop) | 4 ms | 11 hours |
+| California to the Netherlands and back (2009) | 150 ms | 17 days |
+
+A nanosecond (ns) is a billionth of a second, a microsecond (µs) a millionth, a millisecond (ms) a thousandth.
+
+Now the report makes sense. 20,000 reads × 84 µs = 1.7 seconds. 20,000 × 1.5 µs = 0.03 seconds.
+
+## Three rules that follow
+
+### 1. Count the trips, not the lines of code
+
+A page shows a basket with 50 items. For each item, the program asks the price service, one after the other. Each question takes
+at least 0.5 ms on the way, so the page waits 50 × 0.5 = 25 ms, before the price service has done any work. One question for all
+50 prices waits 0.5 ms.
+
+The loop looks harmless in the code. You find it only by asking of each line: does this leave the computer?
+
+### 2. Fetch neighbors together
+
+On the same laptop, reading a file of 512 MB from front to back took 0.4 seconds. Reading the same amount in random pieces of
+4 KB would take 131,072 × 84 µs = 11 seconds, if it reads one piece at a time.
+
+Going to the right place costs more than carrying a little extra. That is why databases read whole
+[pages](../data/storage-engines.mdx) and not single rows, and why many of them save changes by adding to the end of a file.
+
+### 3. Keep what you often need close
+
+If the same data is needed again and again, hold a copy nearer to the processor. This is called a **cache**. Processors have
+caches, operating systems have them, and you can [build your own](../data/caching.mdx). Each one raises the same two questions:
+what to throw out when it is full, and what to do when the original changes.
+
+## What the operating system does
+
+Many programs share one computer, and none of them may read the memory of another or write all over the disk. The **operating
+system** sees to that. Its core, the **kernel**, is the only part that may touch the hardware directly. Most servers run Linux.
+
+A program that wants to read a file or send data must ask the kernel. Such a question is a **system call**. The kernel checks
+whether the program is allowed to, does the work, and hands over the result.
+
+It also does something you did not ask for. It keeps file data that was read recently in memory that nobody else is using. This is
+the **page cache**, and it is why the second report was so fast.
+
+```mermaid title="Reading a file, the first and the second time"
+sequenceDiagram
+  participant P as Program
+  participant K as Kernel
+  participant D as Disk
+  P->>K: read this part of the file
+  K->>D: not in memory, fetch it
+  D-->>K: the data
+  Note over K: keeps a copy
+  K-->>P: here it is, after 84 µs
+  P->>K: read the same part again
+  K-->>P: from the copy, after 1.5 µs
+```
+
+Two surprises come from this cache:
+
+- **A healthy server has hardly any free memory.** Linux uses the rest for the page cache and gives it back when a program needs it.
+  Look at the value “available”, not at “free”.
+- **A server is slow just after a restart.** Its caches are empty, and every read goes to the disk. Send it little traffic at first.
+
+## “Saved” does not always mean saved
+
+Writing uses the same shortcut. When your program writes to a file, the kernel puts the data in memory and says “done”. It goes
+to the disk a little later. If the power fails in between, the data is lost, although your program was told that all was well.
+
+A program that needs certainty must ask for more. The system call `fsync` waits until the disk has confirmed. The laptop shows
+the price:
+
+| What the program does | Time | Safe after a power cut? |
+| --- | ---: | --- |
+| Write 200 bytes | 3 µs | Not yet |
+| Write 200 bytes and wait for the disk | 4 ms | Yes |
+
+That is more than 1,000 times slower. If a program waits like this after each order, one after the other, it can save at most
+1 ÷ 0.004 = 250 orders per second. Databases solve this by letting many orders share one wait.
+
+So when a product promises very fast writes, ask: **what has happened when it says “done”?** The answer may be “the data is in
+memory”. For a page counter that is fine. For a payment it is not.
+
+## Where should this data live?
+
+| Place | Speed | After a restart | Use it for |
+| --- | --- | --- | --- |
+| Memory of your program | Fastest | Gone | Results that you can calculate again |
+| A shared cache on another server | A network trip | Usually gone | Copies that several servers use |
+| Disk inside the server | Fast | Often gone if the cloud gives you another machine | Temporary files, copies |
+| Disk over the network | Slower than one inside | Still there | Databases on one server |
+| Another data center | Slowest | Still there, even if this one burns down | Copies for emergencies |
+
+Read [Storage](../data/storage.mdx) before you choose a disk in the cloud.
+
+### Common mistakes
+
+- **Buying a faster processor for a program that waits.** If the processor is 5% busy and the page is slow, the time is spent on
+  trips. A processor of twice the speed changes nearly nothing.
+- **Testing with a small file.** It fits in memory completely, so the test never touches the disk. Production does.
+- **Testing the second run.** Decide whether you want to know the speed with full or with empty caches, and write it down.
+- **Taking a number from a list as a fact about your system.** Use the list to estimate. Measure before you spend money.
+
+### Estimate it yourself
+
+A search page makes 3 requests to a database in the same data center, one after the other. For each, the database reads 10 pieces
+from random places on its SSD. Nothing is in a cache. How long does the page wait, with the numbers from the table?
+
+<details>
+<summary>Answer</summary>
+
+The network: 3 × 0.5 ms = 1.5 ms. The disk: 3 × 10 × 84 µs = 2.5 ms. Together about 4 ms.
+
+If the data is in the page cache, the disk part becomes 30 × 1.5 µs = 0.045 ms, and the network is nearly all that is left. Then
+only fewer trips help.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="A page is slow. The processor of the server is 4% busy. What do you look at first?"
+  options={[
+    {text: 'A server with a faster processor.', why: 'The processor has hardly anything to do. It would only wait faster.'},
+    {
+      text: 'How often the page goes to a disk or another server.',
+      correct: true,
+      why: 'A slow page with an idle processor is waiting. Count the trips and do several at once, or keep the data closer.',
+    },
+    {text: 'Whether the loops in the code can be written better.', why: 'Loops that calculate would keep the processor busy. It is not busy.'},
+  ]}
+/>
+
+<Quiz
+  question="Your program writes an order to a file, gets “done”, and the power fails a moment later. What do you know?"
+  options={[
+    {
+      text: 'The order may be lost.',
+      correct: true,
+      why: 'Without fsync, “done” only means that the kernel has the data in memory.',
+    },
+    {text: 'The order is safe, because the write was confirmed.', why: 'The kernel confirmed that it accepted the data, not that the disk has it.'},
+    {text: 'The order is lost for certain.', why: 'The kernel may have saved it just in time. You cannot tell, and that is the problem.'},
+  ]}
+/>
+
+Next: [Processes, threads and waiting](./processes-and-threads.mdx) shows how a few cores serve hundreds of people at once.
+
+## Sources
+
+Checked on 28 December 2026. The laptop numbers are medians from a Python program on an Apple M1 with a built-in SSD, so they
+include the time that Python itself needs.
+
+- Jeff Dean, [Designs, Lessons and Advice from Building Large Distributed
+  Systems](http://www.cs.cornell.edu/projects/ladis2009/talks/dean-keynote-ladis2009.pdf), 2009: the numbers marked “2009”.
+- Linux manual, [write](https://man7.org/linux/man-pages/man2/write.2.html) and
+  [fsync](https://man7.org/linux/man-pages/man2/fsync.2.html): what a successful write does and does not promise.
+- Linux manual, [free](https://man7.org/linux/man-pages/man1/free.1.html): the difference between “free” and “available”.
+- Amazon EC2, [CPU options](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-optimize-cpu.html): virtual processors
+  and cores.
+- Remzi and Andrea Arpaci-Dusseau, [Operating Systems: Three Easy Pieces](https://pages.cs.wisc.edu/~remzi/OSTEP/), a free
+  textbook: the kernel, system calls and files, if you want to read more.

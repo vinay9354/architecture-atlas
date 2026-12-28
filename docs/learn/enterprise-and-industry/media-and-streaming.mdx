@@ -1,0 +1,205 @@
+---
+title: Media and streaming
+description: Why video is cut into small pieces in many qualities, why live pictures arrive late, how paid films are protected, and why delivery is nearly the whole bill.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+You watch a film on the train. The connection is good, then bad, then gone in a tunnel, then good again. The picture gets a
+little softer for a minute and never stops. At home, the same film plays on a large screen in a much sharper version.
+
+How does the service know what your connection will do next? It does not. It has prepared the film in many versions, and
+your player chooses again every few seconds.
+
+That is the basic idea of video on the internet: **prepare many qualities in advance, cut them into short pieces, and keep the pieces close to
+the viewers.** One physical fact forces it. Video is enormous. An hour at an ordinary quality is about 2 gigabytes, and it is moved
+again for every single viewer.
+
+After this lesson you can:
+
+- follow a film from the studio's file to the screen;
+- calculate why live pictures arrive late, and what it costs to be faster;
+- find the largest item on the bill, and judge a way to reduce it.
+
+You should know what a [content delivery network](../system-design/content-delivery-network.mdx) does.
+
+## From one file to thousands of pieces
+
+```mermaid title="The way of a film"
+flowchart TB
+  M[("Master file<br/>from the studio")] --> T["Transcode<br/>several qualities"]
+  T --> P["Package<br/>cut, encrypt, list"]
+  P --> O[("Origin storage")]
+  O -->|"once per region"| C["Delivery network,<br/>close to viewers"]
+  C -->|"a piece every few seconds"| V["Player"]
+```
+
+**Transcoding** turns the master into a **ladder** of versions, for example from 0.25 to 15 megabits per second. This takes a lot of
+computing, but only once per film. The work can be split: many machines each take a few minutes of the film. If one fails, only its part is
+repeated.
+
+**Packaging** cuts every version into **segments** of a few seconds. It adds a list, the **manifest**, that tells the player where each piece is.
+The cuts lie at the same moments in all versions, so the player can change quality at any cut without a jump.
+
+Two formats for the list are common: **HLS** from Apple, and **DASH**, an international standard. For a long time each needed video files of its own.
+Today both can point to the same files, in the format **CMAF**. That halves the storage, and every cache holds twice as many films.
+
+The pieces are ordinary files, fetched over ordinary HTTP. So any web cache can deliver video. And a piece never changes, so it can be
+cached for as long as you like.
+
+### How the player chooses
+
+The player knows two things: how fast the last pieces came, and how many seconds are waiting in its buffer. A simulation of
+the train journey compares some rules:
+
+| Rule                                                   | Average quality | Picture stops | Quality changes |
+| ------------------------------------------------------ | --------------: | ------------: | --------------: |
+| Use everything the connection gave recently            |     4.09 Mbit/s |     two times |              12 |
+| Use 80% of it                                          |     3.48 Mbit/s |         never |              10 |
+| Look only at the buffer                                |     3.59 Mbit/s |         never |              21 |
+
+The greedy rule notices the tunnel too late. A small reserve costs some sharpness and avoids the thing viewers hate most: a picture that stands still. The
+third rule keeps playing too, but changes so often that you see it. Real players combine both.
+
+Measure what the viewer sees, in the player: the time to the first picture, and the share of time it stood still. Your servers do not know either.
+
+## Why live is late
+
+Your neighbor shouts “Goal!” half a minute before you see it. His television gets the picture by antenna. Yours has to wait for pieces.
+
+A segment can only be sent when it is complete. And the player keeps some distance to the live moment, so that a short hiccup does not stop the picture.
+The HLS specification asks for at least three segments. So the delay is mostly arithmetic (the 2 seconds for encoding and transport are an assumption):
+
+| Method                                    | Piece | Distance | Rest | Delay        |
+| ----------------------------------------- | ----: | -------: | ---: | -----------: |
+| Segments of 6 seconds                     |   6 s |     18 s |  2 s | about 26 s   |
+| Segments of 2 seconds                     |   2 s |      6 s |  2 s | about 10 s   |
+| Low-latency HLS, parts of a third of a second | 0.3 s |  1 s |  2 s | about 3 s    |
+| WebRTC, no pieces at all                  |     - |        - |    - | under 1 s    |
+
+Faster has a price. With 400,000 viewers, 6-second segments cause about 67,000 requests a second. Parts of a third of a second cause
+**1.2 million**. And a player with a buffer of one second has nothing left for the tunnel.
+
+So ask what the viewers **do**. At a concert, nobody notices 26 seconds. In a quiz where they answer in the app, it ruins the game.
+
+**WebRTC** is the technology of [video calls](./voice-and-video-calls.mdx). It sends each picture at once, over a connection that a server
+keeps open for every participant. For a conversation it is the right choice, for a large audience that only watches it is usually too
+expensive. Many services combine them: the people on stage talk over WebRTC, and the audience gets their picture as segments.
+
+### Everybody at the same second
+
+A film is watched at different times. A final is watched by all at once, and the newest segment is in no cache yet. If every cache then asks the origin,
+it collapses. So a cache asks only **once** and lets the other viewers wait for that answer. A second cache in front of the origin
+collects the questions of a whole region.
+
+## Paid films stay locked
+
+A signed link that expires keeps people from passing it on. The studios want more: a film may only be opened inside a trusted part
+of the device. This is called **digital rights management** (DRM).
+
+```mermaid title="Starting a protected film"
+sequenceDiagram
+  participant P as Player
+  participant A as Your service
+  participant L as License server
+  participant C as Delivery network
+  P->>A: play film 812
+  A->>A: subscription? country? how many screens?
+  A-->>P: address of the list, a token
+  P->>C: fetch the encrypted pieces
+  P->>L: request a license, with the token
+  L-->>P: key, readable only by this device's trusted part
+```
+
+The delivery network never sees a key, and neither does your app. The check for subscription and country happens on the **server**. If only the app hides a film, somebody will
+find its address.
+
+DRM does not stop a camera in front of a screen. For that there are invisible marks in the picture, which show whose account was the source.
+
+## Worked example: where does the money go?
+
+Lanternfish is an invented service with 3 million customers, each watching 40 hours a month at 4 megabits per second. Prices are given in an invented
+unit, CU, where one hour of a processor costs 1.
+
+**Delivery.** 4 megabits per second are 1.8 GB an hour. 120 million hours make **216 million GB a month**. At 0.004 CU per GB this costs
+864,000 CU.
+
+**Storage.** 20,000 hours of film in all versions, plus the masters: about 11,000 CU.
+
+**Transcoding.** 400 new hours a month: about 8,400 CU.
+
+Delivery is **98%** of the bill. So there is no point in saving storage. Every saved bit of video counts instead.
+
+A newer way to compress saves 30% of the bits, but only half of the viewing happens on devices that understand it. That saves 129,600 CU a month. Transcoding a film
+hour this way costs 128 CU. Is it worth it?
+
+|                                     | All films          | Only the popular 10%, with 60% of the viewing |
+| ----------------------------------- | -----------------: | --------------------------------------------: |
+| Transcode once                      |       2,560,000 CU |                                    256,000 CU |
+| Saved each month                    |         129,600 CU |                                     77,760 CU |
+| New films each month                |         -51,200 CU |                                     -5,120 CU |
+| **Paid back after**                 |      **33 months** |                                **3.5 months** |
+
+Lanternfish does it for the popular films only. This is typical of media: a few titles have most of the viewers, so **effort
+follows popularity**. The old version stays, because old televisions need it.
+
+### Common mistakes
+
+- **Keeping only one copy of the masters.** All other versions can be made again. The master cannot. Keep two copies in two places, one of them
+  protected [against deletion](../reliability-and-operations/backups.mdx).
+- **Running the license server in one region.** If it fails, nobody anywhere can start a film, although every cache is full.
+- **Playing previews automatically.** It looks harmless on the design board and may move more data than the films.
+- **Caching a personal manifest.** If it contains a token, the next viewer gets the session of the one before.
+
+## Check yourself
+
+<Quiz
+  question="You want viewers to see a live quiz with 3 seconds of delay instead of 26. What do you pay?"
+  options={[
+    {text: 'Only more storage, for the smaller pieces.', why: 'The pieces are smaller but hold the same video. Storage hardly changes.'},
+    {
+      text: 'Far more requests, and a player with almost no reserve.',
+      correct: true,
+      why: 'Pieces of a third of a second are requested 18 times as often as pieces of 6 seconds, and any hiccup becomes visible.',
+    },
+    {text: 'Nothing. It is a setting.', why: 'If it were free, everyone would use it for every film.'},
+  ]}
+/>
+
+<Quiz
+  question="Your storage bill is 1% and your delivery bill 98%. A colleague suggests deleting versions of old films. What do you say?"
+  options={[
+    {
+      text: 'It saves little. Look for ways to send fewer bits.',
+      correct: true,
+      why: 'Even deleting everything would save 1%. Better compression of the popular films works on the 98%.',
+    },
+    {text: 'Good idea. They can be made again when needed.', why: 'Making them again costs more than years of keeping them, and saves almost nothing.'},
+    {text: 'Delete the masters instead, since they are largest.', why: 'They are the only files that nobody can make again.'},
+  ]}
+/>
+
+<Quiz
+  question="Why is the film cut into the same moments in every quality?"
+  options={[
+    {text: 'So that the files are equally large.', why: 'They are not. A sharper piece has more data for the same seconds.'},
+    {text: 'So that thieves cannot put them together.', why: 'Encryption protects the film. The order of the pieces is in the manifest.'},
+    {text: 'So that the player can switch quality without a jump.', correct: true, why: 'Piece 41 in low quality is followed by piece 42 in high quality, and the picture runs on.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026:
+
+- Roger Pantos, [HTTP Live Streaming, 2nd edition](https://datatracker.ietf.org/doc/draft-pantos-hls-rfc8216bis/), draft 22: the distance to
+  the live moment, and partial segments. It is to replace [RFC 8216](https://www.rfc-editor.org/rfc/rfc8216).
+- DASH Industry Forum, [Guidelines](https://dashif.org/guidelines/), version 5: DASH with CMAF files.
+- W3C, [Encrypted Media Extensions](https://www.w3.org/TR/encrypted-media-2/): licenses and the trusted part of the device.
+
+Checked on 12 December 2026:
+
+- W3C, [WebRTC](https://www.w3.org/TR/webrtc/), and IETF, [RFC 8825](https://www.rfc-editor.org/rfc/rfc8825): real-time video in the browser.
+
+The table of rules comes from a simulation in Python, repeated on 29 December 2026.

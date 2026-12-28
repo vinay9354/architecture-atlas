@@ -1,0 +1,167 @@
+---
+title: Contract tests between services
+description: How two teams can change their services independently and still know, before a release, that the services understand each other.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+The team of the delivery service renames a field from `eta` to `expected_at`. All its tests are green, because the tests were changed too. The
+team of the mobile app changed nothing, and its tests are green as well: they use a stand-in for the delivery service, and the stand-in still
+sends `eta`. On the day of the release, the app shows an empty delivery date to every customer.
+
+Each side tested its own idea of the other. A **contract test** checks both sides against the same written example, without starting them
+together. The side that asks is the **consumer**, here the app. The side that answers is the **provider**, here the delivery service.
+
+After this lesson you can:
+
+- explain how a consumer's test becomes a check for the provider;
+- decide between contract tests, a comparison of interface descriptions, and end-to-end tests;
+- avoid contracts that are stricter than they need to be.
+
+You should know [what unit, integration and end-to-end tests are](./software-testing.mdx).
+
+## Why not simply start everything?
+
+With one app and one service, you could start both and click through. With 12 services that each have four versions a week, you would need a
+test environment in which all the right versions run, and which is never broken. In practice, one team's unfinished version blocks everybody,
+and the queue for the environment grows.
+
+A contract test never needs both at once. It splits the question “do they understand each other?” into two: does the app send the right
+question and cope with this answer? And does the service really give this answer?
+
+## The consumer writes down what it uses
+
+```mermaid title="One example, checked on both sides"
+sequenceDiagram
+  participant A as App, its build
+  participant B as Shared place for contracts
+  participant D as Delivery service, its build
+  A->>A: test the app against a stand-in
+  A->>B: store the examples as a contract
+  D->>B: fetch the contracts of all consumers
+  D->>D: send each question to the real service
+  D->>B: store the result: fits or does not fit
+  A->>B: may I release with the version in production?
+  B-->>A: yes
+```
+
+1. **The app's team writes a test.** It says: when I ask for parcel 42, I need an answer with a status and a delivery date. The test runs
+   against a stand-in that gives exactly this answer.
+2. **The test writes the example into a file.** This is the contract. It goes to a place that both teams can reach.
+3. **The delivery service checks itself.** Its build takes the contracts of all consumers, sends the questions to the real service, and
+   compares the answers. Now the stand-in cannot lie any more, since the real service has confirmed its answer.
+4. **Before each release, somebody asks:** has my version been checked against the versions that are running in production? If not, the
+   release waits.
+
+This is called **consumer-driven**, because the consumers decide what is in the contract. Pact is a widely used tool for it. It stores the
+contracts and results, and its command `can-i-deploy` answers the question in step 4.
+
+## What a contract looks like
+
+You can build a tiny version yourself to understand the principle. This is the contract of the app:
+
+```json
+{
+  "consumer": "mobile-app",
+  "given": "parcel 42 is on its way",
+  "request": {"method": "GET", "path": "/parcels/42"},
+  "response": {"status": 200, "fields": {"state": "text", "eta": "text"}}
+}
+```
+
+And this is the check in the build of the delivery service:
+
+```python
+TYPES = {"text": str, "number": int}
+
+def check(contract, client):
+    prepare(contract["given"])                      # creates parcel 42
+    answer = client.get(contract["request"]["path"])
+    wanted = contract["response"]
+    assert answer.status_code == wanted["status"]
+    body = answer.json()
+    for name, kind in wanted["fields"].items():
+        assert name in body, f'{contract["consumer"]} needs "{name}"'
+        assert isinstance(body[name], TYPES[kind])
+```
+
+If somebody renames `eta`, the build of the **delivery service** fails with `mobile-app needs "eta"`. The person who can still change it sees
+it at once, and knows whom to talk to.
+
+Notice two details:
+
+- **“Given” describes the situation.** The service must first create parcel 42, or it can only answer “not found”.
+- **Only what the app uses is listed.** The real answer may have 30 more fields. The team may change or delete each of them freely, as no
+  contract mentions it. This knowledge is worth a lot: without contracts, nobody dares to remove an old field.
+
+So how do you rename a field? Send both, `eta` and `expected_at`. The app switches to the new one, and its contract changes with it. When no
+contract mentions `eta` any longer, remove it. [API design](../software-and-apis/api-design.mdx) describes such steps in detail.
+
+## What it does not tell you
+
+- **Whether the content is right.** The contract says that `eta` is a text. If the service calculates the wrong day, the contract is still
+  satisfied. Its own tests must find that.
+- **Whether it is fast enough**, or what happens when it does not answer.
+- **Whether the complete path works.** Keep a few end-to-end tests.
+
+## Which check fits?
+
+| Situation | Good choice | Because |
+| --- | --- | --- |
+| Several teams, released separately, all known to you | Contract tests | Each team learns early whom it would break |
+| A public interface with unknown callers | Compare the new interface description with the old one in each build | Strangers send you no contracts |
+| One team owns both sides and releases them together | One integration test for both | Contracts would only be extra work |
+| Messages through a queue or a log | Contracts for messages, or a [schema registry](../software-and-apis/changing-event-schemas.mdx) | The receiver may run weeks later |
+| A partner who does not take part | Record real answers as examples, and test regularly against the partner's test system | You see the change, but cannot prevent it |
+
+Comparing descriptions is cheaper, and a good start. It finds a removed field. But it cannot tell you whether anybody used it, so it warns
+too often. Contract tests know the use, and they cost more: a shared place for the files, prepared situations, and teams that talk to each
+other. The makers of Pact say themselves that it does not suit teams without a good connection.
+
+### Common mistakes
+
+- **Fixed values where only the kind matters.** If the contract demands the date “2026-12-24”, the check fails the day after. Ask for “a date”.
+- **Testing the provider's rules through the contract.** Twenty contracts for twenty kinds of discount belong into the provider's own tests.
+- **Writing down the whole answer, to be safe.** Then the provider cannot change anything, and you have built the tight tie that you wanted
+  to avoid.
+- **Checking only when the consumer changes.** The provider's build must check too, with each of its own changes.
+
+## Check yourself
+
+<Quiz
+  question="A provider wants to remove the field “weight”. It has contracts from all its consumers, and none mentions it. What does this mean?"
+  options={[
+    {text: 'Nothing. It must ask every team first.', why: 'The contracts are the answer to that question, as long as all consumers have one.'},
+    {
+      text: 'It can go, if really all consumers have contracts.',
+      correct: true,
+      why: 'Contracts list what is used. A consumer without a contract is the remaining risk, so check the list of callers too.',
+    },
+    {text: 'It must stay, because removing a field always breaks something.', why: 'It breaks only those who read it.'},
+  ]}
+/>
+
+<Quiz
+  question="All contract tests are green. Yet customers see a wrong delivery date. How is that possible?"
+  options={[
+    {
+      text: 'The date has the right form, but was calculated wrongly.',
+      correct: true,
+      why: 'A contract checks that both sides mean the same field and form. Whether the value is right is a matter for the tests of the provider.',
+    },
+    {text: 'The contract was not strict enough. It should contain the exact date.', why: 'Then it would fail every day. The rule for the date belongs in a unit test.'},
+    {text: 'That cannot happen when both sides are checked.', why: 'They are checked for understanding each other, not for being right.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026.
+
+- Pact, [Introduction](https://docs.pact.io/) and [How Pact works](https://docs.pact.io/getting_started/how_pact_works): examples from the
+  consumer's tests, and the check at the provider. [What is Pact good
+  for?](https://docs.pact.io/getting_started/what_is_pact_good_for): where it does not fit. [Can I
+  Deploy](https://docs.pact.io/pact_broker/can_i_deploy): the question before a release.
+- Ian Robinson, [Consumer-Driven Contracts](https://martinfowler.com/articles/consumerDrivenContracts.html): the idea, its benefits and its
+  limits.

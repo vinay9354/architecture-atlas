@@ -1,0 +1,233 @@
+---
+title: Ingestion and chunking
+description: How documents become passages that a search can find, how to choose where to cut them, and what every passage must carry with it.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A service manual says: "Reset the machine after the filter was cleaned, unless the code E18 appears again within ten minutes." Your
+program cuts the manual into pieces of equal length, and one cut falls after "cleaned". Now the assistant finds the first half
+and tells technicians to reset the machine. The exception sits in the next piece, which nobody retrieved.
+
+**Ingestion** is the work of turning documents into passages that can be searched. **Chunking** is the step that decides where one
+passage ends and the next begins. No clever search and no better model can bring back what was lost here.
+
+After this lesson you can:
+
+- say what to repair in a document before it is cut;
+- choose a way of chunking, and calculate how many chunks you get;
+- list what each chunk must carry.
+
+You should know why an assistant searches documents at all ([Retrieval-augmented generation](./rag-fundamentals.mdx)).
+
+## From a file to searchable passages
+
+```mermaid title="The way of one document into the index"
+flowchart TB
+    F["Original file"] -->|"keep a copy"| RAW[("Raw files")]
+    RAW -->|"text, tables, headings"| P["Parse"]
+    P -->|"one clean format"| N["Clean"]
+    N -->|"owner, version,<br/>access rights"| L["Label"]
+    L -->|"passages"| C["Chunk"]
+    C -->|"numbers for meaning"| E["Embed"]
+    E --> I[("Index")]
+```
+
+Keep the original files. Then you can run everything again with a better parser or cutting rule.
+
+### Parsing: get the text out as a person would read it
+
+Each format hides its structure in another way. Open some of your own documents and check these points first:
+
+| Source             | What goes wrong                                                                | What you want back                         |
+| ------------------ | ------------------------------------------------------------------------------ | ------------------------------------------ |
+| PDF                | Two columns are read across; a table becomes a row of numbers without names    | Reading order, headings, tables            |
+| Word file          | Comments and rejected changes are read as if they were valid                   | Only the accepted text, with heading levels |
+| Web page           | Menu, cookie notice and footer are on every page and are found all the time    | The main text                              |
+| Scan or photo      | "14 days" becomes "1A days"                                                    | Text with a confidence for each page       |
+| Ticket or database | Fields are glued together, and nobody knows which value belongs to what        | Named fields                               |
+
+Reading text from an image is called **optical character recognition (OCR)**. Treat its output as a guess. Send pages with low confidence to a
+person or leave them out, above all when they contain numbers.
+
+You need not write this yourself. Docling is an open-source tool that finds page layout, reading order and tables in PDF
+files and writes Markdown, and it can run on your own machines. The large cloud providers sell services for the same job. Check where they
+run and what they keep.
+
+### Cleaning: one format for everything
+
+Turn all documents into one format, often Markdown, with real headings, lists and tables. Remove page headers and
+footers. Join words that were split at the end of a line. And keep a note of the page each part came from, so that a citation can say "page 12" and not "chunk 4711".
+
+Then look for copies. If the same text exists in three documents, it can fill three of your five places in the prompt. Compare
+hashes of the cleaned text to find exact copies, and keep one, from the source with the most authority.
+
+## Where to cut
+
+Why cut at all? An embedding model accepts only a limited length. One list of numbers for forty pages is a blur of all
+topics. The prompt has limited space. And a source of three paragraphs is easier to check than a source of forty pages.
+
+So a chunk should be **small enough to be about one thing, and large enough to be understood alone**.
+
+### Equal pieces, with overlap
+
+The simplest rule cuts every 400 tokens. To soften the cuts, each piece repeats the last 50 tokens of the one before. The start therefore moves
+forward by 400 − 50 = 350 tokens each time. A document of 2,000 tokens gives
+
+1 + (2,000 − 400) / 350, rounded up = 1 + 5 = **6 chunks**, and the last one has only 250 tokens.
+
+For many documents, divide all tokens by 350. The repeated part adds 400 / 350, so about 14% more to embed and to store.
+
+How much does the overlap protect? Less than most people think. A sentence is **certain** to be whole in one chunk only if it is at most
+one token longer than the overlap: 51 tokens here. A longer one may be cut, however large the chunks are.
+
+You can see this in the [RAG pipeline explorer](../../visuals/rag-pipeline-explorer.mdx). It has an answer sentence of 31 words. Predict: is
+an overlap of 10 words enough to keep it whole?
+
+<details>
+<summary>Answer</summary>
+
+No. Ten words of overlap protect up to 11 words for certain. The best chunk holds only 21 of the 31 words. Switch the explorer to cutting at
+sentences, and the best chunk holds all 31.
+
+</details>
+
+### Cut where the author did
+
+A document already has borders: headings, paragraphs, sentences. **Structural chunking** cuts at headings first. Only if a section
+is too long does it cut at paragraphs, and then at sentences.
+
+```mermaid title="The same section, cut in two ways"
+flowchart TB
+    subgraph A["Equal length"]
+        A1["Heading, step 1,<br/>half of step 2"] -->|"cut inside the rule"| A2["Other half of step 2,<br/>next heading"]
+    end
+    subgraph B["By structure"]
+        B1["Heading,<br/>steps 1 and 2"] -->|"cut between sentences"| B2["Same heading,<br/>step 3"]
+    end
+    A ~~~ B
+```
+
+Three additions are worth their effort:
+
+- **Carry the title along.** "Clean it and close the cover" is useless alone. Put the document title and the headings in front of
+  each chunk: "WM-700 manual > Error codes > E18".
+- **Keep tables whole.** If a table is too long, repeat its header row in each part.
+- **Search small, read large.** Index single steps, but give the model the whole section that the step belongs to. This is called
+  **parent-child chunking**. It helps if questions are about details and answers need the full procedure.
+
+In **contextual retrieval**, a language model writes a sentence or two for each chunk about its place in
+the document, and this text is embedded with it. In Anthropic's tests the share of relevant chunks missing from the first 20
+results fell from 5.7% to 3.7%. The price is one model call per chunk whenever it changes.
+
+### Which way for which documents?
+
+| Way                           | Good for                                      | Weak when                                             |
+| ----------------------------- | --------------------------------------------- | ----------------------------------------------------- |
+| Equal pieces with overlap     | A first try; text without structure           | There are tables, steps or long rules                 |
+| By structure                  | Manuals, policies, wikis                      | The parser lost the headings                          |
+| Parent-child                  | Procedures                                    | Sections are very long and fill the prompt            |
+| Where the topic changes, found by comparing embeddings | Transcripts and long prose | You change the embedding model, and all borders move |
+| No cutting                    | Short texts such as single questions and answers | A text covers several topics                       |
+
+What size to start with? Microsoft's guide for its search service suggests 512 tokens with 25% overlap, and mentions 10 to 15%
+elsewhere on the same page. There is no magic number. Take one of these, write down 50 real questions with the place of the answer,
+and compare two or three settings ([Measuring retrieval](./measuring-retrieval.mdx)).
+
+## What every chunk must carry
+
+A passage without its origin cannot be cited, updated, protected or deleted. Copy these fields to every chunk:
+
+| Field                              | Example                              | Without it                                                  |
+| ---------------------------------- | ------------------------------------ | ----------------------------------------------------------- |
+| Document number and address        | `wm700-manual`, link to page 12      | No citation, no deletion                                    |
+| Version and hash of the text       | 4, `9f2c…`                           | Old and new text live side by side                          |
+| Valid from, valid until            | 2027-01-15                           | A rule is quoted before it applies                          |
+| Who may read it                    | `technicians`                        | Secrets for everyone                                        |
+| Product, language, type of document | WM-700, English, manual             | The right step for the wrong machine                        |
+| Versions of parser, cutting rule and embedding model | parser 2.3         | After a faulty run, you cannot tell which chunks to repeat |
+
+Two rules for access rights. **Copy them from the source system.** Do not let a model guess from the text who may read it. And **stop
+at a missing label**: a document whose rights cannot be read does not go into the index. [Access rights in
+RAG](./rag-platform-components.mdx) shows how the search uses them.
+
+Personal data needs a decision at this point as well. Remove it, or replace names with codes, **before** the text is cut and embedded.
+Embeddings do not hide it: researchers could rebuild many short texts exactly from their embeddings.
+
+## What it costs
+
+Take 900 manuals with 27 million tokens together, in chunks of 400 with an overlap of 50:
+
+- 27 million / 350 = about 77,000 chunks;
+- 77,000 × 400 = about 31 million tokens to embed for a full run.
+
+The embedding is usually the cheap part. Parsing and OCR take the most time, so give them a queue and several workers, and set a document that fails
+aside so that it does not stop the others. The expensive part is people: looking at bad tables, and testing whether a
+new cutting rule really finds more.
+
+### Common mistakes
+
+- **Judging by the average document.** The parser works on ten clean files and fails on the scans.
+- **Not reading the chunks.** Print 30 at random. If you cannot understand one without its neighbors, the search cannot either.
+- **Making chunks larger until the answer fits.** A large chunk is about many things and matches none of them well. Try parent-child
+  first.
+- **Trusting the text.** A web page or a ticket may contain orders to the model. Note for each document how much you trust its source
+  ([AI safety and security](./ai-safety-and-security.mdx)).
+- **Thinking that ingestion is done once.** Documents change every day. [Keeping an index
+  fresh](./keeping-an-index-fresh.mdx) is the next lesson.
+
+[Lab 19](../../practice/labs/lab-19-chunking-and-similarity.md) compares three ways of cutting on the same documents.
+
+## Check yourself
+
+<Quiz
+  question="You cut every 500 tokens, with an overlap of 100. A warning in the manual has 140 tokens. What do you know?"
+  options={[
+    {text: 'It is always whole in some chunk, because 140 is less than 500.', why: 'A cut can fall anywhere, also inside a short text.'},
+    {
+      text: 'It may be cut, with no chunk that holds all of it.',
+      correct: true,
+      why: 'Only up to 101 tokens are certain to stay together. Cut by structure if warnings must stay whole.',
+    },
+    {text: 'It is never whole, because 140 is more than 100.', why: 'If it lies in the middle of a chunk, it is whole. It is only not certain.'},
+  ]}
+/>
+
+<Quiz
+  question="How many chunks does a document of 3,000 tokens give with chunks of 500 and an overlap of 100?"
+  options={[
+    {text: '6', why: 'That is 3,000 / 500, without the overlap.'},
+    {text: '7', why: 'Seven chunks reach only to token 6 × 400 + 500 = 2,900.'},
+    {
+      text: '8',
+      correct: true,
+      why: 'The start moves by 400. (3,000 − 500) / 400 = 6.25, rounded up to 7, plus the first one makes 8.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A document arrives, but the source system does not answer when you ask who may read it. What should ingestion do?"
+  options={[
+    {
+      text: 'Leave the document out and report it.',
+      correct: true,
+      why: 'A missing document is annoying. A secret document that everyone can find is an incident.',
+    },
+    {text: 'Let a model decide from the text.', why: 'The rights are a decision of the owner. A wrong guess publishes the document.'},
+    {text: 'Index it as public and correct it later.', why: 'Until then everyone can read it, and copies of answers remain.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, except the last one.
+
+- Microsoft, [Chunk documents](https://learn.microsoft.com/en-us/azure/search/vector-search-how-to-chunk-documents): ways of
+  cutting, and starting values for size and overlap.
+- Anthropic, [Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024: context for each chunk,
+  and the measured effect.
+- Docling, [project page](https://github.com/docling-project/docling): layout, reading order, tables, and running locally.
+- John Morris and others, [Text Embeddings Reveal (Almost) As Much As Text](https://arxiv.org/abs/2310.06816), 2023: rebuilding
+  texts from embeddings. Checked on 4 December 2026.

@@ -1,0 +1,234 @@
+---
+title: Test an architecture with scenarios
+description: Find the weak spots of a design on paper, by walking concrete situations through it and writing down which decision helps, which one hurts and what is missing.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+A university wants to hold exams online. The design hangs on the wall: a load balancer, four servers, a database with a standby. Everybody has looked at it,
+and nobody has an objection. “Looks good.”
+
+On the first exam day, 5,000 students want to begin at 9:00. Many are still in front of the sign-in page at 9:03. The design had been
+looked at, but nobody had asked it a question.
+
+An **architecture evaluation** asks those questions before anything is built. You take a design and walk concrete situations through it, and for each
+one you ask: which decision takes care of this, and what does it cost elsewhere? The best-known method is the **Architecture Tradeoff
+Analysis Method**, ATAM for short, from the Software Engineering Institute in the United States.
+
+After this lesson you can:
+
+- turn goals into scenarios, and choose the few that decide;
+- sort what you find into risks, safe decisions, sensitivity points and trade-off points;
+- run a small evaluation in one afternoon.
+
+You should know what [quality attributes and trade-offs](./quality-attributes-and-trade-offs.mdx) are.
+
+## First the questions, then the design
+
+If you begin with the drawing, you talk about boxes. So begin with what the university needs. Each need becomes a **scenario**: something happens, in a
+certain situation, and there is a measurable result. The [six questions for a requirement](./requirements.mdx#six-questions-for-the-important-ones) help here.
+
+ATAM arranges the scenarios in a **utility tree**. At the top is “the system is useful”, below it are the qualities, and at the ends are the scenarios.
+
+```mermaid title="A utility tree for the exam system"
+flowchart TB
+  U["Useful for exams"] -->|"needs"| P["Performance"]
+  U -->|"needs"| A["Availability"]
+  U -->|"needs"| M["Ease of change"]
+  P -->|"means"| S1["1. Everybody can start at 9:00"]
+  A -->|"means"| S2["2. A laptop breaks"]
+  A -->|"means"| S3["3. A server breaks"]
+  M -->|"means"| S4["4. A question has a mistake"]
+  M -->|"means"| S5["5. A new kind of question"]
+```
+
+Then give each scenario two grades: how **important** it is, which the university decides, and how **difficult** it is, which the architect decides.
+
+| Scenario                                                                                  | Important | Difficult |
+| ----------------------------------------------------------------------------------------- | --------- | --------- |
+| 1. 5,000 students sign in between 8:58 and 9:00. All see the first question by 9:01        | High      | High      |
+| 2. A laptop breaks. The student goes on at another one and loses 30 seconds of answers at most | High  | Medium    |
+| 3. One of four servers breaks during the exam. Everybody can go on within 1 minute         | High      | High      |
+| 4. A question has a mistake. Two minutes after the correction, everybody sees the new text | High      | Medium    |
+| 5. A new kind of question, a drawing, is added in 3 weeks                                 | Medium    | Medium    |
+
+Begin with high and high. Easy scenarios are met by nearly every design, so you learn little from them.
+
+## Then the decisions
+
+Now the architect names the choices in the design that could have been made differently:
+
+- **A.** At 9:00, each server loads the exam into its memory and keeps it until the end.
+- **B.** The browser sends the answers every 30 seconds, and the server writes them to the database.
+- **C.** Each server keeps in its own memory who is signed in.
+- **D.** Students sign in through the central service of the university.
+
+## Walk each scenario through the design
+
+For each scenario, ask three things: **Which decision takes care of it? Is that enough, in numbers? What else does this decision affect?**
+
+### Scenario 1: everybody at 9:00
+
+Loading the exam is easy, because it comes from memory (A). But first, everybody has to sign in (D). A call to the team that runs the sign-in service brings the missing
+number: it handles **25 sign-ins a second**.
+
+```text
+5,000 students ÷ 25 per second = 200 seconds
+```
+
+The first ones begin at 8:58:00, so the last ones get in at 9:01:20. The target is missed, and nothing on the drawing showed it. This is a **risk**: a
+decision that endangers a goal.
+
+A possible answer costs nothing: open the waiting page at 8:40. Then the 5,000 sign-ins spread over 20 minutes, about 4 a second.
+
+### Scenario 2: a laptop breaks
+
+Decision B takes care of it. The last answers are at most 30 seconds old. The target is met, just about. Would it be better to save every 5 seconds?
+
+| Saved every | A student loses at most | Writes per second (5,000 students) | Share of what the database can do (600 a second) |
+| ----------- | ----------------------: | ---------------------------------: | -----------------------------------------------: |
+| 30 seconds  |              30 seconds |                                167 |                                              28% |
+| 15 seconds  |              15 seconds |                                333 |                                              56% |
+| 5 seconds   |               5 seconds |                              1,000 |                                             167% |
+
+The interval is a **sensitivity point**: one setting on which a quality strongly depends. And since it moves two qualities in opposite
+directions, the loss of answers and the load on the database, it is also a **trade-off point**. Write this down, with
+the table, for whoever changes the number later.
+
+### Scenario 3: a server breaks
+
+One of four servers carries 1,250 students. The other three have room for them. Their answers are in the database. But who is signed in was only in
+the memory of the broken server (C). So all 1,250 have to sign in again:
+
+```text
+20 seconds until the load balancer notices
++ 1,250 ÷ 25 per second = 50 seconds
+= 70 seconds
+```
+
+A second risk, and again the sign-in service is behind it. If the browser instead keeps a signed proof that every server can check, nobody has to
+sign in again.
+
+### Scenario 4: a mistake in a question
+
+Which decision takes care of it? **None.** Decision A even prevents it: the servers keep the exam until the end. The fast start in scenario 1
+and the correction in scenario 4 pull at the same decision, so A is a trade-off point too. If the servers ask once a minute whether there is a new version,
+both goals are met.
+
+## Sort what you have found
+
+| Word                  | Meaning                                                      | In the example                                                             |
+| --------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| **Risk**              | A decision, or a missing one, that endangers a goal          | Sign-in at the last minute; sign-in state in one memory; no way to correct |
+| **Non-risk**          | A decision that is good, **as long as an assumption holds**  | The exam from memory is fast enough, as long as it contains no videos      |
+| **Sensitivity point** | One quality depends strongly on it                           | How often answers are saved                                                |
+| **Trade-off point**   | Several qualities depend on it, in different directions      | How often answers are saved; how long the exam stays in memory             |
+
+Write down the non-risks too, with their assumption. Somebody may add a video next year.
+
+Then step back and look for what the risks have in common. ATAM calls this a **risk theme**. Here it is: “At the most important moment, everything depends on a service that
+is not ours.” The head of the university understands that sentence.
+
+Pay special attention to the empty answers, like the one in scenario 4. The Software Engineering Institute looked at the results of 18 evaluations. Risks from
+something that had been **left out** were about twice as frequent as risks from something that had been decided wrongly.
+
+## How much effort is right?
+
+The full ATAM has nine steps. It takes three to four days, with a trained team from outside, the architects and the people affected. For most
+systems, a small version is enough:
+
+| Time       | What                                                                  | Who                                      |
+| ---------- | --------------------------------------------------------------------- | ---------------------------------------- |
+| 20 minutes | What is the goal, and what would be a disaster?                        | The person who pays or decides           |
+| 40 minutes | Collect scenarios, give both grades                                   | Everybody, also support and operations   |
+| 20 minutes | Show the design and name its decisions                                | The architect                            |
+| 80 minutes | Walk the four most important scenarios through                        | Everybody; one person writes             |
+| 20 minutes | Risks, themes, and who does what until when                           | Everybody                                |
+
+Invite somebody who did **not** design the system, and somebody who will be woken up when it fails. The aim is not
+a grade for the design, but a list of risks while they are still cheap.
+
+| Situation                                              | A good fit                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------- |
+| Large, long-lived, many groups with different wishes   | The full method                                                     |
+| A new system of one or two teams                       | The afternoon above                                                 |
+| “What happens if a part fails?”                        | A [failure analysis](../system-design/failure-analysis.mdx)         |
+| A small change that is easy to undo                    | Nothing. Try it                                                     |
+
+### Where do you get more scenarios?
+
+If nobody can think of any, use the questions of others. A framework such as [Well-Architected](../cloud-and-platforms/well-architected-frameworks.mdx)
+gives you a checklist. A **reference architecture**, a ready-made design for a common problem, gives you a starting shape. Neither knows your
+goals. So walk your scenarios through a reference architecture too, instead of copying it.
+
+### Common mistakes
+
+- **Scenarios without a number.** “Many students sign in” finds nothing. “5,000 in two minutes” finds the sign-in service.
+- **Only the normal day.** Take at least one scenario from a failure, and one from next year.
+- **The architect defends the design.** Then people stop asking.
+
+## Your turn
+
+Two more scenarios for the exam system. Walk them through decisions A to D.
+
+- **6.** Nobody can see the questions before 9:00, not even with technical tricks.
+- **7.** Next year, 15,000 students take exams at the same time.
+
+<details>
+<summary>Possible answers</summary>
+
+**Scenario 6.** The servers load the exam at 9:00 (A), so before that, no server can give it away by mistake. That is a non-risk, as long as the
+browser does not get the questions early. The new waiting page puts exactly this in danger: if somebody “prepares” the exam in the waiting
+page to make it faster, everybody who looks into the page's source text can read it. Write this assumption down.
+
+**Scenario 7.** Three times as many students:
+
+- Saving every 30 seconds: 15,000 ÷ 30 = 500 writes a second, 83% of what the database can do. That is a risk, because there is
+  hardly any room.
+- Sign-in from 8:40: 15,000 ÷ 1,200 seconds = 12.5 a second. This is half of what the service can do, so it works.
+
+So growth hits the database first.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="In an evaluation, somebody asks what happens if the email service is down during registration. Nobody knows. What do you write down?"
+  options={[
+    {text: 'Nothing, because the design does not contain a mistake here.', why: 'What is missing is the more frequent kind of risk. It belongs on the list.'},
+    {
+      text: 'A risk: there is no decision for this case.',
+      correct: true,
+      why: 'Then it gets a name and a date. The solution can be found later, by the people who know the details.',
+    },
+    {text: 'A trade-off point.', why: 'That would be a decision that moves several qualities. Here there is no decision yet.'},
+  ]}
+/>
+
+<Quiz
+  question="The team writes: “One database server is enough.” What turns this into a useful non-risk?"
+  options={[
+    {
+      text: 'The assumption: “as long as there are fewer than 400 writes a second”.',
+      correct: true,
+      why: 'With it, somebody can notice later that the sentence is no longer true. Without it, it sounds valid forever.',
+    },
+    {text: 'The signature of the architect.', why: 'That shows who said it. It does not show when it stops being true.'},
+    {text: 'The name of the product and its version.', why: 'Good to know, but the sentence depends on the load, not on the name.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The exam system and its numbers are invented for this lesson.
+
+- Software Engineering Institute, [Architecture Tradeoff Analysis Method
+  collection](https://www.sei.cmu.edu/library/architecture-tradeoff-analysis-method-collection/): the nine steps, utility tree, participants, results and
+  duration.
+- Paul Clements, Rick Kazman and Mark Klein, [Evaluating a Software
+  Architecture](https://www.informit.com/articles/article.aspx?p=24371&seqNum=8), chapter from their book, 2001: risks, non-risks, sensitivity points and
+  trade-off points.
+- Software Engineering Institute, [Risk Themes Discovered Through Architecture
+  Evaluations](https://www.sei.cmu.edu/library/risk-themes-discovered-through-architecture-evaluations/): the results of 18 evaluations.

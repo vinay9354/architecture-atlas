@@ -1,0 +1,208 @@
+---
+title: Attention and transformers
+description: How attention lets a word take in the meaning of its neighbors, calculated by hand with three words, and how layers of it are stacked into a transformer.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+“An old **river bank**.” “An old **savings bank**.” You know at once that the first is made of grass and the second of stone. But a language model starts by looking each word up in
+a table, and there “bank” has only one entry. Both sentences begin with the same numbers for it.
+
+So something must change these numbers, depending on the words around. This is what **attention** does: each word collects information from other words, and takes more from
+those that matter to it. A network built mainly from layers of attention is a **transformer**.
+
+After this lesson you can:
+
+- calculate one step of attention by hand;
+- say what queries, keys, values and heads are for;
+- describe the path from a text to the next word through a stack of layers.
+
+You should know what a layer of a network is ([Deep learning](../ai-and-machine-learning/deep-learning.mdx)) and that text is cut into tokens ([How a language model
+works](./llm-fundamentals.mdx)). To keep it simple, one word is one token here.
+
+## Each word asks, and each word offers
+
+Think of a room full of people with name badges. You have a question. You read the badges, decide who can help, and listen mostly to them.
+
+In attention, each word plays all the parts. From its numbers, the model calculates three short lists of numbers, called vectors:
+
+- The **query** is the question: what am I looking for?
+- The **key** is the badge: what can I help with?
+- The **value** is what the word says if someone listens.
+
+It does so by multiplying the numbers of the word with three tables. These tables are the same for all words. They are learned in training, and nobody writes them by hand.
+
+## The calculation, with three words
+
+Take “old river bank”, and calculate the new numbers for “bank”. Real models use dozens of numbers in each vector. We take two and give them a meaning: the first stands for
+**water**, the second for **money**. All values are invented.
+
+The query of “bank” is (1, 1): it looks for hints about water and about money.
+
+| Word  | Key        | Value  | What it says              |
+| ----- | ---------- | ------ | ------------------------- |
+| old   | (0, 0)     | (0, 0) | Nothing about either      |
+| river | (2, 0)     | (2, 0) | Clearly water             |
+| bank  | (0.5, 0.5) | (1, 1) | Could be one or the other |
+
+**Step 1: compare the query with each key.** Multiply the first numbers, multiply the second numbers, and add.
+
+- old: 1 × 0 + 1 × 0 = 0
+- river: 1 × 2 + 1 × 0 = 2
+- bank: 1 × 0.5 + 1 × 0.5 = 1
+
+A high score means that question and badge fit together.
+
+**Step 2: make the scores smaller.** Divide by the square root of the length of the vectors, here √2 = 1.41. That gives 0, 1.41 and 0.71. With long vectors the scores
+become so large that the next step would give everything to one word, and the model would hardly learn.
+
+**Step 3: turn the scores into shares.** This is the **softmax**: take e (2.718) to the power of each score, and divide by the sum. The powers are 1, 4.11 and 2.03, together 7.14.
+
+- old: 1 / 7.14 = 0.14
+- river: 4.11 / 7.14 = 0.58
+- bank: 2.03 / 7.14 = 0.28
+
+The shares add up to 1.
+
+**Step 4: mix the values by these shares.**
+
+- Water: 0.14 × 0 + 0.58 × 2 + 0.28 × 1 = **1.44**
+- Money: 0.14 × 0 + 0.58 × 0 + 0.28 × 1 = **0.28**
+
+“Bank” started undecided, with (1, 1). Now it carries (1.44, 0.28): mostly water. Put “savings” with the key (0, 2) and the value (0, 2) in the place of “river”,
+and the same steps give (0.28, 1.44). Same word, other neighbors, other numbers.
+
+```mermaid title="How 'bank' gets its new numbers"
+flowchart TB
+  O["old<br/>says (0, 0)"] -->|"0.14"| M["Mix"]
+  R["river<br/>says (2, 0)"] -->|"0.58"| M
+  B["bank<br/>says (1, 1)"] -->|"0.28"| M
+  M --> N["bank, now with context<br/>(1.44, 0.28)"]
+```
+
+All words do this at the same time. That suits a GPU, which is good at many equal calculations.
+
+### No looking ahead
+
+A model that writes text may only use what is already there. So each word may look at itself and at earlier words. The scores of all later words are removed before
+step 3. This is called a **causal mask**. In our example, “river” cannot see “bank”, and “old” sees only itself.
+
+## Several heads look for different things
+
+“Bank” may need more than one kind of hint: What kind of bank? Is it the subject of the sentence? What does “its” refer to? One set of shares cannot answer all of that.
+
+So a layer runs several attentions side by side, each with its own three tables. Each one is a **head**. The results are put next to each other and mixed by one more table. The first transformer, from 2017,
+had 8 heads with 64 numbers each, together 512. The Llama 3 model with 8 billion parameters, from 2024, has 32 heads with 128 numbers each, together 4,096.
+
+Nobody tells a head what to look for. Some turn out to follow a pattern that people can recognize. Many do not.
+
+## Word order has to be added
+
+Look at step 4 again. It is a sum, and a sum does not care about order. Without the mask, “dog bites man” and “man bites dog” would give each word exactly the same result.
+
+So the model must be told the places. The first transformer added a pattern of numbers to each word that depends on its place in the text. Many newer models **rotate** the query and the
+key by an angle that grows with the place. Then the score in step 1 depends on how far apart two words are. This is called **rotary position embedding (RoPE)**.
+
+## From one layer to a transformer
+
+Attention only **mixes** what the words say. Then each word needs a moment to work on what it has heard. So a block has two parts:
+
+1. **Attention**: the words exchange information.
+2. **A small network for each word alone**, called the feed-forward part. It is the same for all words. In the first transformer, it held twice as many learned numbers as the attention next to it.
+
+After each part, the result is **added** to what was there before, instead of replacing it. So a block only has to learn what to change, and the original information is not lost. This is also why
+such deep stacks can be trained at all. A normalization step keeps the numbers in a useful range.
+
+```mermaid title="From text to the next word"
+flowchart TB
+  T["Text: old river"] -->|"look up each token"| E["Numbers for each token,<br/>and its place"]
+  E --> A["Attention:<br/>exchange information"]
+  A -->|"add"| F["Feed-forward:<br/>each token alone"]
+  F -->|"add, then the next block"| A
+  F -->|"after the last block"| S["Score for each token<br/>in the vocabulary"]
+  S -->|"softmax"| P["bank 0.4, bed 0.3, ..."]
+```
+
+The loop in the picture stands for a stack of blocks. They all have the same shape, but each has its own learned numbers. The first transformer had 6 of them in the part that writes. Llama 3 has
+32 in its small version and 126 in its largest. In the first blocks, “bank” learns that it is about water. Later blocks can build on that: a place, quiet, good for fishing.
+
+At the end, the numbers of the **last** word are compared with each entry of the vocabulary, about 128,000 for Llama 3. Softmax turns the scores into probabilities. Then one token is chosen, added
+to the text, and the next round begins.
+
+### Mixture of experts
+
+The feed-forward part can also come in several versions, called **experts**. For each token, a small **router** picks only a few of them. This is a **mixture of experts**. Mixtral 8x7B has 8 experts in
+each layer and uses 2. Of its 47 billion parameters, a token uses only 13 billion. So the calculation costs about as much as with a model of 13 billion. But the next token may need other experts, so **all 47
+billion** must be in memory: 94 GB with 2 bytes each, not 26. It saves computation, not memory.
+
+The first transformer was made for translation and had two stacks: one read the source text without a mask, the other wrote. Most of today's language models have only the stack that writes.
+
+## What this design costs
+
+| Property                                       | What you notice                                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Each word is compared with all before it       | 1,000 tokens need about 0.5 million comparisons for each head and layer, 2,000 tokens 2 million |
+| All words of a prompt are handled together     | Reading a long prompt is fast on a GPU                                                           |
+| Writing goes word by word                      | Long answers take time, however strong the GPU is                                                |
+| Keys and values of earlier words do not change | They can be kept instead of calculated again                                                     |
+
+The last line is the idea behind the key-value cache. It decides how many users fit on one GPU, as [Model serving](./model-serving.mdx) shows.
+
+### Common mistakes
+
+- **Reading the shares as an explanation.** “The model looked at this word, so this is the reason.” There are many heads in many layers, and the feed-forward parts change
+  everything in between. One table of shares proves little.
+- **Mixing up two kinds of numbers.** The three tables are learned once and stay fixed. The shares are calculated anew for each text.
+- **Thinking that a transformer is always a language model.** The same design works with pieces of images or sound.
+
+## Check yourself
+
+<Quiz
+  question="In the example, the key of “old” is changed from (0, 0) to (2, 0). Its value stays (0, 0). What happens to the water number of “bank”?"
+  options={[
+    {text: 'It rises, because “old” now fits the query.', why: 'More weight goes to “old”, but its value says nothing about water.'},
+    {
+      text: 'It falls, because “old” takes a larger share and says nothing.',
+      correct: true,
+      why: 'The shares become 0.40, 0.40 and 0.20. Water is then 0.40 × 2 + 0.20 × 1 = 1.0 instead of 1.44.',
+    },
+    {text: 'It stays, because the value of “old” is the same.', why: 'The shares always add up to 1. If one grows, the others shrink.'},
+  ]}
+/>
+
+<Quiz
+  question="Why does a transformer need information about the place of each word?"
+  options={[
+    {
+      text: 'Attention adds up contributions, and a sum has no order.',
+      correct: true,
+      why: 'Without places, it could not tell “dog bites man” from “man bites dog”.',
+    },
+    {text: 'So that it can process the words one after the other.', why: 'It processes the words of a prompt together. This is exactly why the order must be added.'},
+    {text: 'To know when the text ends.', why: 'The end is marked by a special token. Places are needed for all words.'},
+  ]}
+/>
+
+<Quiz
+  question="Why may a word not look at later words when a model is trained to write?"
+  options={[
+    {text: 'It saves half of the comparisons.', why: 'That is a pleasant side effect, not the reason.'},
+    {text: 'Later words are never important for the meaning.', why: 'They often are. A model that only reads and does not write may use them.'},
+    {
+      text: 'It would see the answer that it should predict.',
+      correct: true,
+      why: 'When it writes, the later words do not exist yet. Training must have the same conditions.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Ashish Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762), 2017: queries, keys and values, the division by the square root, the mask, heads, the two parts of a block, and the
+  sizes of the first transformer.
+- Jianlin Su and others, [RoFormer](https://arxiv.org/abs/2104.09864), 2021: rotary position embedding.
+- Albert Jiang and others, [Mixtral of Experts](https://arxiv.org/abs/2401.04088), 2024: router, experts, and the costs of calculation and memory.
+- Meta, [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783), 2024: layers, heads and vocabulary of a newer model.

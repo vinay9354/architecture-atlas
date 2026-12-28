@@ -1,0 +1,205 @@
+---
+title: What a message broker does
+description: How a broker sends one message to the right queues, confirms it to the sender, hands work to many workers fairly, and keeps order where you need it.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A parcel service sends a message for each scan. Billing wants only delivered parcels. The office in Berlin wants everything from Germany.
+A new partner wants delivered parcels in Spain. Should the sender keep a list of who wants what?
+
+It should not have to know. Between the sender and the receivers stands a **message broker**: a program that takes messages,
+decides which queues they belong in, stores them, and hands them to workers. RabbitMQ, Amazon SQS with SNS, and Azure Service Bus are examples.
+
+After this lesson you can:
+
+- route one message to several services without changing the sender;
+- make sure that a message really has arrived at the broker;
+- set how many messages a worker may hold, and keep order only where it matters.
+
+You should know [queues and logs](../system-design/queues-and-logs.mdx). Confirming, retries, dead letters and lag are explained there
+and not repeated here.
+
+## One queue for each service, not one for all
+
+A message in a queue goes to **one** worker. If billing and the Berlin office shared a queue, each would get only some of the messages. So each service
+gets its own queue, and the broker puts a copy into every queue that wants the message. This is called **publish and
+subscribe**.
+
+```mermaid title="The broker decides, not the sender"
+flowchart TB
+  S["Scanner"] -->|"parcel.delivered.de"| X{"Broker compares patterns"}
+  X -->|"parcel.delivered.*"| Q1[("Queue: billing")]
+  X -->|"parcel.*.de"| Q2[("Queue: Berlin")]
+  X -.->|"parcel.delivered.es: no match"| Q3[("Queue: partner in Spain")]
+  Q1 --> W1["Two workers share the queue"]
+  Q2 --> W2["One worker"]
+```
+
+In RabbitMQ, the sender gives the message to an **exchange** and adds a word, the routing key. Each queue tells the exchange which pattern
+it wants. In AWS, a service called SNS makes the copies, and SQS holds the queues. A filter on each
+subscription looks at labels of the message or at its content.
+
+A new receiver means a new queue with a new pattern. The sender does not notice. But the queue starts empty: what was
+sent before is gone. If newcomers need the past, use [a log](./event-streaming.mdx).
+
+### Why the copy should land in a queue
+
+Some brokers can also call your service directly over HTTP. That saves a queue, but then the broker has to repeat the call if you are
+down, and at some point it gives up. Unless you change it, SNS repeats a failed HTTP call 3 times, 20 seconds apart. After about a minute, the message is gone, unless you
+have attached a dead letter queue. For a queue as the target, it tries for 23 days. So let the broker write into a queue, and fetch the
+messages from there.
+
+## Is the message really in the broker?
+
+Two confirmations are often confused:
+
+| Confirmation           | From, to            | It says                                 |
+| ---------------------- | ------------------- | --------------------------------------- |
+| To the **sender**      | Broker to sender    | “I have stored your message”            |
+| From the **worker**    | Worker to broker    | “I have done the work, you can delete it” |
+
+Neither knows about the other. If the sender does not wait for the first one, it may lose a message when the broker restarts, and
+never find out. RabbitMQ sends this confirmation only if you switch it on (“publisher confirms”). If it does not arrive, send the message again. It may
+then exist twice, so give it [a number that stays the same](../distributed-systems/idempotency-and-delivery.mdx).
+
+**A trap:** in RabbitMQ, a message that fits no pattern is dropped, and the sender still gets a confirmation. A typing error in
+a routing key can go unnoticed for weeks. Set the flag `mandatory`, so that the message comes back, or send everything that fits nowhere to
+a queue with an alarm.
+
+## How many messages may a worker hold?
+
+A broker can send a worker several messages in advance, so that it does not have to wait for the network after each one. The limit is
+called **prefetch**. Both extremes are bad. The numbers are assumptions:
+
+**Too small.** A job takes 1 ms, and the way to the broker and back takes 5 ms. With a prefetch of 1, the worker finishes one message every
+6 ms, about 167 per second. It mostly waits. With 6 or more on hand, it never waits, and does 1,000 per second.
+
+**Too large.** A job takes 2 seconds, and the prefetch is 300. The first worker takes 300 messages, which is 10 minutes of work. You start
+five more workers, and they have nothing to do, because the messages are already with the first one. If it crashes, all of them
+come back at once.
+
+> prefetch ≈ (way to the broker and back + time per job) ÷ time per job, plus a small reserve
+
+For the short jobs that is 6, for the long ones 1 or 2. For fast jobs, the documentation of RabbitMQ gives 100 to 300 as a range that usually works
+well.
+
+## Order without waiting for everybody
+
+Two scans of the same parcel must not overtake each other. But with several workers, that happens easily: one is slow, the other
+is fast. With a single worker, the order is right, and the speed is gone.
+
+The way out is a **group**: you mark each message with the number of its parcel. The broker gives a group to only one
+worker at a time, and different groups run in parallel.
+
+```mermaid title="Order within a group"
+flowchart TB
+  Q["Queue: A1, A2, B1, C1"] -->|"A1"| W1["Worker 1"]
+  Q -->|"B1"| W2["Worker 2"]
+  Q -->|"C1"| W3["Worker 3"]
+  Q -.->|"A2 waits until A1 is done"| W1
+```
+
+In SQS FIFO queues this is the message group, in Azure Service Bus the session. The price: if A1 fails and is tried again, A2 waits. A failure
+holds up one parcel, not all of them. So choose small groups. “Country” would be a bad choice, because one broken message would stop
+all of Germany.
+
+FIFO queues in SQS also recognize when the sender repeats a message within 5 minutes. A repeat after that, or a worker that crashes after
+the work, is still your job.
+
+## Messages with a time limit
+
+- **Expiry.** The message “your taxi is here” is worthless after ten minutes. Give it a lifetime, and the broker throws it away. For
+  facts, such as a scan, do not set one.
+- **Delay.** “Remind the customer in 10 minutes” can be a message that becomes visible later. In SQS, 15 minutes is the maximum. For next
+  week, use a [job scheduler](../system-design/job-scheduling.mdx).
+
+## Asking a question through a broker
+
+A message can also carry a question. The sender adds an address for the answer and a number (“correlation number”), and waits
+for a message with the same number. The receiver may be down for a minute without the question being lost.
+
+That is useful if the answer may take minutes. If a person is waiting in front of the screen, call directly. Two trips through the broker cost
+time, and you still need a plan for an answer that never comes.
+
+## Which broker, or none?
+
+| You need                                            | A good fit                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------- |
+| Jobs for one service, later is fine                 | A simple queue                                                       |
+| One message for several services, each wants a part  | A broker with patterns or filters                                    |
+| Newcomers read the past, or somebody reads it again | [A log](./event-streaming.mdx)                                       |
+| A few hundred jobs a day, and you have a database   | A table with jobs. One system less to run                            |
+| The answer now                                      | A direct call                                                        |
+
+[Messaging technologies compared](./messaging-technologies-compared.mdx) goes from the kind to the product.
+
+### Common mistakes
+
+- **Rules of the business in the broker.** Nobody finds them, and nobody tests them. The broker should sort by simple labels.
+- **Large files in messages.** SQS accepts at most 1 MiB. Store the file elsewhere, and send its address.
+- **Queues without a reader.** A service is switched off, and its queue keeps filling up for months until the storage is full. Give each queue an owner
+  and an alarm.
+- **One worker “because of the order”.** Ask which messages really belong together, and make groups.
+
+In the [lab on queues](../../practice/labs/lab-03-queue-retries-and-dead-letter.md) you build retries and a dead letter queue yourself.
+
+## Check yourself
+
+<Quiz
+  question="Billing and statistics both need every message about a delivered parcel. How do you set it up?"
+  options={[
+    {text: 'Both read from the same queue.', why: 'Each message goes to only one worker. Billing would miss everything that statistics took.'},
+    {
+      text: 'Each has its own queue, and the broker copies.',
+      correct: true,
+      why: 'Both see everything, at their own speed. If statistics is down, billing goes on.',
+    },
+    {text: 'The scanner sends each message twice.', why: 'It works until the third service comes. Then the scanner has to change again.'},
+  ]}
+/>
+
+<Quiz
+  question="Each job takes 5 seconds. You add ten workers, but only the first two are busy, although 400 messages are waiting. Why?"
+  options={[
+    {
+      text: 'The first two hold too many messages in advance.',
+      correct: true,
+      why: 'With a prefetch of 200, two workers hold all 400. A value of 1 or 2 fits jobs that take this long.',
+    },
+    {text: 'The broker is too slow for ten workers.', why: 'With jobs of 5 seconds, ten workers need only two messages per second.'},
+    {text: 'The messages are in the wrong order.', why: 'Order would matter with groups, but then the reason would be few groups, not few workers.'},
+  ]}
+/>
+
+<Quiz
+  question="Scans of one parcel must stay in order. What do you use as the group?"
+  options={[
+    {text: 'The country', why: 'The order would be right, but all parcels of a country would wait for each other.'},
+    {text: 'A new random number for each scan', why: 'Then each scan is its own group, and two scans of one parcel can overtake each other.'},
+    {
+      text: 'The number of the parcel',
+      correct: true,
+      why: 'Only scans of the same parcel wait for each other. All others run in parallel.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- RabbitMQ, [AMQP 0-9-1 model](https://www.rabbitmq.com/tutorials/amqp-concepts): exchanges, routing keys and patterns.
+- RabbitMQ, [Consumer acknowledgements and publisher confirms](https://www.rabbitmq.com/docs/confirms): the two confirmations, messages
+  that fit nowhere, and prefetch values.
+- RabbitMQ, [Time to live](https://www.rabbitmq.com/docs/ttl): expiry.
+- Amazon SNS, [Message filtering](https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html) and [Delivery
+  retries](https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html): filters, 3 repeats for HTTP, and 23
+  days for queues.
+- Amazon SQS, [Message groups](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/using-messagegroupid-property.html),
+  [FIFO
+  processing](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html) and
+  [Message quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html): order, 5
+  minutes, 1 MiB, and the longest delay.
+- Microsoft, [Message sessions](https://learn.microsoft.com/en-us/azure/service-bus-messaging/message-sessions): order in Azure Service Bus.

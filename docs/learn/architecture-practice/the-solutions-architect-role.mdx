@@ -1,0 +1,179 @@
+---
+title: What does a solutions architect do?
+description: Follow one request from “we need an app” to a working solution, and see which decisions an architect makes, which ones the team makes, and why.
+level: beginner
+minutes: 14
+checked: 2026-12-28
+---
+
+The head of customer support at an online shop asks for something simple: “We need a mobile app, so that customers can track
+their parcels.” Two developers could start tomorrow.
+
+Somebody asks one more question first: “What happens today when a customer wants to know where a parcel is?” The answer changes
+everything. Customers can already look at their order on the website. But the parcel companies send their news only once a night,
+so the website is up to a day behind. People see old information and pick up the phone. About 9,000 of them do so every week.
+
+A new app would show the same old information, on a smaller screen.
+
+A **solutions architect** makes sure that a team solves the right problem, and makes the few technical decisions that would be
+expensive to change later. The word “solution” is meant broadly: it can include several programs, teams and suppliers.
+
+After this lesson you can:
+
+- describe the work of an architect from the first request to the running system;
+- tell a decision for the architect from a decision for the team;
+- recognize the usual ways in which the job goes wrong.
+
+You need no previous knowledge. The shop is [fictional](../../case-studies/atlasmart.md), and its numbers are assumptions. The next
+lessons follow the same story.
+
+## From a request to a running system
+
+```mermaid title="The architect's work goes round in a circle"
+flowchart TB
+  A["1 Understand the problem"] -->|"goal and limits"| B["2 Say what is needed"]
+  B -->|"numbers to reach"| C["3 Compare and decide"]
+  C -->|"a choice with reasons"| D["4 Explain it"]
+  D -->|"questions and doubts"| E["5 Test the risky part"]
+  E -->|"proof"| F["6 Build, run and learn"]
+  F -.->|"new facts"| A
+```
+
+Here is the circle for the parcel problem.
+
+**1. Understand the problem.** The goal is not an app. The goal is fewer calls: at most 5,400 a week instead of 9,000, half a year
+after the launch. The cause is the news that arrives once a night.
+
+**2. Say what is needed.** A customer must see a new parcel status within 60 seconds in 99 of 100 cases. This is a number that you
+can test. “Fast” is not.
+
+**3. Compare and decide.** Three choices matter here:
+
+| Question                               | Decision                                                | Reason                                                                     |
+| -------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| How do we get the news sooner?         | The supplier that collects it sends us each scan at once | It already offers this, and waiting for the night is the cause of the calls |
+| Do we build an app?                    | Not now. The website gets a better page                 | 70% of orders already come from the website on a phone                     |
+| Where do we keep the parcel news?      | In a small new system beside the order system           | A problem with parcels must not stop people from ordering                  |
+
+**4. Explain it.** The head of support gets one page with the goal, the cost and the date. The developers get a drawing of the
+parts and what they send each other. The security team learns that messages from outside enter the system. It is the same design
+each time, told to [different people](./presenting-architecture.mdx).
+
+**5. Test the risky part.** Everything depends on the supplier's messages. So two developers receive real ones for a few days,
+before anybody builds the rest. Do they arrive within seconds? Do they say where the parcel is?
+
+**6. Build, run and learn.** After the launch, the architect looks at the calls again. Perhaps most of the remaining ones are
+about damaged parcels. That is a new problem, and the circle starts again.
+
+Notice what was most valuable. It was not a clever drawing. It was finding the real cause, and **not** building an app.
+
+## Which decisions belong to the architect?
+
+A team makes hundreds of technical decisions a month. If all of them waited for one person, nothing would get done. So the
+architect cares about the ones for which at least one of these questions gets a “yes”:
+
+- **Is it hard to undo?** Changing a color takes a minute. Moving all customer data to another kind of database takes months.
+- **Does it cross a border between teams?** If two teams exchange data, both must agree on its form.
+- **Does an important goal depend on it?** For example, whether the shop still works when a data center fails.
+
+| Decision                                                  | Who decides            | Why                                                     |
+| --------------------------------------------------------- | ---------------------- | ------------------------------------------------------- |
+| Which form parcel messages have between two systems       | Architect, with both teams | It crosses a border and is hard to change later      |
+| In which country customer data is stored                  | Architect, with legal and security | A mistake is expensive and may break the law |
+| Which library draws the map on the page                   | The team               | It can be exchanged in a few days                       |
+| How the code of one part is divided into files            | The team               | Nobody outside notices                                  |
+
+Martin Fowler describes two kinds of architect. The first makes all the important decisions alone. The second works closely with
+the team, watches for important problems, and helps others to make good decisions. He prefers the second, because the first
+becomes a bottleneck.
+
+He also points out something useful: a decision that is easy to undo no longer needs so much attention. **Good architects do not
+only make the hard decisions. They look for ways to make them less hard.** Keeping the parcel news in its own system is such a
+way. If it turns out badly, it can be replaced without touching the orders.
+
+In a small company, one developer often does this work beside programming. The questions stay the same. Only the job title is
+missing.
+
+## Architects, and people with similar titles
+
+The titles differ from company to company. What usually differs is how much of the company they look at, not who is more important.
+
+| Title                 | Looks at                                                      | Typical question                                       |
+| --------------------- | ------------------------------------------------------------- | ------------------------------------------------------ |
+| Tech lead             | The work of one team                                          | How do we build this in the next weeks?                |
+| Software architect    | One program and its inner structure                           | How do we divide the code so that it stays changeable? |
+| Solutions architect   | One business problem, across programs and teams               | What solves this problem, and how do the parts fit?    |
+| Enterprise architect  | The whole company, over years                                 | Why do we have four systems that do the same thing?    |
+
+Cloud providers also employ “solutions architects”. They help customers to use that provider's services. The skills are similar, but
+the interest is different: an adviser from a provider will rarely suggest a competitor. More about the last row in [Enterprise architecture
+practice](../enterprise-and-industry/enterprise-architecture-practice.mdx).
+
+### Common mistakes
+
+- **Drawing from far away.** The architect hands over a finished plan and never sees the code or the problems at night. The team
+  quietly builds something else. Stay with the team while it builds.
+- **Choosing the interesting technology.** If only one option was ever discussed, it was probably a wish and not a decision.
+- **Deciding without writing down why.** A year later nobody knows the reason, and the same discussion starts again. A [short
+  record](./decisions-and-governance.mdx) of the options and the reason prevents that.
+- **Building for a size that never comes.** Protection against every possible failure costs money every month. Ask which failure
+  would really hurt.
+- **Waiting for certainty.** Not everything can be known in advance. Write down what you assume, test the most dangerous
+  assumption, and decide.
+
+## Check yourself
+
+<Quiz
+  question="Why was “build a mobile app” the wrong place to start?"
+  options={[
+    {text: 'Because apps are too expensive for a shop of this size.', why: 'Nobody has calculated that. Even a free app would not have helped.'},
+    {
+      text: 'Because the app would show the same old information.',
+      correct: true,
+      why: 'People call because the news is up to a day old. The app is one possible solution, and it does not touch the cause.',
+    },
+    {text: 'Because the head of support should not make technical suggestions.', why: 'Suggestions are welcome. They are the best way to find out what somebody needs. Just ask what should become better.'},
+  ]}
+/>
+
+<Quiz
+  question="Which of these decisions deserves the architect's attention most?"
+  options={[
+    {text: 'Which tool one team uses to test its code.', why: 'It affects one team, and the team can change it next month.'},
+    {text: 'How the settings page is arranged.', why: 'That matters to users, but it is easy to change and belongs to the people who design the page.'},
+    {
+      text: 'In which form five teams will exchange customer data.',
+      correct: true,
+      why: 'It crosses borders between teams, and once five teams depend on it, it is hard to change.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A team says: “We use this product because the architect told us to.” What went wrong?"
+  options={[
+    {
+      text: 'The reason was never shared or written down.',
+      correct: true,
+      why: 'Without the reason, the team cannot notice when it no longer holds, and cannot make the next decision by itself.',
+    },
+    {text: 'The team should have decided everything alone.', why: 'Some decisions affect others or are hard to undo. They need somebody who sees the whole picture.'},
+    {text: 'Nothing. That is what an architect is for.', why: 'An architect who only gives orders becomes a bottleneck, and the team stops thinking along.'},
+  ]}
+/>
+
+**Try it on a system you know.** Take a system you use at work or every day, and write half a page: its goal with one number, the
+people who depend on it, two things you could not change, and the one decision that would be hardest to undo. Show it to somebody
+who knows the system. The point where you disagree is the interesting one.
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Martin Fowler, [Who Needs an Architect?](https://martinfowler.com/ieeeSoftware/whoNeedsArchitect.pdf), IEEE Software, 2003:
+  the two kinds of architect, and architecture as what is hard to change.
+- UK Government, [How the discovery phase
+  works](https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works): understanding the problem first, and turning a
+  requested solution back into a problem.
+- UK Government, [How the alpha phase works](https://www.gov.uk/service-manual/agile-delivery/how-the-alpha-phase-works): testing
+  the riskiest assumptions before building.

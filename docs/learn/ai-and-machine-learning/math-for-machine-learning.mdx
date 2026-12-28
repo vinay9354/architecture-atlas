@@ -1,0 +1,219 @@
+---
+title: The mathematics behind machine learning
+description: Four ideas carry most of machine learning, and each is shown with a few houses and numbers that you can check by hand.
+level: beginner
+minutes: 20
+checked: 2026-11-29
+---
+
+You want to estimate what a house will sell for. Four houses nearby were sold recently. Sizes are in hundreds of square
+meters, prices in thousands of euros. The numbers are invented.
+
+| House | Size | Price |
+| ----- | ---: | ----: |
+| 1     |  0.5 |   160 |
+| 2     |  1.0 |   240 |
+| 3     |  1.5 |   340 |
+| 4     |  2.0 |   460 |
+
+Bigger houses cost more, and the growth looks regular. How does a computer turn that into a formula? And how does it
+notice that two houses are alike, or say how sure it is? You need four ideas for this: a list of numbers, a slope, a
+distance and a probability. All of them are ordinary arithmetic.
+
+After this lesson you can:
+
+- read a simple model as “multiply and add”;
+- explain how training finds the numbers of a model, and why it sometimes explodes;
+- choose between two ways of saying “these two are alike”, and read a predicted probability.
+
+You should know what a model and a label are ([When a computer should learn from
+examples](./learning-paradigms.mdx)).
+
+## A thing becomes a list of numbers
+
+A computer cannot calculate with “a nice family house”. It can calculate with [1.0, 3, 20]: size 1.0, three rooms, twenty
+years old. Such an ordered list of numbers is a **vector**. A hundred houses are a hundred vectors, and together they form
+a table, called a **matrix**.
+
+The simplest useful model gives every number a **weight**, multiplies, and adds. Suppose the weights are [200, 10, −1] and
+the starting amount is 30:
+
+| Part  | Value | Weight | Value × weight |
+| ----- | ----: | -----: | -------------: |
+| Size  |   1.0 |    200 |            200 |
+| Rooms |     3 |     10 |             30 |
+| Age   |    20 |     −1 |            −20 |
+| Start |       |        |             30 |
+| **Price** |   |        |        **240** |
+
+You can read the model: each room adds 10 thousand euros, each year takes one away. “Multiply in pairs, then add” is called
+the **dot product**. It is the most common calculation in machine learning. A neural network does little else, but does it
+millions of times, which is why it runs well on [chips that do many multiplications at
+once](../generative-ai/gpus-and-distributed-training.mdx).
+
+## A slope tells the computer which way to go
+
+Where do the weights come from? Go back to the four houses and use only the size:
+
+price = w × size + 50
+
+We leave the 50 alone and look for the best **w**. First we need a number for “how wrong”. Take each error, square it, and
+take the average. This number is called the **loss**. For w = 100 the errors are −60, −90, −140 and −210:
+
+(3,600 + 8,100 + 19,600 + 44,100) ÷ 4 = 18,850
+
+Squaring removes the minus signs and makes a large error count much more than a small one.
+
+Now try w = 101. The loss falls to about 18,477. One step to the right made it 373 smaller, so the best value lies further
+to the right. This “how much does the loss change when I move a little” is the **slope**. For a very small step it is −375
+here. A model with many weights has one slope for each of them. The list of all slopes is the **gradient**.
+
+Training repeats three steps: calculate the loss, find the slope, and move a little against it. That is **gradient
+descent**. How far you move is the slope times a small number that you choose, the **learning rate**. With 0.1, the first
+move is 0.1 × 375 = 37.5.
+
+| Step | w     | Loss   | Slope  |
+| ---: | ----: | -----: | -----: |
+|    0 | 100.0 | 18,850 | −375.0 |
+|    1 | 137.5 |  7,424 | −234.4 |
+|    2 | 160.9 |  2,961 | −146.5 |
+|    3 | 175.6 |  1,218 |  −91.6 |
+
+The steps get shorter as the slope gets flatter. In the end w reaches 200, and the model says: 200 thousand euros for each
+hundred square meters, plus 50. The loss there is 100, not 0, because the four houses do not lie exactly on one line.
+
+```mermaid title="How training finds a weight"
+flowchart TB
+  A["Guess a weight"] --> B["Predict all houses"]
+  B --> C["Loss: how wrong?"]
+  C --> D["Slope: which way is down?"]
+  D -->|"move a little"| B
+  C -->|"no longer falls"| E["Done"]
+```
+
+### When the steps are too long
+
+Take a learning rate of 0.6 instead. The first move is 0.6 × 375 = 225, from 100 to 325. That jumps over 200 and lands
+further away than before. The next step goes to about 44, then to 395. The loss goes from 18,850 to 29,397, then 45,876,
+then 71,626.
+
+If a training report shows a loss that grows and finally says “NaN” (not a number), this is the first thing to check. The
+second is whether one input is thousands of times larger than the others.
+
+## Two ways to say “alike”
+
+A buyer liked a house with [100 m², 3 rooms]. Which of these is more like it?
+
+- House B: [105 m², 1 room]
+- House C: [120 m², 3 rooms]
+
+The first way is the **Euclidean distance**, the length of a straight line between two points. For B it is
+√(5² + 2²) ≈ 5.4, and for C it is √(20² + 0²) = 20. So B wins, a house with one room. That is silly, and the reason is the
+units: 20 square meters count ten times as much as two rooms.
+
+The cure is to put the features on **comparable scales** first. Say that 50 m² matter as much as one room, and divide the
+sizes by 50. Then B is 2.0 away and C is 0.4. Now C wins. A usual way to choose the scale is to subtract the average and
+divide by the typical spread of each feature.
+
+The second way ignores how long the vectors are and looks only at their direction. Three people looked at flats, houses and
+farms on a website:
+
+| Person | Flats | Houses | Farms |
+| ------ | ----: | -----: | ----: |
+| Ana    |     1 |      2 |     0 |
+| Ben    |    10 |     20 |     0 |
+| Cleo   |     0 |      2 |     5 |
+
+Ben looked ten times as often as Ana, but at the same mix. The **cosine similarity** is the dot product divided by both
+lengths. It is 1 for the same direction and 0 when nothing is shared.
+
+| Pair         | Cosine similarity | Euclidean distance |
+| ------------ | ----------------: | -----------------: |
+| Ana and Ben  |              1.00 |               20.1 |
+| Ana and Cleo |              0.33 |                5.1 |
+
+The cosine says that Ana and Ben have the same taste. The distance says that Ana is closer to Cleo. Both are right, about
+different questions.
+
+| You ask                          | Use                | Take care                                          |
+| -------------------------------- | ------------------ | -------------------------------------------------- |
+| Same kind?                       | Cosine similarity  | It cannot tell a one-time visitor from a fan, and it does not exist for a list of zeros |
+| Same kind and same amount?       | Euclidean distance | Bring the features to one scale first              |
+
+Search by meaning works this way: texts become long vectors, and the ones with a similar direction are found. The lesson on
+[embeddings](../generative-ai/embeddings-and-vector-indexes.mdx) continues there.
+
+## A probability is a share of cases
+
+Of 40 houses on a website, 10 were sold within a week. If you know nothing else, the **probability** of a quick sale is
+10 ÷ 40 = 0.25. Of the 12 houses with a garden, 6 were sold within a week: 6 ÷ 12 = 0.5. Knowing one more fact doubled
+the number. This is a **conditional probability**, and a model that predicts yes or no learns a great many of them.
+
+How wrong is a predicted probability? Suppose that a house was in fact sold within the week.
+
+| The model said | Penalty |
+| -------------- | ------: |
+| 90%            |   0.105 |
+| 50%            |   0.693 |
+| 10%            |   2.303 |
+
+The penalty is −ln(p), the natural logarithm of the probability given to what really happened, with a minus sign. It is
+called **log loss** or cross-entropy. Look at the last row: being sure and wrong costs more than twenty times as much as
+being sure and right. Classifiers are trained with this loss, and so are language models, which predict the next word.
+
+Two warnings about numbers that move together. A high **correlation** says that two things rise and fall in a straight line
+with each other. It does not say that one causes the other. And it can be close to zero although there is a clear pattern
+that is not a line.
+
+## Check yourself
+
+<Quiz
+  question="A training run reports a loss of 1,000, then 2,100, then 4,600, then NaN. What do you try first?"
+  options={[
+    {text: 'More training steps.', why: 'Each step makes it worse, so more steps do not help.'},
+    {text: 'A more complex model.', why: 'The problem is not that the model is too simple. The search for its weights is running away.'},
+    {
+      text: 'A smaller learning rate.',
+      correct: true,
+      why: 'Every step jumps over the lowest point and lands further away. Check as well whether the inputs have very different scales.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You compare customers by [yearly income in euros, number of children] with the Euclidean distance. What happens?"
+  options={[
+    {
+      text: 'Only the income counts in practice.',
+      correct: true,
+      why: 'A difference of 1,000 euros is a thousand times a difference of one child. Bring both to a comparable scale first.',
+    },
+    {text: 'Both count equally, because each is one number.', why: 'The distance adds squared differences, and those depend on the units.'},
+    {text: 'It fails, because the units differ.', why: 'The calculation works without any warning. That is why this mistake is common.'},
+  ]}
+/>
+
+<Quiz
+  question="Two models predict whether a parcel will be late. It was late. Model A had said 40%, model B 1%. What does log loss do?"
+  options={[
+    {text: 'It treats both alike, because both were below 50%.', why: 'Counting right and wrong would do that. Log loss looks at the probability itself.'},
+    {
+      text: 'It punishes B far more.',
+      correct: true,
+      why: 'A gets −ln(0.40) = 0.92 and B gets −ln(0.01) = 4.6. B was almost certain, and wrong.',
+    },
+    {text: 'It prefers B, because B was more certain.', why: 'Being certain helps only if you are right.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Google, Machine Learning Crash Course: [gradient
+  descent](https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent), [loss for
+  numbers](https://developers.google.com/machine-learning/crash-course/linear-regression/loss) and [log
+  loss](https://developers.google.com/machine-learning/crash-course/logistic-regression/loss-regularization).
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning](https://www.deeplearningbook.org/), 2016, chapters 2
+  to 4: vectors, probability and gradients.
+- scikit-learn, [Pairwise metrics](https://scikit-learn.org/stable/modules/metrics.html): cosine similarity.

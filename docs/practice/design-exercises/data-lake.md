@@ -107,7 +107,7 @@ Values from earlier pages are cited; new ones are **exercise assumptions**.
 | A9 | Target data file size after compaction (assumption) | 128 MB |
 | A10 | Active products (assumption) | 50,000 |
 | A11 | Interactive SQL pool (assumption) | 16 vCPU, 10 hours a day, 22 working days a month |
-| A12 | Existing delivery-performance batch ([sustainability page](../../learn/reliability-and-operations/sustainable-architecture.md)) | 16 vCPU × 4 h = 64 vCPU-hours a night, due by 16:00 |
+| A12 | Existing delivery-performance batch ([sustainability page](../../learn/reliability-and-operations/sustainable-architecture.mdx)) | 16 vCPU × 4 h = 64 vCPU-hours a night, due by 16:00 |
 | A13 | Cost rate (illustrative) | 1 vCPU-hour = 1 CU |
 
 ### The estimate
@@ -256,7 +256,7 @@ catalog. Nothing reads the OMS directly any more.
 The rule that makes the layers useful is that **each layer has a different promise**: Bronze
 promises completeness (nothing received is lost, so anything can be rebuilt), Silver promises
 correctness and documented meaning, Gold promises stable business definitions. See
-[Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md)
+[Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
 for the pattern in general.
 
 ### Why an open table format
@@ -274,7 +274,7 @@ are expired. That last point is the one that matters for privacy (see erasure be
 The reference does not depend on which of the three formats is used; choose by which engines and
 catalogs the platform runs, and check each engine's current support for row-level deletes and
 schema evolution in the format's documentation. Mechanics are on
-[Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md).
+[Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx).
 
 ### Ingestion
 
@@ -295,7 +295,7 @@ schema evolution in the format's documentation. Mechanics are on
 - **Why the event log, not direct writes to storage.** It decouples the apps and databases from
   the lakehouse (a stalled writer loses nothing for 7 days), and the same topics later feed the
   [real-time analytics](./real-time-analytics.md) path. See
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md).
+  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
 
 ### Pseudonymization before Silver
 
@@ -312,7 +312,7 @@ and phone numbers.
 Pseudonymized data is still personal data under GDPR, so Silver stays classified Confidential with
 need-to-know access; only Gold aggregates are designed to be non-personal (no pseudonyms, and no
 published cell describing fewer than 10 customers, an assumption). The techniques are compared on
-[Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md).
+[Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
 
 **Figure 2 — Layers, trust boundaries, and who can read what.** The pseudonymization step is the
 boundary between data few people can see and data many people can see.
@@ -353,7 +353,7 @@ answer "which dashboards use this column?" before a producer changes it.
 A **data product contract** is required before a Silver table is published: schema, owner, freshness
 objective, quality checks, classification, retention. The orders team, not the platform team, owns
 the orders data product; the platform team owns the template, the checks runner, and the storage.
-This is the light version of [data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md)
+This is the light version of [data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
 that a 4-engineer platform team can support.
 
 Access is granted by **role and tag**, not table by table: roles for ingestion, transforms (one
@@ -461,7 +461,7 @@ the largest batch job is the inherited delivery-performance batch (64 of 112 vCP
 which once it reads 46 GB of compact Silver tables instead of the OMS is worth profiling. Storage
 (about 2 TB plus snapshots) and object-store requests are priced with the provider's calculator;
 the small-files plan matters for the request line. Showback by query tag gives each consuming team
-its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md)).
+its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx)).
 
 ## Alternatives and trade-offs
 
@@ -542,23 +542,23 @@ its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliab
 ## Related topics
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md)
+- [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
   — the medallion layers and data products in general.
-- [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md)
+- [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx)
   — Spark, snapshots, compaction, and schema evolution.
-- [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md)
-  and [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md)
+- [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx)
+  and [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx)
   — pipelines, quality checks, catalogs, lineage.
-- [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.md)
+- [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx)
   — the star schemas in Gold.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md) —
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) —
   pseudonymization, retention, deletion ledgers.
 - [CDC pipeline exercise](./cdc-pipeline.md), [Real-time analytics exercise](./real-time-analytics.md),
   and [Data platform exercises](./data-platform-exercises.md) — the neighbouring exercises.
 - [Case study 12: data lakehouse with batch and streaming ingestion](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md)
   — the same pattern for a different company.
-- **Next:** [classical machine learning including recommendations](../../learn/ai-and-machine-learning/classical-machine-learning.md);
-  [ML lifecycle and feature stores](../../learn/ai-and-machine-learning/ml-lifecycle.md).
+- **Next:** [classical machine learning including recommendations](../../learn/ai-and-machine-learning/classical-machine-learning.mdx);
+  [ML lifecycle and feature stores](../../learn/ai-and-machine-learning/ml-lifecycle.mdx).
 
 ## References
 

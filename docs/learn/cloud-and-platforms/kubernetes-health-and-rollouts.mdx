@@ -1,0 +1,224 @@
+---
+title: Healthy pods and safe releases
+description: How probes, limits and release settings decide whether Kubernetes repairs your service or makes a small problem worse, with the numbers behind a rolling update.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+The database is slow for two minutes, because a report is running. That should mean two slow minutes for your users. Instead,
+your service is down for a quarter of an hour. Kubernetes has restarted every copy of it, again and again, and it did
+exactly what your settings said.
+
+Kubernetes cannot know if your program is well. You tell it, with a few fields. Good values repair faults while you sleep. Bad
+ones cause them.
+
+After this lesson you can:
+
+- choose what each of the three probes asks, and what must never be in it;
+- calculate how many pods run during a release, and what stops a bad version;
+- set limits, a clean stop and a disruption budget.
+
+You should know what [pods, deployments and services](./kubernetes.mdx) are.
+
+## Three questions, three consequences
+
+A **probe** is a small check that the kubelet, the agent on each node, repeats for a container. What matters is not the
+question but what follows from a “no”.
+
+| Probe     | Question                                    | If the answer is no, several times in a row          |
+| --------- | ------------------------------------------- | ----------------------------------------------------- |
+| Startup   | Have you finished starting?                 | The container is restarted. The other probes wait until it says yes |
+| Readiness | Can you take requests right now?            | The pod gets no traffic from services. It keeps running |
+| Liveness  | Are you stuck so badly that only a restart helps? | The container is killed and started again             |
+
+By default a probe runs every 10 seconds, waits 1 second for the answer, and counts as failed after 3 failures in a row.
+
+### How a health check takes a service down
+
+Back to the slow database. The team had written one address, `/health`, that also asks the database, “to be thorough”. The liveness
+probe used it.
+
+```mermaid title="A slow database becomes an outage"
+flowchart TB
+  A["Database is slow"] -->|"every pod asks it"| B["All liveness probes time out"]
+  B -->|"after three failures"| C["All containers are restarted together"]
+  C -->|"cold start, new connections"| D["More load on the database"]
+  D -->|"still slow"| B
+```
+
+Restarting did not repair the database. It threw away the requests in progress and added a storm of new connections. The rules that
+prevent it:
+
+- **Liveness asks only about the program itself.** Can it answer a trivial request? No database, no cache, no other service.
+- **Readiness asks whether this pod differs from the others.** Is it still loading its data? If all pods say “not ready”
+  because of one shared database, the service has no pods left. Every [load
+  balancer](../system-design/load-balancing.mdx#what-a-health-check-should-ask) has this trap.
+- **A slow start gets a startup probe,** not a liveness probe with a long delay. A program that needs up to 2 minutes gets
+  12 attempts, 10 seconds apart.
+- **Give liveness more patience than readiness.** A moment without traffic is cheap. A restart is not.
+
+If you are not sure what to ask, begin without a liveness probe. A program that crashes is restarted anyway.
+
+## Limits: slowed down or killed
+
+A [request](./kubernetes-scheduling.mdx) reserves room on a node. A **limit** is a ceiling while the program runs. It works
+differently for the two resources.
+
+**Processor time can be shared out.** At its limit, a container is slowed down. Nothing breaks, but some answers take much
+longer, even if the node has time to spare. For services where delay matters, many teams set a request and no processor limit.
+
+**Memory cannot be slowed down.** A container above its limit may be killed. The kernel acts when it is short of memory, so it does
+not always happen at once. The status then says `OOMKilled`, for “out of memory”. Measure the peak under load, and set the request
+and the limit for memory to the same value above it.
+
+If a whole node runs short of memory, Kubernetes evicts pods that use more than they requested. Pods without
+any request or limit go first.
+
+## Rollouts
+
+You change the image in the deployment. Kubernetes creates a second set of pods, and moves step by step from the old set to the
+new one. This is a **rolling update**. Two numbers control it:
+
+- `maxSurge`: how many pods may exist above the wanted number;
+- `maxUnavailable`: how many may be missing.
+
+Both are 25% by default. The first is rounded up, the second down.
+
+| Wanted pods | 25% is | At most above | At most missing | Pods during the release |
+| ----------: | -----: | ------------: | --------------: | ----------------------- |
+|           3 |   0.75 |             1 |               0 | 3 ready, up to 4 in total |
+|           4 |      1 |             1 |               1 | 3 ready, up to 5 in total |
+|          10 |    2.5 |             3 |               2 | 8 ready, up to 13 in total |
+
+With ten pods, two may be missing in the middle of the day. If you need all ten, set `maxUnavailable: 0`. The price is room
+for the extra pods.
+
+### What stops a bad version
+
+Suppose the new version cannot read its settings. Its pods start, but they never become ready. With 3 wanted pods, one new pod stands
+there, not ready, and the three old ones go on. Users notice nothing. After 10 minutes without progress, the deployment
+reports that it is stuck.
+
+- **Without a readiness probe, a pod counts as ready as soon as its container runs.** The broken version then replaces all the good pods
+  within a minute. The probe is what makes a release safe.
+- **Kubernetes reports, but it does not go back by itself.** Your release script must wait for the result and act:
+
+```bash
+kubectl rollout status deployment/shop --timeout=10m \
+  || kubectl rollout undo deployment/shop
+```
+
+Going back is quick, because the old set still exists with zero pods. By default Kubernetes keeps the last ten. If the files in Git decide what
+runs, go back there too. Otherwise the next `apply` brings the fault back.
+
+A probe does not find a version that calculates a wrong price. For that, send a small share of users to the new version first
+and compare, as described in [Releasing safely](./releasing-safely.mdx).
+
+During every rolling update, old and new pods run side by side. So the new version must understand the data and messages of the old
+one, and the other way round.
+
+## Stopping without losing requests
+
+Each release stops all old pods. Kubernetes tells the program to stop, and **at the same time** begins to take the pod off
+the list of addresses. For a moment, requests still arrive. So wait a few seconds before you close the door:
+
+```yaml
+spec:
+  terminationGracePeriodSeconds: 45
+  containers:
+    - name: web
+      lifecycle:
+        preStop:
+          sleep: {seconds: 5}
+```
+
+The pod serves for 5 more seconds, then the program receives the signal to stop. It has 40 seconds left to finish,
+because the 45 seconds cover both. The default is 30. See also [stopping a
+server](../system-design/service-discovery-and-configuration.mdx#stopping-a-server-without-losing-requests) and [why the signal
+may never arrive](./building-container-images.mdx#polite-hear-the-signal-to-stop).
+
+## Planned work: the disruption budget
+
+Before a node is updated, its pods are evicted and start elsewhere. This is called draining. If two of your three pods are on
+nodes that are drained together, one is left.
+
+A **PodDisruptionBudget** sets a lower bound for such planned work:
+
+```yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: shop
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: shop
+```
+
+With three pods, one at a time may go. The next must wait until its replacement is ready. Two limits:
+
+- It does not protect against a crash or a power failure. For that you need [copies in several
+  zones](./kubernetes-scheduling.mdx#spreading-copies-over-zones).
+- `minAvailable: 3` with three pods forbids every eviction, so the update of the cluster hangs.
+
+## Which setting for which risk?
+
+| Risk                                     | Setting                                             | What it costs                                      |
+| ---------------------------------------- | --------------------------------------------------- | -------------------------------------------------- |
+| A version that does not start            | Readiness probe, and a script that waits            | A slower release                                   |
+| Requests lost while stopping             | A short wait, and a program that finishes its work  | Some seconds for each pod                          |
+| A program that hangs                     | Liveness probe that asks only the program           | A wrong one restarts healthy pods                  |
+| A leak that eats the node                | Memory limit                                        | The container is killed at the limit               |
+| Maintenance that takes all copies        | Disruption budget                                   | Updating the nodes takes longer                    |
+
+### Common mistakes
+
+- **The same address for liveness and readiness.** They have different consequences, so they need different questions.
+- **Relying on which pod goes first.** When the number is reduced, Kubernetes prefers pods that are still pending, then those with a lower
+  “deletion cost” if you set one, then those on nodes with more copies, then younger ones. Every pod must be able to go at any time.
+- **Testing only the good release.** Release a version that never becomes ready, on purpose. See whether your script notices.
+
+## Check yourself
+
+<Quiz
+  question="Your liveness probe calls an address that also queries the database. The database is slow for two minutes. What happens?"
+  options={[
+    {text: 'The pods get no traffic until the database is fast again.', why: 'That is what a readiness probe does. A failed liveness probe restarts the container.'},
+    {
+      text: 'All containers are restarted at about the same time.',
+      correct: true,
+      why: 'They all ask the same slow database, so they all fail. The restarts add load and make it worse.',
+    },
+    {text: 'Kubernetes restarts them one by one, so that enough stay available.', why: 'Each kubelet decides alone for its containers. A disruption budget does not apply to probes.'},
+  ]}
+/>
+
+<Quiz
+  question="A deployment wants 4 pods and has the default release settings. How many pods are ready at least, and how many exist at most, during a release?"
+  options={[
+    {
+      text: '3 ready, 5 in total.',
+      correct: true,
+      why: '25% of 4 is exactly 1, so one may be missing and one may be extra.',
+    },
+    {text: '4 ready, 5 in total.', why: 'That is the case for 3 pods plus one, where 0.75 is rounded down to 0 missing. With 4 pods, one may be missing.'},
+    {text: '4 ready, 8 in total.', why: 'That would be a complete second set beside the first. A rolling update moves in small steps.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, when the newest Kubernetes version was 1.38.
+
+- Kubernetes, [Liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/workloads/pods/probes/): consequences,
+  defaults, and the warning about failures that spread.
+- Kubernetes, [Resource management](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/) and [Quality of
+  service](https://kubernetes.io/docs/concepts/workloads/pods/pod-qos/): limits, and who is evicted first.
+- Kubernetes, [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/): rounding, the 10 minutes, no
+  automatic return, and ten old versions.
+- Kubernetes, [ReplicaSet](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/): which pods are removed first.
+- Kubernetes, [Termination of pods](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/): the order of events and
+  the 30 seconds.
+- Kubernetes, [Disruptions](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/): what a budget covers.

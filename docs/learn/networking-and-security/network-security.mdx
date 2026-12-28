@@ -1,0 +1,212 @@
+---
+title: Firewalls and segmentation
+description: How to divide a network so that one hacked machine stays one hacked machine, how firewall rules remember connections, and why traffic going out matters too.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+An attacker finds a hole in the small web page where visitors sign up for a newsletter. That server holds nothing of value. But it stands in the same
+network as everything else, and nothing stops it from opening a connection to the customer database, the build server and the printer. An hour later the
+attacker has the customer data. The hole was small. The network made it large.
+
+**Segmentation** means dividing a network into parts and allowing only the connections between them that are needed. A **firewall** is whatever enforces these
+rules. It decides how far a break-in gets.
+
+After this lesson you can:
+
+- write firewall rules from a list of needed connections, not from a list of addresses;
+- explain why a rule for the request is sometimes not enough, and recognize the symptom;
+- control what leaves your network, and say what no firewall can stop.
+
+You should know what a port is and how [subnets and routes](./ip-routing-and-dns.mdx) work.
+
+## Start with the connections you need
+
+Do not begin with “what should we block?”. Begin with what must work, and block the rest. For a small shop:
+
+| From | To | Port | Why |
+| --- | --- | ---: | --- |
+| Internet | Load balancer | 443 | Visitors |
+| Load balancer | Shop service, newsletter | 8080 | Requests |
+| Shop service | Database | 5432 | Orders |
+| Shop service | Payment provider | 443 | Payments |
+
+Four lines, and everything else is forbidden. The newsletter server is never named as a source, so it has no way to the database. This is called **default deny**.
+
+```mermaid title="Only the listed connections exist"
+flowchart TB
+  I["Internet"] -->|443| LB["Load balancer"]
+  LB -->|8080| S["Shop service"]
+  LB -->|8080| N["Newsletter<br/>(hacked)"]
+  S -->|5432| D[("Database")]
+  N -.->|"blocked"| D
+  S -->|"443, one name only"| P["Payment provider"]
+```
+
+What moves from the internet into your network and back is called **north-south** traffic. What moves between your own machines is **east-west**. Old networks
+checked only the first kind, at one strong gate. Most of the damage in the story above happens in the second.
+
+## Write rules about roles, not addresses
+
+Suppose the database allows connections from `10.10.16.0/20`, the subnet of the shop service. That rule has two mistakes that you do not see:
+
+- It also lets in **every other program** in that subnet, such as the newsletter server.
+- When the shop grows into a new subnet, its new copies are **locked out**, usually on the busiest day.
+
+Better: “the database accepts port 5432 from everything in the group _shop_.” In a cloud network the group is a **security group**, a set of rules attached to
+machines. In Kubernetes you name labels in a _network policy_. The rule stays right when copies come and go.
+
+Kubernetes has two traps. Without a policy, every pod may talk to every other. And a policy works only if the network plugin of the cluster enforces it. Without such a
+plugin it is accepted and does nothing. Test it.
+
+There is a third one, at the border between the two. The security group of a database often allows “the machines of the cluster”. All pods on these machines then look
+the same to the database. You need the network policy to tell the shop from the newsletter.
+
+## Firewalls that remember, and those that do not
+
+A connection has two directions. The shop service picks a random high port, for example 51514, and calls port 5432 of the database. The replies come from 5432 and go **to
+51514**.
+
+A **stateful** firewall remembers the request and lets its reply through. You write one rule. A **stateless** firewall remembers nothing. It checks each packet alone, so
+the reply needs a rule of its own.
+
+```mermaid title="A reply without a rule disappears"
+sequenceDiagram
+  participant A as Shop, port 51514
+  participant F as Stateless filter
+  participant D as Database, port 5432
+  A->>F: request to 5432
+  F->>D: allowed: into 5432
+  D->>F: reply to 51514
+  Note over F: only 5432 is allowed out
+  F--xA: dropped
+```
+
+People often write “5432 in, 5432 out”, because it looks symmetrical. It fails, since the reply does not go to 5432. The right rule for the way out is the whole range from which
+clients pick their ports. AWS names 1024 to 65535 as the range that covers its own load balancers and NAT gateways.
+
+**Learn the symptom.** You get no error message. The connection hangs until it times out, and the database log shows nothing strange. In the network log you see that the request was
+accepted and the reply rejected. You can try this without a cloud account in [Lab 14](../../practice/labs/lab-14-network-segmentation.md).
+
+| | Security group (stateful) | Network ACL (stateless) |
+| --- | --- | --- |
+| Belongs to | A machine | A subnet |
+| Replies | Allowed by themselves | Need their own rule |
+| Can forbid something | No, only allow | Yes, the first matching rule wins |
+| Can name a group as source | Yes | No, only addresses |
+| Use it for | Nearly everything | A coarse second fence: “never from the public subnet to the data” |
+
+These are the names at AWS. Azure and Google Cloud have only the stateful kind, but their rules can also forbid.
+
+## Watch the way out
+
+Most teams guard the entrance and leave the exit open. An attacker needs the exit: to load tools, to receive commands and to send your data away. The shop service has to reach one
+payment provider. Why should it be able to reach the whole internet?
+
+- **Allow by name.** Addresses of outside services change, so use a firewall that knows names: `api.payments.example` yes, everything else no. Such a firewall usually sits at a
+  [shared exit](./connecting-many-networks.mdx).
+- **Watch name lookups too.** Data can be hidden in them: `4929-1833.evil.example` is a question that reaches the attacker's own DNS server, without any connection of yours to it.
+  A DNS firewall limits which names your machines may look up.
+- **Remember that NAT is not a filter.** It lets everything out.
+
+This also protects you from a trick in which an attacker makes your own server call an address of their choice.
+
+## What a firewall cannot see
+
+Each kind of device looks at something different. None sees everything.
+
+| Device | Looks at | Stops | Does not stop |
+| --- | --- | --- | --- |
+| Security group, network policy | Addresses, ports, groups | Connections that nobody planned | An attack through an allowed port |
+| Network firewall | Also names and known patterns | Calls to unknown places | What is inside encrypted traffic |
+| Web application firewall (WAF) | HTTP requests | Known attack patterns, too many requests | A valid request for someone else's order |
+| Detection system (IDS) | Copies of traffic | Nothing; it raises an alarm | |
+
+The third row is the most important. If Ana is logged in and asks for Ben's order, every firewall sees a perfect request. Only the shop service knows whose order it is. That is part
+of [identity and access management](./identity-and-access-management.mdx) and [application security](./application-security.mdx).
+
+**Should the firewall open encrypted traffic?** It can, if all your machines trust a special certificate of the firewall. Then it reads everything, including passwords and health data. That makes it the
+most interesting target in your company, and it breaks connections in which both sides show a certificate. Many companies therefore do not open it. They look at who talks to whom,
+how much, and which names are asked for. Such simple records find a surprising amount.
+
+## Choosing how fine to cut
+
+| Cut | Effort | Limits a break-in to |
+| --- | --- | --- |
+| Production apart from test | Low | One environment |
+| Public, application, data | Low | One tier |
+| A rule for each service | Medium; needs a list of who calls whom | One service and what it may call |
+| Proof of identity for each call | High; certificates for every service | The same, even inside the network |
+
+Do the first two always. Do the third for everything near personal data and money. The fourth is the subject of [Zero trust networks](./zero-trust-networks.mdx).
+
+To get the list for the third, do not guess. Turn on network logs, look at two or three weeks including the end of a month, and write the rules from that. Then run them in a mode that
+only reports, if your tool has one.
+
+### Common mistakes
+
+- **“Allow everything, just for today.”** Opened during an outage, found three years later. Give each exception an owner and an end date, and let a tool search for rules that allow
+  `0.0.0.0/0`.
+- **Management ports open to the internet.** Strangers try port 22 for SSH and 3389 for remote desktops on every address they find. Use an
+  [access service](./zero-trust-networks.mdx) instead.
+- **Never testing what must fail.** Try to reach the database from the newsletter server, in an automatic test. A rule that is never tested is a hope.
+
+## Check yourself
+
+<Quiz
+  question="A subnet has a stateless filter: port 443 in, port 443 out. Visitors cannot load the page; their browsers wait until they time out. Why?"
+  options={[
+    {text: 'The filter blocks the incoming request.', why: 'Port 443 is allowed in. The request reaches the server.'},
+    {
+      text: 'The reply goes to the high port of the visitor, and no rule allows that.',
+      correct: true,
+      why: 'Without memory, the filter needs a rule for the reply: high ports, outgoing. A stateful firewall would not need it.',
+    },
+    {text: 'The certificate has expired.', why: 'Then the browser would show an error at once instead of waiting.'},
+  ]}
+/>
+
+<Quiz
+  question="The database accepts connections from the subnet of the shop service. What is the best reason to name the group instead?"
+  options={[
+    {
+      text: 'The rule then fits exactly the shop service, wherever its copies run.',
+      correct: true,
+      why: 'Other programs in the subnet are kept out, and new copies in another subnet are let in.',
+    },
+    {text: 'Rules with groups are checked faster.', why: 'Speed is not the difference. What matters is who is let in.'},
+    {text: 'Addresses can be faked inside a cloud network.', why: 'Providers prevent that for ordinary machines. The problem is who else has an address in the subnet.'},
+  ]}
+/>
+
+<Quiz
+  question="A logged-in customer changes the number in the address bar and sees another customer's invoice. Which device would have stopped this?"
+  options={[
+    {text: 'A web application firewall.', why: 'It looks for attack patterns. This request looks like every other request for an invoice.'},
+    {text: 'A firewall between the shop service and the database.', why: 'The shop service is allowed to read invoices. The connection is the right one.'},
+    {
+      text: 'None. The shop service must check whose invoice it is.',
+      correct: true,
+      why: 'Only the application knows the owner. No device in the network can replace this check.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Security groups](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html),
+  [Network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html) and
+  [Ephemeral ports](https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html#nacl-ephemeral-ports): stateful and stateless, order of
+  rules, and the port range.
+- Kubernetes, [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/): open by default, and no effect without a
+  plugin.
+- NIST, [SP 800-41: Guidelines on Firewalls and Firewall Policy](https://csrc.nist.gov/pubs/sp/800/41/r1/final) and
+  [SP 800-94: Intrusion Detection and Prevention Systems](https://csrc.nist.gov/pubs/sp/800/94/final): kinds of firewall, default deny, and detection.
+- AWS, [DNS Firewall](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-dns-firewall.html) and
+  [Network Firewall](https://docs.aws.amazon.com/network-firewall/latest/developerguide/what-is-aws-network-firewall.html): control of names, and data
+  hidden in lookups.
+- Microsoft, [Network security groups](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview), and Google Cloud,
+  [VPC firewall rules](https://cloud.google.com/firewall/docs/firewalls): the stateful kind at other providers.

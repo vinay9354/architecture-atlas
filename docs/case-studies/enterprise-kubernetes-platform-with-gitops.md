@@ -12,7 +12,7 @@ checked: 2026-11-27
 > policy that refuses anything unsigned, and a break-glass path that is fast in an incident without
 > becoming the real policy.
 
-**Applies:** [Kubernetes architecture](../learn/cloud-and-platforms/kubernetes.md), [networking](../learn/cloud-and-platforms/kubernetes-networking-and-storage.md), [ecosystem tools](../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md), [supply chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.md), [compliance](../learn/networking-and-security/compliance.md), [platform engineering](../learn/cloud-and-platforms/platform-engineering.md)
+**Applies:** [Kubernetes architecture](../learn/cloud-and-platforms/kubernetes.mdx), [networking](../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx), [ecosystem tools](../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx), [supply chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx), [compliance](../learn/networking-and-security/compliance.mdx), [platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx)
 
 The case follows the [design method](../learn/system-design/design-method.mdx). Every number is a
 labelled Quarrin assumption or arithmetic from one, independent of AtlasMart's. For prices, quotas,
@@ -110,7 +110,7 @@ All values are **Quarrin assumptions** to be replaced by measurement.
 | Q-6 | Node shape | 8 vCPU / 32 GiB; allocatable 7.2 vCPU / 29 GiB |
 | Q-7 | Per-node DaemonSets (CNI, agents, runtime sensor) | 0.4 vCPU / 1 GiB |
 | Q-8 | Platform add-on Deployments per cluster | 8 vCPU shared, 6 vCPU restricted |
-| Q-9 | Zone-loss rule, three zones | Requests ≤ 67% of allocatable ([workloads page](../learn/cloud-and-platforms/kubernetes.md#step-3-at-the-hpa-maximum-does-the-cluster-have-room)) |
+| Q-9 | Zone-loss rule, three zones | Requests ≤ 67% of allocatable ([workloads page](../learn/cloud-and-platforms/kubernetes.mdx#what-happens-when-something-breaks)) |
 | Q-10 | Production promotions | 36 a day (9 teams × 4), each to both regions |
 | Q-11 | Pod creations per prod cluster; audit events per cluster | 1,500 a day; 1 M a day at 1 KB |
 | Q-12 | CI per build (build, test, scan, SBOM, sign) | 12 min |
@@ -154,7 +154,7 @@ before compression; deployment records are small (36 × 2 × 365 ≈ 26,000 a ye
   jurisdiction, contracts, and Quarrin's role; counsel decides. By policy all patient-linked data is
   **confidential** and clinical documents **restricted**, whatever the legal analysis concludes.
 - **C-5** Cloud services touching patient data only where counsel confirms the provider agreement
-  ([compliance page](../learn/networking-and-security/compliance.md)); Quarrin holds
+  ([compliance page](../learn/networking-and-security/compliance.mdx)); Quarrin holds
   SOC 2 Type 2 and ISO/IEC 27001 (assumption), so one control set evidences both.
 
 ## Architecture options considered
@@ -283,7 +283,7 @@ keys, secrets paths, and operator group (Option C's hard boundary).
 
 ### Multi-tenancy controls
 
-A **tenant** is a team. Quarrin stamps the [per-namespace stack](../learn/cloud-and-platforms/platform-engineering.md#multi-tenancy-on-a-kubernetes-platform)
+A **tenant** is a team. Quarrin stamps the [per-namespace stack](../learn/cloud-and-platforms/sharing-a-cluster.mdx)
 from one tenant file and adds what a regulated fleet needs:
 
 | Control | Shared clusters | Restricted clusters |
@@ -395,7 +395,7 @@ erDiagram
 How to read it: from a Pod, provenance names the commit, then the PR and reviews; from a change, the
 promotion PR leads to syncs and admissions. Exception and break-glass admissions are sampled first.
 
-A read-only collector exports every source into a write-once store per region ([method](../learn/networking-and-security/compliance.md#step-4-collect-evidence-continuously)).
+A read-only collector exports every source into a write-once store per region ([method](../learn/networking-and-security/compliance.mdx#proof-that-collects-itself)).
 Tool UIs are not evidence (Argo CD keeps a bounded history; Git settings change), so the collector
 snapshots them. Evidence stays in its region, 6 years (Q-14) with object lock, 13 months hot.
 
@@ -499,7 +499,7 @@ them with the CSI driver, so no copy sits in etcd but Pod starts depend on the s
 | Registry, Argo CD, or Git host down | Pulls, lookups, or deploys stop; running workloads unaffected | Registry replica per region; accepted within NFR-6; break-glass for urgent access |
 | Secrets manager down | ESO keeps existing Secrets; CSI-mounted Pods cannot start | Restricted services keep spare replicas in every zone |
 | Cluster lost or corrupted | Its tenants down | Rebuild from IaC and Git within 4 h (NFR-7), the blue-green procedure |
-| Region lost | That region's clinics down | Per-product DR within the region's rules, no cross-region move of patient data without counsel; see [disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md) and [case study 10](./multi-region-disaster-recovery.md) |
+| Region lost | That region's clinics down | Per-product DR within the region's rules, no cross-region move of patient data without counsel; see [disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx) and [case study 10](./multi-region-disaster-recovery.md) |
 
 ### Cluster lifecycle and upgrades
 
@@ -544,7 +544,7 @@ connection limits for both colours, and DNS names on the regional gateway, not o
 
 - **Platform SLOs:** synthetic deploy every 15 min per cluster, admission p99 and errors, sync lag,
   fleet version compliance. Teams see their own telemetry and policy reports by `owner-team` (see
-  [observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md)).
+  [observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx)).
 - **Pages:** a running tenant Pod without a verified signature; any emergency-signer admission;
   webhook errors above 1% for 5 min; break-glass without an open incident. **Tickets:** exceptions
   within 7 days of expiry, tenants above 80% of quota.
@@ -571,7 +571,7 @@ Promotion is a chain of merged pull requests carrying one digest, never a rebuil
 staging auto-merges when dev checks pass, prod-eu needs an approval (two for restricted services,
 assumption), and prod-us opens after prod-eu's canary and a 1 h bake; a failed canary analysis opens
 a revert PR. Canary steps use weighted Gateway API routes driven by a progressive delivery controller
-([CI/CD page](../learn/cloud-and-platforms/delivery-pipelines.md));
+([CI/CD page](../learn/cloud-and-platforms/delivery-pipelines.mdx));
 regions go one after the other, so a bad release reaches one region's clinics at most.
 
 Sync windows deny automated prod syncs in clinics' busiest hours (assumption: weekdays 07:00-10:00
@@ -692,9 +692,9 @@ regulator requires per-unit separation; virtual control planes per tenant are a 
 
 ## Related topics
 
-- **Before:** [Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.md); [Cloud-native ecosystem tools](../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md); [Infrastructure and supply chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md).
-- **Alongside:** [Kubernetes networking, storage, and service mesh](../learn/cloud-and-platforms/kubernetes-networking-and-storage.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [DevSecOps and secure delivery](../learn/cloud-and-platforms/secure-delivery.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md); [Infrastructure as Code](../learn/cloud-and-platforms/infrastructure-as-code.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Incident management](../learn/reliability-and-operations/incidents-and-sre.md); [Lab 13](../practice/labs/lab-13-gitops-reconciliation.md); [Case study 08](./multi-account-landing-zone-and-hub-and-spoke-network.md).
-- **Next:** [Healthcare architecture](../learn/enterprise-and-industry/healthcare.md); [Data engineering and analytics](../learn/data/data-engineering.md).
+- **Before:** [Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.mdx); [Cloud-native ecosystem tools](../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx); [Infrastructure and supply chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx).
+- **Alongside:** [Kubernetes networking, storage, and service mesh](../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [DevSecOps and secure delivery](../learn/cloud-and-platforms/secure-delivery.mdx); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx); [Infrastructure as Code](../learn/cloud-and-platforms/infrastructure-as-code.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Incident management](../learn/reliability-and-operations/incidents-and-sre.mdx); [Lab 13](../practice/labs/lab-13-gitops-reconciliation.md); [Case study 08](./multi-account-landing-zone-and-hub-and-spoke-network.md).
+- **Next:** [Healthcare architecture](../learn/enterprise-and-industry/healthcare.mdx); [Data engineering and analytics](../learn/data/index.md).
 
 ## References
 

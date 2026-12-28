@@ -1,0 +1,194 @@
+---
+title: Beyond one ordinary database
+description: What to try before you leave a single relational server, and what partitions, distributed SQL, HTAP, graph and vector databases each solve.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+A running app stores every workout of its users. The table has reached 700 GB. The nightly job that deletes old workouts takes
+five hours and slows down everything else. In the meeting, somebody proposes a distributed database that grows without end.
+
+It would grow. But the problem was deleting, and an ordinary relational database can solve that without a new product. **Each kind
+of database solves one kind of problem. Name the problem first.**
+
+After this lesson you can:
+
+- take the cheap steps in the right order before you change the database;
+- split a large table inside one server, and avoid the traps;
+- say in one sentence what distributed SQL, HTAP, graph and vector databases are for.
+
+You should know indexes ([Indexes and query plans](./indexes-and-query-plans.mdx)) and what a leader and its copies are ([Choosing
+replication](../system-design/choosing-replication.mdx)).
+
+## Climb one step at a time
+
+Each step solves more and brings a new kind of trouble. So take the next one only when the one before is used up.
+
+| Step                                               | Helps against                                 | New trouble                                                       |
+| -------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------- |
+| 1. Better queries and indexes, a larger server     | Nearly everything, at first                   | None                                                              |
+| 2. A [cache](./caching.mdx) and read copies        | Too many reads                                | Answers can be old                                                |
+| 3. Partitions inside one server                    | Huge tables, slow deletion                    | The key must be in your queries                                   |
+| 4. One database for each part of the business      | Teams and loads that disturb each other       | No joins and no transactions between them                         |
+| 5. One table spread over several servers           | Too many writes, too much data for one server | [A key you can hardly change](../system-design/partitioning-and-hot-partitions.mdx), questions to all servers |
+
+Steps 1 to 3 keep one server that decides about all writes. From step 4 on, you give up things that the database did for you.
+Step 5 is also called sharding. You can build it yourself, or use distributed SQL, which does it inside the product.
+
+## Partitions: many small tables that look like one
+
+**Partitioning** inside a server splits a table into pieces by a column, often a date. Your queries still use one name. The
+database puts each row into the right piece.
+
+```sql
+CREATE TABLE workout (
+  user_id     bigint NOT NULL,
+  started_at  timestamptz NOT NULL,
+  distance_m  integer
+) PARTITION BY RANGE (started_at);
+
+CREATE TABLE workout_2026_12 PARTITION OF workout
+  FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
+```
+
+What does the running app gain? Assume 4 million workouts a day of 250 bytes with their indexes, kept for 24 months:
+
+- One day is 1 GB, a month 30 GB, and everything together 720 GB.
+- Deleting one month row by row touches 120 million rows. Later the database must clean up behind it.
+- Dropping the partition of that month removes one table. It takes a moment, and no cleaning is needed.
+- A query for last week looks at one or two pieces and skips the others. This is called **pruning**.
+
+PostgreSQL's documentation gives a rule of thumb: partitions begin to pay when a table is larger than the memory of the server.
+
+Four traps:
+
+- **A query without the date searches all 24 pieces.** “All workouts of user 7” does 24 small index searches. Often that is
+  fine, but measure it.
+- **A unique rule must contain the partition key.** You cannot demand that `workout_id` is unique over all pieces, only
+  `(workout_id, started_at)`. If your protection against duplicates depends on such a rule, check that a repeat has the same date.
+- **Somebody must create next month's piece.** If it is missing, new rows are refused. Create pieces well ahead, and set an alarm.
+- **A default piece for “everything else” has a price.** It catches rows without a home. But as long as it exists, PostgreSQL
+  cannot detach a piece with `CONCURRENTLY`, the way that does not block others.
+
+## Distributed SQL: one database made of many servers
+
+A **distributed SQL** database looks like one relational database and runs on many servers. It cuts tables into ranges of keys.
+Each range has several copies that [agree on every write](../distributed-systems/consensus-with-raft.mdx). In CockroachDB, a range
+splits at 512 MiB and has three copies by default. If a server fails, the others go on without anybody switching.
+
+```mermaid title="A transaction that touches two ranges"
+flowchart TB
+  A["Program"] -->|"SQL, to any server"| G["Server that takes<br/>the request"]
+  G -->|"account 17"| R1["Range 1<br/>leader on server A"]
+  G -->|"account 90210"| R2["Range 2<br/>leader on server C"]
+  R1 -->|"copies agree"| C1["2 of 3 have saved"]
+  R2 -->|"copies agree"| C2["2 of 3 have saved"]
+```
+
+You get writes that grow with the number of servers, and you keep joins and transactions. What stays your problem:
+
+- **The key.** If it only grows, like a counter, all new rows go to the last range, and one server does the work. The makers of
+  CockroachDB advise random IDs for this reason.
+- **Distance.** Every write waits for a majority of copies, and a transaction over several ranges for each of them. A single
+  server is faster for small work. Between continents the difference is large ([Reading and writing in several
+  regions](../system-design/multi-region-reads-and-writes.mdx)).
+- **Repeating.** At the strictest level, which is the default in CockroachDB, a transaction can fail because of another one. Your
+  program must then run it again.
+- **Differences.** TiDB speaks the language of MySQL, but has no stored procedures and no triggers. Test your real queries.
+
+It is the right choice if writes or data are really too much for the largest server you can buy. It is the wrong one as a
+precaution.
+
+## HTAP: reports on live data
+
+A shop's database reads and changes single rows. A report adds up one column over millions of rows. They need opposite ways of
+[storing data](../system-design/choosing-a-data-store.mdx), by row and by column. The usual answer is a second system that gets a
+copy some minutes or hours later.
+
+**HTAP** (hybrid transactional and analytical processing) keeps both forms in one product. In TiDB, for example, you can add a copy
+in columns for a table. It receives the changes in the background, so sales do not wait for it. Before it answers, it checks that it
+has caught up to the moment of your question. The planner picks rows or columns, or both.
+
+It fits when a decision needs numbers from this second, such as fraud checks or stock across all shops. If yesterday's numbers will
+do, or if the data comes from ten systems, build a [warehouse](./warehouses-lakes-and-lakehouses.mdx).
+
+## Graph: when the path is the question
+
+“Which accounts are connected to this one through shared phones or cards, over up to four steps?” In a relational database each step
+is another join. A **graph database** such as Neo4j stores the connection itself next to the record, and a query follows it from one
+record to the next.
+
+The number of paths is the danger in every system. If each account has 20 connections, four steps give up to 20⁴ = 160,000 paths.
+With 200 connections it is 1.6 billion. Limit the steps, and leave out records that are connected to everything.
+
+Before you add a product: PostgreSQL can follow connections with a recursive query (`WITH RECURSIVE`). For an organization chart or a
+parts list that is enough. A graph database pays when paths of changing length are your main question.
+
+## Vector: finding what is similar
+
+A model can turn a text or an image into a long list of numbers, a **vector**, so that similar things get similar numbers. A **vector
+database** finds the nearest ones to a given vector.
+
+Do the arithmetic first. 100,000 texts with 768 numbers of 4 bytes are 100,000 × 768 × 4 = 307 MB. That fits in the memory of a small
+server, and pgvector, an extension of PostgreSQL, can compare a question with all of them and give the exact answer. For many
+millions you need an approximate index. It is much faster and misses some results. Your filters, such as “only documents this user may
+see”, must work together with it, so test that. More in [Embeddings and vector
+indexes](../generative-ai/embeddings-and-vector-indexes.mdx).
+
+## Which one, if any?
+
+| What hurts, with numbers                              | Look at                       | Not a reason                                    |
+| ----------------------------------------------------- | ----------------------------- | ----------------------------------------------- |
+| Deleting old data takes hours                         | Partitions                    | “The table is big”                              |
+| Writes exceed the largest server, after tuning        | Distributed SQL               | “We might grow”                                 |
+| Decisions need totals from this second                | HTAP                          | A slow monthly report                           |
+| Paths of unknown length are the main question         | Graph                         | “Our data has relationships”: all data has      |
+| Search by meaning                                     | Vectors, first in your present database | Search by word or number              |
+
+Each new system needs backups, updates, access rules, a way to stay in step, and people who know it.
+
+## Check yourself
+
+<Quiz
+  question="A table is split by month on created_at. Which rule can the database still enforce by itself?"
+  options={[
+    {text: 'order_number is unique in the whole table.', why: 'Each piece has its own index and knows nothing about the others.'},
+    {
+      text: 'order_number together with created_at is unique.',
+      correct: true,
+      why: 'The rule contains the partition key, so two equal rows would always land in the same piece.',
+    },
+    {text: 'None, partitioned tables have no unique rules.', why: 'They do, as long as the rule contains all columns of the partition key.'},
+  ]}
+/>
+
+<Quiz
+  question="You move a table with a growing counter as its key to a distributed SQL database with nine servers. Inserts are hardly faster. Why?"
+  options={[
+    {
+      text: 'All new rows go to the last range, which has one leader.',
+      correct: true,
+      why: 'Ranges are sorted by key. A growing key always writes at the end. A random or well spread key uses all servers.',
+    },
+    {text: 'Three copies make each write three times as slow.', why: 'The copies are written at the same time, and a majority is enough. That adds a delay, but does not explain missing growth.'},
+    {text: 'Nine servers are too few for a majority.', why: 'The majority is counted for each range, among its three copies.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The sizes and rates in the examples are assumptions.
+
+- PostgreSQL documentation, [Table partitioning](https://www.postgresql.org/docs/current/ddl-partitioning.html): when it pays, unique
+  rules, missing pieces. [ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html): the limit with a default piece.
+- CockroachDB, [Architecture overview](https://docs.cockroachlabs.com/docs/stable/architecture/overview), [Replication
+  zones](https://docs.cockroachlabs.com/docs/stable/configure-replication-zones), [SQL
+  FAQs](https://docs.cockroachlabs.com/docs/stable/sql-faqs), [Serializable
+  transactions](https://docs.cockroachlabs.com/docs/stable/demo-serializable) and [Transaction retry
+  errors](https://docs.cockroachlabs.com/docs/stable/transaction-retry-error-reference): ranges, copies, keys and repeating.
+- TiDB, [TiFlash overview](https://docs.pingcap.com/tidb/stable/tiflash-overview/): the copy in columns. [MySQL
+  compatibility](https://docs.pingcap.com/tidb/stable/mysql-compatibility/): what is missing.
+- Neo4j, [Graph and relational databases](https://neo4j.com/docs/getting-started/appendix/graphdb-concepts/graphdb-vs-rdbms/), and
+  PostgreSQL, [WITH queries](https://www.postgresql.org/docs/current/queries-with.html): following connections.
+- pgvector, [README](https://github.com/pgvector/pgvector): exact search by default, and approximate indexes.

@@ -1,0 +1,217 @@
+---
+title: Trading and matching engines
+description: How an exchange brings buyers and sellers together in a fair order, why the core runs on one thread, and how copies and members rebuild exactly the same state.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+Two people want to buy the same 100 shares. Their orders reach the exchange a few millionths of a second apart. Only one can
+get the shares at this price. The other will ask why, and perhaps a judge will ask as well.
+
+You cannot answer “our servers handled both at about the same time”. An exchange must be able to say **who was first**, and
+calculate the same result again years later. That forces an unusual design. While other systems grow by doing many things at
+once, the heart of an exchange deliberately does **one thing after another**.
+
+A **matching engine** is the program that keeps all open orders and decides who trades with whom.
+
+After this lesson you can:
+
+- match an order by hand, with two different rules;
+- explain why one numbered list of orders makes the system fair, fast and repeatable;
+- separate the messages that may be lost from those that may not.
+
+You should know [event sourcing](../software-and-apis/cqrs-and-event-sourcing.mdx) and the idea of a [replicated
+log](../distributed-systems/consensus-with-raft.mdx).
+
+## The order book
+
+A **limit order** says: “I buy 100 shares, but pay at most 10.02 each.” If nobody sells at that price, the order waits in the
+**order book**. The book has two sides. Assume that these sellers are waiting:
+
+| Seller | Shares | Asks at least | Arrived     |
+| ------ | -----: | ------------: | ----------- |
+| Anna   |    100 |         10.02 | first       |
+| Ben    |    300 |         10.02 | second      |
+| Clara  |    200 |         10.03 | before both |
+
+Now an order arrives: buy 200 shares, for at most 10.03. Who sells?
+
+**The better price always comes first.** So Clara has to wait, although she was there earliest. Anna and Ben ask for the
+same. For them, a second rule is needed, and exchanges choose different ones:
+
+| Rule                  | Anna sells | Ben sells | It rewards                              |
+| --------------------- | ---------: | --------: | --------------------------------------- |
+| **First come, first served** (price-time priority) | 100 | 100 | Being early: hence the race for speed |
+| **By size** (pro rata) |        50 |       150 | Large orders                            |
+
+The buyer pays 10.02, not 10.03. The waiting order sets the price.
+
+Nasdaq works with price and time. The CME, a large exchange for futures, uses both rules and mixtures of them, depending on
+the product. There, whoever raises the quantity or changes the price goes to the back of the queue. Otherwise, people would
+reserve a good place with a tiny order.
+
+## One line, one number, one thread
+
+```mermaid title="The way of an order"
+flowchart TB
+  M["Member of the exchange"] -->|"order"| G["Entrance:<br/>login, limits"]
+  G --> S["Sequencer:<br/>gives each a number"]
+  S -->|"1, 2, 3 ..."| L[("Log on disk")]
+  S -->|"1, 2, 3 ..."| E["Matching engine"]
+  S -->|"1, 2, 3 ..."| R["Second engine,<br/>same state"]
+  E -->|"confirmation"| M
+  E -->|"trades"| C["Clearing and<br/>settlement"]
+  E -->|"all changes"| D["Market data<br/>for everyone"]
+```
+
+The entrances may be many, and work at the same time. Then all orders go through one narrow place, the **sequencer**. It
+gives each one a number. From now on the order is fixed, and fairness means nothing more than keeping to it.
+
+Behind it, a **single thread** works through the list. That sounds slow and is the opposite. With several threads, each would
+have to lock the order book before touching it, and they would mostly wait for each other. One thread needs no locks. The
+whole book is in memory, and nothing waits for a database. The trading platform LMAX described this in 2011: 6 million orders
+a second on one thread, on ordinary hardware of the time.
+
+**What if one thread is not enough?** Divide by product. Orders for shares of company A never meet those for company B. So
+each can have its own engine. A single product cannot be divided. Its speed is that of one processor core.
+
+### The same input gives the same result
+
+The engine is **deterministic**: the same orders in the same sequence give exactly the same trades. Three things follow from
+it:
+
+- **Recovery.** After a crash, load the last saved state and play the log from there.
+- **A second engine.** It reads the same numbers and is always in the same state. If the first one fails, it takes over.
+- **Proof.** If someone complains, you play that day again.
+
+This is easily broken. The engine must not look at the clock, use a random number, or ask another service. If it needs the
+time, for example because an order expires at 17:30, then the time comes in as a numbered message, like everything else. If
+it needs an answer from outside, it sends a question and carries on. The answer arrives later as a new message.
+
+## Stop mistakes at the door
+
+A program error can send thousands of wrong orders in a second. Once they are matched, they are contracts with other people.
+So checks happen **before** the order goes in: Is the price far from the market? Is the limit used up? In the US, a broker
+that gives customers access to an exchange must have such checks under its own control. The checks have to work with numbers
+in memory, because everyone waits for them.
+
+## Two streams with different promises
+
+**To the member: your order was accepted, your order was traded.** These messages may never be lost. They are numbered, and a
+program that reconnects gets what it missed.
+
+In the other direction, a connection can break before the confirmation arrives. Did the order get through? Nasdaq's protocol
+solves this simply. The member numbers its own orders, always upwards. If a number arrives that is not higher than the last,
+the exchange ignores it. So the member may send again without risk. It is the same idea as an [idempotency
+key](../distributed-systems/idempotency-and-delivery.mdx).
+
+**To everyone: what is in the book.** Nasdaq publishes each new, changed and traded order as a numbered stream. Whoever plays
+all messages from the beginning has the same book as the exchange. It is sent to all at once, over a protocol that does not
+wait for the slowest. If a receiver sees 41 and then 43, it asks a separate server for 42.
+
+Not everybody needs every message. A phone showing a price only wants the latest. If it is too slow, throw away the old ones.
+A program that rebuilds the book must not miss any. Decide this for each receiver. A single stream for both is either too
+slow or wrong.
+
+## After the trade
+
+“Traded” does not mean “paid”. A clearing house first works out what each member owes in total. The shares and the money
+change hands later, in the **settlement**. In the US this has happened one business day after the trade since May 2024. The
+EU changes from two days to one on 11 October 2027.
+
+For the software, that is a hard deadline. Errors that used to be corrected on the second day must now be found on the same
+evening. At the end there is an ordinary [double-entry ledger](./banking-and-finance.mdx).
+
+## Worked example: is it fast enough?
+
+An invented exchange expects 40,000 orders a second at the opening, and tests with five times as many: 200,000. Its engine
+needs 2 microseconds per order. That gives 500,000 a second at most, so it is 40% busy. Good.
+
+Now a developer adds a check that reads one value over the network. It takes 200 microseconds, “only a fifth of a
+millisecond”. The engine now manages 1,000,000 ÷ 202 = **4,950 orders a second**. At the opening, eight times as many arrive.
+The queue grows by 35,000 each second.
+
+This is why nothing in this one thread may wait. The value belongs in memory, and changes of it arrive as numbered messages.
+
+### Clocks, for the record
+
+The sequencer decides the order, not the clock. But the authorities compare trades from different exchanges, and for this
+they need the same time everywhere. In the EU, the clock of a trading venue whose response time is 1 millisecond or less may
+differ from world time by at most 100 microseconds. Ordinary time servers over the internet are not enough for that.
+
+## When this design fits elsewhere
+
+| Situation                                                 | One numbered list and one thread?                         |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| Auctions, betting, sale of numbered seats                 | Yes: many want the same thing, and the order decides      |
+| A game server for one match                               | Yes, for the same reason                                  |
+| Orders in a web shop                                      | No. They hardly touch each other. A database is simpler   |
+| Work that has to wait for other services                  | No. One waiting step stops everybody                      |
+
+### Common mistakes
+
+- **Adding threads for more speed.** The order becomes a matter of chance, and the locks eat the gain.
+- **Taking the arrival time at the entrances as the order.** Their clocks differ by more than the orders do.
+- **Never testing the replay.** Play yesterday's log every night, and compare the result. A difference shows a hidden
+  dependence on the clock or on chance.
+
+## Check yourself
+
+<Quiz
+  question="Anna has 100 shares and Ben 300, both at 10.02. Anna was first. Someone buys 200, and the rule is price-time priority. Who sells?"
+  options={[
+    {text: 'Ben sells all 200, because he has more.', why: 'Size does not matter under this rule. Anna was there first.'},
+    {text: 'Anna sells 50 and Ben 150.', why: 'That is the result by size, called pro rata.'},
+    {text: 'Anna sells 100, then Ben sells 100.', correct: true, why: 'Same price, so the earlier order is filled completely before the next one.'},
+  ]}
+/>
+
+<Quiz
+  question="The second engine has read exactly the same log and still has a different order book. What is the most likely reason?"
+  options={[
+    {
+      text: 'The program looked at the clock of its machine.',
+      correct: true,
+      why: 'Two machines never read the same time. An order that has expired on one may still be valid on the other.',
+    },
+    {text: 'It runs on slower hardware.', why: 'Then it would be behind, but it would reach the same state.'},
+    {text: 'Small differences are normal in copies.', why: 'Not here. The same input must give exactly the same state.'},
+  ]}
+/>
+
+<Quiz
+  question="A phone app and a program that rebuilds the order book both fall behind. What do you do?"
+  options={[
+    {text: 'Skip old messages for both.', why: 'The program would have a wrong book from then on, without noticing.'},
+    {
+      text: 'Skip for the app. Let the program fetch what is missing.',
+      correct: true,
+      why: 'The app only shows the newest price. The program needs every change.',
+    },
+    {text: 'Slow down the exchange until both have caught up.', why: 'Then one slow phone stops the market.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Martin Fowler, [The LMAX Architecture](https://martinfowler.com/articles/lmax.html), 2011: one thread, the log, copies, and
+  6 million orders a second.
+- Nasdaq, [OUCH 5.0](https://www.nasdaqtrader.com/content/technicalsupport/specifications/TradingProducts/OUCH5.0.pdf):
+  price-time priority and numbered orders.
+  [TotalView-ITCH](https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf):
+  the stream of the book.
+  [MoldUDP64](https://m.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf): asking for
+  missing numbers.
+- CME Group, [Matching algorithm
+  steps](https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457218521/CME+Globex+Matching+Algorithm+Steps):
+  by time, by size, and losing one's place.
+- US Securities and Exchange Commission, [guide to the market access
+  rule](https://www.sec.gov/files/rules/final/2010/34-63241-secg.htm): checks before an order. [Questions on
+  T+1](https://www.sec.gov/exams/educationhelpguidesfaqs/t1-faq): the date in the US.
+- European Union, [Regulation 2025/1155](https://eur-lex.europa.eu/eli/reg/2025/1155/oj), Annex IV: clocks. ESMA, [One year
+  to go for
+  T+1](https://esma.europa.eu/press-news/esma-news/one-year-go-t1-settlement-regulatory-framework-complete-now-lets-make-it),
+  October 2026.

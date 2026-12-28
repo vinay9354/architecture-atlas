@@ -1,0 +1,205 @@
+---
+title: How many machines, and how large?
+description: Work out the size and number of machines from processor time, memory and the loss of a zone, and see why some sizes waste almost half of each machine.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A theater moves its seat booking to the cloud. “How large should the machines be?” asks the provider's form. The team takes the size that sounds safe: 16
+processors. Three months later the monitoring shows that they are 4% busy.
+
+The next team is thriftier and takes small ones. On the first day of the festival, the site stops answering.
+
+**Sizing** means calculating from your own measurements how much processor time and memory a service needs, and choosing machines that provide it, even
+when some of them fail.
+
+After this lesson you can:
+
+- calculate the processors you need from two measurements;
+- add room for peaks and for the loss of a zone, once and not three times;
+- choose a machine shape and see where a size wastes space.
+
+You should know [the packages for running code](./compute-options.mdx) and what a [zone](./cloud-building-blocks.mdx) is.
+
+## Measure processor time, not waiting time
+
+A booking takes 250 milliseconds. Most of that, the program waits for the database. While it waits, the processor serves others. What counts for the
+number of processors is the time in which it really calculates, the **processor time**.
+
+You get it from a load test: processor seconds used, divided by requests answered. The theater measures this (all numbers in this example are assumptions):
+
+| Request      | Per second at the peak | Processor time each | Processors busy |
+| ------------ | ---------------------: | ------------------: | --------------: |
+| Show seats   |                    200 |                5 ms |             1.0 |
+| Book         |                     20 |               40 ms |             0.8 |
+| **Together** |                    220 |                     |         **1.8** |
+
+The bookings are only 9% of the requests, and almost half of the work. An average over all requests would have hidden that.
+
+Clouds count in **vCPUs**, virtual processors. Be careful when comparing them. On many machines, two vCPUs are two threads of *one* processor core. On AWS machines
+with Graviton processors, each vCPU is a core of its own. Test on the kind of machine that you will rent.
+
+## Add room in two steps
+
+**Step 1: room for waves.** Nobody runs processors at 100%, because [waiting times explode
+before that](../reliability-and-operations/scaling-laws-and-queues.mdx). The theater wants at most 60%:
+
+```text
+1.8 ÷ 0.6 = 3.0 vCPUs
+```
+
+**Step 2: room for the loss of a zone.** The service runs in three zones. If one fails, the other two must provide the 3.0:
+
+```text
+3.0 ÷ 2 zones = 1.5 vCPUs in each zone
+1.5 × 3 zones = 4.5 vCPUs together
+```
+
+On a normal day at the peak, the machines are then 1.8 ÷ 4.5 = 40% busy. That is not waste. It is the price for surviving the loss of a zone.
+
+```mermaid title="Each step adds room for one reason"
+flowchart TB
+  A["Measured work: 1.8 vCPUs"] -->|"at most 60% busy"| B["3.0 vCPUs"]
+  B -->|"two of three zones must be enough"| C["4.5 vCPUs"]
+  C -->|"0.5 vCPU for each copy"| D["9 copies, 3 in each zone"]
+```
+
+**Write down the reason for each step.** Otherwise the developer adds 50% “to be safe”, the platform team adds another 50%, and purchasing rounds up. Then you
+get the 16 processors from the beginning.
+
+## Memory follows the requests that are open
+
+Memory is needed by the program itself and by each request that is open at the moment. Here the *waiting* time counts too, because a waiting request
+keeps its memory:
+
+```text
+open requests:   220 per second × 0.25 s = 55
+with a zone lost, 6 copies remain:  55 ÷ 6 = about 10 for each copy
+memory:          400 MB program + 10 × 20 MB = 600 MB
+with a quarter to spare:            750 MB for each copy
+```
+
+If the database becomes slow and a request takes two seconds instead of 0.25, there are 440 open requests. That is about 73 for each of the six copies, or almost 1.9 GB.
+The copies run out of memory, although the processors have little to do. So limit the number of open requests and [turn the rest
+away](../reliability-and-operations/failure-containment.mdx).
+
+The two shortages also feel different. If a container in Kubernetes reaches its processor limit, it is slowed down. If it goes over its memory limit, it can be
+ended.
+
+## Choose the shape by the ratio
+
+Now compare: 0.5 vCPU and 0.75 GB, so 1.5 GB for each vCPU. Providers sell families with fixed ratios. At AWS, for example:
+
+| Family           | Memory for each vCPU | Example with 2 vCPUs | Typical for                              |
+| ---------------- | -------------------: | -------------------- | ---------------------------------------- |
+| Compute (C)      |                2 GiB | c8g.large, 4 GiB     | Calculations, web services with little data |
+| General (M)      |                4 GiB | m8g.large, 8 GiB     | When you do not know yet                 |
+| Memory (R)       |                8 GiB | r8g.large, 16 GiB    | Databases, caches                        |
+
+The theater fits the first family. In a general machine, more than half of the memory would stay empty, and it would be paid for.
+
+There are also cheap machines with **burstable** processors. They guarantee only a small share of the processor and save up credits for short
+waves. For a test system they are ideal. Under load that lasts, the credits run out. Then the machine gets slow or costs extra, depending on the
+setting.
+
+## The copies must fit into the machines
+
+If you run containers on your own machines, the copies must be packed into them. This is where money disappears without a trace.
+
+A machine with 4 vCPUs does not offer 4 to your containers. The operating system, Kubernetes and the monitoring need a share, here 0.6. That leaves 3.4:
+
+| Each copy asks for | Copies on one machine | Used of 3.4 | Left over |
+| -----------------: | --------------------: | ----------: | --------: |
+|             2 vCPUs |                     1 |         59% |   **41%** |
+|             1 vCPU |                     3 |         88% |       12% |
+|           0.5 vCPU |                     6 |         88% |       12% |
+
+“Two on a machine with four” sounds natural. But two copies with 2 vCPUs need 4.0, and there are only 3.4. The second does not fit, and 1.4 vCPUs on every
+machine lie idle. In the monitoring, the cluster looks half empty, and still a new copy finds no place.
+
+Three ways out:
+
+1. **More, smaller copies.** Usually the easiest.
+2. **Larger machines.** The loss at the edge becomes smaller. But when one fails, more goes with it.
+3. **No machines of your own.** With [containers without a cluster](./compute-options.mdx) you pay for each copy, and packing is the provider's problem.
+
+How the choice of the machine for each copy works is in [scheduling in Kubernetes](./kubernetes-scheduling.mdx).
+
+## Few large ones or many small ones?
+
+|                       | Few large                             | Many small                                        |
+| --------------------- | ------------------------------------- | ------------------------------------------------- |
+| One fails             | A large part is missing               | Hardly noticeable                                 |
+| Overhead              | Small                                 | Every machine carries its own system and agents   |
+| Connections to the database | Few                             | Many, and they can become the limit               |
+| Growing and shrinking | In large steps                        | In fine steps                                     |
+| Good for              | Databases, programs with much memory  | Web services without data of their own            |
+
+At least two copies in different zones is the lower limit for anything that must not stop, even if one would be fast enough.
+
+## Then correct it
+
+A calculation is a start. After two weeks with real visitors, look again:
+
+- **Processor at the peak**, not on average over the day. An average of 10% can hide an hour at 90%.
+- **Memory over several days.** If it rises slowly and never falls, that is a leak. A larger machine only delays the end.
+- **One zone switched off**, on purpose and announced. Only then do you know that the 4.5 are right.
+
+If the load changes during the day, let the [number of copies follow it](./autoscaling.mdx). If it stays the same for months, you can [commit to
+it](../reliability-and-operations/cloud-cost.mdx) and pay less. Correct the size *before* that: a long commitment to machines that are too large makes the
+mistake permanent.
+
+### Common mistakes
+
+- **Taking the size of the old server.** It was bought years ago for a peak that somebody guessed. Measure what it uses.
+- **Making it larger when it is slow.** If the program waits for the database, a faster processor waits faster.
+- **Adding the reserve twice.** Room for waves and room for a zone are two steps. A third “just in case” has no reason.
+- **Asking for much and using little.** What a container asks for is reserved, whether it uses it or not.
+
+## Check yourself
+
+<Quiz
+  question="A service answers 100 requests per second. Each takes 300 ms, of which 20 ms are processor time. How many processors are busy?"
+  options={[
+    {text: '30', why: 'That is 100 × 0.3 s, the number of open requests. It matters for memory.'},
+    {text: '2', correct: true, why: '100 × 0.02 s = 2. During the other 280 ms the request waits and the processor serves others.'},
+    {text: '0.2', why: 'Check the units: 20 ms are 0.02 s, and 100 × 0.02 = 2.'},
+  ]}
+/>
+
+<Quiz
+  question="A service needs 6 vCPUs, with the room for waves already included. It runs in three zones and must survive the loss of one. How many do you rent?"
+  options={[
+    {text: '6, two in each zone', why: 'If a zone fails, 4 are left.'},
+    {text: '18, six in each zone', why: 'That survives the loss of two zones. It costs twice as much as needed.'},
+    {text: '9, three in each zone', correct: true, why: 'If a zone fails, 2 × 3 = 6 are left, exactly what is needed.'},
+  ]}
+/>
+
+<Quiz
+  question="The machines of a cluster are 45% used. Still, new copies that ask for 2 vCPUs wait for a place. What is the likely reason?"
+  options={[
+    {
+      text: 'Each machine has room left, but nowhere are 2 vCPUs free in one piece.',
+      correct: true,
+      why: 'Leftovers on different machines cannot be added together. Smaller copies or larger machines help.',
+    },
+    {text: 'The provider has no more machines in this zone.', why: 'Possible, but then no new machines could be started. Here there are machines, and they are half empty.'},
+    {text: 'The copies need more memory for each request.', why: 'Then they would start and be ended later. These do not even start.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [CPU options for EC2 instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-optimize-cpu.html): a vCPU as a thread. The machine sizes are in the
+  lists for [general purpose](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html), [compute
+  optimized](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html) and [memory
+  optimized](https://docs.aws.amazon.com/ec2/latest/instancetypes/mo.html), where Graviton types show one thread for each core.
+- AWS, [Burstable performance instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-credits-baseline-concepts.html): baseline and credits.
+- Kubernetes, [Resource management for pods and containers](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/): what happens at the
+  processor limit and at the memory limit.
+- Kubernetes, [Reserve compute resources](https://kubernetes.io/docs/tasks/administer-cluster/reserve-compute-resources/): why a machine does not offer
+  everything it has.

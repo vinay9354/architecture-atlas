@@ -1,0 +1,164 @@
+---
+title: Delivery pipelines
+description: How a change travels from a commit to production without hand work, why you build a program only once, and who should approve what.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A program passed every test on Thursday. On Friday somebody built it again for production, on another machine. Overnight a library had
+got a new version, and the build picked it up. Production now ran a program that nobody had ever tested.
+
+A **delivery pipeline** is the automatic way of a change from the commit to production. It builds the program, checks it in several
+steps, and installs it. If a check fails, the change stops there.
+
+After this lesson you can:
+
+- order the steps of a pipeline so that mistakes show up early and cheaply;
+- make sure that production runs exactly what was tested;
+- decide where a person should approve, and calculate what waiting costs.
+
+You should know why [small changes](./devops-lifecycle-and-source-control.mdx) are safer, and what a [container
+image](./containers-and-images.mdx) is.
+
+## Three terms that people mix up
+
+- **Continuous integration.** Every change is brought into the shared code often, and tested automatically each time.
+- **Continuous delivery.** In addition, every change that passes **could** go to production at any moment. A person may decide when.
+- **Continuous deployment.** Every change that passes **does** go to production. Nobody presses a button.
+
+The third is a choice and not a better grade. It works only if your checks and your alarms are good enough to replace the person.
+
+## The steps, cheapest first
+
+```mermaid title="From commit to production"
+flowchart TB
+  C["Change proposed"] --> F["Fast checks: style, unit tests, secrets"]
+  F -->|"pass, reviewed"| B["Build once, get a fingerprint"]
+  B --> R[("Registry")]
+  R -->|"same fingerprint"| T["Test environment: do the parts work together?"]
+  T -->|"same fingerprint"| S["Staging: whole journeys of a user"]
+  S --> A{"Approve?"}
+  A -->|"same fingerprint"| P["Production, in small steps"]
+  P -->|"errors rise"| Z["Back to the previous version"]
+```
+
+Two rules give the order. **Cheap checks come first.** A forgotten bracket should fail after ten seconds, and not after half an hour of
+large tests. **Exact checks come first, too.** A failing unit test names the function. A failing test of a whole user journey only says that
+something is wrong. Which kinds of tests there are is a subject [of its own](../foundations/software-testing.mdx).
+
+Even a perfect pipeline does not prove that a change is good. Some mistakes appear only with real users. So the last step is a check as
+well: production gets the change [in small steps](./releasing-safely.mdx).
+
+## Build once, then carry it
+
+The result of a build is called an **artifact**, for example a container image. Build it exactly once for each change. The test environment,
+staging and production all receive **the same bytes**.
+
+How do you recognize the same bytes? By the **digest**, a fingerprint computed from the content. A tag such as `shop:1.4` is only a label,
+and somebody can move it to another image. A digest cannot be moved. If one bit changes, it is another digest.
+
+```yaml
+image: registry.example.com/shop@sha256:9f2c…   # exactly this program
+```
+
+What differs between the environments is **configuration**: addresses, sizes, which secrets to read. It lives outside the artifact, in
+version control. Moving to the next environment, called **promotion**, then means only one thing: write the tested digest into the
+settings of the next environment. That is a small change with an author, a reviewer and a date. [GitOps](./gitops.mdx) builds on this.
+
+This also makes going back easy. The previous version still lies in the registry, under its digest. Delete old artifacts only when no
+environment uses them, and when you would no longer go back to them.
+
+## Who approves?
+
+A person can judge whether today is a good day for a change, or whether a risk is acceptable. A person cannot find a mistake by looking at a green
+list of checks. So let machines check what can be checked. Ask a person only where judgment is needed, or where a rule demands a second
+pair of eyes.
+
+If you want an approval, do it well:
+
+- **Show the evidence.** What changed, which checks passed, how do we go back?
+- **Ask somebody who knows the service.** A committee that meets on Wednesdays knows less, and adds days.
+- **Record it with the digest.** Then you can prove later who approved which program.
+
+Watch the time between request and approval. If each one is approved after five seconds, nobody is reading.
+
+## What the way costs in time
+
+An example with invented numbers:
+
+| Step                              | Minutes |
+| --------------------------------- | ------: |
+| Build and fast tests              |      10 |
+| Test environment                  |       5 |
+| Staging, with user journeys       |      20 |
+| Waiting for approval              |      15 |
+| Production, 5% of the users       |      10 |
+| Production, 25% of the users      |      30 |
+| Production, everyone              |       5 |
+| **Total**                         |  **95** |
+
+If you want to be faster, look at the large numbers. Making the build twice as fast saves 5 minutes. Running the user journeys in two
+groups side by side saves up to 10. And the 30 minutes at 25% are no waste. In that time the change shows whether it is good.
+
+### How many machines does it need?
+
+The team's company has 200 builds a day, 10 minutes each, spread over 10 working hours. That is 2,000 minutes of work in 600 minutes, so
+on average 3.3 builds run at the same time. But work is not spread evenly. If the busiest hour has 2.5 times the average, about 8 run at once.
+With four machines, a queue forms every morning, and developers wait. Let the number grow up to 10 and shrink again at night. The
+calculation behind this is [Little's law](../reliability-and-operations/scaling-laws-and-queues.mdx).
+
+## The pipeline can change production, so protect it
+
+Whoever controls the pipeline controls what runs. It needs reviewed definitions, a fresh machine for each build, and access that ends after
+minutes. [Secure delivery](./secure-delivery.mdx) covers this.
+
+It must also work on a bad day. If the pipeline is down, how do you get an urgent repair out? Write down the emergency way, let it raise an
+alarm when used, and practice it.
+
+### Common mistakes
+
+- **Building again for each environment.** Compare the digests in staging and production. If they differ, your tests have checked
+  something else.
+- **Steps that only one person knows.** “And then restart the cache by hand” belongs in the pipeline.
+- **A staging environment that is nothing like production.** Write down each known difference. Every other one will surprise you.
+- **Skipping the checks when it is urgent.** An urgent repair is written under stress, so it needs the checks most. Make them fast enough
+  that nobody wants to skip them.
+
+## Check yourself
+
+<Quiz
+  question="Staging and production both run “shop:1.4”, but they behave differently. The settings are equal. What do you check first?"
+  options={[
+    {text: 'Whether production has enough memory.', why: 'Possible, but first find out whether the same program runs at all.'},
+    {
+      text: 'Whether both have the same digest.',
+      correct: true,
+      why: 'A tag can point to different images at different times. Only the digest shows whether the bytes are equal.',
+    },
+    {text: 'Whether the tests in staging were complete.', why: 'That matters only if staging tested the program that runs in production.'},
+  ]}
+/>
+
+<Quiz
+  question="A team has continuous delivery, but not continuous deployment. What does that mean?"
+  options={[
+    {text: 'It tests automatically, and installs by hand.', why: 'The installation is automatic as well. Only the decision is left to a person.'},
+    {text: 'It delivers only once a month.', why: 'It could, but the point is that it can deliver at any moment.'},
+    {
+      text: 'Each passing change could go live, and a person decides when.',
+      correct: true,
+      why: 'With continuous deployment, this decision would disappear as well.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Martin Fowler, [Continuous Delivery](https://martinfowler.com/bliki/ContinuousDelivery.html): the difference between delivery and
+  deployment.
+- Kubernetes, [Images](https://kubernetes.io/docs/concepts/containers/images/): tags can move, digests cannot.
+- Google, [Release Engineering](https://sre.google/sre-book/release-engineering/), in _Site Reliability Engineering_: repeatable builds and
+  automatic releases.

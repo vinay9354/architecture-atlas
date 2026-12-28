@@ -1,0 +1,164 @@
+---
+title: Surviving a flood of traffic (DDoS)
+description: What a denial-of-service attack uses up, which layer of your system can stop which kind, and what to prepare so that your real users still get through.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+At noon your shop slows down, then stops. The graphs show forty times the normal traffic, from thousands of addresses all over the
+world. No single address sends much. You cannot call anyone, you cannot block a country, and every server you add fills up as well.
+
+A **distributed denial-of-service attack (DDoS)** uses many machines at once to make a service unusable. The attackers do not need to
+break in. They only have to use up something that your users need.
+
+After this lesson you can:
+
+- tell the three kinds of flood apart by what they use up;
+- place each defense where it can work, and close the way around it;
+- prepare what you will need at noon, before noon comes.
+
+It helps to know [how TCP opens a connection](./how-tcp-works.mdx) and what [anycast](./load-balancing-and-traffic-flow.mdx) is.
+
+## What the flood uses up
+
+| Kind | Uses up | Example | Who can stop it |
+| --- | --- | --- | --- |
+| Volume | Your internet connection | Endless large packets | Only someone with a larger connection |
+| Protocol | Memory in firewalls, load balancers and servers | Connections that are opened and never finished | A network edge, or the operating system |
+| Application | Processors, database, money | Thousands of valid searches | You, because only you know what is normal |
+
+**Volume.** Attackers often let others do the work. They send small questions to open servers on the internet and put *your* address as the
+sender. The answers, which are much larger, all go to you. This is **reflection**. Suppose the question has 60 bytes and the answer 3,000, a
+factor of 50 (our assumption). Then 200 Mbit/s of questions become 10 Gbit/s at your door. If your line carries 1 Gbit/s, nothing you do
+behind it helps. The line is already full.
+
+**Protocol.** A TCP connection begins with a small packet called SYN. The server answers and keeps a note while it waits for the third
+packet. An attacker sends millions of SYN packets and never the third. The list of notes fills up, and real visitors get no place. A
+known answer is the **SYN cookie**: the server keeps no note, but hides the information in its reply. Only someone who really answers
+gets a connection.
+
+**Application.** These requests look like those of real users. One search costs the attacker nearly nothing, and costs you a database query of
+200 ms. The number of requests can be small, and no line is full. That makes it the hardest kind to recognize.
+
+### A clever variant: the reset
+
+In August 2023, large providers saw floods that used a feature of HTTP/2. A client may cancel a request right after sending it. The attackers
+did this over and over. Each canceled request no longer counted toward the limit of open requests, but the servers had already begun to work. Cloudflare
+counted a peak of 201 million requests per second, from only about 20,000 machines. The fix was software updates at every server that speaks
+HTTP/2. Keep yours up to date, also the ones behind the front door.
+
+## Defend in layers, from the outside in
+
+```mermaid title="Each layer lets less through"
+flowchart TB
+  A["Flood and real users"] --> E["Provider's edge, in many places<br/>absorbs volume and broken connections"]
+  E --> C["Content delivery network<br/>answers from its copies"]
+  C --> W["Rules on requests<br/>limits for each client"]
+  W --> S["Your servers<br/>shed work they cannot do"]
+  X["Attacker who knows<br/>the server's address"] -.->|"must be blocked"| S
+```
+
+**1. A large edge.** Put a provider with many locations in front. With anycast, a flood from everywhere is split over all of these places
+instead of meeting in one. AWS, for example, protects all customers against common floods of the first two kinds without extra charge,
+and best at its own edge services.
+
+**2. Copies at the edge.** Whatever a [content delivery network](../system-design/content-delivery-network.mdx) can answer itself never reaches
+you. Watch the cache key: if each made-up address such as `/shoes?x=8231` counts as a new page, the attacker walks past the cache.
+
+**3. Rules on requests.** A web application firewall counts requests for each client and stops those above a limit. How to choose that limit
+is the subject of [Rate limiting](../system-design/rate-limiting.mdx). A limit per address stops a few loud attackers, not 20,000 quiet
+ones. For those, set stricter limits on the expensive paths, or ask suspicious clients to prove that they are a browser.
+
+**4. Your own servers.** Something always gets through. Refuse early and cheaply what you cannot handle:
+[Load shedding](../system-design/load-shedding-and-backpressure.mdx). Protect the paths that earn money, such as paying, before search and
+recommendations.
+
+### Close the back door
+
+All of this is useless if the attacker can reach your servers directly. Old DNS records, certificates in public lists and error pages often
+give the address away. So your servers must accept connections **only from the edge**. There are three ways, from weaker to stronger:
+
+- allow only the address ranges that the provider publishes. Other customers of the same provider come from these ranges too;
+- let the edge add a secret header, and refuse requests without it;
+- let your server open a private connection to the edge, and have no public address at all.
+
+Combine the first two if the third is not possible.
+
+## Growing is not a defense by itself
+
+Autoscaling helps against small floods and gives you time. It also has two limits. Your database does not grow as fast as your web servers.
+And you pay for the attacker's traffic. Set an upper limit, and choose it with care.
+
+A calculation with assumed numbers: normal traffic is 500 requests per second, and each server handles 100. An attack adds 20,000 per second.
+To serve all of it you would need 205 servers instead of 5. If the edge answers 90% of the flood from copies and the limits stop 90% of the rest,
+200 requests per second are left. That is 7 servers instead of 5. The layers did what growing could not.
+
+## Prepare before noon
+
+| Prepare | Why it cannot wait |
+| --- | --- |
+| A graph of normal traffic: requests, countries, paths | Without it you cannot tell an attack from a good day |
+| Strict rules, ready but switched off | Nobody writes good rules during an attack |
+| The number of your provider's emergency contact | Some help needs a contract signed in advance |
+| A simple page that works without the database | Users see “back soon”, not an error |
+| A way in for yourself | Your console and chat may use the same line that is full |
+| A list of clients that must never be blocked | Partners and payment services often send a lot from one address |
+
+Test new rules in counting mode first. A rule that blocks your own customers finishes the attacker's work for them.
+
+**During the attack,** ask what is used up: line, connections or processors. That tells you the layer. Change one rule at a time and watch the
+success of *real* users, not the size of the flood.
+
+**Is it an attack at all?** A mention on television or a mistake in your own app looks almost the same. A mobile app that repeats failed
+requests without a pause is a very effective flood. For your users it makes no difference, and most of the same defenses help.
+
+### Common mistakes
+
+- **Protecting only the website.** The flood then goes to the API, the DNS servers or the login page.
+- **Blocking by country** as the first step. The machines are everywhere, and you lock out customers.
+- **A firewall in front of the edge service.** Devices that remember each connection are often the first to fill up.
+
+## Check yourself
+
+<Quiz
+  question="Your line carries 1 Gbit/s, and a flood of 8 Gbit/s arrives. Your firewall recognizes and drops every bad packet. What do your users see?"
+  options={[
+    {text: 'A normal website, because the bad packets are dropped.', why: 'They are dropped only after they came through the line, and the line is full.'},
+    {
+      text: 'An unreachable website.',
+      correct: true,
+      why: 'The packets of real users get stuck before the firewall. Only someone in front of your line, with more capacity, can help.',
+    },
+    {text: 'A slow website until more servers start.', why: 'More servers sit behind the same full line.'},
+  ]}
+/>
+
+<Quiz
+  question="You put a protected edge service in front of your shop. The next attack still reaches your servers at full strength. What was probably forgotten?"
+  options={[
+    {
+      text: 'The servers still accept connections from anywhere.',
+      correct: true,
+      why: 'The attacker uses the old address and goes around the edge. Accept only traffic from the edge, or remove the public address.',
+    },
+    {text: 'The edge service needs a longer time to live.', why: 'Cache settings change how much the edge answers, not whether an attacker can go around it.'},
+    {text: 'Autoscaling was not fast enough.', why: 'Perhaps, but the flood should not have reached the servers in the first place.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- CISA, FBI and MS-ISAC, [Understanding and Responding to Distributed Denial-of-Service
+  Attacks](https://www.cisa.gov/sites/default/files/2024-03/understanding-and-responding-to-distributed-denial-of-service-attacks_508c.pdf),
+  2024: the three kinds, preparation and response.
+- AWS, [How AWS Shield works](https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html) and
+  [Shield Standard](https://docs.aws.amazon.com/waf/latest/developerguide/ddos-standard-summary.html): what is protected without extra
+  charge.
+- AWS, [Rate-based rules](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html): limits for each
+  client.
+- IETF, [RFC 4987: TCP SYN Flooding Attacks and Common Mitigations](https://www.rfc-editor.org/rfc/rfc4987): SYN cookies.
+- Cloudflare, [HTTP/2 Rapid Reset: deconstructing the record-breaking
+  attack](https://blog.cloudflare.com/technical-breakdown-http2-rapid-reset-ddos-attack/), 2023: the reset, and its size.

@@ -1,0 +1,185 @@
+---
+title: Disaster recovery
+description: How to decide how much data and time you may lose in a disaster, choose the cheapest preparation that keeps to it, and check with a clock whether the plan works.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+A whole cloud region is down. Your service ran in three data centers there, and all three are gone. When will it be back? And will the orders of the last hour
+still exist?
+
+If you answer only when it happens, the answer is “we do not know”. Yet both numbers can be decided in advance, and then you can build for them.
+
+**Disaster recovery** is the plan and the preparation for bringing a service back after an event that your normal [protection against
+failures](./high-availability.mdx) cannot absorb: the loss of a region, an attack, or the deletion of all data by mistake.
+
+After this lesson you can:
+
+- set two numbers for each service: how much data and how much time may be lost;
+- choose the cheapest of four strategies that keeps to them;
+- add up a recovery plan minute by minute, and find the step that takes too long.
+
+You should know what a [failover](./failover.mdx) is.
+
+## Two numbers, in two directions
+
+```mermaid title="Looking back and looking forward from the disaster"
+flowchart LR
+  L["Last saved copy"] -->|"lost data: recovery point"| D["Disaster"]
+  D -->|"downtime: recovery time"| B["Service is back"]
+```
+
+The **recovery point objective** (RPO) says how much data you may lose, measured in time. An RPO of 5 minutes means: after the recovery, at most the last 5 minutes are
+missing.
+
+The **recovery time objective** (RTO) says how long the service may be down.
+
+The two are independent. A shop's product pages can have a long RPO, because yesterday's texts are fine, and a short RTO, because each minute costs sales. The
+bookkeeping is the other way round: it may be gone for a day, but no entry may be missing.
+
+### Who sets them?
+
+Not the technical team alone. Ask the people who run the business: “What happens after an hour without this? After a day?” Then show them what each answer costs. Three
+groups of services are usually enough:
+
+| Group | Example                       | Data loss up to | Down up to |
+| ----- | ----------------------------- | --------------: | ---------: |
+| 1     | Ordering, paying, tracking    |       5 minutes |     1 hour |
+| 2     | Order history, returns        |          1 hour |    4 hours |
+| 3     | Internal reports              |        24 hours |   24 hours |
+
+**A service cannot be better than what it needs.** If ordering calls the customer service at each step, then the customer service belongs to group 1 as well.
+
+## Four strategies, from cheap to fast
+
+The question is always the same: how much is already prepared in the second place?
+
+```mermaid title="More prepared, less to do in the emergency"
+flowchart TB
+  A["Backup and restore: only copies of the data"] -->|"add a running database copy"| B["Pilot light: data is live, servers are off"]
+  B -->|"add a few running servers"| C["Warm standby: a small, complete copy runs"]
+  C -->|"add full size and users"| D["Active in both: both places serve users"]
+```
+
+| Strategy               | To do in the emergency                             | Data loss                  | Back after, roughly   | Servers paid for all year |
+| ---------------------- | -------------------------------------------------- | -------------------------- | --------------------- | ------------------------- |
+| **Backup and restore** | Build everything, restore the data, test           | Since the last backup      | Hours to a day        | None                      |
+| **Pilot light**        | Start servers, promote the database                | Seconds to minutes         | Tens of minutes to hours | Only the database      |
+| **Warm standby**       | Promote the database, enlarge, redirect users      | Seconds to minutes         | Minutes to an hour    | A part, for example half  |
+| **Active in both**     | Stop sending users to the failed place             | Seconds, or conflicts      | Nearly none           | All, twice                |
+
+Pilot light and warm standby are easily confused. AWS draws the line like this: a warm standby can answer requests **right now**, if only a few. A pilot light cannot
+answer any until you have switched something on.
+
+If the copy runs at full size but has no users, it is also called a **hot standby**. If it does serve users, data may be changed in two places. See [Multi-region reads
+and writes](../system-design/multi-region-reads-and-writes.mdx).
+
+**Take the cheapest strategy whose remaining steps fit into the time.** For the groups above, that would be warm standby, pilot light, and backup and restore. A mix like
+this costs much less than one strategy for all.
+
+### All four need backups
+
+A running copy in another region protects you from losing a region. It does **not** protect you from a wrong command. A `DELETE` without a condition reaches
+the copy in a second, and so does data that an attacker has encrypted. Only an older copy helps there. [Backups](./backups.mdx) has its own lesson.
+
+## Check the plan with a clock
+
+A plan consists of steps with a duration. Add them up **before** the disaster. Here is group 1, with one hour. The durations are assumptions, until you measure
+them in an exercise.
+
+| Step                                                     | Minutes | Starts after |
+| -------------------------------------------------------- | ------: | ------------ |
+| 1. Alarm, somebody is awake                              |       5 |              |
+| 2. Find out what is wrong and decide to switch           |      15 | 1            |
+| 3. Lock out the old region, so that it changes nothing   |       3 | 2            |
+| 4. Promote the database copy and check it                |       5 | 3            |
+| 5. Enlarge the servers in the new region                 |      10 | 2            |
+| 6. Redirect users, wait until most have the new address  |       5 | 4 and 5      |
+| 7. Test, tell everybody                                  |       5 | 6            |
+
+One after the other, that is 48 minutes. But steps 3 and 4 can run at the same time as step 5. So the longest path is 5 + 15 + 10 + 5 + 5 = **40 minutes**. 20 minutes are left.
+
+Now look at the largest number. It is not a technical step. It is the **decision**. While nobody dares to decide, the clock is running. So write down
+in advance:
+
+- who decides, and who does it if that person cannot be reached;
+- what must be true, for example “no successful order for 10 minutes, and the provider confirms a problem in the region”;
+- that a switch that later turns out to be unnecessary will not be held against anybody.
+
+Should a program decide on its own? For a single server, yes. For a whole region, usually not. A false alarm costs data and hours. AWS also advises caution, and recommends a
+middle way: a person decides, and then **one button** runs all steps.
+
+### And the data?
+
+The copy in the other region is normally 5 seconds behind. In addition, the database's change log is sent there every 60 seconds, in case the copy breaks. The upload takes about 10
+seconds. So the worst case is about **70 seconds**, well within 5 minutes.
+
+But look for what is **not** in the database. Messages that were accepted, and are waiting in a queue in the failed region, are gone. With 70 events per second and up to
+60 seconds in the queue, that is up to 4,200 events. If the sender can send the last 15 minutes again, and [repeats do no harm](../distributed-systems/idempotency-and-delivery.mdx), the
+gap can be closed. That step belongs in the plan.
+
+## What people forget
+
+- **The plan itself.** It is in the wiki, the wiki is in the failed region. Keep a copy somewhere else, together with the phone numbers.
+- **Keys and passwords.** An encrypted backup without its key is random noise. The key must exist in the second place too.
+- **Limits.** Your account may start 100 servers in the main region, but only 10 in the other. Have the limit raised now.
+- **Slow drift.** For a year, somebody has made small changes by hand, only in the main region. Deliver every release to both, with the same [scripts for the
+  infrastructure](../cloud-and-platforms/infrastructure-as-code.mdx).
+- **Old addresses.** Even with a [short lifetime in the name system](../networking-and-security/how-dns-works.mdx), some clients keep the old address for long.
+- **The way back.** The old region returns. Its data is now old. Going back is a second move, with its own plan.
+- **Laws.** If data must stay in a country or in the EU, this also holds for the copy and the backup.
+
+## Practice until it is boring
+
+| Exercise                                          | Shows                                         | How often, as a start |
+| ------------------------------------------------- | --------------------------------------------- | --------------------- |
+| Restore a backup automatically                    | The data is usable, and how long it takes     | Every day or week     |
+| Talk through the plan at a table                  | Missing steps, old phone numbers              | Every three months    |
+| Switch single parts, such as the database         | The real duration of a step                   | Every three months    |
+| Move everything to the second region, and back    | The real RTO and RPO                          | Once or twice a year  |
+
+Write the measured times into the table above.
+
+### Common mistakes
+
+- **One strategy for everything.** Either the reports are too expensive, or the ordering is too slow.
+- **Counting from when the work starts.** Users count from the failure. Noticing and deciding are part of the time.
+
+## Check yourself
+
+<Quiz
+  question="A service may lose at most 15 minutes of data and be down for at most 8 hours. What is the cheapest choice that fits?"
+  options={[
+    {
+      text: 'Restore from backups, with the change log saved every few minutes.',
+      correct: true,
+      why: 'Eight hours are often enough to build and restore, if the scripts exist and the time has been measured. The frequent log keeps the loss small.',
+    },
+    {text: 'A nightly backup, because eight hours are plenty.', why: 'The time fits, the data does not. In the worst case, a whole day is missing.'},
+    {text: 'A warm standby, because it has the smallest loss.', why: 'It fits, but you pay for servers all year that this service does not need.'},
+  ]}
+/>
+
+<Quiz
+  question="The plan takes 40 minutes: 5 to notice, 15 to decide, 20 of technical work. The target becomes 30 minutes. Where do you start?"
+  options={[
+    {text: 'With faster servers in the second region.', why: 'They shorten one step of the technical part, and cost money every day.'},
+    {
+      text: 'With clear rules for the decision, so that it takes 5 minutes.',
+      correct: true,
+      why: 'It is the longest single step, and rules cost almost nothing. That alone brings the plan to 30 minutes, so look for a little reserve too.',
+    },
+    {text: 'With a strategy where both regions are active.', why: 'It would be much faster, but it is the most expensive answer to a problem that rules can solve.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon Web Services, [Disaster recovery options in the
+  cloud](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html): the four strategies, pilot light compared
+  with warm standby, caution with automatic switching, and why backups are always needed.
+- PostgreSQL, [Continuous archiving and point-in-time recovery](https://www.postgresql.org/docs/current/continuous-archiving.html): sending the change log at
+  fixed intervals.

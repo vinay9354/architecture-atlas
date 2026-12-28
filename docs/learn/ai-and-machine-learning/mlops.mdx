@@ -1,0 +1,209 @@
+---
+title: Releasing a new model safely
+description: How to rebuild any model you ever released, compare a new one with the old one fairly, and bring it to customers in small steps.
+level: intermediate
+minutes: 20
+checked: 2026-11-29
+---
+
+Every Sunday, a new model is trained on the newest parcels. This week it is wrong by 8.92 hours on average. The old one was at 9.17.
+The new one is better, so out it goes. On Tuesday, the calls come in from customers of carrier C. For them, the new model is clearly
+worse, and the average did not show it.
+
+With normal software you ask “do the tests pass?”. Here the code has not changed at all. Only the data has, and the behavior with
+it. The way of working that makes this routine and safe is called **MLOps**, machine learning operations.
+
+After this lesson you can:
+
+- store what you need to rebuild a model exactly;
+- write a gate that a worse model does not pass;
+- release a model in steps, although the right answers arrive days later.
+
+You should know how a model is tested ([Testing a model honestly](./testing-a-model.mdx)) and what a canary release is ([Rolling,
+blue-green and canary releases](../cloud-and-platforms/releasing-safely.mdx)).
+
+## A model you can rebuild
+
+An auditor asks: “Why did your system say this in March?” To answer, you need the model of March. To repair it, you need everything it
+was made of.
+
+| Store              | For example                                     | Without it                                         |
+| ------------------ | ----------------------------------------------- | -------------------------------------------------- |
+| Code               | The commit in Git                               | Nobody knows how a feature was calculated          |
+| Data               | The number of the table snapshot                | A second training silently uses newer rows         |
+| Software           | The digest of the container image               | A new library version changes the result           |
+| Settings and seed  | 400 trees, depth 6, seed 11                     | Two runs differ and nobody knows why               |
+| The model file     | Its digest                                      | You cannot prove which file is in use              |
+| The test result    | Error in total and by group                     | You cannot say why it was released                 |
+
+A **model registry** is the list of all released models with these facts, and with a label such as “champion” on the one in use.
+Every prediction that you store should carry the version of the model that made it. Going back then means moving the label. That works
+only if the old file, and the features it needs, still exist.
+
+Even with all this, two runs may differ slightly, especially on graphics processors, where the order of additions varies. Agree on how
+much difference is acceptable.
+
+An **experiment tracker** does the same for attempts that were never released. MLflow offers both. Kubeflow Pipelines and similar tools
+run the steps in order.
+
+## The pipeline and its gate
+
+Do not release a model that somebody built by hand on a laptop. Release the **pipeline** that builds it.
+
+```mermaid title="From new data to a released model"
+flowchart TB
+  A["New data"] --> B{"Is the data sound?"}
+  B -->|"no"| X["Stop, keep the old model"]
+  B -->|"yes"| C["Train the challenger"]
+  C --> D{"Better than the champion?"}
+  D -->|"no"| X
+  D -->|"yes"| E["Shadow: calculate, do not show"]
+  E --> F["Canary: 10% of the parcels"]
+  F -->|"healthy"| G["New champion"]
+  F -->|"trouble"| X
+```
+
+**First check the data.** Are all twelve carriers there? Is the number of rows within 20% of the same week last year? Are the times
+possible? If a feed was broken for three days, an automatic training would build a broken model with great reliability.
+
+**Then compare on the same cases.** The model in use is the **champion**, the new one the **challenger**. Both predict the same
+held-back month. A figure from last month's report does not count, because that month may have been easier.
+
+Here is the gate for our Sunday. The numbers are invented. “Limit” is the champion's error plus 5%.
+
+| Carrier      | Promise (h) | Champion (h) | Challenger (h) | Limit (h) |
+| ------------ | ----------: | -----------: | -------------: | --------: |
+| A            |        12.0 |          7.0 |            6.9 |      7.35 |
+| B            |        15.0 |          9.0 |            8.8 |      9.45 |
+| C            |        18.0 |         11.0 |       **11.8** |     11.55 |
+| K            |        11.0 |         15.0 |           13.0 |     15.75 |
+| All twelve   |        14.5 |         9.17 |           8.92 |           |
+
+| Rule                                               | Calculation                | Result   |
+| -------------------------------------------------- | -------------------------- | -------- |
+| At least 2% better than the champion               | 8.92 is below 0.98 × 9.17 = 8.99 | Passed |
+| At least 15% better than the promise               | 8.92 is below 0.85 × 14.5 = 12.33 | Passed |
+| No carrier more than 5% worse than before          | C: 11.8 is above 11.55     | **Failed** |
+
+The challenger stays out. For K, both models are worse than the promise, so K keeps the promise. This last point does not block a
+release. It only decides where the model is used.
+
+The numbers 2%, 5% and 15% are choices. Make them before you see the result, and not afterwards.
+
+## Three steps to the customer
+
+A test on old data does not show whether the model works with live data, or how people react. So go on in steps.
+
+**Shadow.** The challenger predicts for every live parcel. Its answers are stored and nobody sees them. After the parcels arrive, you
+compare both models on the same parcels. This finds missing features, slow answers and surprises in new data, at no risk.
+
+**Canary.** For 10% of the parcels, the customers see the new prediction. Now you watch what the shadow could not show: more “your parcel
+is late” messages? Dates that jump around?
+
+**Everyone.** The label “champion” moves. The old model stays ready.
+
+Two things differ from a release of normal software.
+
+- **Split by case, not by request.** If a parcel gets its date from the old model in the morning and from the new one at noon, the
+  customer sees a date that jumps. Calculate a number from the parcel's id, and let that decide. The nightly job and the live service
+  must use the same rule.
+- **The answer comes late.** Whether a prediction was right is known on delivery. If nearly all
+  parcels arrive within five days, a shadow week takes twelve days until you can judge it. More traffic does not shorten the five.
+
+An **A/B test** answers another question: does the new model improve the business, for example fewer calls? It needs two random groups
+and more time. Use it when a better prediction may not lead to a better result.
+
+## A page that says what the model is for
+
+Six months later, another team finds your predictions in a table and plans the staff of the warehouse with them. Nobody told them that
+the model is poor for new carriers, and nobody told you that they use it. Your next version breaks their plan.
+
+A **model card** is a short document that belongs to each version. It says:
+
+- what the model is for, and what it must not be used for;
+- which data it learned from, and which period;
+- how good it is, for each important group;
+- where it is known to be weak;
+- who owns it, who approved it, and who uses its answers.
+
+If a model affects people, the results by group are the most important part. A good average can hide that it works badly in one region or
+one language. Whether laws ask for more depends on the country and the use. That is a question for a lawyer.
+
+## How much of this do you need?
+
+Google describes three levels:
+
+| Level | What is automatic                                     | Fits                                          |
+| ----: | ----------------------------------------------------- | --------------------------------------------- |
+|     0 | Nothing. A person trains and hands over a file        | A model that rarely changes                   |
+|     1 | The pipeline: check the data, train, compare          | A few models that are trained regularly       |
+|     2 | Also building and releasing the pipeline itself       | Many models and many teams                    |
+
+Even at level 0, do three things: write down what went into the model, compare it with the old one on the same cases, and keep the old
+one. They cost an afternoon.
+
+### Common mistakes
+
+- **A gate on the average only.** Check every group that is large enough to give a steady number.
+- **Everybody may move the label.** Whoever moves “champion” releases to production. Give that right to the pipeline and to a few people,
+  and record each change.
+- **The shadow table is forgotten.** It holds real predictions about real customers. The same access rules and deletion dates apply.
+- **Loading models from anywhere.** Some model files can run code when they are loaded. Load only files that your pipeline made, and check
+  the digest.
+
+## Check yourself
+
+<Quiz
+  question="The report says: new model 8.1 hours, tested on June. Old model 9.0 hours, tested on May. What do you conclude?"
+  options={[
+    {text: 'The new model is 10% better.', why: 'Perhaps June was easier: no holidays and no storm. The numbers come from different cases.'},
+    {
+      text: 'Nothing yet. Test both on June.',
+      correct: true,
+      why: 'Only on the same cases is the difference caused by the model.',
+    },
+    {text: 'The new model is worse, because June has fewer parcels.', why: 'The number of parcels makes the result more or less steady. It does not give it a direction.'},
+  ]}
+/>
+
+<Quiz
+  question="You release a new prediction model to 10% of the traffic with random routing of requests. What will customers notice?"
+  options={[
+    {text: 'Nothing, because 10% is small.', why: 'Each customer asks several times. With random routing, many of them meet both models.'},
+    {text: 'Slower pages, because two models are running.', why: 'Each request is still answered by only one model.'},
+    {
+      text: 'Dates that change back and forth.',
+      correct: true,
+      why: 'The same parcel is sometimes answered by the old model and sometimes by the new one. Decide by the id of the parcel.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Two days after a release, you want the old model back. What makes that impossible?"
+  options={[
+    {
+      text: 'A feature that the old model needs was deleted.',
+      correct: true,
+      why: 'The file alone is not enough. Keep the old features until the new model has proved itself.',
+    },
+    {text: 'The new model has already made predictions.', why: 'They carry its version number, and new ones replace them.'},
+    {text: 'The old model was trained on older data.', why: 'So it was before. It is a little outdated, but known.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Google Cloud, [MLOps: Continuous delivery and automation pipelines in machine
+  learning](https://cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning): the pipeline,
+  the checks and the three levels.
+- E. Breck and others, [The ML Test
+  Score](https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/), 2017: what
+  to test.
+- M. Mitchell and others, [Model Cards for Model Reporting](https://arxiv.org/abs/1810.03993), 2018.
+- MLflow, [Model Registry](https://mlflow.org/docs/latest/ml/model-registry/) and
+  [Tracking](https://mlflow.org/docs/latest/ml/tracking/); Kubeflow,
+  [Pipelines](https://www.kubeflow.org/docs/components/pipelines/overview/).
+- scikit-learn, [Model persistence](https://scikit-learn.org/stable/model_persistence.html): files that run code when loaded.

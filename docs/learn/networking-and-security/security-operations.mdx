@@ -1,0 +1,220 @@
+---
+title: Detecting attacks
+description: Which logs show an attack, how to keep them out of the attacker's reach, and how to write alarms that people still read after a month.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A stolen password is used at two in the morning. Somebody creates a new administrator, looks around for three days, and copies the
+customer database. Every step is in a log somewhere. Nobody reads it. The company learns about it from a journalist.
+
+Prevention fails sometimes. **Security operations** is the work that begins there: collect the traces, notice what is wrong, and react
+before the damage is large. This lesson is about noticing. The next one, [Responding to a security
+incident](./security-incident-response.mdx), is about reacting.
+
+After this lesson you can:
+
+- choose the logs that show an attack, and store them safely;
+- turn a threat into a tested alarm;
+- calculate how many alarms your team can bear.
+
+You should know the difference between logs and metrics ([Logs, metrics and
+traces](../reliability-and-operations/logs-metrics-and-traces.mdx)).
+
+## This is not the usual monitoring
+
+Monitoring asks: does the system work? A thief who copies your data disturbs nothing. All charts stay green. Security asks: **did somebody do
+something that they should not do?** And there is another difference. A broken disk does not try to hide. An attacker switches
+off logs, deletes traces and learns your habits.
+
+## Which logs tell the story
+
+| Log                                        | Question it answers                                           |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| Actions in the cloud account               | Who created, changed or deleted what?                         |
+| Sign-ins                                   | Who came in, from where, with which second factor?            |
+| Cluster, registry and build system         | Who started or uploaded software?                             |
+| Network connections and name lookups       | Which machine talked to whom, inside and outside?             |
+| Your own application                       | Who was refused, and who read which customer's data?          |
+| Sensors on the machines                    | Which program started something unusual?                       |
+
+The first two are the most valuable for the least work. An attacker with a stolen account leaves his traces there. The fifth is the one you must write yourself. Without it you cannot answer the worst question after a break-in: **which data did
+they see?**
+
+A useful entry says who (the identity, not only an address), what, on which object, when, from where, and whether it was
+allowed. It does not contain passwords, tokens or the content of messages ([Data security and
+privacy](./data-security-and-privacy.mdx)).
+
+### Keep the logs where the attacker is not
+
+If the logs are in the same account as the system, whoever takes over the account can delete them. So copy them at once to a
+separate account. There they cannot be changed for a fixed time, not even by an administrator.
+
+```mermaid title="Two ways for each log: keep everything, search a part"
+flowchart TB
+  S["Accounts, clusters,<br/>sign-ins, applications"] -->|"copied at once"| C["Collection"]
+  C -->|"everything, unchanged"| A["Archive in its own account:<br/>cheap, cannot be deleted"]
+  C -->|"the useful part,<br/>in one format"| I["Search system (SIEM)"]
+  R["Rules"] --> I
+  I -->|"alarm"| P["Person on duty"]
+  A -.->|"for an investigation"| P
+```
+
+The search system is often called a **SIEM** (security information and event management). It is usually paid for by the amount of data. That is why there are
+two ways: the archive gets everything, the SIEM gets what the rules need. Records of network connections are huge and rarely
+used in rules, so they often go only to the archive.
+
+How long do you keep the archive? Longer than an attacker may stay unnoticed. One year is a common choice. Check whether a law or a
+contract tells you a number.
+
+## From a threat to an alarm
+
+The usual mistake is to begin with the logs: “What strange things could we look for?” Begin with the attacker instead: “What would he
+have to do here?”
+
+A public collection helps: **MITRE ATT&CK** lists what real attackers do, from the first access to the damage. Compare it with the
+threats that you found for your own system ([Threat modeling](./threat-modeling.mdx)). Then take one and follow it to the end.
+
+**Threat:** somebody with a stolen password uploads a changed program into our registry.
+
+1. **What trace does it leave?** The registry logs each upload with the identity.
+2. **What is normal?** Only the build system uploads to the production area. People never do.
+3. **The rule:** an upload to the production area by anyone other than the build system.
+4. **The test:** play an example with a foreign identity, and a normal day. The first must raise an alarm, the second none.
+5. **The next step:** what does the person on duty do at night with this alarm? Write it down in five lines.
+
+As a rule in the open format Sigma, which can be translated for many search systems, it looks like this:
+
+```yaml
+title: Upload to production by someone other than the build system
+logsource:
+  product: container_registry
+detection:
+  upload:
+    action: image.push
+    repository|startswith: 'prod/'
+  build_system:
+    principal: 'build-role'
+  condition: upload and not build_system
+level: high
+```
+
+Rules like this are program code. They belong into version control, with a test that runs with every change.
+
+### Look for behavior, not for addresses
+
+You can buy lists of dangerous network addresses and file fingerprints. They are useful for a few days. An attacker changes an address
+in a minute. But he cannot avoid the upload if he wants to change your program. **The harder something is to avoid, the longer a rule for it
+lives.**
+
+Other rules of this kind, good for a beginning:
+
+- Logging is switched off somewhere.
+- A new administrator is created, or a role gets more rights, outside your normal process.
+- An account that belongs to a program signs in like a person.
+- An emergency account is used.
+- One identity reads far more customer records than usual.
+- A false password or key that you placed on purpose is used. Nobody has an honest reason to touch it, so this alarm is
+  almost never wrong. See [Notice an intruder early](../enterprise-and-industry/decoys-and-attack-exercises.mdx).
+
+## Too many alarms are as bad as none
+
+People who get 300 alarms a day begin to click them away. The real one is among them. You can calculate this before it happens.
+
+Assume that looking at one alarm takes 8 minutes:
+
+| Alarms a day | Time                       | That is                           |
+| ------------ | -------------------------- | --------------------------------- |
+| 300          | 300 × 8 = 2,400 min = 40 h | Five people who do nothing else   |
+| 30           | 30 × 8 = 240 min = 4 h     | Half a day for one person         |
+
+So the number of alarms is a budget. If you have four hours a day, you can afford 30 alarms, and a new rule must fit in or replace another
+one. This is how to get from 300 to 30:
+
+- **Measure each rule.** How many of its alarms were real? A rule that was wrong 200 times in a row gets repaired or removed.
+- **Exclude what is known,** such as the nightly job that creates accounts. Write down who decided it and until when. An
+  exception without an end is a blind spot.
+- **Put repeats together.** The same account that fails 50 times is one alarm.
+- **Weigh by what is at stake.** The same event is urgent in the payment system and a note for tomorrow in a test account.
+
+Let the machine prepare each alarm: who owns the system, what else did this identity do today, is the address known? This is safe to
+automate and saves most of the 8 minutes. Automatic **reactions** are another matter. If a rule blocks accounts by itself, an attacker can use it
+to lock out your administrators. Begin with a person who confirms, and automate only what is easy to undo.
+
+## Silence can mean two things
+
+No alarm today: either nothing happened, or the alarm is broken. Somebody renamed a field in the log, and the rule has matched nothing
+since. This happens often, and nobody notices.
+
+- **Test each important rule every day** with a made-up event that must raise an alarm.
+- **Raise an alarm when a source goes quiet.** An account that sent 10,000 entries every hour and now sends none is news.
+- **Know the delay.** If the cloud delivers its log after 5 minutes and the rule runs every 5 minutes, you see an attack after about 10
+  minutes at the earliest. Measure this, before you promise something faster.
+
+## Who watches at night?
+
+A week has 168 hours. For a person at every hour you need at least five people, better more ([On-call and
+toil](../reliability-and-operations/on-call-and-toil.mdx)). Few companies can afford that for security alone.
+
+| Choice                       | Good when                                          | What you must still do yourself                                    |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| Your own team, day and night | You are large, or a worthwhile target              | Everything                                                         |
+| A service provider           | You need nights and weekends quickly               | Explain your systems, decide on reactions, and keep the original logs |
+| Office hours, plus a few alarms at night | You are small                          | Choose five to ten rules that may really wake somebody             |
+
+## Common mistakes
+
+- **Copying 500 finished rules.** Most do not fit your systems. Twenty that you understand are better.
+- **An alarm without a next step.** If nobody knows what to do, it is a message, not an alarm.
+- **Different clocks.** If two systems differ by minutes, you cannot tell what came first. Use one time zone and synchronized clocks.
+
+## Check yourself
+
+<Quiz
+  question="Why do logs belong in another account than the system that writes them?"
+  options={[
+    {text: 'Because storage is cheaper there.', why: 'The price is the same. The question is who can delete them.'},
+    {
+      text: 'Whoever takes over the system could otherwise delete the traces.',
+      correct: true,
+      why: 'The archive must be out of reach for the identities of the system, administrators included.',
+    },
+    {text: 'Because searching is faster there.', why: 'Searching an archive is often slower. That is why a part goes to the SIEM as well.'},
+  ]}
+/>
+
+<Quiz
+  question="A rule raised 40 alarms a day in the first week. This week it raised none. What do you do?"
+  options={[
+    {text: 'Be glad, the attacks have stopped.', why: 'Possible. A renamed field in the log would look exactly the same.'},
+    {text: 'Delete the rule, it is not needed any more.', why: 'You do not know that yet.'},
+    {
+      text: 'Send a made-up event and see if the alarm comes.',
+      correct: true,
+      why: 'Only a test tells silence from a broken alarm. Let it run every day.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Looking at an alarm takes 10 minutes. Two people have 3 hours a day each. How many alarms can you afford?"
+  options={[
+    {
+      text: '36 a day.',
+      correct: true,
+      why: 'Two times 180 minutes are 360 minutes, divided by 10. Everything above that is closed without being read.',
+    },
+    {text: '18 a day.', why: 'That is the number for one person.'},
+    {text: 'As many as the rules find.', why: 'Then people begin to click alarms away, and the real one goes with them.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- MITRE, [ATT&CK](https://attack.mitre.org/): what real attackers do, in 15 groups from reconnaissance to damage.
+- Sigma, [About Sigma](https://sigmahq.io/docs/guide/about.html): the open format for rules, and rules as code.
+- NIST, [SP 800-92, Guide to Computer Security Log Management](https://csrc.nist.gov/pubs/sp/800/92/final): collecting and protecting
+  logs. It is from 2006, and the basics still hold.

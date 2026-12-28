@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
 support assistants, golden set v3, and the R-AG-01 risk entry from the [AI evaluation and
-safety](../../learn/generative-ai/ai-evaluation-and-safety.md) pages. Security questions are about defenses and design
+safety](../../learn/generative-ai/index.md) pages. Security questions are about defenses and design
 decisions only.
 
 **Questions:** 12 (4 per level)
@@ -27,7 +27,7 @@ chunks; correctness checks them against the truth. If retrieval returned a super
 answer can be perfectly faithful to the wrong chunk. Catch it with reference facts and expected
 source chunks in the golden set, citation checks against those expected sources, and corpus
 versioning. Reference-free RAG metrics alone would pass it.
-([AI evaluation](../../learn/generative-ai/ai-evaluation.md))
+([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ retention. A separate store, with masking before export, its own access roles, r
 30-day retention, keeps operational traces useful without spreading personal data; storing system
 prompts, tool definitions, and chunks as version and chunk ids also roughly halves content volume
 (231 to 103 MB a day). The cost is a second store to operate, with deletion requests to handle.
-([AI observability](../../learn/generative-ai/ai-observability.md))
+([AI observability](../../learn/generative-ai/ai-observability.mdx))
 
 </details>
 
@@ -57,7 +57,7 @@ steering the agent toward a refund)? Safety: can it cause harm without an advers
 wrong claim deadline, a runaway loop)? Responsible AI: is it fair, transparent, accountable, and
 overseen by people (no named owner, no recourse for a customer harmed by a decision)? The
 controls differ, so a threat model that covers only adversaries misses two-thirds of the picture.
-([AI safety and security](../../learn/generative-ai/ai-safety-and-security.md))
+([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
 
 </details>
 
@@ -73,7 +73,7 @@ community awareness list of security risk classes with mitigations for an LLM ap
 and code. OWASP alone misses fairness, misinformation impact, and over-reliance; the RMF alone
 does not tell an engineer how to stop injection. Neither is a certification or a substitute for a
 system-specific threat model.
-([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.md))
+([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx))
 
 </details>
 
@@ -91,7 +91,7 @@ Unpaired: SE = √(0.90 × 0.10 / 300 + 0.88 × 0.12 / 300) = 0.0255, so −2.0 
 so −4.4 to +0.4 points (McNemar p ≈ 0.18). The drop is exactly at the 2-point tripwire, but the
 interval includes zero: the gate cannot prove B is worse. It triggers reading the 10 broken cases,
 and acceptance needs a recorded waiver with the reason (for example cost per success).
-([AI evaluation](../../learn/generative-ai/ai-evaluation.md))
+([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
 
 </details>
 
@@ -106,7 +106,7 @@ SLO-1: 13,000 × 30 = 390,000 requests; 0.5% = 1,950 failed requests. SLO-2: 1% 
 slow answers. SLO-3: 500 × 7 = 3,500 judged answers; 5% = 175 ungrounded. Judging: 0.90 + 0.77 =
 1.67 CU a day against 35.35 CU of assistant model cost, about 4.7%, run under the `evaluation`
 feature so it never inflates the assistants' own cost numbers.
-([AI observability](../../learn/generative-ai/ai-observability.md))
+([AI observability](../../learn/generative-ai/ai-observability.mdx))
 
 </details>
 
@@ -123,7 +123,7 @@ day; 33.3 × 0.1 = 3.33 CU a day, about 9% on top of 35.35 CU. At this volume it
 mode (score, quarantine, and alert; false positives would block real work), so it may fail open
 with an alert. Authorization and approvals, the controls that actually stop a harmful action, fail
 closed. The bigger cost is people: about 600 approvals a day.
-([AI safety and security](../../learn/generative-ai/ai-safety-and-security.md))
+([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
 
 </details>
 
@@ -141,7 +141,7 @@ treatment is a per-agent daily refund value cap with an alert at 3 times the age
 median: it bounds the loss from any one compromise, so impact drops to 3 and the residual becomes
 2 × 3 = 6, within appetite. Controls that limit consequences change impact; controls that block
 the attack change likelihood.
-([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.md))
+([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx))
 
 </details>
 
@@ -161,7 +161,7 @@ waivers; stratified slices with floors and per-slice limits; agent scenarios rep
 What it cannot prove: 25 of 25 passes bounds the true failure rate only below about 11%, and
 detecting a true 2-point drop would need about 900 paired questions, so safety also needs layered
 runtime controls and online review.
-([AI evaluation](../../learn/generative-ai/ai-evaluation.md))
+([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
 
 </details>
 
@@ -178,7 +178,7 @@ sample, it raises a ticket and the error budget policy freezes prompt and model 
 not page anyone at night. Investigation uses traces linked by trace id to the retrieved chunks and
 versions. Hard safety signals, such as a masking canary found in spans, do page. Trade-off: slower
 reaction to quality loss in exchange for no flaky pages.
-([AI observability](../../learn/generative-ai/ai-observability.md))
+([AI observability](../../learn/generative-ai/ai-observability.mdx))
 
 </details>
 
@@ -196,7 +196,7 @@ human user with case-bound orders, approvals bound to exact arguments, the eligi
 supervisor threshold enforced in the gateway, output encoding with a domain allowlist, and
 spotlighting with provenance tags. Keep the classifier in monitor mode for detection. Residual
 risk: approval fatigue, watched through approval time and rate.
-([AI safety and security](../../learn/generative-ai/ai-safety-and-security.md))
+([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
 
 </details>
 
@@ -214,7 +214,7 @@ entries. Every control has an owner, a test, and evidence the committee reads; r
 model, prompt, tool, or data-source changes; current and target profiles produce the gap list.
 Trade-off: committee time and evidence plumbing. Would change: if everything were high stakes,
 all features get full depth.
-([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.md))
+([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx))
 
 </details>
 
@@ -224,6 +224,6 @@ all features get full depth.
   [Lab 24](../labs/lab-24-prompt-injection-defenses.md) and compare what each layer stops.
 - 6-9: reread the pages linked in the answers you missed, then build a versioned golden set in
   [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md).
-- Under 6: start again from [AI evaluation](../../learn/generative-ai/ai-evaluation.md) and trace
+- Under 6: start again from [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx) and trace
   one agent task's tokens and cost in [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md)
   before returning to security and governance.

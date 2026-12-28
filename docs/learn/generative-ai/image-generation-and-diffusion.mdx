@@ -1,0 +1,169 @@
+---
+title: How image generation works
+description: How a diffusion model turns noise into a picture in a few dozen steps, what that costs, and what an architect must plan around it.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+A furniture shop wants a picture of its green armchair in a sunny room, in a dark library and on a balcony. Nobody has taken
+these photos. You type one sentence for each, wait a few seconds, and there they are. No picture was searched or cut together. So
+what happened in those seconds?
+
+Most image generators of the last years are diffusion models. A **diffusion model** starts with random noise and removes a
+little of it at a time, until a picture is left. A text tells it which picture to steer towards.
+
+After this lesson you can:
+
+- explain how noise becomes a picture, and where the text comes in;
+- estimate what an image costs, and which settings change that;
+- plan the parts around the model: queue, storage, review and labels.
+
+It helps to know how a language model writes text ([How a language model works](./llm-fundamentals.mdx)).
+
+## Learn to destroy, then to repair
+
+Take a photo and add a little noise, like the grain on an old television. Add more. After many rounds only noise is left. Destroying a
+picture is easy, and needs no learning.
+
+The model learns the way back. In training it gets a picture with noise and must answer one question: **which part of this is
+noise?** The right answer is known, because the training program added the noise itself. After a great many such exercises, the model has a good sense of what
+pictures look like under the noise.
+
+To make a new picture, start with pure noise and use that skill again and again:
+
+1. Ask the model which part is noise.
+2. Remove some of it, not all.
+3. Repeat with the slightly clearer picture.
+
+The first steps settle the large shapes: a chair here, a window there. The last steps add texture and edges. A different start noise gives a
+different picture. That is why tools show a **seed**: the number that produces the start noise. The same seed, text, settings and model
+version give the same picture, or nearly.
+
+## How the text steers the picture
+
+A second model, the **text encoder**, turns your sentence into numbers. In each step, the image model looks at these numbers through
+[attention](./llm-fundamentals.mdx), the same method that links words in a language model.
+
+That alone gives pictures that follow the text only loosely. A trick called **guidance** makes the link stronger. In each step the model is
+asked twice, once with your text and once without it. The difference between the two answers shows what the text changes, and the
+step exaggerates that difference. Strong guidance follows the text more closely and gives less variety.
+
+## Work on a small version
+
+A picture of 512 by 512 dots with three colors has 786,432 numbers. Running a large model over all of them, dozens of times, is
+slow. **Latent diffusion** avoids that. A separate network first learns to press pictures into a much smaller form, called the
+**latent**, and to unfold them again. All the steps happen in the small form.
+
+Stable Diffusion 1.5, a well-known open model, shrinks each side by eight and keeps four numbers for each spot: 64 × 64 × 4 = 16,384
+numbers. That is 48 times fewer.
+
+```mermaid title="From a sentence to a picture"
+flowchart TB
+  T["Your sentence"] -->|"text encoder"| E["Numbers for the text"]
+  Z["Random noise, small form"] --> S["Predict the noise,<br/>remove a part"]
+  E -->|"steers each step"| S
+  S -->|"repeat 4 to 50 times"| S
+  S -->|"last step done"| D["Unfold to full size"]
+  D --> C["Check, label, store"]
+```
+
+## What a picture costs
+
+A language model pays for each token. A diffusion model pays for **steps × size**, and the length of your sentence hardly matters.
+Assume that one run of the model takes 40 ms for one picture on one graphics processor (GPU):
+
+| Setting                              | Runs of the model | Time      | Pictures per GPU-hour |
+| ------------------------------------ | ----------------: | --------: | --------------------: |
+| 50 steps with guidance (two runs each) |               100 | 4 s       |                   900 |
+| 25 steps with guidance               |                50 | 2 s       |                 1,800 |
+| 4 steps, faster model, no guidance   |                 4 | 0.16 s    |                22,500 |
+
+The third row is real as an idea. The first diffusion models needed 1,000 steps. Better ways to step brought that down to some
+dozens, and **distillation**, training a model to do in one step what its teacher does in many, to between one and four. You often pay with
+less variety or fine detail, so compare on your own pictures.
+
+Size counts too. Twice the width and twice the height means four times as many numbers in the latent, and at least four times the work.
+
+The time is known before you start. This makes capacity planning easier than for text, where nobody knows how long an answer will be.
+
+## The other way: pictures as tokens
+
+A picture can also be cut into tokens and written one after another, as in a language model. OpenAI's system card for the image generation in
+GPT-4o, from 2025, says that it works in this way, unlike the company's earlier diffusion model DALL·E.
+
+| Question                               | Diffusion                               | Token by token                                       |
+| -------------------------------------- | --------------------------------------- | ---------------------------------------------------- |
+| What happens in one step               | The whole picture gets a bit clearer    | One more piece is added                              |
+| Cost follows                           | Number of steps and size                | Number of image tokens                               |
+| Fits well                              | Fast drafts, many variants, own servers | Pictures inside a conversation, following long instructions |
+
+Many services do not say which way they use. Their price list gives a hint: a price for each picture and size, or a price for each token.
+
+## Building a product around it
+
+The model is the smaller part of the system.
+
+- **Queue the work.** Seconds are too long for a normal web request under load. Accept the order, return a number, and show the picture when it is ready
+  ([Long-running operations](../software-and-apis/long-running-operations.mdx)).
+- **Store what made the picture:** model version, seed, text, settings. Without them, nobody can repeat a result.
+- **Check both ends.** Test the text before you spend GPU time, and the picture before anyone sees it. A person should approve pictures
+  that advertise a product.
+- **Say that it is generated.** The open standard C2PA attaches signed information about the origin to a file. It can be removed, for example by
+  a screenshot, so a missing label proves nothing.
+- **Clear the rights.** Read the license of the model, and what it says about using the pictures for business.
+
+For the armchair there is one more trap. The model draws **an** armchair that fits the sentence, not **your** armchair. Give it a photo of the
+product and let it change only the background. This is called **inpainting**. Otherwise you may advertise a chair with five legs.
+
+### Common mistakes
+
+- **Asking for exact facts.** Diagrams, maps and labels look right and can be wrong. Draw those with normal software.
+- **More steps for better pictures.** After some point nothing visible changes, and you only pay more.
+- **Testing with one seed.** One good picture may be luck. Compare settings with the same twenty seeds.
+
+## Check yourself
+
+<Quiz
+  question="You shorten your description from 80 words to 10. The model runs on your own server. What happens to the time for each picture?"
+  options={[
+    {text: 'It falls to about an eighth.', why: 'That would fit a language model that writes 10 words instead of 80. Here the text only steers.'},
+    {
+      text: 'It stays about the same.',
+      correct: true,
+      why: 'The time comes from the number of steps and the size of the picture. Neither has changed.',
+    },
+    {text: 'It rises, because the model has to guess more.', why: 'The number of steps is a setting. It does not depend on how vague the text is.'},
+  ]}
+/>
+
+<Quiz
+  question="A designer loves a picture from last week and wants it again with a blue cushion. What must you have stored?"
+  options={[
+    {text: 'Only the sentence.', why: 'With another start noise, the same sentence gives another room and another chair.'},
+    {text: 'Nothing. The model remembers its pictures.', why: 'A model does not change when it is used, and it keeps no record.'},
+    {
+      text: 'The picture, seed, sentence, settings and model version.',
+      correct: true,
+      why: 'With these you can make it again. With the picture you can also change just the cushion and keep the rest.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Jonathan Ho, Ajay Jain and Pieter Abbeel, [Denoising Diffusion Probabilistic Models](https://arxiv.org/abs/2006.11239), 2020:
+  predicting the noise, and 1,000 steps.
+- Jiaming Song, Chenlin Meng and Stefano Ermon, [Denoising Diffusion Implicit Models](https://arxiv.org/abs/2010.02502), 2020: far
+  fewer steps.
+- Jonathan Ho and Tim Salimans, [Classifier-Free Diffusion Guidance](https://arxiv.org/abs/2207.12598), 2022: two answers for each
+  step, and the trade between fit and variety.
+- Robin Rombach and others, [High-Resolution Image Synthesis with Latent Diffusion Models](https://arxiv.org/abs/2112.10752), 2021, and
+  the [Stable Diffusion 1.5 model card](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5): the small form and its size.
+- Axel Sauer and others, [Adversarial Diffusion Distillation](https://arxiv.org/abs/2311.17042), 2023: one to four steps.
+- OpenAI, [Native image generation, system card
+  addendum](https://cdn.openai.com/11998be9-5319-4302-bfbf-1167e093f1fb/Native_Image_Generation_System_Card.pdf), 2025: token by token.
+- C2PA, [Content Credentials explainer](https://spec.c2pa.org/specifications/specifications/2.2/explainer/Explainer.html): signed origin,
+  and that it can be removed.

@@ -1,0 +1,194 @@
+---
+title: Static stability
+description: How to build systems that keep running through a failure without having to start, fetch or change anything first, and how to bring parts back in a safe order.
+level: advanced
+minutes: 16
+checked: 2026-12-28
+---
+
+A data center zone fails. Your plan says: “Autoscaling starts new servers in the other two zones.” A good plan, but look at what it needs, at this very
+moment: the cloud provider's system for starting servers, free machines in the other zones, the storage with your program, the service with the passwords. And
+many other customers want the same things in the same minute.
+
+A system is **statically stable** if it goes on working when something it depends on fails, **without having to change anything first**. The spare
+servers are already running. The settings are already there.
+
+After this lesson you can:
+
+- find out what your emergency plan secretly depends on;
+- calculate how much spare capacity you need for the loss of a zone;
+- bring a system back in an order that does not knock it over again.
+
+You should have [walked a design through its failures](../system-design/failure-analysis.mdx) once, and know what a
+[failover](./failover.mdx) is.
+
+## Doing the work, and changing how the work is done
+
+Almost every platform has two halves:
+
+- The **data plane** does the daily work: running servers handle requests, storage delivers files, names are looked up.
+- The **control plane** makes changes: it starts servers, adds rules, changes settings.
+
+Starting one virtual server means finding a machine, attaching a disk, setting up a network and handing out credentials. If any of these steps
+fails, the start fails. A server that is **already running** needs none of this. So the data plane is much simpler, and it fails less often. That is why
+Amazon advises: rely on the data plane in an emergency, not on the control plane.
+
+```mermaid title="Two plans for the loss of a zone"
+flowchart TB
+  Z["Zone fails"] -->|"plan A"| A["Ask the control plane for servers"]
+  A -->|"needs machines, images, passwords"| A2["New servers start"]
+  A2 -->|"after minutes, if all goes well"| OK["Service works"]
+  Z -->|"plan B"| B["Load balancer leaves out the zone"]
+  B -->|"after seconds, the servers are running"| OK
+```
+
+Plan B has another advantage: it is not a special mode. The servers in the other zones do what they do every day. Plan A runs code and processes that almost never run,
+under pressure.
+
+## How much more does it cost?
+
+Suppose you need 12 servers at the peak, and the loss of one zone must not hurt. The other zones must then have 12 together.
+
+| Zones | Servers per zone | Together | More than needed |
+| ----: | ---------------: | -------: | ---------------: |
+|     1 |               12 |       12 |  0%, no protection |
+|     2 |               12 |       24 |             100% |
+|     3 |                6 |       18 |              50% |
+|     4 |                4 |       16 |              33% |
+
+Three zones are a good middle. Amazon's own services work this way: spread over three zones, they run 50% more than they need. In
+normal times, each server is then only about 66% as busy as it was in the load test.
+
+And what happens without this room? Twelve servers in three zones are 65% busy. One zone fails, and 8 are left: 65 × 12 ÷ 8 = **98%**. On paper that is enough. In
+practice, [waiting times explode](./scaling-laws-and-queues.mdx) long before.
+
+[Autoscaling](../cloud-and-platforms/autoscaling.mdx) is still useful. It follows the daily rise and fall, and after the failure it fills the gap in peace. It
+is just not what saves you in the first minutes.
+
+## It is not only about servers
+
+Go through everything your service fetches from others while it runs. For each thing, ask: **how long can we go on without it?**
+
+| We need                              | If the source fails                            | Statically stable                                                        |
+| ------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------ |
+| Settings and feature switches        | A server that starts has none                  | Keep the last good copy on disk, start with it                           |
+| Keys to check sign-ins               | No user is recognized                          | Fetch new ones in the background, keep the old ones for hours            |
+| Certificates                         | They expire, and all connections fail          | Renew weeks before the end, with an alarm                                |
+| Program images                       | No server can be replaced                      | A copy in each region, enough servers running before a busy day          |
+| Addresses of other services          | Calls go nowhere                               | Use the last known addresses when the directory does not answer          |
+
+In each row the pattern is the same: **fetch early, keep it, and go on with the old value if there is no new one.**
+
+A password or permission is a special case. The longer you keep it, the longer somebody who was just locked out still gets in. Decide on a time that both sides can live
+with.
+
+### Do the same amount of work, always
+
+Look at how the settings get to 500 servers. Variant one: each server asks when it loses the connection. Then a short network problem makes 500 servers ask at once,
+and the settings service falls over. Variant two: each server fetches the **whole** file every 10 seconds, whether something has changed or not. That is wasteful,
+50 requests per second for nothing. But the load is the same on the worst day as on the best. There is no moment for which nobody has tested it.
+
+### Do not believe everything
+
+The settings service has a bug and delivers an empty list of allowed customers. A server that trusts it locks everybody out. So check what arrives: is it complete, can it
+be read, is it suddenly much smaller than before? If in doubt, keep the old one and raise an alarm.
+
+## Coming back in the right order
+
+A failure is over, and the parts come back. This is the second dangerous moment. All clients connect again at once, queues are full, caches are empty. One
+outage can easily become two: the failure, and a failed return. [Load shedding](../system-design/load-shedding-and-backpressure.mdx) explains why a system can stay
+broken although the cause is gone.
+
+Four rules:
+
+1. **What others need comes first.** Network and names, then sign-in and keys, then databases, then services, and last the workers that empty queues.
+2. **In each group, the most important first.** Paying before recommendations.
+3. **Slowly.** Let in 10% of the traffic, wait until the numbers are normal, then more.
+4. **A check before each next step.** “The database answers within 50 ms” instead of “it should be up by now”.
+
+How slow is slow? You can calculate it. For 30 minutes, no notifications could be sent. In the evening there are 5.6 per second, so 1,800 × 5.6 ≈ 10,000 are waiting. The
+sender may send at most 15 per second. New ones keep coming, so 15 − 5.6 = 9.4 per second are left for the old ones: 10,000 ÷ 9.4 ≈ 1,060 seconds, or **18
+minutes**. Tell people this number. And ask whether everything in the line is still wanted. Nobody needs “your parcel arrives today” after the parcel has arrived.
+
+### Look for circles
+
+Write down the order **before** you need it, and look for circles:
+
+- The monitoring runs on the cluster that it watches.
+- The new version comes from a pipeline that needs the network that is down.
+- The emergency password is in the password manager, and that asks the sign-in service.
+
+Ask at each step of the plan: “Where does this run, and what does it need?” If you find a circle, move one part out of the circle, or keep a copy outside.
+
+## When is it worth it?
+
+| Your situation                                      | A sensible level                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Internal tool, an hour of downtime is acceptable    | Autoscaling and a plan are enough                                            |
+| Shop or public service                              | Running spares in three zones; settings and keys kept locally                |
+| Payments, emergency calls, a platform for others    | The same for a whole region, and regular tests with the control plane “off”  |
+
+You pay for idle servers, and for old values that stay in use a bit longer. You get fewer special cases, and nights without heroes. If you want to limit
+**how many** users a failure reaches, that is a different tool: [cells](../system-design/cell-based-architecture.mdx).
+
+### Common mistakes
+
+- **Calling autoscaling a failover plan.** It reacts, and it depends on the control plane. Both are bad in the first five minutes.
+- **An emergency path that never runs.** If you have a second way, use it a little every day, or test it on a schedule.
+- **Reserving the room, and then using it.** Traffic grows, and at some point the “spare” servers are needed at every peak. Set an alarm for “loses a zone, and is
+  over 70%”.
+- **Bringing everything back at once.** The first minute looks like success. The second outage comes in the third.
+
+## Check yourself
+
+<Quiz
+  question="You need 30 servers at the peak and use three zones. How many must run so that one zone may fail without anything being started?"
+  options={[
+    {text: '30, ten in each zone', why: 'After the failure only 20 are left. You need 30.'},
+    {text: '40, a third more', why: 'With 13 or 14 per zone, about 27 remain. A third more is enough only with four zones.'},
+    {
+      text: '45, fifteen in each zone',
+      correct: true,
+      why: 'Two zones remain, and 2 × 15 = 30. That is 50% more than you need.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your servers load the settings from a central service when they start. That service is down. Which servers have a problem?"
+  options={[
+    {
+      text: 'All that start or restart now.',
+      correct: true,
+      why: 'Running ones have their settings. So avoid restarts during the outage, and later let servers start with the last good copy from disk.',
+    },
+    {text: 'All, at once.', why: 'Only if they ask at each request. That would be a much worse design.'},
+    {text: 'None, because settings rarely change.', why: 'The settings may be the same, but a new server does not have them yet.'},
+  ]}
+/>
+
+<Quiz
+  question="After a two-hour outage the database is back. Workers have 500,000 messages waiting. What is a good first step?"
+  options={[
+    {text: 'Start all workers, to finish quickly.', why: 'The database has empty caches and gets the highest load of the day. It may well fail again.'},
+    {
+      text: 'Let users in step by step, and the workers later at a limited speed.',
+      correct: true,
+      why: 'Users come first, and the backlog must not take the capacity they need. Calculate how long it will take, and tell people.',
+    },
+    {text: 'Delete the messages, because they are old.', why: 'Some may be out of date, but not all. Check which ones still matter.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon Builders' Library, [Static stability using Availability
+  Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/): the term, control plane and data plane, and 50% more servers in three
+  zones.
+- Amazon Web Services, [Use static stability to prevent bimodal
+  behavior](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_withstand_component_failures_static_stability.html): no special mode for
+  emergencies, constant work, and going on with the last known value.
+- Google, [Addressing cascading failures](https://sre.google/sre-book/addressing-cascading-failures/), chapter 22 of _Site Reliability Engineering_: empty
+  caches after a restart, and raising the load slowly.

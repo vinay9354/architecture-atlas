@@ -1,0 +1,201 @@
+---
+title: Constraints, risks and scope
+description: Write down what you cannot change, what you only believe, what could go wrong and what you will not build, so that surprises come early and stay cheap.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+A team has 20 weeks to build a parcel page for an online shop. In week 3 the plan looks good. In week 15 somebody says: “The messages from the
+supplier do not always say where the parcel is. Did you not know?” In week 16: “Of course the page also shows returns, right?” In
+week 18: “This data may not leave Europe.”
+
+None of these is a technical problem. Each was true on the first day. The team had not asked, or had not written it
+down.
+
+This lesson is about one page of notes that brings such sentences from week 15 to week 1. It has four parts: what is **fixed**, what you
+**believe**, what could **go wrong**, and what you will **not build**.
+
+After this lesson you can:
+
+- tell a real limit from a habit that nobody questions;
+- find the assumption that would hurt most, and test it first;
+- keep a deadline by deciding early what may be dropped.
+
+You should know what a [requirement](./requirements.mdx) is. The shop is fictional, and its numbers are assumptions.
+
+## What is fixed: constraints
+
+A **constraint** is a condition that you cannot change, at least not within this project. It removes possible designs before you
+compare any.
+
+| Constraint                                               | Who says so                  | What it rules out                         |
+| -------------------------------------------------------- | ---------------------------- | ----------------------------------------- |
+| Parcel news comes only through one supplier              | The contract, fixed this year | Connecting to each parcel company directly |
+| Data of European customers stays in Europe               | The legal department         | Data centers elsewhere                    |
+| The page is live before the holiday season, in 20 weeks  | The head of support          | Everything that takes longer              |
+| We use the database that the company already runs        | The platform team, checked once a year | A new kind of database for one page |
+
+The middle column matters most. Always write down **who says so**. In many companies you hear “we are not allowed to do that”, and
+nobody remembers why. Perhaps the reason disappeared years ago. If you know who set a limit, you can go and ask.
+
+The UK government's guide for digital services separates hard constraints, such as laws, from soft ones, such as an outdated process.
+Accept the first kind. Try to change the second.
+
+A wish is not a constraint. “I would prefer the new database” belongs on the list of requirements, where it can lose against
+something more important.
+
+## What you only believe: assumptions
+
+An **assumption** is something that you treat as true without having checked it. You cannot work without assumptions. But you can
+write them down, and ask of each one: **what if it is false?**
+
+| We believe that                                        | If it is false                       | How we find out                            | By     |
+| ------------------------------------------------------ | ------------------------------------ | ------------------------------------------ | ------ |
+| The supplier's messages say where the parcel is        | Half of the page stays empty         | Receive real messages and read them        | Week 3 |
+| On a sale day, 210 people a second look at the page    | The system is too small or too expensive | Test with artificial visitors          | Week 10 |
+| Customers are happy with a website instead of an app   | They keep calling                    | Watch five people use a first version      | Week 6 |
+
+Test the one first that would do the most damage. Here it is the first line, because the whole project depends on it. So two
+developers receive real messages from two parcel companies for a few days. The result: one sends the name of a city, and the other sends
+only a code such as “H 27”. The team needs a table that translates codes into places.
+
+In week 3, that is two days of extra work. In week 15, it would have been a crisis.
+
+### What you need from others: dependencies
+
+A **dependency** is something that another team or company must deliver. Write down **who**, **what**, **by when**, and **what you do if it is late**.
+
+For example: “The order team gives us a way to ask who owns an order. We need it in week 8. Until then we work with invented
+answers.” The last sentence is the important one. With invented answers in the agreed form, both teams can work at the same time,
+and a delay of one week does not stop anybody.
+
+## What could go wrong: risks
+
+A **risk** is something bad that may happen, but has not happened yet. Ask two questions about each one: how likely is it, and how bad would it be?
+
+```mermaid title="What to do with a risk"
+flowchart TB
+  R["A risk"] --> Q{"Would it be bad?"}
+  Q -->|"no"| W["Accept it and look again later"]
+  Q -->|"yes"| L{"Is it likely?"}
+  L -->|"yes"| N["Act now"]
+  L -->|"no"| P["Prepare a plan and a warning sign"]
+```
+
+“Likely” and “bad” are judgments, not measurements. Their purpose is to put the list in order and to start a conversation.
+
+Then choose what to do. There are four answers:
+
+| Answer        | Meaning                                | Example                                                                              |
+| ------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Avoid**     | Change the plan so it cannot happen    | Customer data could end up outside Europe: use only data centers in Europe            |
+| **Reduce**    | Make it rarer or less bad              | 50,000 messages could arrive at once after a delay: put a [waiting line](../system-design/queues-and-logs.mdx) in front |
+| **Hand over** | Somebody else carries the consequences | Text messages could be too many for us to send: a contract with a specialist        |
+| **Accept**    | Live with it, knowingly                | The page may show a status that is 30 seconds old: nobody will mind                  |
+
+Accepting is a real answer. Two things belong to it: the name of the person who accepted it, and the moment to look again. If the shop later promises a status within 10 seconds, the old answer no longer fits. And be careful who accepts. An architect can accept a
+status that is a little old. A possible leak of customer data is for somebody with more responsibility.
+
+Give every risk **one person** who watches it, and look at the top five together once a week. A list of 60 risks that nobody opens
+protects nobody.
+
+A risk that has happened is called an **issue**. It needs somebody who solves it. Many teams keep all of this in one table named after
+the first letters: risks, assumptions, issues, dependencies, or **RAID log**. How to look for technical failures step by step is
+shown in [failure analysis](../system-design/failure-analysis.mdx).
+
+## What you will not build: scope
+
+The **scope** is the border of the project: what belongs to it and what does not. The second half is the more useful one.
+
+- **We build:** a page with the status of each parcel, for customers and support staff; an email when a parcel is out for
+  delivery.
+- **Not this time:** a mobile app; returns; choosing another delivery day.
+- **Never:** storing addresses in the new system. It asks the order system instead.
+- **New wishes:** the head of support decides. If something comes in, something else goes out.
+
+“Returns are not included” is an easy sentence in week 1. In week 16 it is a fight. The third line even improves security: data that you do not have cannot be stolen from you.
+
+### Decide early what may be dropped
+
+A deadline that cannot move and a list that cannot shrink will not fit together for long. So sort the list into four groups. The method is called **MoSCoW**, after their first letters.
+
+| Group          | Test                                             | In the project                      | Work (assumed) |
+| -------------- | ------------------------------------------------ | ----------------------------------- | -------------: |
+| **Must**       | Would we cancel the launch without it?           | Store each message; show the status |       11 weeks |
+| **Should**     | Painful without it, but there is a way around    | The view for support staff; emails  |        5 weeks |
+| **Could**      | Nice, and few people would miss it               | Choosing another delivery day       |        4 weeks |
+| **Won't**, this time | We agreed to leave it out                  | App, returns                        |              0 |
+
+Together this is 20 weeks, exactly the time available. Now suppose that everything takes 30% longer than planned:
+
+- Must takes 14.3 weeks, and Should takes 6.5. Together that is 20.8 weeks.
+- Could is dropped, and one email has to wait. The page is live on time, and nobody is surprised.
+
+If everything had been a Must, the same delay would have meant 26 weeks. The holiday season would be over.
+
+The organization behind this method advises that Must should take at most about 60% of the work. Here it is 11 of 20 weeks, or 55%.
+
+### Common mistakes
+
+- **“The messages will contain the place.”** Words like “will” and “of course” often hide an assumption. Ask how you know.
+- **Asking the security and legal teams at the end.** Their limits are the hardest ones, and often nobody has written them down.
+- **A risk without a person.** If everybody watches it, nobody does.
+- **Growing in small steps.** Each new wish takes only two days. Ten of them are a month. Ask each time what goes out.
+
+## Check yourself
+
+<Quiz
+  question="A colleague says: “We cannot use that database.” What do you ask first?"
+  options={[
+    {text: '“Which database is faster?”', why: 'That does not matter if the limit is real. First find out whether it is.'},
+    {
+      text: '“Who decided that, and why?”',
+      correct: true,
+      why: 'If there is a contract, a law or a valid rule behind it, it is a constraint. If nobody knows, it may be an old habit.',
+    },
+    {text: 'Nothing. A constraint is a constraint.', why: 'Only if somebody with the authority has set it. Many limits live on long after their reason is gone.'},
+  ]}
+/>
+
+<Quiz
+  question="Your whole design depends on a partner's data being complete. You have not seen the data yet. What do you do?"
+  options={[
+    {
+      text: 'Get a real sample in the first weeks.',
+      correct: true,
+      why: 'It is the assumption that would do the most damage, and a look at real data costs little. If it is false, you still have time to change the plan.',
+    },
+    {text: 'Write into the plan that the data will be complete.', why: 'Writing it down is good, but it does not make it true. An assumption needs a check and a date.'},
+    {text: 'Build the other parts first, because they are certain.', why: 'If the data is not good enough, the other parts may be useless. Start with what could overturn the plan.'},
+  ]}
+/>
+
+<Quiz
+  question="Eight weeks before a fixed date, a team notices that it is three weeks behind. Which preparation helps most now?"
+  options={[
+    {text: 'A plan in which all functions are equally important.', why: 'Then every cut leads to a long discussion, and the discussion takes time as well.'},
+    {text: 'A rule that no function may ever be removed.', why: 'With a fixed date and a fixed list, only quality or the health of the team can give way.'},
+    {
+      text: 'A list, agreed in week 1, of what goes first.',
+      correct: true,
+      why: 'The decision was made calmly and together. Now the team only has to carry it out.',
+    },
+  ]}
+/>
+
+**Try it on your own project.** Write one line for each: a limit with the person who set it, an assumption with a way to check it, a
+risk with a name next to it, and two things that you will not build. If one line is hard to write, you have found your next
+conversation.
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- UK Government, [How the discovery phase
+  works](https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works): hard and soft constraints, and agreeing on what is
+  outside the problem.
+- UK Government, [How the alpha phase works](https://www.gov.uk/service-manual/agile-delivery/how-the-alpha-phase-works): testing the
+  riskiest assumptions first.
+- Agile Business Consortium, [What is MoSCoW prioritisation?](https://www.agilebusiness.org/resource/what-is-moscow-prioritization/): the four
+  groups, the question about canceling, and the advice of at most 60%.

@@ -1,0 +1,159 @@
+---
+title: Sharing one Kubernetes cluster
+description: How several teams or customers can use one cluster without disturbing or attacking each other, and when each of them should have a cluster of its own.
+level: intermediate
+minutes: 14
+checked: 2026-12-29
+---
+
+A team tries out a calculation overnight and starts 200 copies of it. In the morning, the shop of another team cannot start new copies, because the
+cluster is full. Nobody attacked anybody. The two teams simply lived in one house without house rules.
+
+A cluster for each team would solve this, and cost a lot. Each one needs its own updates, its own monitoring and its own spare room. So most companies
+share. The question is how thick the walls between the tenants must be.
+
+A **tenant** is whoever shares the cluster: usually a team, sometimes a customer. Kubernetes has no object with this name. You build the separation from
+several parts, and each forgotten part is a gap.
+
+After this lesson you can:
+
+- name the walls around a tenant, and what each one stops;
+- set a quota that also survives a release;
+- decide when a shared cluster is no longer enough.
+
+You should know what a pod and a [deployment](./kubernetes.mdx) are.
+
+## First question: do the tenants trust each other?
+
+- **Soft separation** is for teams of one company. They make mistakes, but they do not attack each other. The walls stop accidents and slow down an intruder.
+- **Hard separation** is for tenants that must not trust each other, for example customers who bring their own code. The walls must hold against intent.
+
+These are ends of a scale and not two switches. Everything below begins with soft separation.
+
+## The walls around one tenant
+
+The basis is the **namespace**, a named area in the cluster. Alone, it is only a label on the door. Without further rules, a pod in one namespace can talk to
+every pod in every other one.
+
+```mermaid title="What surrounds a team's programs"
+flowchart TB
+  T["People of the team"] -->|"rights: only in this namespace"| N
+  subgraph N["Namespace of the team"]
+    P["Its pods"]
+  end
+  N -->|"quota: no more than its share"| C["Processor and memory of the cluster"]
+  O["Pods of other teams"] -->|"network policy: only allowed paths"| N
+  N -->|"pod rules: no access to the node itself"| H["Nodes and their kernel"]
+```
+
+| Wall                              | Stops                                                        | Without it                                              |
+| --------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- |
+| **Rights** (RBAC)                 | Changes in the areas of others                               | One wrong command deletes a foreign service             |
+| **Quota**                         | One tenant uses up everything                                | The night with the 200 copies                           |
+| **[Network policy](./kubernetes-networking-and-storage.mdx#close-everything-then-open-what-you-need)** | Connections nobody planned  | A taken-over pod reaches everything         |
+| **Pod security**                  | Pods with power over the machine they run on                 | One pod takes over the node, and all pods on it         |
+| **Limits for the release tool**   | A repository of team A installs something at team B          | The other walls are avoided through the back door       |
+
+Create all of them automatically together with the namespace, for example in a [golden path](./platform-engineering.mdx). What people set up by hand is missing
+somewhere after a year.
+
+## A quota that survives a release
+
+A **quota** limits what all pods of a namespace may request together. A checkout team runs up to 6 copies, each with 1 processor and 2 GiB of memory. So is a
+quota of 6 processors right?
+
+No. During a [rolling update](./kubernetes-health-and-rollouts.mdx#rollouts), old and new copies run at the same time. By default there may be 25% more: 6 × 0.25 = 1.5, rounded up to 2. So the team needs room for 8 copies:
+8 processors and 16 GiB. With a quota of 6, the update would have to remove a copy before it can start one, in the middle of the busiest hour.
+
+Three more things about quotas:
+
+- **The refusal is easy to miss.** If you create a deployment that is too large, Kubernetes accepts it. Only the pods beyond the quota are missing. So set an alarm for “fewer pods than
+  wanted”.
+- **Every pod must say what it needs.** With a quota for processor and memory, a pod without this information can be refused. Set default values for the namespace, with a **LimitRange**.
+- **A quota reserves nothing.** It is an upper limit. If eight teams may each use 16 processors, that is 128. If the cluster has only 72, whoever comes first gets them. You may promise more than you
+  have, but then watch the total use.
+
+## What all tenants still share
+
+Even with all these walls, some things are common to everybody:
+
+- **The kernel.** Containers on one node share the operating system's core. A flaw in it can lead from one container to the next.
+- **The control plane.** If a tenant's program sends thousands of requests to the API server, it becomes slow for all.
+- **Objects that belong to no namespace**, such as new kinds of objects (custom resource definitions). There is one version of them for the whole cluster. Two teams that need two versions of one operator cannot
+  both have their way.
+- **The update.** The cluster gets its new version for all at the same time.
+
+These points decide when sharing ends.
+
+## Thicker walls
+
+| Step                              | What it adds                                                         | What it costs                                         |
+| --------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
+| Namespaces with all walls         | Protection against accidents                                         | Little, if it is automated                            |
+| Own nodes for a tenant            | No common kernel with others, no fight for processor time            | Half-empty machines                                   |
+| Sandbox for containers            | A second wall between the program and the kernel                     | Some speed, and not every program runs in it          |
+| Virtual control plane             | An API server for each tenant. Own versions of custom objects        | More parts to run. The nodes are still shared         |
+| Own cluster, or own cloud account | The strongest separation. Own updates, own proof for auditors        | Everything is there several times                     |
+
+Which step do you need?
+
+- **Teams of one company, the same security rules:** namespaces with all walls.
+- **One team with very heavy or irregular work:** give it its own nodes.
+- **Test and production:** separate clusters. A failed experiment, and above all the update of the cluster itself, should hit test first.
+- **Customers who run their own code:** at least a sandbox and own nodes, better own clusters.
+- **Payment data or an auditor with special demands:** an own cluster is often cheaper than the proof that the shared one is good enough.
+
+If customers only **use** your software and bring no code of their own, the separation mostly belongs in the software. That is the subject of [Many customers, one
+system](../software-and-apis/saas-tenancy.mdx).
+
+## Test the walls
+
+A wall that nobody has tested is a guess. Take a test namespace and try four things, once a month and automatically:
+
+1. Call a service in a foreign namespace. It must fail.
+2. Read a secret of another team. It must be refused.
+3. Start more pods than the quota allows. The surplus must not start.
+4. Start a pod that wants full rights on its node. It must be refused.
+
+### Common mistakes
+
+- **Namespaces as the only measure.** They give names and order, but no protection by themselves.
+- **Everyone is an administrator, “for now”.** Then all the other walls can be removed by anyone.
+- **Network policies without a network that enforces them.** Kubernetes accepts them and nothing happens. Only the first test above will tell you.
+
+## Check yourself
+
+<Quiz
+  question="Two teams each have a namespace, and nothing else is set up. What does that separate?"
+  options={[
+    {text: 'Network and names: the pods cannot reach each other.', why: 'By default, each pod can reach every other one, across all namespaces.'},
+    {
+      text: 'Only names. The pods can reach each other and use up the resources.',
+      correct: true,
+      why: 'The namespace is the place where you attach the walls. The walls themselves come from rights, quotas and policies.',
+    },
+    {text: 'Everything, because a namespace is like a separate cluster.', why: 'Network, nodes, kernel and control plane are all shared.'},
+  ]}
+/>
+
+<Quiz
+  question="A customer may upload programs that run in your cluster. What is the most important additional wall?"
+  options={[
+    {text: 'A smaller quota.', why: 'It limits the use of resources. It does not stop a program that breaks out.'},
+    {text: 'A namespace for each program.', why: 'This is useful for order and rights, but all programs still share one kernel.'},
+    {
+      text: 'Separation from the kernel and the nodes of others.',
+      correct: true,
+      why: 'Foreign code may attack the common kernel on purpose. A sandbox, own nodes or an own cluster stand against that.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Kubernetes, [Multi-tenancy](https://kubernetes.io/docs/concepts/security/multi-tenancy/): soft and hard separation, the walls, and what remains shared.
+- Kubernetes, [Resource quotas](https://kubernetes.io/docs/concepts/policy/resource-quotas/): refusal, missing pods, and quotas above the size of the cluster.
+- Kubernetes, [Pod security standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/): rules against pods with power over the node.
+- Kubernetes, [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/): the 25% during an update.

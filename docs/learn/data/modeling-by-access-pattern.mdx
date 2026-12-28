@@ -1,0 +1,187 @@
+---
+title: Modeling by access pattern
+description: How to design keys for a key-value or wide-column database from the list of questions, what an extra index costs, and how to check the design with numbers.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+A chain of bike workshops moves to DynamoDB. The team creates a table for customers, one for repairs and one for status messages, as
+before. Then the counter screen, “open repairs in this shop”, needs a minute to load, and the bill is ten times the plan. The database
+reads all repairs of all years to find forty that are open.
+
+In a relational database you model the things first, and add indexes for the questions later. Here it is the other way round. An
+**access pattern** is one question that your application asks, and the keys are chosen so that each frequent question reads **one place, in
+order, and nothing else**.
+
+After this lesson you can:
+
+- turn a list of questions into a key design;
+- decide when a second index is worth it, and calculate what it costs;
+- name the questions that the design does not answer, and where they go instead.
+
+You should know the families of [NoSQL databases](./nosql-databases.mdx). This lesson uses DynamoDB for exact rules. The method is the
+same for other products with a partition key.
+
+## What a key can and cannot do
+
+An **item** is found by a **partition key** and, if you like, a **sort key**.
+
+- The partition key decides **where** the item lives. Each query must give its exact value.
+- The sort key decides the **order** of the items with the same partition key. A query can ask for a range, for a beginning such as
+  `EVENT#`, or for the newest ten.
+- A **filter** on any other field works too, but only **after** reading. You pay for everything that was read, not for what is left.
+
+If a question gives no partition key, only a **scan** remains, which reads the whole table.
+
+## Step 1: write down the questions
+
+For the workshops, with assumed numbers:
+
+| #   | Question                                               | Known        | Order        | How often        |
+| --- | ------------------------------------------------------ | ------------ | ------------ | ---------------- |
+| 1   | Show a repair with all its status messages             | Repair       | Oldest first | 200 per second   |
+| 2   | List a customer's repairs                              | Customer     | Newest first | 20 per second    |
+| 3   | List the open repairs of a shop                        | Shop         | Oldest first | 5 per second     |
+| 4   | Add a message and set the new status                   | Repair       |              | 15 per second    |
+| 5   | How long do repairs take, by brand and month?          | Nothing      |              | Once a week      |
+
+Do not design for question 5. A weekly question over all data belongs into a copy for reports.
+
+## Step 2: keys for the most frequent questions
+
+Questions 1 and 4 both know the repair. So the repair is the partition key, and everything about it lives together:
+
+| Partition key  | Sort key                       | Other fields                                              |
+| -------------- | ------------------------------ | --------------------------------------------------------- |
+| `REPAIR#5120`  | `EVENT#2026-12-01T09:14:00Z#1` | text: “Bike received”                                     |
+| `REPAIR#5120`  | `EVENT#2026-12-02T15:40:00Z#2` | text: “Waiting for a part”                                |
+| `REPAIR#5120`  | `META`                         | customer: 88, shop: 3, status: waiting, created: 2026-12-01 |
+
+**Question 1** is one query with the key `REPAIR#5120`. It returns the messages in order of time, then the summary. The dates are written
+from year to second, so that sorting them as text gives the order in time.
+
+**Question 4** writes a new message and changes `META`. Both must happen or neither, so they go into one transaction.
+
+Storing different kinds of records in one table like this is called **single-table design**. Do it when the records are read together, as
+here. Do not do it for its own sake: a table with one kind of record is easier to understand, to measure and to change.
+
+## Step 3: indexes for the other questions
+
+Question 2 knows only the customer. For this there is a **global secondary index**: a second copy of chosen fields, arranged by another
+key. The database keeps it up to date.
+
+```mermaid title="One write, three places"
+flowchart TB
+  W["New repair 5120<br/>customer 88, shop 3"] -->|"saved, then confirmed"| T["Table<br/>key: repair"]
+  T -.->|"a moment later"| I1["Index by customer<br/>sorted by date"]
+  T -.->|"a moment later,<br/>only if open"| I2["Index by shop<br/>open repairs only"]
+```
+
+| Index       | Partition key | Sort key                                | Copied fields    | Question |
+| ----------- | ------------- | --------------------------------------- | ---------------- | -------- |
+| By customer | customer      | created                                 | status, shop     | 2        |
+| Open        | shop          | `open_since`, only present while open   | status, customer | 3        |
+
+The second index uses a trick. An item without the key fields of an index does not appear in it. When a repair is finished, the program
+removes the field `open_since`, and the repair disappears from the index. This is a **sparse index**. It contains the few open repairs and
+not the hundred thousand finished ones.
+
+### What this saves
+
+A shop has 10,000 repairs of 1 kB each, and 40 are open. In DynamoDB, a cheap read that may be slightly old costs half a unit for each 4
+kB.
+
+- **Filter:** read all repairs of the shop, then drop the finished ones. 10,000 kB ÷ 4 × 0.5 = **1,250 units**, in at least ten requests,
+  because one request reads at most 1 MB.
+- **Sparse index:** read 40 kB. 40 ÷ 4 × 0.5 = **5 units**, in one request.
+
+At five questions a second, that is 6,250 units a second or 25.
+
+### What it costs
+
+- **Writes.** A new repair is now written three times: in the table and in both indexes. If the key of an index entry changes, that is
+  two writes there, one to remove the old entry and one to add the new. A change of a field that is not in the index costs nothing extra.
+- **Delay.** Global indexes follow a moment later, usually within a fraction of a second. A customer who hands in a bike and opens “My
+  repairs” at once may not see it. Show the new repair from the answer of the write, or read it by its key.
+- **Shared limits.** If an index has too little capacity for writes, DynamoDB slows down writes to the table itself.
+
+There are also **local** secondary indexes: the same partition key, another order. They can give current answers. But you can only create
+them together with the table, and all items of one partition key may then use at most 10 GB.
+
+## Step 4: attack your own design
+
+Before you build it, check these five points:
+
+1. **How big can one key get?** A repair has perhaps 30 messages. Good. “All repairs of a shop” would grow for ever.
+2. **How busy is the busiest key?** Not the average: the largest shop, on the Saturday before Easter. If one key can exceed the limit of
+   a partition, see [Partitioning and hot partitions](../system-design/partitioning-and-hot-partitions.mdx).
+3. **Which question is not answered?** Here: question 5, and “all repairs with a red bike”. Write down where they go: a [warehouse or
+   lake](./warehouses-lakes-and-lakehouses.mdx), or a [search index](../system-design/search-index.mdx).
+4. **Who updates each copy?** The database keeps its indexes in step. If you also copied the customer's name into each repair, that is
+   your job.
+5. **What if the key is wrong?** You cannot change the partition key of an item. You write all items again under a new key, while the
+   application writes to both. Plan weeks, not hours.
+
+## When to do this, and when not
+
+| Situation                                                    | Advice                                                           |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Few questions, well known, very many requests                | This method, it is made for it                                   |
+| The product is new and the questions change every month      | A relational database; move the busiest question later           |
+| Rules across many items, such as a balance that must match   | A relational database                                            |
+| One busy question in an application that is otherwise relational | Only that one in a key-value store, fed from the main database |
+
+The [lab on SQL and NoSQL access patterns](../../practice/labs/lab-07-sql-vs-nosql-access-patterns.md) lets you compare both ways on the
+same data, with a small simulated store in Python.
+
+### Common mistakes
+
+- **A filter as a replacement for a key.** It looks right in a test with 50 items. Compare how many items were read with how many were
+  returned.
+- **A status, a country or a date as the partition key.** A few values mean a few very busy places.
+- **An index for each possible question.** With five indexes, each new item is written six times.
+- **Names or email addresses in keys.** Keys appear in logs and measurements. Use numbers without meaning.
+
+## Check yourself
+
+<Quiz
+  question="A query uses the right partition key and a filter. It reads 2,000 items and returns 3. What do you pay for?"
+  options={[
+    {text: 'For 3 items, because only these are sent to you.', why: 'The filter runs after the reading. The other 1,997 were read as well.'},
+    {
+      text: 'For all 2,000 items.',
+      correct: true,
+      why: 'Put the condition into the sort key or into a sparse index, so that only the 3 are read.',
+    },
+    {text: 'For the whole table.', why: 'That would be a scan. The partition key does limit the reading to one place.'},
+  ]}
+/>
+
+<Quiz
+  question="You want a list of all orders that are not yet paid, about 200 of 5 million. Which design reads the least?"
+  options={[
+    {
+      text: 'An index on a field that exists only while an order is unpaid.',
+      correct: true,
+      why: 'Paid orders are not in the index at all. For very high rates, spread the key over a few values.',
+    },
+    {text: 'An index with the status as partition key, for all orders.', why: 'The question would be quick, but each of the 5 million orders is stored and written again, and “paid” becomes one huge key.'},
+    {text: 'A scan at night, with the result in a file.', why: 'It reads 5 million items for 200, and the list is old in the morning.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The numbers of the workshops are assumptions.
+
+- Amazon DynamoDB, [Key conditions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html) and
+  [Filter expressions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.FilterExpression.html): what a key can do,
+  1 MB for each request, filters after reading.
+- Amazon DynamoDB, [Other aspects of queries](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.Other.html): how
+  reads are counted.
+- Amazon DynamoDB, [Global secondary indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html), [Local and
+  global compared](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html) and [Sparse
+  indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-indexes-general-sparse-indexes.html): delay, writes, limits.
+- Amazon DynamoDB, [Data modeling foundations](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/data-modeling-foundations.html):
+  one table or several. [Transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transactions.html).

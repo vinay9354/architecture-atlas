@@ -1,0 +1,198 @@
+---
+title: Recovering from ransomware
+description: How to bring a company back when attackers have encrypted everything, with a clean place to recover, a fixed order, and backups that nobody could delete.
+level: advanced
+minutes: 18
+checked: 2026-12-29
+---
+
+Monday, 6 a.m. All files in the office are encrypted. On each screen there is a demand for money. There is a plan for emergencies, and somebody opens it. Step 1: “Sign in to the administration console.”
+
+The sign-in no longer works. It was the first thing that the attackers took over. The plan itself lies on the encrypted server. And the backups were deleted on Saturday, with the account of an administrator.
+
+An ordinary emergency plan assumes that something **breaks**. Here, somebody has read the plan. **Cyber resilience** means that a company can still work after an attack has succeeded, and that it comes back to a state that it can trust.
+
+After this lesson you can:
+
+- separate the things you need for the recovery so that no attacker reaches them;
+- put the restart into the right order;
+- calculate whether your promise of “back in an hour” holds in such a case.
+
+You should know [what to do in the first hours](../networking-and-security/security-incident-response.mdx), and how [backups](../reliability-and-operations/backups.mdx) are locked against deletion. Here the attackers
+have already been stopped, and the rebuilding begins.
+
+## Three things must survive
+
+Attackers look for three things **before** they encrypt anything: the accounts of administrators, the backups, and the tools for the recovery. If they have all three, you can only pay or start from nothing.
+
+So ask of every piece: does it hang on something that has just been taken over?
+
+| You need                   | It usually hangs on                | Better                                                                      |
+| -------------------------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| Accounts for the recovery  | The company's normal login         | A few accounts of their own, with a hardware key, that are used for nothing else |
+| Backups                    | The same administrators            | Another cloud account, locked, and production may only add                  |
+| Programs to install        | The build system                   | A copy of the signed versions and the descriptions of the infrastructure, next to the backups |
+| Names and network          | The normal name servers            | A prepared zone of its own                                                  |
+| A way to talk              | The company's mail and chat        | A group outside the company's systems, and telephone numbers on paper      |
+| The plan                   | A server in the office             | Printed, in two places                                                      |
+
+The first row is the most important. If the same login opens the office mail and the vault with the backups, one stolen password is enough for both. For the vault, require **two** people for everything that deletes or shortens something.
+
+Administrators should also have separate accounts for separate levels. Whoever manages the login system or the vault never uses this account on an ordinary laptop, where mail is read. Otherwise the attacker waits there until it comes by.
+
+## A clean place to recover
+
+It is tempting to clean the old environment and to restore the data there. Do not do it. You never know whether you have found everything. If you miss one back door, you will meet again in two weeks.
+
+An **isolated recovery environment** is a separate, prepared place in which you build up everything anew. It has no connection to the old network.
+
+```mermaid title="It takes only from the vault, never from the old network"
+flowchart TB
+  P["Production: assume it is taken over"] -->|"may only add"| V["Vault: locked backups and signed programs"]
+  V -->|"is read"| R["Clean environment: restore, check, start"]
+  R -->|"only what has been checked"| N["New production"]
+  P -.-x|"no connection"| R
+```
+
+It does not need to be large. An empty cloud account with its own login, a small network and the tools for checking is enough. What it needs is **practice**. The best way: let the regular [restore test](../reliability-and-operations/backups.mdx#the-test-that-counts) run
+exactly there. Then you know every night that the place exists, that the accounts work, and that the backups can be read.
+
+## Which backup?
+
+The newest one is not automatically the right one. If the attackers were inside for ten days, the backups of ten days may contain their back door or changed data.
+
+You are looking for the **last clean state**. The investigation tells you which one that is: when did they come in, and what did they change? Two things make this easier:
+
+- **Separate programs and data.** Never restore programs from a backup. Install them anew from the signed versions. Then a back door in a program does not come back with the data.
+- **Many points in time instead of one a day.** If the database's log goes into the vault each minute and is locked there, you can choose any minute. With one copy a night, you choose between losing a day and taking the risk.
+
+Whatever happened after the clean state is missing. Think about where it exists a second time. The payment provider knows each payment. The parcel services know each scan. Customers have their confirmation by mail. Write down now whom you would ask.
+
+## In which order?
+
+If you decide on that morning, the loudest wins. So put it in writing beforehand, in this sequence:
+
+1. **Accounts** for those who help with the recovery.
+2. **Network and names**, so that the parts find each other.
+3. **Data** of the most important services, from the last clean state.
+4. **The services** that people's safety or income depends on.
+5. **Connections to the outside:** payments, partners. They will want to know that you are clean before they let you in again.
+6. **Everything else,** in an order that the management has signed.
+
+For each service, look at what it needs, down to the bottom. The shop needs the login for customers. This needs the service that sends mail. If mail is on position 6, the shop cannot run at position 4.
+
+Then every computer: which ones may enter the new network? Only those that have been set up anew. The US agency CISA expressly warns against infecting clean systems again during the recovery. **One** old laptop is enough.
+
+## Does it really take an hour?
+
+Our fictional shop AtlasMart promises that the tracking of parcels works again after 60 minutes at the latest. All times come from its rehearsals (assumptions).
+
+| Step                                                   | Minutes |
+| ------------------------------------------------------ | ------: |
+| Open the clean environment                             |      10 |
+| Restore 143 GB at 200 MB per second                    |      12 |
+| Replay the changes from the log                        |      20 |
+| Install the signed programs                            |      20 |
+| Check and search for traces                            |      15 |
+| Point the visitors to the new address                  |       5 |
+
+One after the other, that is 82 minutes. But data and programs can be prepared at the same time. The slower branch counts:
+
+```text
+10 + the longer of (12 + 20) and 20 + 15 + 5
+10 +        32                      + 15 + 5 = 62 minutes
+```
+
+Two minutes too long. The cheap way out: the restore test of last night leaves its copy in the clean environment. Then the 12 minutes for restoring are gone, and only the replay remains:
+
+```text
+10 + the longer of 20 and 20 + 15 + 5 = 50 minutes
+```
+
+It fits, with ten minutes to spare. But read the small print. This only works if the last clean state is **newer** than last night's copy. If the attackers were inside for a week, an older backup must be restored, and it takes 62 minutes again.
+
+And the hour begins only when somebody has said, “This is the clean state.” Finding out can take days. So make two promises, not one: “An hour after a **failure**. After an **attack**, an hour after the investigation has released a state.”
+
+## Living without computers for three days
+
+For a whole company, a recovery takes days or weeks, not an hour. What do people do in the meantime?
+
+- Can the warehouse send parcels with a list on paper? Who prints the list, and from what?
+- Can salaries be paid?
+- Who tells customers what, and by which way, if the website does not work?
+
+These questions belong to the departments, and not to IT. Practice them once a year, for an afternoon, with one rule: **login, mail and chat do not exist.**
+
+## And the demand for money?
+
+Whether a company pays is not decided by an architect. Management, lawyers, the insurance company and the police have to be involved. What you can contribute is that nobody **has** to pay.
+
+Remember also that backups help against encryption, but not against publication. If data has been copied, it is gone. Against that, only [less data](../networking-and-security/privacy-law-in-a-design.mdx), narrow rights and [early detection](./decoys-and-attack-exercises.mdx) help.
+
+## Where to begin
+
+| You have                        | Begin with                                                                         | Price                             |
+| ------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------- |
+| Nothing special                 | Backups in another account, locked, with its own login                             | A few days, some storage          |
+| Locked backups                  | A list of the order, signed by the management. The plan on paper                   | A few meetings                    |
+| That too                        | A clean environment in which the restore test runs each night                      | Some weeks, and a second small operation |
+| Everything, and a strict time   | A copy that is already restored, for the two or three most important services     | Storage for these databases twice |
+
+Be careful with the lock: it applies to you too. A lock set to seven years by mistake costs seven years of storage. CISA also advises caution with such storage. Try it with short times first.
+
+### Common mistakes
+
+- **The vault is opened with the normal login.** That is the most common gap of all, because it is so convenient.
+- **The clean environment needs something old.** It fetches a password, a program or a name from the network that no longer exists. You only notice in a rehearsal in which all of that is really switched off.
+- **Cleaning instead of rebuilding.** It looks faster on Monday. On the next Monday, it was slower.
+
+## Check yourself
+
+<Quiz
+  question="The administrators of the backup vault sign in with the normal company login and a second factor. Why is that a problem?"
+  options={[
+    {text: 'It is none, thanks to the second factor.', why: 'Whoever controls the login system can register a second factor of their own, or give themselves the role.'},
+    {
+      text: 'Whoever takes over the login system also has the vault.',
+      correct: true,
+      why: 'Attackers aim at exactly this system. The vault needs a few accounts of its own that do not depend on it.',
+    },
+    {text: 'It takes too long in an emergency.', why: 'A second factor takes seconds. The question is whether the login still works, and who controls it.'},
+  ]}
+/>
+
+<Quiz
+  question="The attackers were in the network for ten days. Last night's backup is complete and can be read. What do you restore?"
+  options={[
+    {
+      text: 'Data from the last clean state, and programs from signed versions.',
+      correct: true,
+      why: 'The investigation finds the clean state. Programs from a backup could bring the back door along.',
+    },
+    {text: 'Last night\'s backup, because the least data is missing.', why: 'It may contain what the attackers built in. Then they are back at once.'},
+    {text: 'A backup from eleven days ago, with everything in it.', why: 'That could be right for the data. But is it really clean, and why take the programs from it as well?'},
+  ]}
+/>
+
+<Quiz
+  question="Restoring data takes 30 minutes and installing programs 20, at the same time. Opening the environment takes 10, and checking and switching 20. How long does the whole thing take?"
+  options={[
+    {text: '80 minutes', why: 'That is the sum of all steps. But two of them run at the same time.'},
+    {text: '50 minutes', why: 'You have counted the shorter branch. The check has to wait for both.'},
+    {
+      text: '60 minutes',
+      correct: true,
+      why: '10 + 30 + 20 = 60. Faster programs would not help. Only a faster restore would.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- CISA, [#StopRansomware Guide](https://www.cisa.gov/stopransomware/ransomware-guide): offline backups, prepared system images, the order of recovery, and the danger of a second infection.
+- MITRE, [Inhibit System Recovery](https://attack.mitre.org/techniques/T1490/): how attackers remove backups before they do damage.
+- NIST, [Developing Cyber-Resilient Systems, SP 800-160 volume 2](https://csrc.nist.gov/pubs/sp/800/160/v2/r1/final): what cyber resilience means.
+- NIST, [Guide for Cybersecurity Event Recovery, SP 800-184](https://csrc.nist.gov/pubs/sp/800/184/final): planning, ranking and practicing the recovery.
+- Microsoft, [Enterprise access model](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-access-model): separate levels for administrators.

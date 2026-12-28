@@ -1,0 +1,125 @@
+---
+title: Measuring delivery
+description: The five delivery measures of the DORA research program, how to calculate them for one service, and how to use them without causing harm.
+level: beginner
+minutes: 12
+checked: 2026-12-28
+---
+
+A team says: “We are faster since we changed our way of working.” The support desk says: “Things break more often.” Both may be right,
+and without numbers the louder one wins.
+
+**DORA** (DevOps Research and Assessment) is a research program that has studied for years how teams deliver software. It
+recommends five measures. Together they answer two questions: how quickly does a change reach users, and how often does it cause
+trouble?
+
+After this lesson you can:
+
+- calculate the five measures from a simple list of deployments;
+- read them together, and decide what to improve first;
+- recognize when a measure begins to do harm.
+
+You should know what it means to [bring small changes together often](./devops-lifecycle-and-source-control.mdx).
+
+## The five measures
+
+| Measure                             | Question                                                                          | Group       |
+| ----------------------------------- | --------------------------------------------------------------------------------- | ----------- |
+| **Change lead time**                | How long from the commit until it runs in production?                             | Throughput  |
+| **Deployment frequency**            | How often do we deploy to production?                                             | Throughput  |
+| **Failed deployment recovery time** | A deployment failed and needs action at once. How long until we have recovered?  | Throughput  |
+| **Change fail rate**                | What share of deployments needs such immediate action?                            | Instability |
+| **Deployment rework rate**          | What share of deployments was unplanned, because of an incident in production?    | Instability |
+
+Older texts speak of four measures and of “mean time to recover”. DORA narrowed that one in 2023, to failures caused by a
+deployment. A power cut in the data center no longer counts. The fifth measure, rework, came in 2024.
+
+## Calculate them once by hand
+
+A ticket service made 20 deployments in one month. All numbers are invented.
+
+- 17 went well and were planned.
+- 1 made the search fail. The team went back to the old version after 20 minutes.
+- 1 broke the printing of tickets. It took 100 minutes, until a repair was deployed.
+- 1 was this repair. Nobody had planned it.
+
+Now count:
+
+- **Deployment frequency:** 20 in a month with 20 working days, so one a day.
+- **Change fail rate:** 2 of 20 needed immediate action, 10%.
+- **Rework rate:** 1 of 20 was an unplanned repair, 5%.
+- **Recovery time:** 20 and 100 minutes. With two values, show both. An average of 60 describes neither.
+- **Lead time:** for each change, the time of deployment minus the time of the commit. Take the median, the value in the middle. One
+  change that lay around for three weeks would distort the average.
+
+You need two sources: the record of your [pipeline](./delivery-pipelines.mdx), and the list of incidents with the deployment that caused
+each one. Agree in writing what counts as “failed”, or each month will measure something else.
+
+## Fast or safe is the wrong question
+
+Must careful teams be slow? DORA's data say no. For most teams, the measures move together: the best
+do well in all five, and the weakest do poorly in all.
+
+One reason is the size of the changes. A small change is quick to check, and quick to take back. A rule such as “release only once a
+month, for safety” collects a hundred changes for one evening, and so creates the danger that it wants to avoid.
+
+## From a number to an action
+
+| What you see                        | Look here first                                                                                          |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Long lead time                      | Where does the change wait? Often for a review, an approval or the next release date                     |
+| Many failed deployments             | The size of changes, and which test was missing                                                          |
+| Slow recovery                       | Can you [go back in one step](./releasing-safely.mdx)? Does an alarm notice, or a customer?               |
+
+In the example, 100 minutes without tickets hurts most. The team could ask why it did not simply go back to the old version.
+
+## How measures do harm
+
+**As a target.** “Everyone deploys daily by December.” The next day, people split one deployment into three. The number rises, and
+nothing is better. DORA itself warns against this.
+
+**As a ranking.** An app for phones, a payment core and an internal report cannot be compared. Measure one service, and compare it with
+itself last quarter.
+
+**For single people.** Failures and waiting belong to the whole way of working. If the numbers appear in a personal review, incidents will no
+longer be reported.
+
+**Alone.** If you watch only the frequency, you may not notice that failures double. Always show throughput and instability side by side.
+
+And none of the five says whether you build the right thing. For the experience of users, you need [service levels](../architecture-practice/service-levels-and-recovery-objectives.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A service had 50 deployments in a month. Four needed immediate action. Three of the 50 were unplanned repairs after incidents. What are the two rates?"
+  options={[
+    {text: 'Change fail rate 6%, rework rate 8%.', why: 'The two are swapped. Failed means that a deployment needed action. Rework means that a deployment was the action.'},
+    {text: 'One rate of 14%, because seven went wrong.', why: 'The repairs are no failures. Adding them hides what each number tells you.'},
+    {
+      text: 'Change fail rate 8%, rework rate 6%.',
+      correct: true,
+      why: '4 of 50 is 8%, and 3 of 50 is 6%.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A manager wants to give a bonus to the team with the most deployments. What will probably happen?"
+  options={[
+    {
+      text: 'The number goes up, and the delivery stays the same.',
+      correct: true,
+      why: 'It is easy to split a deployment into three. As soon as a number brings money, it measures how well people produce the number.',
+    },
+    {text: 'All teams get faster and safer.', why: 'The bonus rewards only the count. It ignores failures, and it compares services that are not alike.'},
+    {text: 'Nothing, because developers ignore numbers.', why: 'People do react to rewards, only not always as intended.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- DORA, [Software delivery performance metrics](https://dora.dev/guides/dora-metrics/): the five definitions, the two groups, and the
+  warnings about targets and comparisons.
+- DORA, [A history of the metrics](https://dora.dev/insights/dora-metrics-history/): the changes of 2023 and 2024.

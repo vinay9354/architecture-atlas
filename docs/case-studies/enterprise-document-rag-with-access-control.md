@@ -12,13 +12,13 @@ checked: 2026-12-04
 > after the wall goes up, and proving afterwards who was shown what.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[RAG fundamentals](../learn/generative-ai/rag-fundamentals.md),
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md),
-[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md),
-[Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.md),
-[RAG platform components](../learn/generative-ai/rag-platform-components.md),
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md), and
-[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
+[RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx),
+[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx),
+[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
+[Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.mdx),
+[RAG platform components](../learn/generative-ai/rag-platform-components.mdx),
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), and
+[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
 [Lab 20](../practice/labs/lab-20-citations-and-access-filters.md) runs the core mechanisms (pre-filtering,
 citation validation, stale labels) on a toy corpus. Every number is a labelled **Thornquist
 assumption** or arithmetic from one; token rates and cost units are illustrative. Nothing here is
@@ -273,7 +273,7 @@ retrieval per cell, and the **EU chunks are sent only to the EU model endpoint**
 receives the EU cell's validated answer sentences, not its chunks. Whether an answer composed this
 way is itself "derived data" that must stay in the EU is a firm decision recorded in ADR-05. Model
 endpoints are reached through private endpoints (see
-[network security architecture](../learn/networking-and-security/network-security.md)); no
+[network security architecture](../learn/networking-and-security/network-security.mdx)); no
 public egress is allowed from the query or ingestion subnets.
 
 ## Request and data flow walkthrough
@@ -392,7 +392,7 @@ in the index are patched. A move to a different client or a new wall moves the m
 another partition. Deletions are propagated, unless a hold applies; held documents are kept but not
 retrievable if the DMS has withdrawn them from users.
 
-Ingestion details (see [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md)):
+Ingestion details (see [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx)):
 structure-aware chunks keep a clause with its heading and record page numbers for citations; drafts
 are kept and labelled by version; a nightly **reconciliation** compares a hash of each DMS access list
 with the metadata store and the index, fixing and counting every mismatch.
@@ -439,12 +439,12 @@ of the corpus; text is recoverable from the DMS by version for an investigation.
 Storage decisions:
 
 - **Index:** a search engine with vector and BM25 indexes per partition and filterable metadata fields;
-  partitions are per client (8,000), grouped onto shards, plus one per walled matter (400). See [embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.md).
+  partitions are per client (8,000), grouped onto shards, plus one per walled matter (400). See [embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx).
 - **Embeddings are as sensitive as text.** The OWASP guidance on vector and embedding weaknesses
   describes inversion attacks that recover source information from embeddings, so the index gets the
   same encryption, access control, and residency as the documents.
 - **Per-matter encryption keys** for chunk text and vectors (assumption): deleting the key at retention
-  end makes any missed copy unreadable (crypto-shredding; see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md)).
+  end makes any missed copy unreadable (crypto-shredding; see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx)).
 - **Answer cache:** key = hash of (question, scope, user, entitlement version, model and template
   versions); 24-hour time to live; never shared, since users with the same groups may differ by wall.
 - **Conversation history:** stores the chunk ids each turn cited, so revocation can redact affected
@@ -466,7 +466,7 @@ Storage decisions:
 
 - **Identity:** SSO through the firm's identity provider (OIDC); the gateway validates tokens and the
   entitlement service maps the user to DMS principals (see
-  [Identity and access management](../learn/networking-and-security/identity-and-access-management.md)). The
+  [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx)). The
   ingestion connector reads the DMS with a service identity that can read content and access lists,
   and **that identity's breadth is never used to answer questions**: the pilot's failure.
 - **Authorization at three points:** partition routing and pre-filter in retrieval; metadata
@@ -475,7 +475,7 @@ Storage decisions:
 - **Prompt injection from hostile documents.** An opposing party's production could contain text
   addressed to "the assistant" (for example, telling it to summarize other matters or to include a
   link). Defences, none sufficient alone (see the OWASP Top 10 for LLM Applications and Greshake et
-  al. in References; deep treatment in [AI evaluation and safety](../learn/generative-ai/ai-evaluation-and-safety.md)):
+  al. in References; deep treatment in [AI evaluation and safety](../learn/generative-ai/index.md)):
     - **no tools and no actions**: the assistant cannot send, fetch, browse, or write, so an injected
       instruction can at worst distort the answer text;
     - chunks follow the instructions inside clear delimiters, labelled as data with their provenance;
@@ -522,15 +522,15 @@ plus change-feed replay restore in hours, so a rebuild is the last resort.
   phrase; probe accounts on the wrong side ask for it every 5 minutes; any appearance is a Sev-1 page.
   The same probes measure the **revocation SLI** (NFR-2) after each wall event.
 - **Retrieval traces:** per request, the stages, chunk ids, scores, and partition fan-out, never chunk
-  text (traces are copies too); see [AI observability](../learn/generative-ai/ai-observability.md).
+  text (traces are copies too); see [AI observability](../learn/generative-ai/ai-observability.mdx).
 - **Quality dashboards:** citation coverage, validator rejections by reason (a rise in "not retrieved
   for this request" can mean injection attempts or a model change), "nothing found" rate.
 - **Token usage** per practice group for showback (see
-  [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md)).
+  [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx)).
 
 ### Evaluation of groundedness and citation accuracy
 
-A release gate owned by knowledge lawyers and engineers (methods in AI evaluation, [AI evaluation](../learn/generative-ai/ai-evaluation.md)):
+A release gate owned by knowledge lawyers and engineers (methods in AI evaluation, [AI evaluation](../learn/generative-ai/ai-evaluation.mdx)):
 
 - **Golden set:** 600 questions (assumption) by knowledge lawyers, each with the chunks a correct
   answer must use, **run under several access profiles** (team member, walled lawyer, trainee).
@@ -548,7 +548,7 @@ A release gate owned by knowledge lawyers and engineers (methods in AI evaluatio
 ## Deployment and release strategy
 
 - **Code:** the platform's GitOps pipeline with canary per region (see
-  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md)).
+  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 - **Prompt templates** are versioned artifacts; every audit record names the template version.
 - **Model versions** are pinned at the gateway; a new one runs in shadow, passes the gate, then canaries.
 - **Re-embedding changes** build a new index beside the old one from the same change feed; queries
@@ -688,14 +688,14 @@ matter files, and give both the same identity, audit, and evaluation requirement
 
 ## Related topics
 
-- **Before:** [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md); [Lab 20: Add source citations and access filters to a RAG demo](../practice/labs/lab-20-citations-and-access-filters.md).
-- **Alongside:** [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md); [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.md); [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md); [Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.md); [RAG platform components](../learn/generative-ai/rag-platform-components.md); [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md); [Exercise: enterprise RAG](../practice/design-exercises/enterprise-rag.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md).
-- **Next:** [agentic AI and tool security](../learn/generative-ai/agents.md);
-  [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md);
-  [AI evaluation](../learn/generative-ai/ai-evaluation.md);
-  [AI observability](../learn/generative-ai/ai-observability.md);
-  [AI safety and security](../learn/generative-ai/ai-safety-and-security.md);
-  [advanced AI architectures](../learn/enterprise-and-industry/advanced-ai-architectures.md).
+- **Before:** [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [Lab 20: Add source citations and access filters to a RAG demo](../practice/labs/lab-20-citations-and-access-filters.md).
+- **Alongside:** [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx); [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx); [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx); [Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.mdx); [RAG platform components](../learn/generative-ai/rag-platform-components.mdx); [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx); [Exercise: enterprise RAG](../practice/design-exercises/enterprise-rag.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx).
+- **Next:** [agentic AI and tool security](../learn/generative-ai/agent-fundamentals.mdx);
+  [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx);
+  [AI evaluation](../learn/generative-ai/ai-evaluation.mdx);
+  [AI observability](../learn/generative-ai/ai-observability.mdx);
+  [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx);
+  [advanced AI architectures](../learn/generative-ai/reasoning-models.mdx).
 
 ## References
 

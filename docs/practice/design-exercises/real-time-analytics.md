@@ -497,17 +497,17 @@ the data (the newest window's watermark), not from the query time (FR-5).
 - [Data platform exercises](./data-platform-exercises.md) — the collection; the
   [CDC pipeline exercise](./cdc-pipeline.md) produces `order-events`, and the
   [data lake exercise](./data-lake.md) designs the nightly path.
-- [Batch, streaming, ETL, ELT, and pipelines](../../learn/data/data-pipelines.md)
+- [Batch, streaming, ETL, ELT, and pipelines](../../learn/data/data-pipelines.mdx)
   — windows, watermarks, and micro-batch.
-- [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md)
+- [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx)
   — stream and batch engines.
-- [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.md)
+- [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx)
   — grains, aggregates, and dashboards.
-- [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md)
+- [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx)
   — partitions, offsets, and replay.
 - [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
   — clocks and why event time is hard.
-- [Caching architecture](../../learn/data/caching.md) — request coalescing and
+- [Caching architecture](../../learn/data/caching.mdx) — request coalescing and
   hot keys.
 - [Case study 12](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md)
   and [Case study 13](../../case-studies/real-time-fraud-detection-pipeline.md) —

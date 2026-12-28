@@ -1,0 +1,170 @@
+---
+title: GitOps
+description: How a program inside the cluster keeps the running system equal to what is written in Git, and what that changes for releases, repairs and access rights.
+level: intermediate
+minutes: 16
+checked: 2026-12-28
+---
+
+A release goes wrong at night. To help, somebody changes the memory limit directly in the cluster, and it works. Nobody writes it down. Two weeks
+later, the next release brings back the old limit, and the same failure returns. Nobody understands why.
+
+The cluster knew one truth, and the files another. **GitOps** gives you one place for the truth. The wanted state of the system is
+written in a versioned store, usually Git. A program inside the target system reads it, and keeps making reality match.
+
+After this lesson you can:
+
+- explain the difference between pushing a release into a cluster and letting the cluster fetch it;
+- release, go back and repair with nothing but changes in Git;
+- decide what does not belong in Git.
+
+You should know the [reconcile loop](./kubernetes-controllers-and-operators.mdx) of Kubernetes: compare what is wanted with what exists, and reduce the
+difference. GitOps is the same loop, with Git as the place for the wish.
+
+## Four principles
+
+The OpenGitOps project, which belongs to the cloud-native community, describes it with four properties:
+
+1. **Declarative.** You write what should be true, not the steps to get there.
+2. **Versioned and unchangeable.** Each version stays, with its whole history.
+3. **Pulled automatically.** A program fetches the wanted state by itself.
+4. **Continuously reconciled.** It compares again and again, and not only at a release.
+
+Many teams have the first two: their files are in Git. The last two make the difference.
+
+## Push or pull
+
+```mermaid title="The cluster fetches its own changes"
+flowchart TB
+  D["Developer"] -->|"changes the program"| P["Pipeline: test, build"]
+  P -->|"stores the image"| R[("Image registry")]
+  P -->|"proposes the new fingerprint"| G[("Git: wanted state")]
+  O["Reviewer"] -->|"approves"| G
+  subgraph K["Cluster"]
+    A["Agent"] -->|"applies the difference"| W["Running programs"]
+    W -->|"what exists now"| A
+  end
+  G -->|"agent reads"| A
+  R -->|"image is fetched"| W
+```
+
+In the usual way, the [pipeline](./delivery-pipelines.mdx) **pushes**: at the end it logs in to the cluster and installs the new version. With GitOps, the
+pipeline only writes to Git. An agent in the cluster **pulls**. Argo CD and Flux are the best-known agents.
+
+|                                   | Push from the pipeline                  | Pull by an agent                                       |
+| --------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| Who has access to the cluster?    | The pipeline, often to all clusters     | Only the agent, only to its own cluster                |
+| Someone changes something by hand | Stays until the next release, unnoticed | Is noticed within minutes, and undone if you want that |
+| A new, empty cluster              | Run every pipeline again                | Install the agent, and it builds up the rest           |
+| When is it finished?              | The pipeline knows at once              | You must ask the agent                                 |
+
+The first row is often the best reason. A pipeline that runs foreign code and holds the keys to every cluster is a tempting target. With pull, it needs no
+key to any cluster.
+
+## Everyday work
+
+**Release.** The pipeline builds an image, and proposes one changed line: the new fingerprint of the image. After approval, the agent sees the change and
+applies it. Argo CD looks every two to three minutes by default, or at once if Git sends it a message.
+
+**Next environment.** Test, staging and production each have a folder. To promote a version, copy the fingerprint from one folder to the next, in a pull
+request. That is also your record: who approved which version for production, and when?
+
+**Back.** Undo the change with `git revert`. The agent installs the previous version. Do not go back in the cluster. The agent would bring the bad version
+again, because Git still asks for it. For the same reason, Argo CD refuses its own rollback command while automatic updates are on.
+
+**Repair at night.** Change it in Git. If that is too slow in an emergency, pause the agent, repair by hand, write the same change into Git, and start
+the agent again. Practice this. In an incident, a team that does not know the pause button fights against its own tool.
+
+## Two switches that decide how strict it is
+
+An agent does not have to enforce everything. In Argo CD, even with automatic updates, two behaviors are off until you turn them on:
+
+- **Undo changes made by hand** (`selfHeal`). When it is off, the agent only reports the difference. When it is on, it acts after about five seconds.
+- **Delete what disappeared from Git** (`prune`). When it is off, you delete a file and the program goes on running. When it is on, a file deleted by mistake
+  stops a program.
+
+A sensible way: first only report, and see how much is changed by hand. Then turn on the first switch. Turn on the second as soon as reviews are dependable,
+and exclude everything that holds data.
+
+### Two programs, one field
+
+Your file says “three copies”. During a rush, the [autoscaler](./autoscaling.mdx) sets eight. The agent sees a difference and goes back to three. The
+autoscaler sets eight again. Both work perfectly, and your users suffer.
+
+The rule is: **each field has one owner.** If the autoscaler decides the number, leave the number out of the file, or tell the agent to ignore this field.
+
+## What does not belong in Git
+
+- **Secrets.** Every copy of the repository would have them, forever. Git holds only the name of a secret. The value comes from a secrets manager, which a
+  second small agent reads. Or it is encrypted so that only this cluster can read it.
+- **Data.** The structure of a database can be in Git, but not its content. `git revert` brings back a program and no deleted column. See [how a database fits
+  both versions](./releasing-safely.mdx#the-database-has-to-fit-both-versions).
+- **Things that a program measures or decides itself**, such as the number of copies above.
+
+Keep the wanted state in a different repository from the program code. Then a new fingerprint does not start the build again, and you can give the two different
+access rights.
+
+## “In sync” does not mean “healthy”
+
+The agent says “in sync” if the cluster has accepted everything. The program may crash every ten seconds all the same. So watch two things: is it in sync, and
+is it healthy? For the second, you need good readiness checks and [alarms](../reliability-and-operations/monitoring-and-alerting.mdx). For a release in small
+steps, add a tool that raises the share and compares, as described in [canary releases](./releasing-safely.mdx).
+
+And if Git or the agent fails? The programs go on running. You just cannot release until it is back. So an emergency way to change the cluster directly
+belongs in your plan.
+
+## When is it worth it?
+
+| Situation                                              | GitOps?                                                               |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| Several clusters or environments on Kubernetes         | Yes. This is where it helps most                                      |
+| You must prove who changed production                  | Yes. The history of Git answers most questions                        |
+| One small service on a managed platform                | Usually not. A pipeline that pushes with short-lived access is enough |
+| Cloud networks and databases                           | Possible with suitable agents. Many use [infrastructure as code](./infrastructure-as-code.mdx) with a nightly comparison |
+| Tasks that happen once, such as moving data            | No. That is a step, not a state                                       |
+
+You can try the whole loop on your own computer, without a cluster, in the [GitOps lab](../../practice/labs/lab-13-gitops-reconciliation.md).
+
+### Common mistakes
+
+- **Files in Git, but everyone still changes the cluster by hand.** Take away the right to write, and keep one recorded emergency account.
+- **A branch for each environment.** Differences creep in and get mixed up when branches are merged. Folders side by side are easier to compare.
+- **Everyone may approve everything.** Whoever may change the repository can change production. Protect it like production.
+
+## Check yourself
+
+<Quiz
+  question="The agent undoes changes made by hand. The new version has a bug, and a colleague puts the old image back directly in the cluster. What happens?"
+  options={[
+    {text: 'The old version stays until the next release.', why: 'That is what happens with a pipeline that pushes. Here, the agent keeps comparing.'},
+    {
+      text: 'After a few seconds, the version with the bug is back.',
+      correct: true,
+      why: 'Git still asks for it. The right way is to undo the change in Git.',
+    },
+    {text: 'The agent writes the old version into Git.', why: 'The agent only reads Git. The direction is always from Git to the cluster.'},
+  ]}
+/>
+
+<Quiz
+  question="Why is a taken-over pipeline less dangerous with GitOps?"
+  options={[
+    {
+      text: 'It has no direct access to the clusters.',
+      correct: true,
+      why: 'It can still propose a bad change. But this has to pass the review in Git, and it is recorded.',
+    },
+    {text: 'The agent scans each image for malicious code.', why: 'An agent compares states. Checking images is the work of other controls.'},
+    {text: 'Git is encrypted.', why: 'That does not matter here. What counts is who may change the cluster.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- [OpenGitOps](https://opengitops.dev/), version 1.0.0: the four principles.
+- Argo CD, [Automated sync](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/): what is off by default, the times, and no rollback
+  command with automatic updates.
+- Argo CD, [Diff customization](https://argo-cd.readthedocs.io/en/stable/user-guide/diffing/): ignoring a field that something else controls.
+- Flux, [Core concepts](https://fluxcd.io/flux/concepts/): sources, and undoing changes made by hand.

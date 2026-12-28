@@ -1,0 +1,188 @@
+---
+title: Working with an error budget
+description: Define what counts as a good request, check whether your target is possible at all, and agree in advance what happens when too much has gone wrong.
+level: intermediate
+minutes: 16
+checked: 2026-12-28
+---
+
+The ticket app has a target: 99.9% of the purchases succeed. The chart says 99.97%. At the same time, 60 passengers complain that they could not buy a ticket.
+
+Both are true. The chart counts what the server answered. When the connection to the server broke, the server never saw the purchase. So
+it was not a failure, it was nothing.
+
+A target is only as good as the measurement behind it. And even a good measurement changes nothing if nobody has to act on it. This lesson is about
+both: what exactly you count, and what you do with the result.
+
+After this lesson you can:
+
+- write a definition of “good” that two people understand in the same way;
+- check whether your target is possible with the services you depend on;
+- write a policy for the day when the budget is used up.
+
+You need the terms SLI, SLO and error budget from [Service levels and recovery objectives](./service-levels-and-recovery-objectives.mdx). The app and its
+numbers are invented.
+
+## Define “good” so that nobody can argue
+
+“Share of successful purchases” leaves four questions open:
+
+| Question                      | For the ticket app                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| **Which events count?**       | Every tap on “Buy”                                                                          |
+| **When is one good?**         | The ticket is on the phone within 3 seconds                                                  |
+| **Where do we measure?**      | At the load balancer, and with a test purchase from outside each minute                     |
+| **What do we leave out?**     | Cards that the bank declines, and requests from known test accounts                         |
+
+And finally **over what time**. A window that moves along, for example always the last four weeks, fits how people remember failures. A calendar month fits contracts and bills. But on
+the first day of the month it forgets everything, including the outage of yesterday.
+
+### The place decides what you see
+
+The closer you measure to the user, the more truth you get, and the more work it is.
+
+| Place               | You miss                                           | Effort                                 |
+| ------------------- | -------------------------------------------------- | -------------------------------------- |
+| In the server       | Everything that never arrived                      | Small: the data is already there       |
+| Load balancer       | Problems between the phone and you                 | Small                                  |
+| Test from outside   | Everything that the test does not try              | Medium                                 |
+| In the app itself   | Little, but the phone's bad network counts as well  | Large: change the app, collect the data |
+
+Begin with what you have. A simple indicator that exists today beats a perfect one next year. Then compare it with the complaints. If the chart is green and
+the phone is ringing, the definition is wrong, not the passengers.
+
+### Leave out little, and write down why
+
+A card without money is not your fault. If you count it as a failure, your chart shows how rich your passengers are. But each exception is also a
+temptation. “Failures during maintenance do not count” looks harmless, until maintenance happens on Monday morning. A test: **would the user agree
+that this was not our mistake?**
+
+## Is the target possible at all?
+
+A purchase needs your app, the database and the payment company. If one of them fails, the purchase fails. So the budgets of all three add up:
+
+| Part                | Available | Uses up in 30 days |
+| ------------------- | --------: | -----------------: |
+| Our app             |    99.95% |       21.6 minutes |
+| Database            |    99.95% |       21.6 minutes |
+| Payment company     |     99.9% |       43.2 minutes |
+| **Together**        | **99.8%** |   **86.4 minutes** |
+
+The target of 99.9% allows 43.2 minutes. The payment company alone uses all of them. The target is impossible, before you have made a single mistake.
+
+You have three honest ways out:
+
+1. **Need it less.** Can the purchase go on without the payment company, for example with a ticket now and the payment a few minutes later? For regular
+   customers, that is a small risk.
+2. **Replace it.** A second payment company takes over when the first one fails.
+3. **Change the target** to 99.7%, and say so.
+
+A target that everybody knows to be impossible is worse than none, because people get used to ignoring it. The calculation with parts in a chain is explained in [High
+availability in numbers](../reliability-and-operations/high-availability.mdx).
+
+## What happens when the budget is gone?
+
+If the answer is “we are sad”, you do not have an error budget, you have a chart. So write the consequences down **before** you need them, while nobody
+is angry. This is called an **error budget policy**.
+
+Here is one for the ticket app. Its budget is 1,200 failed purchases in 30 days:
+
+| Budget left       | What we do                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| More than half    | Release as usual, try new things                                                        |
+| Less than half    | Smaller releases, no experiments with the purchase                                     |
+| Nothing           | Only repairs and security updates, until we are back within the target                  |
+
+Three more sentences belong to it:
+
+- **Who decides about exceptions?** One name. In Google's published example, it is the head of technology.
+- **What if one event uses a lot?** In the same example, a single incident that costs more than 20% of the budget must be [reviewed](../reliability-and-operations/incident-reviews.mdx), and
+  at least one repair gets the highest priority.
+- **What if it was not our fault?** If the payment company fails, stopping your own releases does not make it better. But you can use the time to depend on
+  it less.
+
+The product owner has to sign it, not only the technicians. Otherwise the first exception comes with the first important date.
+
+A policy is not a punishment. It works in both directions: when there is plenty of budget, nobody may stop a release “just to be safe”.
+
+## Where the budget goes
+
+Once a month, sort the failures by cause. An invented example:
+
+| Cause                    | Failed purchases | Share of the budget |
+| ------------------------ | ---------------: | ------------------: |
+| Two bad releases         |              540 |                 45% |
+| Payment company          |              300 |                 25% |
+| Everything else          |              120 |                 10% |
+| **Together**             |          **960** |             **80%** |
+
+Now the discussion about “more servers” is short. Servers are not on the list. Releasing [in small steps](../reliability-and-operations/failure-containment.mdx) brings more
+than anything else.
+
+You can save budget in two ways: fail **less often**, or recover **sooner**. Suppose there is one outage every 60 days, and it takes 45 minutes. That is 22.5 minutes in 30 days on
+average. If you halve the number of outages, 11.25 are left. If you halve their length, it is also 11.25. The second is often easier: a better alarm, and a way back that takes one
+command. The average length is called **mean time to recovery (MTTR)**, and the part until somebody notices is the **mean time to detect (MTTD)**.
+
+How an alarm can warn you while the budget is still burning is shown in [Monitoring and alerting](../reliability-and-operations/monitoring-and-alerting.mdx).
+
+### Common mistakes
+
+- **Twenty targets.** Nobody can look after them. Take two or three for each service: does it work, is it fast, is it fresh?
+- **Never changing a target.** Look at it every few months. Do users complain although it is met? Then it is wrong. Is it missed, and nobody notices?
+  Then it is too strict.
+- **Few events.** With 50 purchases a day, a single failure is 2%. Use a longer window, or test purchases.
+
+## Your turn
+
+A hospital wants a target for its appointment page: “The page is 99.9% available.” Write a better one, with all four answers and a time window. Then
+name one thing that you leave out, and one that you must not leave out.
+
+<details>
+<summary>One possible answer</summary>
+
+“Of all attempts to book an appointment, 99.5% end within 5 seconds with a confirmation or with a list of other free times. We measure at the load balancer, over
+the last four weeks.”
+
+- **Left out:** attempts for a day on which the hospital is closed, if the page says so clearly. The page did its job.
+- **Not left out:** the hour of maintenance on Sunday evening. Patients book on Sunday evenings too. If maintenance is necessary, it uses up
+  budget, and that is a good reason to make it shorter.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="The chart shows 99.98%, but more and more users complain that nothing loads. What do you check first?"
+  options={[
+    {text: 'Whether the users have old phones.', why: 'Possible, but first look at what your own number can see at all.'},
+    {
+      text: 'Where the number is measured.',
+      correct: true,
+      why: 'If it comes from the server, requests that never arrive are missing. A test from outside, or data from the app, shows them.',
+    },
+    {text: 'Whether the target should be 99.99%.', why: 'A stricter target for a measurement that does not see the problem changes nothing.'},
+  ]}
+/>
+
+<Quiz
+  question="The budget is used up on the 20th. On the 22nd, a feature should go out that marketing has announced. What does a good policy say?"
+  options={[
+    {
+      text: 'It waits, unless the person named in the policy decides otherwise.',
+      correct: true,
+      why: 'The rule was agreed on calmly, and there is one person for exceptions. So it is a decision with a name, and not a quarrel.',
+    },
+    {text: 'It goes out, because the date is fixed.', why: 'Then the budget has no effect, and next time everybody has a fixed date.'},
+    {text: 'It never goes out before the end of the month, whatever happens.', why: 'Too rigid. There can be good reasons, and then somebody has to be allowed to decide.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google, The Site Reliability Workbook, [Implementing SLOs](https://sre.google/workbook/implementing-slos/): good events divided by all events, places to measure,
+  a window of four weeks, and dependencies.
+- Google, The Site Reliability Workbook, [Error Budget Policy](https://sre.google/workbook/error-budget-policy/): an example with a release stop, exceptions for urgent
+  and security repairs, the limit of 20% for one incident, and who decides in a dispute.
+- Google, [Service Level Objectives](https://sre.google/sre-book/service-level-objectives/): few targets.

@@ -1,0 +1,207 @@
+---
+title: Retrieval and reranking
+description: How to combine search by words with search by meaning, reorder the results with a careful model, and decide which passages the language model gets to read.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Two technicians ask the same assistant. One types "E18 WM-700". The other types "machine leaves the clothes soaking wet". Both need the same
+page. A search by words finds it for the first and fails for the second, because the manual says "does not drain". A search by meaning
+helps the second. For the first it returns pages about E16, E17 and E19, which look almost the same to it.
+
+**Retrieval** is the step that finds candidate passages for a question. **Reranking** is a second, slower step that puts those candidates in a
+better order, so that only the best few reach the language model.
+
+After this lesson you can:
+
+- predict which questions a search by words or by meaning will miss;
+- merge two result lists without comparing their scores;
+- decide how many candidates to rerank and how many passages to keep.
+
+You should know how documents become chunks ([Ingestion and chunking](./document-ingestion-and-chunking.mdx)). The two searches have their own
+lessons: [How a search index works](../system-design/search-index.mdx) for words, and [Embeddings and vector
+indexes](./embeddings-and-vector-indexes.mdx) for meaning.
+
+## Each search is blind in its own way
+
+| Question                                          | By words                                    | By meaning                                                |
+| ------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------- |
+| "E18", part number "4055-112"                     | Strong: a rare word says a lot              | Weak: similar codes have similar embeddings               |
+| "leaves clothes soaking wet"                      | Fails: the manual uses other words          | Strong, if the model knows everyday language              |
+| "drian pump" with a typing error                  | Fails, unless the engine tolerates errors   | Often works                                               |
+| A question that no document answers               | Weak matches                                | The nearest passages, however far away                    |
+
+The two mistakes hardly overlap, so it pays to run both. This is called **hybrid search**. Both searches get the same filters, such as the
+product and the access rights of the person who asks.
+
+## Merging two lists by rank
+
+Now you have two lists with scores that cannot be compared. The score of a word search has no upper limit and depends on the
+question. The similarity of two embeddings lies in a narrow band. If you add them, the word search decides everything.
+
+**Reciprocal rank fusion (RRF)** ignores the scores and looks only at the places. A passage gets 1 / (60 + place) from each list
+in which it appears, and the values are added. Suppose four passages come back:
+
+| Passage                         | Place by words | Place by meaning | RRF score                    | New place |
+| ------------------------------- | -------------- | ---------------- | ---------------------------- | --------- |
+| B: "E18, water does not drain"  | 3              | 1                | 1/63 + 1/61 = 0.0323         | 1         |
+| A: table of all codes           | 1              | 4                | 1/61 + 1/64 = 0.0320         | 2         |
+| D: "Cleaning the pump filter"   | 40             | 2                | 1/100 + 1/62 = 0.0261        | 3         |
+| C: E18 in an old bulletin       | 2              | not in the list  | 1/62 = 0.0161                | 4         |
+
+You can see what the rule rewards: **agreement**. B wins without being first in both lists. C was second in one list and drops to the end, because the
+other search did not find it at all.
+
+Why 60? The authors tried several values and found that 60 was close to the best and that the choice hardly mattered. Search engines
+such as Elasticsearch use 60 as the default. RRF needs no training data, so it is a good start.
+
+The other way is to bring both scores to a scale from 0 to 1 and add them with weights, such as 0.3 for words and 0.7 for meaning. This keeps
+the information of how far apart two results are. But you need test questions to find the weights, and must look for them again when the embedding
+model changes.
+
+## Reading the question and the passage together
+
+The first search is fast because the passages were embedded long before the question came. So the model that did it never saw the two
+together. It cannot notice that a passage about E18 is about a dishwasher.
+
+A **cross-encoder** reads the question and one passage at the same time and returns one number: how well does this passage answer this
+question? That is much more accurate and much slower, because nothing can be prepared. For 77,000 chunks it is impossible. For 50 it is fine.
+
+```mermaid title="Many cheap candidates, few good passages"
+flowchart TB
+    Q["Question and<br/>access rights"] --> W["Search by words"]
+    Q --> V["Search by meaning"]
+    W -->|"50 with place"| F["Merge by rank"]
+    V -->|"50 with place"| F
+    F -->|"best 50"| R["Cross-encoder:<br/>score each pair"]
+    R -->|"at most 5 above<br/>the minimum"| M["Language model"]
+    R -->|"none above<br/>the minimum"| N["Say so, and show<br/>the search results"]
+```
+
+The two stages have different jobs. The first must **not lose** the right passage. The second must put it **at the top**. What the first
+stage does not find, no reranker can bring back.
+
+Anthropic published a test that shows what each part adds. It counted how many relevant passages were missing from the first 20 results.
+All variants used chunks with an added sentence of context, except the first:
+
+| Variant                                 | Missing |
+| --------------------------------------- | ------- |
+| Meaning only, chunks without context    | 5.7%    |
+| Meaning only                            | 3.7%    |
+| Meaning and words                       | 2.9%    |
+| Meaning and words, then reranking 150 candidates | 1.9% |
+
+Your documents will give other numbers, but the steps are a good plan for your own experiments.
+
+## How many to rerank, how many to keep
+
+**Candidates** cost time and money. Suppose a question has 50 tokens and a chunk 400. The reranker then reads 50 × 450 = 22,500 tokens for each
+question. The language model afterwards reads about 2,650 tokens, so the reranker reads more than eight times as much. Its price per token is far lower, but
+the number of candidates is the lever for both cost and delay. With 20 candidates it is 9,000 tokens.
+
+A time budget with assumed values: 10 ms to look up access rights, 30 ms to embed the question, 50 ms for both searches at the same time, and
+150 ms to rerank 50 pairs. Together that is 240 ms, and the reranker takes most of it.
+
+**Passages in the prompt** cost tokens and attention. Five is a common start. Questions that need several documents may need ten or more. In
+the test above, 20 worked better than 5 or 10, so do not take five for granted.
+
+**A minimum score** lets the number fall to zero. Set it on the score of the reranker, because similarity values and word scores mean something
+different for each question. To find it, look at the scores of right and wrong passages for your test questions, and choose the value that
+separates them best. Below it, the honest answer is, "I found nothing about this."
+
+Finally, drop passages that say the same thing twice. Then put the strongest ones at the beginning and the end, because models have been shown to
+overlook details in the middle.
+
+## Improve the question before you search
+
+- **Make it complete.** In a conversation, people write, "And for the WM-900?" A language model can turn this into "How do I clean the pump
+  filter of the WM-900?" This is the most useful rewrite.
+- **Add your own words.** A small list says that "won't spin" and "E21" belong together, or that "RMA" means a return.
+- **Ask in several ways.** A model writes three variants, you search for each, and merge the lists with RRF. This finds more, but it costs a model call
+  and three searches.
+
+A rewrite can also do harm, for example by dropping the code that mattered. So always send the original question to the word search as well,
+and log both.
+
+## What do you need?
+
+| Situation                                        | Start with                              | Add later                                           |
+| ------------------------------------------------ | --------------------------------------- | --------------------------------------------------- |
+| People search for codes, names, part numbers     | Search by words                         | Meaning, when everyday language fails               |
+| Everyday questions about running text            | Hybrid with RRF                         | A reranker, if the right passage is found but too low |
+| You have test questions and stable models        | Hybrid with weights                     | New weights after each model change                 |
+| Every millisecond counts, such as search as you type | Hybrid without a reranker           | A small reranker on 10 to 20 candidates             |
+| All documents together are short                 | No search: put everything in the prompt | Search, when the cost per question hurts            |
+
+For the last row, Anthropic names about 200,000 tokens, or 500 pages, as the size up to which this can be simpler than RAG.
+
+If a part fails, do less instead of nothing: search by words alone, or use the merged order without the reranker.
+
+### Common mistakes
+
+- **Adding scores from two searches.** Test it: if switching off the search by meaning never changes the order, the word scores have drowned it.
+- **One minimum for the similarity.** With 0.75, one question gets rubbish and another gets nothing. Put the limit on the reranker's score.
+- **Filtering after the search.** With 50 candidates and a filter that removes 48, two are left, although good ones existed further down. Filter
+  inside both searches.
+- **Different documents in the two indexes.** A deleted manual disappears from one and stays in the other. Update both in the same job ([Keeping an
+  index fresh](./keeping-an-index-fresh.mdx)).
+
+Which of these steps helps **you**? That can only be answered with numbers: [Measuring retrieval](./measuring-retrieval.mdx). [Lab
+18](../../practice/labs/lab-18-keyword-vector-and-hybrid-retrieval.md) compares the three searches in Python, and the [RAG pipeline
+explorer](../../visuals/rag-pipeline-explorer.mdx) shows how the space in the prompt decides what the model sees.
+
+## Check yourself
+
+<Quiz
+  question="With RRF and the value 60, passage X is first by words and missing by meaning. Passage Y is tenth in both lists. Which one is ahead?"
+  options={[
+    {text: 'X, because first place counts most.', why: 'X gets only 1/61 = 0.0164 from its single list.'},
+    {
+      text: 'Y, because both searches found it.',
+      correct: true,
+      why: 'Y gets 1/70 + 1/70 = 0.0286. RRF rewards agreement, which is why a reranker is useful for finds from a single list.',
+    },
+    {text: 'Neither, both get the same score.', why: 'X gets one part and Y gets two, and the parts are of similar size.'},
+  ]}
+/>
+
+<Quiz
+  question="The right passage is almost always among the 50 candidates, but rarely among the five in the prompt. What do you improve?"
+  options={[
+    {
+      text: 'The second stage: reranker, minimum score, number of passages.',
+      correct: true,
+      why: 'The first stage did its job. The order and the selection after it lose the passage.',
+    },
+    {text: 'The first stage, with 200 candidates.', why: 'The passage is already there. More candidates make the reranker slower and give it more to confuse.'},
+    {text: 'The language model.', why: 'It never saw the passage.'},
+  ]}
+/>
+
+<Quiz
+  question="Why not let the cross-encoder score all 77,000 chunks?"
+  options={[
+    {text: 'It is less accurate than comparing embeddings.', why: 'It is more accurate, because it reads both texts together.'},
+    {text: 'It can only compare passages of the same length.', why: 'It has a maximum length, but passages may differ.'},
+    {
+      text: 'It must read every pair at question time.',
+      correct: true,
+      why: 'Embeddings are made ahead of time. A cross-encoder can start only when the question is known, and 77,000 pairs take far too long.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Gordon Cormack and others, [Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning
+  Methods](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf), 2009: the formula and the value 60.
+- Elastic, [Reciprocal rank fusion](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion): the default value.
+- OpenSearch, [Hybrid search](https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/index/): merging by score and by rank.
+- Sentence Transformers, [Retrieve and re-rank](https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html):
+  the two stages, and why a cross-encoder cannot read everything.
+- Anthropic, [Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024: the four measurements, 20
+  passages, and the limit of 200,000 tokens.
+- Nelson Liu and others, [Lost in the Middle](https://arxiv.org/abs/2307.03172), 2023: details in the middle of a prompt.

@@ -1,0 +1,213 @@
+---
+title: Finding boundaries with event storming
+description: How to find the natural parts of a business with people who know it, using a wall of sticky notes, and how to test the borders before you build them.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+You want to divide the program of a bicycle repair shop into parts. The database has the tables `customer`, `bike`, `repair`
+and `invoice`. So you plan four services with the same names.
+
+Then the shop wants to remind customers one day before their appointment. The customer service has the phone number, the
+repair service has the date. Both must change. Next, a mechanic wants to correct an estimate after opening the gearbox.
+Now three services must change. Your parts are tidy, and nothing can be done in just one of them.
+
+The mistake was to cut along the **things**. Good borders follow the **work**: what happens, who decides, and which words
+they use. The people in the shop know all this. You have to ask them in a way that brings it out.
+
+After this lesson you can:
+
+- run a first event storming workshop and read borders from the wall;
+- recognize a border by a word that changes its meaning;
+- test two possible cuts against real change requests before anyone writes code.
+
+You need no special knowledge. Whether the parts become modules or services is [another
+decision](./architecture-styles.mdx).
+
+## The same word, two meanings
+
+Ask in the shop what a “bike” is.
+
+- At the counter: “The customer's red city bike with the noisy gears.” A description by phone, perhaps wrong.
+- In the workshop: “The one on stand 3.” A real object with a frame number and a list of faults.
+- In the parts store: “A 28 inch wheel with an 8-speed hub.” Only what fits is of interest.
+- In the accounts: a line of text on an invoice.
+
+Nobody is wrong. Each group has its own model that is complete for its work. A **bounded context** is an area in which each
+word has exactly one meaning. The idea comes from **domain-driven design**, a way of building software around the language
+of the people who do the work. Its author, Eric Evans, warns that one common model for a whole large organization is not
+worth the effort. You would get a `bike` with 70 fields, most of them empty for everyone.
+
+So a word that changes its meaning is a sign of a border. Different people, different rhythm and different rules are
+others.
+
+## Event storming: tell the story on a wall
+
+**Event storming** is a workshop in which people who know the business and people who build the software put everything that
+happens on a long wall, in order of time. Alberto Brandolini developed it. You need a wall of several meters, many sticky
+notes, pens for everyone, and half a day.
+
+**Invite the right people.** The person at the counter, a mechanic, the bookkeeper, two developers. Those who do the work
+know the exceptions. A manager knows how it should be.
+
+The core is the **domain event**: something that happened and that matters to the business, written in the past tense.
+“Quote accepted” is one. “Click on button” is not, and neither is “customer table”. The past tense makes people talk about
+facts instead of screens and tables.
+
+1. **Collect in silence.** Everyone writes events on orange notes and puts them on the wall, roughly in order. It gets
+   chaotic. That is intended.
+2. **Put them in order together.** Tell the story from left to right. Remove doubles, but ask first: do two notes really
+   mean the same?
+3. **Mark every dispute.** When people disagree or do not know, put a pink note there and go on. These notes, called **hot
+   spots**, are often the most valuable result.
+4. **Add who and why.** Who starts this step? Which rule applies? “Whenever a quote is accepted, order the parts.” Which
+   outside system takes part?
+5. **Look for the turning points.** A few events change everything: after them, other people work, with other words. These
+   are called **pivotal events**. Borders often lie there.
+
+### What the wall of the repair shop shows
+
+```mermaid title="Events in order of time, grouped by who works on them"
+flowchart TB
+  subgraph A["Appointments"]
+    E1["Repair booked"] --> E2["Bike received"]
+  end
+  subgraph W["Workshop"]
+    E3["Faults found"] --> E4["Quote accepted"] --> E5["Repair finished"]
+  end
+  subgraph P["Parts"]
+    E6["Part reserved"] --> E7["Part arrived"]
+  end
+  subgraph B["Billing"]
+    E8["Invoice sent"] --> E9["Invoice paid"]
+  end
+  E2 -->|"turning point"| E3
+  E4 -->|"whenever accepted"| E6
+  E7 -->|"work can go on"| E5
+  E5 -->|"turning point"| E8
+```
+
+Four pink notes are left as well. The most interesting one: “What happens if the mechanic finds more damage **after** the
+quote was accepted?” The mechanic says: I call the customer. The bookkeeper says: then the invoice does not match the quote,
+and I notice it weeks later. No table would ever have shown this problem.
+
+You now have four candidates: Appointments, Workshop, Parts and Billing. They are candidates, not results.
+
+## Test the borders before you build
+
+Take real changes that people asked for, and look at which parts each one would touch. Here are four from the shop. The
+first cut has the services Customer, Bike, Repair and Invoice.
+
+| Change request | Cut by things | Cut by work |
+| --- | --- | --- |
+| Remind customers the day before | Customer, Repair: 2 | Appointments: 1 |
+| Second quote when more damage is found | Bike, Repair, Invoice: 3 | Workshop: 1 |
+| Reserve parts when a quote is accepted | Bike, Repair: 2 | Workshop, Parts: 2 |
+| One invoice each month for companies | Customer, Invoice: 2 | Billing: 1 |
+| **Sum** | **9** | **5** |
+
+With five touched parts for four changes, most changes stay in one place. That is the goal. Four changes are enough for an
+example. In practice, take the last 20 or 30. If you already have a program, its version history shows which files change
+together.
+
+Then ask four more questions about each candidate:
+
+- **Can it do its daily work alone?** The workshop must be able to repair while Billing is down.
+- **Is there one place where each fact is decided?** Only Parts says whether a part is reserved.
+- **Does it say less than it knows?** What it tells others should be much smaller than what is inside.
+- **Could one team own it?** If not, it is too big, or it is cut at the wrong place. See [teams and
+  architecture](./teams-and-architecture.mdx).
+
+### What crosses the border
+
+Now draw what the parts tell each other. This drawing is called a **context map**.
+
+| From | To | What is said | How |
+| --- | --- | --- | --- |
+| Appointments | Workshop | Bike received, with the description | Message |
+| Workshop | Parts | Quote accepted, with a list of parts | Message |
+| Parts | Workshop | Part arrived | Message |
+| Workshop | Billing | Repair finished, with work and price | Message |
+| Billing | Accounting firm | Invoices in their format | [Translated at the border](./strangler-fig-migration.mdx) |
+
+There is a common key, the repair number, but no common “bike” object. Each part stores what it needs. The phone number is
+kept by Appointments. If Billing needs an address, it stores its own, because an invoice must keep the address of the day it
+was written.
+
+A table with many lines in both directions between the same two parts is a warning. They probably belong together.
+
+## How much of this do you need?
+
+| Your situation | What to do |
+| --- | --- |
+| A simple program that stores and shows lists | Nothing. There is no complicated work to discover |
+| A new product | One workshop, then modules in one program. Expect to move borders |
+| An old program that is to be divided | A workshop, checked against the version history and the tables |
+| Several departments with old disputes about words | A workshop for the whole process. It pays off even without software |
+
+The workshop costs perhaps eight people for half a day. Moving a border between two finished services costs months.
+
+### Common mistakes
+
+- **Only developers take part.** They describe the present program, including its mistakes.
+- **Departments become services.** A process often runs across several departments, and departments are renamed. Follow the
+  work.
+- **Notes with orders instead of events.** “Send invoice” invites a talk about buttons. “Invoice sent” asks when, by whom,
+  and what if not.
+- **Too small.** “Quote service” and “Fault service” can do nothing without each other. Start with few large parts.
+  Dividing one later is easier than merging two.
+- **The photo as a result.** After a week nobody understands it. On the same day, write down the borders, the words with
+  their meaning in each part, and the open questions with a name.
+
+## Check yourself
+
+<Quiz
+  question="Which sticky note is a good domain event?"
+  options={[
+    {text: '“Save customer”', why: 'This is an order to a program. It does not say what happened in the business.'},
+    {
+      text: '“Quote rejected”',
+      correct: true,
+      why: 'It is in the past tense, matters to people in the shop, and leads to a question: what happens to the bike now?',
+    },
+    {text: '“Repair table updated”', why: 'It has the past tense, but it talks about the database. The bookkeeper would not know what it means.'},
+  ]}
+/>
+
+<Quiz
+  question="For the counter, an “order” is what the customer wants. For the warehouse, it is a list of things to pack. What do you do?"
+  options={[
+    {text: 'Agree on one definition and one shared class for all.', why: 'It would hold everything that anyone needs, and each change would concern everybody.'},
+    {text: 'Let the larger department decide.', why: 'Then the other one works with words that do not fit its work.'},
+    {
+      text: 'Treat it as a sign of a border, and let each side have its own model.',
+      correct: true,
+      why: 'Both keep their own “order”, joined by the order number. That is a bounded context on each side.',
+    },
+  ]}
+/>
+
+**Exercise.** Look at the pink note: more damage is found after the quote was accepted. Which events are missing on the wall,
+and which part owns them?
+
+<details>
+<summary>One possible answer</summary>
+
+“More damage found”, “second quote sent”, and “second quote accepted” or “second quote rejected”. All belong to the
+Workshop, since only the mechanic can judge the damage. Billing still hears one thing: “repair finished”, with the
+final price and the number of the accepted quote. So the invoice always matches a quote, and the bookkeeper's problem is
+solved without a change in Billing.
+
+</details>
+
+## Sources
+
+All were opened on 28 December 2026. The repair shop and its numbers are invented.
+
+- [EventStorming](https://www.eventstorming.com/), the site of the method: its purpose and its different forms.
+- DDD Crew, [EventStorming glossary and cheat
+  sheet](https://github.com/ddd-crew/eventstorming-glossary-cheat-sheet): the steps, the notes and their colors, hot spots,
+  pivotal events, and first signs of borders.
+- Martin Fowler, [Bounded Context](https://martinfowler.com/bliki/BoundedContext.html): words with several meanings, and why
+  one model for everything does not work.

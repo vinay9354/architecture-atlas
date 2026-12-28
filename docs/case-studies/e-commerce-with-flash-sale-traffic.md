@@ -14,10 +14,10 @@ checked: 2026-12-12
 > card is charged twice.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies the
-everyday reference architecture from [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.md),
+everyday reference architecture from [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.mdx),
 [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx),
 [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
-[Caching architecture](../learn/data/caching.md), and
+[Caching architecture](../learn/data/caching.mdx), and
 [Capacity estimation](../learn/system-design/capacity-estimation.mdx) without repeating them.
 [Case study 10](./multi-region-disaster-recovery.md) runs a waiting room across two regions for
 ticket on-sales; this case stays in one region and goes deeper on admission rate, stock, bots, and
@@ -460,11 +460,11 @@ OWASP's automated threats OAT-005 Scalping and OAT-021 Denial of Inventory):
 - **Purchase limits:** one unit per account, and per delivery address and payment instrument (the
   PSP's card fingerprint), checked at checkout.
 - **After the drop:** authorize now, capture at dispatch, so the trust review can void orders that
-  share addresses or cards beyond the limits before anything ships ([application security](../learn/networking-and-security/application-security.md)).
+  share addresses or cards beyond the limits before anything ships ([application security](../learn/networking-and-security/application-security.mdx)).
 
 Denial of inventory is bounded by one hold per account and the 8-minute expiry. Card data stays in
 PSP-hosted fields, and the pages hosting them are change-controlled for PCI DSS v4.0.1 (scope
-confirmed with the acquirer; [compliance page](../learn/networking-and-security/compliance.md)).
+confirmed with the acquirer; [compliance page](../learn/networking-and-security/compliance.mdx)).
 Token signing keys sit in a key management service, rotated between drops; the queue audit log keeps
 pseudonymous account ids only.
 
@@ -483,7 +483,7 @@ pseudonymous account ids only.
 
 - **Absorb at the edge:** static pages, the waiting page, and the now-serving document are CDN hits;
   cache keys ignore cookies on these paths; request coalescing at the CDN sends at most one origin
-  fetch per edge location per TTL ([caching architecture](../learn/data/caching.md)).
+  fetch per edge location per TTL ([caching architecture](../learn/data/caching.mdx)).
 - **Admit, do not autoscale, at T0:** origin capacity is pre-scaled to 12 instances and the
   admission rate keeps load under it ([resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - **At 10× the crowd** (1,200,000 visitors) the edge carries about 180,000 req/s (a CDN contract
@@ -496,7 +496,7 @@ pseudonymous account ids only.
 
 - **War-room dashboard:** arrivals, waiting, now serving, admission rate, holds per second, units
   available and held per SKU, checkout p99, PSP p99 and error rate, database CPU, edge error rate,
-  bot-signal rate at join ([monitoring page](../learn/reliability-and-operations/monitoring-and-alerting.md)).
+  bot-signal rate at join ([monitoring page](../learn/reliability-and-operations/monitoring-and-alerting.mdx)).
 - **Automatic controller thresholds** (Brisklow assumptions): checkout p99 > 2 s, PSP p99 > 3 s or
   errors > 5%, database CPU > 70%, each for 30 s, cut admissions by 60%; normal for 2 minutes
   restores them.
@@ -516,7 +516,7 @@ Before each drop (and fully before the first redesigned one), in a production-li
 
 Synthetic users must use test accounts, and the CDN provider usually needs notice of a load test.
 See [capacity estimation](../learn/system-design/capacity-estimation.mdx) and
-[testing strategies](../learn/foundations/software-testing.md).
+[testing strategies](../learn/foundations/software-testing.mdx).
 
 ### Go/no-go runbook
 
@@ -531,12 +531,12 @@ See [capacity estimation](../learn/system-design/capacity-estimation.mdx) and
 
 A **no-go** postpones the drop with an announcement; a **pause** stops admissions while waiting
 customers keep their positions, and holds in progress are extended. Both are rehearsed
-([incident management](../learn/reliability-and-operations/incidents-and-sre.md)).
+([incident management](../learn/reliability-and-operations/incidents-and-sre.mdx)).
 
 ## Deployment and release strategy
 
 Code reaches production through the usual pipeline with canaries
-([CI/CD page](../learn/cloud-and-platforms/delivery-pipelines.md)),
+([CI/CD page](../learn/cloud-and-platforms/delivery-pipelines.mdx)),
 but a **change freeze** runs from T − 24 h to T + 2 h for the queue, shop, inventory, and payments.
 Drop configuration (stock, limits, T0, admission rate) is versioned data, reviewed by two people,
 loaded at T − 24 h. The queue gate is a feature flag that can route everyone to a static "drop
@@ -597,7 +597,7 @@ and lost trust.
   `available` conditionally on the primary; failover only to the synchronous standby; an 8-minute
   hold with one extension while payment is in flight.
 - **Consequences.** About 30 holds/s, far under the row ceiling; the same design as the everyday shop
-  ([e-commerce page](../learn/enterprise-and-industry/e-commerce.md)), only earlier and shorter.
+  ([e-commerce page](../learn/enterprise-and-industry/e-commerce.mdx)), only earlier and shorter.
 
 ### ADR-04: Idempotent checkout and a protected PSP
 
@@ -654,10 +654,10 @@ and limit machinery.
 
 ## Related topics
 
-- **Before:** [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.md); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.md).
-- **Alongside:** [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md) (a two-region waiting room); [Case study 05: payment and order saga](./payment-and-order-saga-with-idempotency.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.md); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Exercise: design a distributed cache](../practice/design-exercises/distributed-cache.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Lab 05: race condition](../practice/labs/lab-05-race-condition.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
-- **Next:** [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md);
-  [edge and distributed cloud](../learn/enterprise-and-industry/edge-and-distributed-cloud.md).
+- **Before:** [E-commerce architecture](../learn/enterprise-and-industry/e-commerce.mdx); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.mdx).
+- **Alongside:** [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md) (a two-region waiting room); [Case study 05: payment and order saga](./payment-and-order-saga-with-idempotency.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Exercise: design a distributed cache](../practice/design-exercises/distributed-cache.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Lab 05: race condition](../practice/labs/lab-05-race-condition.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx).
+- **Next:** [scaling and optimization techniques](../learn/distributed-systems/partitioning-and-replication.mdx);
+  [edge and distributed cloud](../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx).
 
 ## References
 

@@ -1,0 +1,215 @@
+---
+title: Logistics and supply chains
+description: How to follow a parcel through other companies' systems, notice when news stops coming, promise only stock you have, and plan routes nobody can solve exactly.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+“Your parcel is on its way.” It has said so for four days. The shop asks the carrier, the carrier asks the depot, and the
+parcel is still lying in a trailer that nobody unloaded. No system reported an error. That is the point: nothing happened, and
+nobody noticed.
+
+Goods move through buildings and vehicles that belong to other companies. You cannot look inside. You only get
+**messages**, and they arrive late, twice, in the wrong order, or not at all. So logistics software does two things: it builds one
+trustworthy history out of unreliable messages, and it keeps count of things that people drop, lose and miscount.
+
+After this lesson you can:
+
+- say which system owns which fact between order and front door;
+- turn the messages of many carriers into one status, and notice silence;
+- calculate how much stock you may promise, and judge a “perfect” route.
+
+You should know [idempotency](../distributed-systems/idempotency-and-delivery.mdx), because messages will arrive twice.
+
+## Who owns which fact
+
+Three systems share the work. Their names are often confused, because vendors sell all of them as “logistics”:
+
+| System                                   | Knows                                          | Decides                                    |
+| ---------------------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| **Order management** (OMS)               | What the customer ordered and was promised     | Which warehouse sends it                   |
+| **Warehouse management** (WMS)           | What lies on which shelf                       | Who picks what next                        |
+| **Transport management** (TMS)           | Carriers, prices, labels                       | Which carrier takes it                     |
+
+Two more parts connect them. An **inventory service** knows how much may still be sold. A **tracking service** collects what happened.
+
+```mermaid title="From order to front door"
+flowchart TB
+  O["Order management"] -->|"send this"| W["Warehouse"]
+  W -->|"stock changed"| I["Inventory service"]
+  W -->|"label, please"| T["Transport or<br/>shipping service"]
+  T -->|"list of parcels"| C["Carriers"]
+  W -->|"handed over"| V["Tracking service"]
+  C -->|"scans"| V
+  V -->|"status"| O
+```
+
+The expensive mistakes happen at the borders. If the order system **and** the warehouse both change the stock number, one overwrites
+the other. So each number has one owner, and the others hear of changes through events.
+
+You may not need all of it. A shop that only hands parcels to carriers does not need a full transport system. A small service that chooses a
+carrier and prints labels is enough. The large product pays off with your own trucks, pallets, or journeys of several legs.
+
+## Twelve carriers, twelve languages
+
+One carrier says `DLV`, another `90`, a third “Handed to neighbor”. Translate each code into a small set of your own states, with a **table per
+carrier**. Two rules keep the table honest:
+
+- An unknown code goes to a person. The status stays as it was. Guessing “delivered” is worse than being a day behind.
+- Store the original code too. If a translation was wrong, you can correct the history.
+
+Each event also needs two times: when the carrier scanned, and when you received it. The first puts the history in order. The difference between them shows how
+fresh your news is.
+
+### The last message is not always the latest news
+
+A scan from the depot may arrive after the message “delivered”. If you simply store the last message, the parcel goes back
+on the road. So the states have an order:
+
+```mermaid title="States of a parcel"
+stateDiagram-v2
+  [*] --> HandedOver
+  HandedOver --> InTransit: first scan
+  InTransit --> OutForDelivery: leaves the depot
+  OutForDelivery --> Delivered: signature
+  OutForDelivery --> Failed: nobody home
+  Failed --> OutForDelivery: next day
+  Failed --> Returned: gave up
+  Delivered --> [*]
+  Returned --> [*]
+```
+
+A late message is added to the history, but only a move along an arrow changes the status. The loop over “Failed” is allowed. A step back from
+“Delivered” is not.
+
+### Notice what does not happen
+
+Return to the forgotten trailer. Measuring the delay of messages does not help, because a message that never comes has no delay. You need
+**timers for the expected event**:
+
+- handed over, but no first scan within 12 hours;
+- on the way, but no scan for 72 hours;
+- out for delivery, but no result by midnight.
+
+You do not need millions of clocks in memory. Store the next deadline in the row of each parcel. Every minute, ask the database which
+deadlines have passed.
+
+### Two channels for each carrier
+
+Most carriers can send each scan to you at once, as a [webhook](../software-and-apis/integration.mdx). Take a second channel as well: a file each night with everything that happened.
+The fast one gives you fresh news. The slow one finds what the fast one lost.
+
+For orders, invoices and announcements of deliveries, large partners often insist on **EDI**, electronic data interchange. These are standardized
+business documents that are decades older than web APIs. In North America they carry numbers: X12 document 214 reports the status of a shipment, and 856 announces a delivery. Put a
+translator at the edge, so that EDI stays outside your own systems. If you design your own events, the standard **EPCIS** of GS1 is a good pattern: what,
+when, where, and why.
+
+## What may you promise?
+
+“120 in stock” does not mean that you can sell 120. An example with a tent:
+
+| Number                                              | Tents |
+| --------------------------------------------------- | ----: |
+| Counted in the building                             |   120 |
+| Damaged                                             |    -5 |
+| Already promised to other customers                 |   -35 |
+| Safety stock, kept back for surprises               |   -10 |
+| **Available to promise today**                      | **70** |
+| Delivery of 200 on day 3, on the shelves on day 4   |  +200 |
+| **Available to promise from day 4**                 | **270** |
+
+The customer who wants 80 tents does not have to hear “sold out”. She can hear “from day 4”.
+
+And the building disagrees with the computer sooner or later. Tents fall behind a shelf. So warehouses count a few shelves each day. If six are missing, a
+correction goes out as an event, and today's number drops to 64. Compare both systems daily. A difference that grows shows a broken process.
+
+## The best route cannot be calculated
+
+A van has 60 stops. In which order? You could try all orders and take the shortest. The number of round trips explodes:
+
+| Stops | Different round trips             |
+| ----: | --------------------------------- |
+|     9 | 181,440                           |
+|    15 | 654 billion                       |
+|    30 | a number with 33 digits           |
+
+And that is one van, without time windows, breaks and loading space. Nobody has found a method that is always fast **and** always gives the best answer.
+So route planners work with rules of thumb. They build a decent route, then improve it until the time is up.
+
+A small test with nine random stops shows how that goes. “Always drive to the nearest next stop” was between 0% and 31% longer than the best
+route. Then the program reversed parts of the route as long as this helped. In four of five cases it found the best one, and in the
+fifth it was 0.1% off.
+
+So do not believe “optimal” for real fleets. Ask a vendor: does the plan keep all time windows? How long did it calculate? What changed on the road, in kilometers and late
+deliveries, after four weeks? The drivers know about the closed gate that is missing on the map.
+
+The position of a van is also the position of a person. Record it only as often, as precisely and as long as you need it, and let your lawyer
+check. How to find the nearest van is explained in [Finding nearby places](../system-design/finding-nearby-places.mdx).
+
+## Worked example: AtlasMart's parcels
+
+[AtlasMart](../../case-studies/atlasmart.md), an invented shop, hands over 60,000 parcels a day to 12 carriers. All numbers are assumptions.
+
+- **Messages:** 8 scans per parcel are 480,000 a day, 5.6 a second. On the peak day, 70 a second. One database handles that.
+- **Translation:** about 40 codes per carrier make 480 rows. That is small enough for a person to check each one.
+- **Timers:** 300,000 parcels are on the way at any time, so the table of deadlines has 300,000 rows. Asking it every minute costs nearly nothing.
+- **Alarm:** if the messages of a carrier take longer than 120 seconds for 5 minutes, the team is told. If a carrier falls completely silent, only
+  the 12-hour timer notices.
+
+One day a carrier changes its system and sends no scans. Its web address still answers, and no error appears. After 12 hours, thousands of
+timers go off at once, all from the same carrier. The support team writes to the customers before they call.
+
+### Common mistakes
+
+- **Putting the address into the events.** Tracking needs a place such as “Leipzig depot”, never the street of the customer.
+- **Planning purchases from sales alone.** An empty shelf sells nothing, although people wanted to buy. Mark the days without stock before you forecast.
+- **Paying carrier invoices unread.** Compare each line with a parcel and the agreed price. The data is there already.
+
+## Check yourself
+
+<Quiz
+  question="A parcel is marked “delivered”. Now a depot scan from this morning arrives. What happens to the status?"
+  options={[
+    {text: 'It changes to “in transit”, since that is the newest message.', why: 'It arrived last, but it happened earlier. The customer already has the parcel.'},
+    {
+      text: 'It stays “delivered”, and the scan is added to the history.',
+      correct: true,
+      why: 'The history keeps everything, sorted by the time of the scan. The status only moves along allowed steps.',
+    },
+    {text: 'Nothing is stored, because the scan is too late.', why: 'You lose a fact that may matter in a dispute with the carrier.'},
+  ]}
+/>
+
+<Quiz
+  question="A carrier's messages stopped yesterday. Your chart of message delay looks perfect. Why?"
+  options={[
+    {
+      text: 'It only measures messages that arrive.',
+      correct: true,
+      why: 'No message, no delay. A timer for the expected scan notices the silence.',
+    },
+    {text: 'The carrier has become faster.', why: 'Then you would see many messages with a short delay, not none.'},
+    {text: 'The chart is updated only once a day.', why: 'Even a chart updated every second would show nothing here.'},
+  ]}
+/>
+
+<Quiz
+  question="A vendor promises the optimal route for 120 stops with time windows. What do you ask?"
+  options={[
+    {text: 'Whether it also works for 200 stops.', why: 'If the claim is wrong for 120, it will not be right for 200.'},
+    {text: 'Nothing. Modern computers can try all orders.', why: 'For 30 stops, the number of round trips already has 33 digits.'},
+    {text: 'What improved on real roads, and whether all windows are kept.', correct: true, why: 'A good, valid plan is what you can get. Measure it by kilometers and late deliveries.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 12 December 2026:
+
+- GS1, [EPCIS](https://www.gs1.org/standards/epcis): the what, when, where and why of an event.
+- X12, [Transaction sets](https://x12.org/products/transaction-sets): documents 214 and 856.
+- Google, [Vehicle routing with OR-Tools](https://developers.google.com/optimization/routing/vrp): routes with capacity and time windows.
+- Rob Hyndman and George Athanasopoulos, [Forecasting: Principles and Practice](https://otexts.com/fpp3/), 3rd edition.
+
+The test with nine stops was a program in Python with fixed random seeds, repeated on 29 December 2026.

@@ -1,0 +1,192 @@
+---
+title: Service levels and recovery objectives
+description: Six short terms, from SLI to RPO, that turn "it must be reliable" into numbers you can measure, promise and build for.
+level: beginner
+minutes: 18
+checked: 2026-12-28
+---
+
+On Monday morning, the ticket app of a city's buses is down for 20 minutes. “Unacceptable!” says the head of the transport company. “Once in two
+months, that is really good,” says the developer. Both mean what they say. They cannot settle it, because nobody ever said how good is good enough.
+
+This lesson gives you the words and numbers to agree on that **before** the next Monday. There are two questions:
+
+- **In normal life:** how often may something go wrong? The answers are called SLI, SLO, error budget and SLA.
+- **In a disaster:** how long may it take, and how much data may be lost? The answers are called RTO and RPO.
+
+After this lesson you can:
+
+- measure a service in the way its users feel it, and set a target;
+- calculate how much may go wrong, and see why the same failure can be small or huge;
+- choose recovery targets, and say what they demand from the design.
+
+You should know what a [quality requirement](./requirements.mdx) is. The company and its numbers are invented.
+
+## Measure, aim, promise
+
+| Term                               | The question                                     | In the ticket app                                                        |
+| ---------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| **Service level indicator (SLI)**  | How good **are** we?                             | Share of ticket purchases that succeed within 3 seconds                  |
+| **Service level objective (SLO)**  | How good do we **want** to be?                   | At least 99.9%, over 30 days                                             |
+| **Error budget**                   | How much **may** go wrong?                       | The rest: 0.1% of the purchases                                          |
+| **Service level agreement (SLA)**  | What have we **promised**, and what if we fail?  | 99.5% in each month, or the city gets 10% of the fee back                 |
+
+```mermaid title="Each term builds on the one before"
+flowchart TB
+  I["SLI: what we measure"] -->|"gets a target"| O["SLO: 99.9%"]
+  O -->|"leaves room for"| B["Error budget: 0.1%"]
+  O -->|"a safe distance below"| A["SLA: 99.5%, in the contract"]
+  B -->|"used up?"| R["Repair first, new features later"]
+```
+
+The order matters. You cannot set a target for something that you do not measure. And you should not sign a promise before you have seen for
+some months that you can keep it.
+
+### The indicator: as close to the user as possible
+
+“The processor is 40% busy” is not a good indicator. No passenger cares. Choose something that a user would complain about, and write it as a share:
+
+> good events ÷ all events
+
+This form works for nearly everything: purchases that succeed, pages that appear within one second, timetables that are less than a minute old. The result
+always lies between 0% and 100%, and everybody understands it. How to define “good” so that nobody can argue about it is the subject of [Working with
+an error budget](./error-budgets.mdx).
+
+### The objective: good enough, not perfect
+
+Why not 100%? Because nobody can reach it, and because it would forbid every change. Each release is a small risk. Also, the passenger's phone
+loses its connection in the tunnel far more often than your app fails. Above a certain point, nobody notices the difference, and you pay for it all the same.
+
+You can estimate whether the next nine is worth it. The app sells 40,000 tickets a day, or 1,200,000 in 30 days, and earns 0.50 euros with each one.
+
+- From 99.9% to 99.99% means 0.09% more successful purchases: 1,200,000 × 0.0009 = 1,080 tickets.
+- 1,080 × 0.50 = **540 euros a month**.
+
+If the improvement costs more than that, it does not pay for itself. There may be other reasons, such as angry passengers. But now you are talking about
+the right thing.
+
+And do not simply take today's value as the target. Perhaps it is too bad for the users, or only possible because two people give up their weekends.
+
+### The error budget: room for mistakes
+
+The **error budget** is 100% minus the objective. In the ticket app, 0.1% of 1,200,000 purchases may fail. That is **1,200 in 30 days**.
+
+While there is something left, the team can release and try things. If it is used up, repairs come first. Head and developer no longer argue about
+opinions. They look at the same number.
+
+Now back to the 20 minutes. How bad were they?
+
+| When                  | Purchases a minute | Failed in 20 minutes | Share of the budget |
+| --------------------- | -----------------: | -------------------: | ------------------: |
+| At 3:00 in the night  |                  2 |                   40 |                  3% |
+| On average            |               27.8 |                  556 |                 46% |
+| Monday at 7:30        |                150 |                3,000 |            **250%** |
+
+The same 20 minutes can be nothing at all, or two and a half monthly budgets. So the head was right this time. If you only count minutes, you do
+not see that: 20 of the 43.2 minutes that 99.9% allows in 30 days, 46% each time.
+
+### The agreement: a promise with a price
+
+An **SLA** is a contract. Missing it has consequences, usually money. It should be **looser** than your own objective, so that you are warned before it gets expensive.
+
+In our month, 3,000 of 1,200,000 purchases failed: 0.25%, so 99.75% succeeded. The objective of 99.9% is missed, and the team changes its plans. The promise of
+99.5% is kept, and no money flows. The distance between the two numbers did its job.
+
+The other way round, read the agreements of your providers with care. Such a promise often means only that you get some money back. It does not mean
+that the service really is available so often.
+
+## When it is really bad: RTO and RPO
+
+An error budget describes a normal month with many small faults. But what if the database is destroyed, or somebody deletes the wrong table? For
+such an event, you need two other numbers.
+
+- The **recovery time objective (RTO)** is the longest time that may pass until the service works again.
+- The **recovery point objective (RPO)** is the largest amount of data that may be lost. It is measured as time: “at most the last 15 minutes”.
+
+```mermaid title="One looks back, the other looks forward"
+flowchart TB
+  C["10:00 Last usable copy of the data"] -->|"lost: 50 minutes of data, compare with the RPO"| F["10:50 The database is destroyed"]
+  F -->|"down: 90 minutes, compare with the RTO"| W["12:20 The app works again"]
+```
+
+If the objectives were an RPO of 15 minutes and an RTO of one hour, both were missed. The two are independent. You can be back within five minutes and have lost a
+day of data, or lose nothing and need two days.
+
+### What the numbers demand from the design
+
+| RPO                | What you need                                                               |
+| ------------------ | --------------------------------------------------------------------------- |
+| One day            | A backup every night                                                        |
+| 15 minutes         | In addition, save the list of all changes every few minutes, somewhere else |
+| Nearly zero        | A second copy that confirms each write                                      |
+
+| RTO                | What you need                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| A few days         | A backup, instructions and people who have tried them                                |
+| One hour           | Prepared servers and a restore that has been practiced and timed                      |
+| A few minutes      | A second system that already runs, and an [automatic switch](../reliability-and-operations/failover.mdx) |
+
+Each step down costs more. And note one trap: a second copy does **not** protect you from a mistake. If somebody deletes a table, the copy deletes it too,
+within a second. So you always need backups as well. How to build all this is shown in [Disaster
+recovery](../reliability-and-operations/disaster-recovery.mdx).
+
+### Who chooses, and how
+
+The business chooses, and technology says what it costs. Ask, for each kind of data: what happens after an hour, after a day, after a week? Damage often
+grows in steps. An hour without the app is annoying. If it lasts until the evening rush, the drivers cannot check tickets.
+
+| Data              | RPO            | RTO      | Reason                                                         |
+| ----------------- | -------------- | -------- | -------------------------------------------------------------- |
+| Sold tickets      | Nearly zero    | 1 hour   | A passenger has paid, and a ticket inspector asks for proof     |
+| Timetable         | One day        | 1 hour   | It can be loaded again from the planning system                |
+| Usage statistics  | One day        | 3 days   | Nobody makes a decision with them today                        |
+
+Then compare with what you depend on. If the sign-in service needs four hours to recover, your one hour is only a wish.
+
+And try it out. An RTO that nobody has practiced is a guess. The practice gives you the real time, and often it is several times longer.
+
+### Common mistakes
+
+- **An SLA without an SLI.** You promise something and learn from the customer that you did not keep it.
+- **Zero as an objective.** “No downtime, no loss.” It is never quite reached and always expensive. Offer two numbers with two prices.
+- **One number for everything.** Then you either protect the statistics like money, or the money like statistics.
+- **Treating the RTO as normal life.** An RTO of one hour does not mean that an hour of downtime each month is fine. It is for the rare bad day.
+
+## Check yourself
+
+<Quiz
+  question="Your objective is 99.5% of all orders over 30 days. There were 200,000 orders, and 700 failed. What is true?"
+  options={[
+    {text: 'The objective is missed, because orders failed.', why: 'Some may fail. That is what the budget is for. Count how many.'},
+    {
+      text: 'It is met, and 30% of the budget is left.',
+      correct: true,
+      why: '0.5% of 200,000 is 1,000. With 700 failed orders, 300 are left.',
+    },
+    {text: 'You cannot tell without the minutes of downtime.', why: 'The objective is about orders, so you count orders. Minutes would be a different indicator.'},
+  ]}
+/>
+
+<Quiz
+  question="A backup runs every night at 2:00. At 17:00, the database is lost. At 18:30, everything works again with the backup. Which objectives were met?"
+  options={[
+    {
+      text: 'An RTO of 2 hours, but not an RPO of 1 hour.',
+      correct: true,
+      why: 'It was down for 90 minutes, but 15 hours of data are gone. A fast restore does not bring back what was never saved.',
+    },
+    {text: 'An RPO of 2 hours, but not an RTO of 1 hour.', why: 'The other way round: the RPO looks back to the last copy at 2:00, 15 hours earlier.'},
+    {text: 'Both an RTO and an RPO of 2 hours.', why: 'The 90 minutes describe only the way back to work. Compare 17:00 with the time of the last copy.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google, [Service Level Objectives](https://sre.google/sre-book/service-level-objectives/), in _Site Reliability Engineering_: indicator, objective and
+  agreement, why not to copy today's value, and a stricter target inside than outside.
+- Google, [Embracing Risk](https://sre.google/sre-book/embracing-risk/), in the same book: why not 100%, the error budget, counting requests instead of minutes, and
+  the value of another nine.
+- Amazon Web Services, [Define recovery objectives for downtime and data
+  loss](https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13-bp01.html): RTO and RPO, who sets them, damage that grows in steps, and dependencies.

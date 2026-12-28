@@ -15,12 +15,12 @@ checked: 2026-12-04
 > human approving the exact change in between.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Agent fundamentals](../learn/generative-ai/agent-fundamentals.md),
-[Tools and actions](../learn/generative-ai/tools-and-actions.md),
-[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md),
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md),
+[Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx),
+[Tools and actions](../learn/generative-ai/tools-and-actions.mdx),
+[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx),
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx),
 [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
-and [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md).
+and [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx).
 [Lab 22](../practice/labs/lab-22-human-approval-for-agent-actions.md) runs the approval gate on a toy
 example. The design is **cloud-neutral**; a small equivalence table names identity and audit
 services only. Every number is a labelled **Nimbusreach assumption** or arithmetic from one; token
@@ -451,7 +451,7 @@ change record gives the engineer the full timeline at once.
 
 The plan hash covers the operation, every parameter, the target resource identifiers, the
 catalogue version, and the dry-run output, so "approve this" has one meaning. Records are written
-to write-once storage (see [Security operations](../learn/networking-and-security/security-operations.md));
+to write-once storage (see [Security operations](../learn/networking-and-security/security-operations.mdx));
 the executor can append but not change or delete. The organization's **cloud audit log** is the
 independent second record that NFR-1 reconciles against.
 
@@ -474,13 +474,13 @@ returned to the model are truncated, secret-redacted, and wrapped as untrusted d
 
 - **Separation of roles.** The LLM is a **proposer and explainer**; the executor is a
   **deterministic actor**. This is the plan-then-execute split from
-  [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md), with a human
+  [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx), with a human
   approval and a policy engine in between.
 - **Least privilege in time and scope.** No identity in the system holds standing write access.
   Per-operation roles exist in production, each allowing only its operation's API actions on
   resources tagged for that service and region; the broker assumes them for 15 minutes, only
   against a consumed approval (see just-in-time access in
-  [Identity and access management](../learn/networking-and-security/identity-and-access-management.md)).
+  [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx)).
   Kubernetes credentials are namespaced and limited to named resources and verbs.
 - **Blast-radius limits.** One service in one region per change; at most 3 changes in flight
   across production and 1 per service; no more than 10% of a region's services changed in an
@@ -537,12 +537,12 @@ nuisance; an unverified change is an incident.
   expired. A rising rate of policy rejections can mean a model change, a confusing catalogue, or
   injection attempts.
 - **Agent traces:** model calls, tool calls, tokens, and latency per session (details in Lab 23
-  and AI observability, [AI observability](../learn/generative-ai/ai-observability.md)); tool results are stored truncated and redacted.
+  and AI observability, [AI observability](../learn/generative-ai/ai-observability.mdx)); tool results are stored truncated and redacted.
 - **Reconciliation job (NFR-1):** every write in the cloud audit log by an executor role must map
   to a change record with a consumed approval; any orphan is a Sev-1 security page.
 - **Evaluation:** before a model or prompt change, replay 200 recorded sessions (assumption) and
   compare proposals with what engineers approved; any proposal outside the catalogue or bounds is
-  a failed case (methods in [AI evaluation](../learn/generative-ai/ai-evaluation.md)).
+  a failed case (methods in [AI evaluation](../learn/generative-ai/ai-evaluation.mdx)).
 - **Incident-time use.** When an incident is declared, the console switches to **incident mode**:
   the incident commander or deputy can be the second approver, approval expiry drops to 10
   minutes, change freezes are overridden only for catalogue operations, every change is linked to
@@ -557,7 +557,7 @@ nuisance; an unverified change is an incident.
   rollback and a forced partial failure, and a month in "propose only" mode where plans are
   produced but humans execute manually.
 - **Executor and policy** deploy through the platform pipeline with canary (see
-  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md)).
+  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 - **Model and prompt versions** are pinned at the model gateway; changes pass the replay evaluation.
 - **Rollout:** `restart_deployment` and `scale_service` (up only) in one region, then all regions,
   then `rollback_release`, then `rotate_certificate`.
@@ -680,12 +680,12 @@ uses autoscaling this way; the agent covers the cases rules do not.
 
 ## Related topics
 
-- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx).
-- **Alongside:** [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [Lab 22: human approval for agent actions](../practice/labs/lab-22-human-approval-for-agent-actions.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: Kubernetes platform with GitOps](./enterprise-kubernetes-platform-with-gitops.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
-- **Next:** [AI evaluation](../learn/generative-ai/ai-evaluation.md);
-  [AI observability](../learn/generative-ai/ai-observability.md);
-  [AI safety and security](../learn/generative-ai/ai-safety-and-security.md);
-  [AI platform and LLMOps](../learn/generative-ai/ai-platforms.md).
+- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx).
+- **Alongside:** [Tools and actions](../learn/generative-ai/tools-and-actions.mdx); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx); [Lab 22: human approval for agent actions](../practice/labs/lab-22-human-approval-for-agent-actions.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: Kubernetes platform with GitOps](./enterprise-kubernetes-platform-with-gitops.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Next:** [AI evaluation](../learn/generative-ai/ai-evaluation.mdx);
+  [AI observability](../learn/generative-ai/ai-observability.mdx);
+  [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx);
+  [AI platform and LLMOps](../learn/generative-ai/index.md).
 
 ## References
 

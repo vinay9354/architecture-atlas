@@ -25,7 +25,7 @@ hallucination: the model still returns probable tokens with no source of truth, 
 wrong answer stays the most probable one. Hosted services also do not promise identical output
 (batching, accelerator arithmetic, models updated behind an alias), so tests should assert
 properties against an evaluation set, with model version and parameters logged.
-([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md))
+([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx))
 
 </details>
 
@@ -40,7 +40,7 @@ deliberate and tested. On a notice, the version enters a "Migrating" state: the 
 run on the replacement, it passes data-terms review, and it rolls out as a canary through the
 gateway before the switch. Pinned versions and their dates sit in the end-of-life inventory, so
 no application goes straight from pinned to failing calls.
-([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md))
+([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
@@ -54,7 +54,7 @@ They pin down format and tone through in-context learning, with no weight update
 tokens on every request, can anchor answers on their surface details, and must contain no personal
 data. Choose examples at the hard boundaries (a refusal, a "not covered", an edge case) rather than
 three easy cases, and treat them as part of the versioned template.
-([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md))
+([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
@@ -69,7 +69,7 @@ examples, schema, changed per release and reviewed like code; a typical failure 
 rule or wrong format. Context engineering asks "what does the model need to know now, and what must
 it not see?": selection, filters, budget, order, computed per request; a typical failure is a
 missing, buried, stale, or forbidden fact. Perfect instructions cannot cite a chunk never retrieved.
-([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md))
+([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
@@ -86,7 +86,7 @@ Add from the top until the sum reaches 0.9: 0.704 is short; 0.704 + 0.259 = 0.96
 and `on` survive. Renormalize: 0.704 ÷ 0.963 ≈ 0.731 and 0.259 ÷ 0.963 ≈ 0.269. At T = 1 the same
 p kept three tokens (0.532 + 0.323 = 0.855 was short, adding `today` gave 0.974). Lower
 temperature concentrates probability, so the nucleus shrinks: top-p adapts where a fixed k cannot.
-([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md))
+([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx))
 
 </details>
 
@@ -101,7 +101,7 @@ Cost: every question pays the small model, 40% also pay the large one: 3.65 + 0.
 \+ 7.30 = 10.95 CU/day, against 18.25 large-only (40% saved, well below the 80% break-even). Mean
 latency: 0.6 × 1.0 + 0.4 × 3.5 = 0.6 + 1.4 = 2.0 s, still below 2.5 s. But 40% now wait 3.5 s, so
 the p95 is 3.5 s. Report the missed-wrong rate beside the cost.
-([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md))
+([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
@@ -116,7 +116,7 @@ Extra input: 10,000 × 450 = 4.5 million tokens a day. Uncached: 4.5 × 0.5 = 2.
 the typical day from 18.25 to 20.50 CU (+12%). Cached at 10%: 4.5 × 0.5 × 0.1 = 0.225 CU/day.
 Caching only works if the examples sit in the identical prefix, before any variable content, with
 no timestamps or request ids. Keep them only if the golden set shows a measured gain.
-([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md))
+([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
@@ -132,7 +132,7 @@ shorten the summary 300 → 150 (over by 300), then drop it (over by 150). Rule 
 lowest-ranked whole chunk, 400 + 20 = 420 tokens, giving 3,730. The follow-up has lost the summary
 that made it a follow-up. Typical requests (3,100 to 3,300 tokens) are unaffected; shrink the
 examples or raise the ceiling deliberately.
-([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md))
+([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
@@ -149,7 +149,7 @@ only for a format, tone, or narrow skill the instructions cannot achieve; **driv
 change while weights hold a frozen snapshot, retrieved chunks can be cited and checked in code,
 and permissions are enforced before content enters the prompt; **trade-off**, retrieval costs
 tokens on every call; **what would change it**, a fine-tune that wins clearly on the evaluation set.
-([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md))
+([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx))
 
 </details>
 
@@ -164,7 +164,7 @@ workload identity and a quota so it cannot starve the assistant's share (noisy n
 **model**, the smallest one that passes its own evaluation set; **residency and data**, the same
 EU processing option, pseudonymized input, versions pinned; **trade-off**, reserved capacity only
 if the volume is steady enough to keep it busy; **what would change it**, much higher volume,
-which reopens self-hosting. ([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md))
+which reopens self-hosting. ([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
@@ -179,7 +179,7 @@ by reviewed pull request, a version pinned per release and logged with each requ
 **testing**, a golden set (cites the right source, refuses out-of-scope, valid JSON, ignores
 injected text) run in CI on every template, model, or retrieval change; **trade-off**, slower tone
 fixes; **what would change it**, an automated optimizer, which needs a held-out set against
-overfitting. ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md))
+overfitting. ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
@@ -194,16 +194,15 @@ tokens), give tool results a budget segment, and treat them as data at the botto
 **authorization**, validate arguments and check this agent may look up this order; **output**,
 schema plus business rules (cited ids present, no personal data) and one repair retry;
 **trade-off**, a human approves every exception; **what would change it**, model-chosen steps,
-which makes it an agent. ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md))
+which makes it an agent. ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: move on to the RAG and vector search quiz.
-- 6-9: reread the pages linked in the answers you missed, then run the in-page lab
-  [a context assembler and a JSON answer validator](../../learn/generative-ai/prompt-and-context-engineering.md#hands-on-lab-a-context-assembler-and-a-json-answer-validator)
-  and [tune a cascade threshold](../../learn/generative-ai/llm-architecture-decisions.md#hands-on-lab-tune-a-cascade-threshold).
-- Under 6: start again from [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md) and run
-  its [toy tokenizer and next-token sampler](../../learn/generative-ai/llm-fundamentals.md#hands-on-lab-a-toy-tokenizer-and-a-next-token-sampler),
+- 6-9: reread the pages linked in the answers you missed, then work through the
+  [token budget](../../learn/generative-ai/prompt-and-context-engineering.mdx#a-budget-for-the-context) and
+  [Small model first](../../learn/generative-ai/model-gateway.mdx#small-model-first).
+- Under 6: start again from [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx),
   then work through the token budget example before returning to the other two pages.

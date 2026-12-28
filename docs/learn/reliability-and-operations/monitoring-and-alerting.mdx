@@ -1,0 +1,244 @@
+---
+title: Monitoring and alerting
+description: How to wake somebody only when users are being hurt, with burn-rate alerts calculated step by step, and how to build dashboards that answer a question.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+At 03:10 a phone rings. “Processor above 80%.” The engineer gets up, opens the laptop and finds that everything works. It is the
+fourth time this week. At 03:40 it rings again. This time she turns over and sleeps on. This time customers cannot pay.
+
+The alert did what it was told. It was told the wrong thing. A busy processor is not a problem; customers who cannot pay
+are.
+
+**Monitoring** means measuring a system all the time and comparing the result with what you expect. **Alerting** means
+telling a person when the difference matters. The skill is in the word “matters”.
+
+After this lesson you can:
+
+- decide whether something should wake a person, wait until morning, or only appear on a chart;
+- calculate a burn-rate alert for your own target;
+- build a dashboard that is useful in the first minute of an incident.
+
+You need to know what a service level objective (SLO) and its error budget are: [Service levels and recovery
+objectives](../architecture-practice/service-levels-and-recovery-objectives.mdx). What metrics are is explained in [Logs,
+metrics and traces](./logs-metrics-and-traces.mdx).
+
+## Alert on what users feel
+
+A **symptom** is what users notice: errors, slowness, old data. A **cause** is why: a full disk, a bad release, a slow
+database. Page people for symptoms, for two reasons.
+
+- **There are few symptoms and countless causes.** You cannot write an alert for a fault that you have not thought of. But every
+  serious fault shows up as errors, slowness or wrong data.
+- **Most causes hurt nobody.** One of six servers crashes, and the other five carry on. That is work for the morning.
+
+So every possible alert passes three questions:
+
+```mermaid title="Where does this alert go?"
+flowchart TB
+  A["Something is unusual"] --> Q1{"Are users being hurt now, faster than the budget allows?"}
+  Q1 -->|"yes"| P["Page: a phone rings"]
+  Q1 -->|"no"| Q2{"Will data be lost, or are we blind, within hours?"}
+  Q2 -->|"yes"| P
+  Q2 -->|"no"| Q3{"Must somebody do something this week?"}
+  Q3 -->|"yes"| T["Ticket: working hours"]
+  Q3 -->|"no"| D["Chart only"]
+```
+
+The second question allows a few causes. A disk that will be full in four hours has no symptom yet, and later it is too late. A
+backup that has not run belongs here too. Keep this list short.
+
+Every page needs a link to a chart and to a short instruction. If nobody can do anything about it, it must not ring.
+
+## Burn rate: how fast are you using up the budget?
+
+“Page if more than 1% of requests fail” sounds sensible. But for how long? A hiccup of two minutes sets it off at night, and a
+steady 0.9% uses up your budget for the month without a sound.
+
+A better question is: **at this speed, when is the error budget gone?** The **burn rate** answers it.
+
+> burn rate = share of failed requests ÷ share that the target allows
+
+Your target is 99.9% over 30 days, so 0.1% may fail. If 0.1% fail, the burn rate is 1, and the budget lasts exactly 30 days. If
+1% fail, it is 10, and the budget is gone in 3 days.
+
+Google's SRE Workbook recommends three alerts as a starting point for this target:
+
+| Alert       | Burn rate above | Measured over  | Share of the budget used by then | Failed requests at a target of 99.9% |
+| ----------- | --------------: | -------------- | -------------------------------: | -----------------------------------: |
+| Fast page   |            14.4 | 1 hour         |                               2% |                                1.44% |
+| Slow page   |               6 | 6 hours        |                               5% |                                 0.6% |
+| Ticket      |               1 | 3 days         |                              10% |                                 0.1% |
+
+Check the first row: 30 days have 720 hours. One hour at speed 1 uses 1/720 of the budget. At speed 14.4, it uses 14.4/720 = 2%.
+
+**Why a second, short window?** After a repair, the last hour still contains the errors, so the alert would keep ringing
+for a long time. So each alert has a second condition: the burn rate must also be too high in a window of one twelfth of
+the length, here 5 minutes, 30 minutes and 6 hours. About five minutes after the repair, the fast page goes quiet.
+
+```yaml
+# Both conditions must be true. 0.001 is the share that may fail.
+- alert: CheckoutErrorsFast
+  expr: |
+    checkout:error_ratio:1h > 14.4 * 0.001
+    and
+    checkout:error_ratio:5m > 14.4 * 0.001
+```
+
+### What this catches, and when
+
+The errors start suddenly, and there were none before. How long until somebody is told?
+
+| Failed requests | Burn rate | Who is told, and when               | Without repair, the budget is gone after |
+| --------------: | --------: | ----------------------------------- | ---------------------------------------: |
+|            100% |     1,000 | Fast page, after about 1 minute     |                               43 minutes |
+|             10% |       100 | Fast page, after about 9 minutes    |                                7.2 hours |
+|              2% |        20 | Fast page, after about 43 minutes   |                                 36 hours |
+|              1% |        10 | Slow page, after about 3.6 hours    |                                   3 days |
+|            0.5% |         5 | Ticket, after about 14 hours        |                                   6 days |
+
+This is the point of the method: **the worse it is, the sooner it rings.** The time is easy to calculate. The average of the last
+hour passes 1.44% once 10% errors have lasted for 1.44 ÷ 10 of an hour, which is 8.6 minutes.
+
+And the hiccup? Two minutes with 5% errors make an hourly average of 5% × 2/60 = 0.17%. Nobody wakes up.
+
+### Where it does not work
+
+- **Loose targets.** With a target of 95%, a burn rate of 14.4 means that 72% of requests fail. This page would hardly ever ring.
+  Choose a stricter measure for the page, for example “99% within 800 ms” instead of “95% within 300 ms”.
+- **Few requests.** With 60 requests per hour, a single failure is 1.7%, and that is above the limit. Add a minimum number of
+  requests, send test requests, or watch several small services together.
+- **Total failure with a very strict target.** At 99.999%, the monthly budget lasts 26 seconds. No person can react in that time.
+  Here you need a design that limits the harm, such as releasing to a few users first.
+
+## Measure from several places
+
+Every place sees something, and misses something else.
+
+| From where                                          | Sees                                                     | Misses                                          |
+| --------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------- |
+| **Test requests from outside**, once a minute       | Expired certificates, broken name lookup, a dead site    | Everything the test does not try                |
+| **Real browsers and phones**                        | What people really experience, even on slow networks     | People who could not load the page at all       |
+| **The load balancer or gateway**                    | Every request, its result and its time                   | Requests that never arrived                     |
+| **Inside the service**                              | Which part is slow                                       | Everything in front of it                       |
+| **Servers and databases**                           | Fullness, waiting, faults                                | Whether users notice any of it                  |
+
+Page on the first three, because they are near the user. Use the last two to find the reason.
+
+A test request should check the **content**, not only the status code. A page that answers quickly “your basket is empty” to
+everybody looks perfectly healthy.
+
+## Dashboards answer questions
+
+A dashboard with 60 charts answers nothing. Build them in levels, each for one question:
+
+```mermaid title="From the first look to the reason"
+flowchart TB
+  L0["Are users fine? Budget left, burn rate, last releases"]
+  L1["Which part is it? Requests, errors, duration for each route"]
+  L2["What is full? Processor, memory, connections, queues"]
+  L3["Why this request? Traces and logs"]
+  L0 -->|"no: which part?"| L1
+  L1 -->|"this part: what limits it?"| L2
+  L2 -->|"look at one case"| L3
+```
+
+The link in a page leads to the top level. There the answer should be readable in ten seconds.
+
+- **For each service**, show rate, errors and duration (called the **RED** method).
+- **For each resource**, such as a disk or a pool of connections, show how busy it is, how much is waiting, and errors. [Finding a
+  bottleneck](./finding-a-bottleneck.mdx) explains this method, called USE.
+- **For each queue**, show the age of the oldest message. “6,000 messages waiting” says little: it is six seconds of work for one
+  system and a minute for another.
+- **Mark releases and changed settings** on every chart. “What changed?” is the first question in most incidents.
+
+Nobody looks at a chart at three in the morning. If something needs action, it needs an alert too.
+
+## Keep the noise down
+
+One broken database can set off fifty alerts. Tools such as Prometheus Alertmanager help:
+
+- **Grouping** makes one message out of alerts that belong together.
+- **Inhibition** holds back alerts that another one explains. If a whole cluster cannot be reached, you do not need a message for
+  each service in it.
+- **Silences** mute alerts for a planned job. Always with an end time and an owner, or the next real failure stays silent too.
+
+**Who watches the watcher?** If the alerting itself fails, it is quiet, and that feels good. Let a test alert fire all
+the time, and have a system outside of yours raise the alarm when it stops arriving.
+
+### Which kind of limit?
+
+| Limit                                    | Good for                                             | Weak at                                               |
+| ---------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------- |
+| Burn rate                                | Everything that users feel                           | Few requests, loose targets                           |
+| Fixed, such as “certificate ends in 14 days” | Hard limits: space, dates, backups               | Values that change during the day                      |
+| Learned from the past                    | Tickets: “unusually few orders for a Tuesday”        | Pages: a sale is unusual, and nobody can explain why it rang |
+
+### Common mistakes
+
+- **An alert “just in case”.** After each page, ask whether somebody had to act. If not, change it or delete it.
+- **Averages.** They hide the slowest requests. Use [percentiles](./tail-latency.mdx), or the share of requests that
+  were too slow.
+- **Fast errors make the average faster.** Measure the time of successful and failed requests separately.
+- **Monitoring that runs on what it watches.** If the cluster is down, its alarm is down as well.
+
+What happens after the phone rings is the subject of [On call without burning out](./on-call-and-toil.mdx) and [Running an
+incident](./incidents-and-sre.mdx).
+
+## Check yourself
+
+<Quiz
+  question="Your target is 99.5% over 30 days. From which share of failed requests does the fast page ring (burn rate 14.4)?"
+  options={[
+    {text: '1.44%', why: 'That is the limit for a target of 99.9%. Here five times as many requests may fail.'},
+    {
+      text: '7.2%',
+      correct: true,
+      why: '0.5% may fail, and 14.4 × 0.5% = 7.2%, measured over one hour and over five minutes.',
+    },
+    {text: '14.4%', why: 'This would fit a target of 99%. Multiply the burn rate by the share that may fail.'},
+  ]}
+/>
+
+<Quiz
+  question="One of eight servers has crashed at night. The other seven handle the load, and users notice nothing. What is right?"
+  options={[
+    {
+      text: 'A ticket for the morning.',
+      correct: true,
+      why: 'Somebody should repair it, but nobody is being hurt. If more servers fail, the errors will page.',
+    },
+    {text: 'A page, because a server is down.', why: 'A cause without a symptom. Surviving this is the reason for having eight servers.'},
+    {text: 'Nothing at all.', why: 'Then the second and the third crash go unnoticed too, until no spare is left.'},
+  ]}
+/>
+
+<Quiz
+  question="All dashboards are green and no alert has rung. Customers report that search finds nothing. What was missing?"
+  options={[
+    {text: 'More alerts on processor and memory.', why: 'The servers are fine. They deliver empty results quickly.'},
+    {text: 'A lower limit for the error rate.', why: 'An empty result with status 200 is not counted as an error, however low the limit is.'},
+    {
+      text: 'A test search that checks the result.',
+      correct: true,
+      why: 'Only somebody who looks at the content notices an answer that is quick, successful and wrong.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google, The Site Reliability Workbook, [Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/): burn rate, the three
+  recommended alerts, the short window, few requests and very strict targets. The table of detection times is our calculation.
+- Google, Site Reliability Engineering, [Monitoring distributed
+  systems](https://sre.google/sre-book/monitoring-distributed-systems/): symptoms and causes, good pages, and the time of failed
+  requests.
+- Prometheus, [Alerting](https://prometheus.io/docs/practices/alerting/) and
+  [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/): alerting on symptoms, testing the alerting itself,
+  grouping, inhibition and silences.
+- Grafana Labs, [The RED method](https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/):
+  rate, errors and duration, and how they relate to the golden signals.

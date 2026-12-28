@@ -1,0 +1,222 @@
+---
+title: Finding a bottleneck
+description: How to find the one part that limits a slow system, tell the cause from the symptom, and fix one thing at a time, with a full example from measurement to result.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A tracking service is much too slow in a test before the big sale. Everyone has an idea. “The connection pool is always full, so make it
+bigger.” “Add more servers.” “We need a larger database.” All three are reasonable. In the example below, two of them would have changed
+nothing, and one would have made it worse.
+
+A **bottleneck** is the one part that is full first. It limits the whole system. As long as it is full, improving any other part brings
+nothing, just as a wider motorway does not help if everybody waits at the same bridge.
+
+After this lesson you can:
+
+- find the full part with three questions, instead of guessing;
+- tell a symptom from a cause;
+- change one thing at a time, and prove that it helped.
+
+You should know the difference between [latency and throughput](./performance-fundamentals.mdx), and [Little's
+law](./scaling-laws-and-queues.mdx).
+
+## The loop: measure, change one thing, measure again
+
+```mermaid title="How to work on a slow system"
+flowchart TB
+  T["Target: how fast, at which load"] -->|"test at that load"| M["Measure"]
+  M -->|"what is full?"| B["Find the bottleneck"]
+  B -->|"why is it full?"| C["Change one thing"]
+  C -->|"same load again"| V{"Target met?"}
+  V -->|"no, the bottleneck has moved"| B
+  V -->|"yes, with room to spare"| S["Keep the numbers and stop"]
+```
+
+Three rules keep this honest:
+
+- **Start with a target.** Without one, you will never know when to stop. There is always a next bottleneck.
+- **Keep a baseline.** A **baseline** is a measurement at a known load before the change. Without it, nobody can say whether “slower”
+  is true.
+- **Change one thing.** If you change three and it gets better, you will keep all three, and pay for all three.
+
+## Ask every resource three questions
+
+Brendan Gregg's **USE method** is a checklist. For every resource, look at:
+
+- **Utilization:** what share of the time is it busy?
+- **Saturation:** how much work is waiting for it?
+- **Errors:** does it report any?
+
+| Resource          | How busy                        | Is something waiting?                  | Often behind it                              |
+| ----------------- | ------------------------------- | -------------------------------------- | -------------------------------------------- |
+| Processor         | Percent busy per core           | Length of the run queue                | Compression, reading and writing JSON        |
+| Memory            | Percent used                    | Swapping, processes that get killed    | Leaks, caches without a limit                |
+| Disk              | Percent busy                    | Requests in the disk queue             | Reads without an index, many small writes    |
+| Network           | Percent of the bandwidth        | Dropped and repeated packets           | Large answers, too many small calls          |
+| Connection pool   | Connections in use              | Time spent waiting for a connection    | Connections that are held too long           |
+| Lock              | Time during which it is held    | Threads waiting for it                 | One busy row, long transactions              |
+
+The last two rows matter most in practice. They are not hardware, so no standard dashboard shows them. Gregg's list includes such software
+resources on purpose.
+
+Do not be reassured by an average of 70%. It can hide seconds at 100%, between seconds of rest.
+
+Then find out **where** the time goes. A [trace](./logs-metrics-and-traces.mdx) splits one slow request into its steps. A **profile**
+splits one step into the functions that use the processor. Use the trace first. A profile of a service that is only waiting shows
+nothing.
+
+## A full example
+
+The service answers 210 reads per second at the busiest moment. The target: 95% within 300 ms. There are 3 servers with a pool of 10 database
+connections each, so 30 in total. All numbers here are made up, but they fit together.
+
+**The first measurement:**
+
+| What                                      | Value    |
+| ----------------------------------------- | -------: |
+| 95th percentile                           | 1,240 ms |
+| Processors of the servers                 | 31% busy |
+| Processors of the database                | 88% busy |
+| Waiting for a connection, 95th percentile | 870 ms   |
+
+The servers are bored, so more of them will not help. The pool is full, so is it the bottleneck? Look at **why** it is full.
+
+### Who holds the connections?
+
+By Little's law, connections in use = requests per second × the time each one is held.
+
+A look at the code shows that each request takes a connection at the start and gives it back at the end. In between, it also works for 30 ms
+and asks another service for 25 ms. The query itself needs 10 ms on a quiet database. At 88% busy, that becomes about 83 ms.
+
+- Reads: 210 × (0.030 + 0.025 + 0.083) = **29 connections**.
+- A partner's job that copies all events runs with 4 workers without a break: **4 connections**.
+
+That makes 33, and there are 30. So the line can only grow.
+
+But this also shows that the pool is a **symptom**. It is full because the database is slow. A pool of 50 would send even more queries to a
+database that is already 88% busy, and each one would take longer.
+
+### Why is the database busy?
+
+The list of queries by total time has a clear first place: the partner's job uses 71% of it. The job reads 120,000 events, 100 per page:
+
+```sql
+SELECT * FROM events WHERE carrier_id = 7
+ORDER BY received_at, id LIMIT 100 OFFSET 60000;
+```
+
+It looks harmless. But to skip 60,000 rows, the database has to go through them. Page 2 skips 100 rows, page 1,200 skips 119,900. For the
+whole job that makes **72 million rows read, to return 120,000**.
+
+### The first fix: continue where you stopped
+
+Instead of “skip 60,000”, the job says “continue after the last one I saw”:
+
+```sql
+SELECT * FROM events WHERE carrier_id = 7
+  AND (received_at, id) > (:last_received_at, :last_id)
+ORDER BY received_at, id LIMIT 100;
+```
+
+With an index on `(carrier_id, received_at, id)`, the database jumps right to the place. This is called **keyset pagination**. The job reads
+120,000 rows, 600 times fewer. The price: you cannot jump to page 57.
+
+The database falls to 34% busy. The 95th percentile falls to 410 ms. Much better, and still not enough. The bottleneck has moved.
+
+### The second fix: hold connections only while you need them
+
+Now requests hold a connection for 30 + 25 + 15 = 70 ms, and only 15 of these are for the database. The code is changed: take a connection right
+before the query and give it back right after it. In the same step, the pool stops being a topic: 210 × 0.015 = **3 connections** are in use on
+average, instead of 15.
+
+The result: 275 ms. The target is met.
+
+| Step                          | 95th percentile | Database | Connections wanted, of 30 |
+| ----------------------------- | --------------: | -------: | ------------------------: |
+| Before                        |        1,240 ms |      88% |                        33 |
+| Keyset pagination             |          410 ms |      34% |                        15 |
+| Connections held briefly      |          275 ms |      33% |                         3 |
+
+No new server, no larger database, no larger pool. But 25 ms of room is little for a sale. The loop goes on: the trace now shows the call to the
+other service as the largest part, and its answer could be [cached](../data/caching.mdx).
+
+## What to change once you know
+
+Try the cheap and reversible things first:
+
+1. **Do less.** Remove the work: an index, a better query, a cache, a smaller answer.
+2. **Hold things for less time.** Shorter locks, shorter transactions, connections only for the query.
+3. **Do it later.** Move what nobody waits for into a queue.
+4. **Add capacity**, for exactly the part that is full. [Choosing how to scale](../distributed-systems/partitioning-and-replication.mdx) shows
+   which way fits which limit.
+
+Calculate the gain before you start. If the database takes 40 of 95 ms, then even an infinitely fast database saves only 40.
+
+How large may a pool be? The PostgreSQL wiki suggests a starting point for **active** connections: twice the number of processor cores, plus the
+number of disks that are really in use (zero if all data is in memory). For 8 cores, that is about 16, for all servers together. The wiki notes that
+nobody has studied this for solid-state disks, so test around that number.
+
+### Common mistakes
+
+- **Making the full thing bigger.** Ask first why it is full. A pool, a queue and a thread limit often fill up because something **behind** them is
+  slow.
+- **Looking at one server at noon.** The problem may be one server, one customer or one minute. Split the numbers before you average them.
+- **Optimizing the function that looks ugly.** Profile first. The time is rarely where you expect it.
+- **Hidden queries in a loop.** One query for a list of 50 orders, then one more for each order, makes 51 trips to the database. Each is fast. Read them in
+  one or two queries.
+- **Never stopping.** When the target is met with some room, write down the new baseline and set an alarm. Then do something more useful.
+
+[Lab 06](../../practice/labs/lab-06-indexing-and-query-plans.md) lets you find and fix a slow query yourself.
+
+## Check yourself
+
+<Quiz
+  question="The database runs at 25%. The servers run at 30%. Requests wait 600 ms for a connection. What is the most likely cause?"
+  options={[
+    {text: 'The database is too small.', why: 'It is 75% idle. It would like to have more work, but does not get it.'},
+    {
+      text: 'The code holds connections while it does something else.',
+      correct: true,
+      why: 'Nothing is busy, and yet the pool is empty. So connections are taken but not used, for example during a call to another service.',
+    },
+    {text: 'There are too few servers.', why: 'They are 70% idle. New servers would help only by accident, because each brings its own pool.'},
+  ]}
+/>
+
+<Quiz
+  question="A request takes 400 ms, and 300 of them are spent waiting for a lock. You speed up another step from 40 to 20 ms. What do you expect?"
+  options={[
+    {text: 'Twice as fast, because the step is.', why: 'The step was 10% of the time. The other 90% stay as they are.'},
+    {text: 'No change at all, because the lock is the bottleneck.', why: '20 ms are saved. If the step runs while the lock is held, the line at the lock gets shorter as well.'},
+    {
+      text: 'About 20 ms less, or more if the step runs under the lock.',
+      correct: true,
+      why: 'A fix saves at most the time of its part. But anything that shortens the time a lock is held also shortens the line for it.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An app shows a list with LIMIT 50 OFFSET n. The first pages are fast, page 2,000 takes seconds. Why?"
+  options={[
+    {
+      text: 'The database goes through all skipped rows first.',
+      correct: true,
+      why: 'Page 2,000 skips about 100,000 rows. Continuing after the last row seen avoids it, with an index that matches the order.',
+    },
+    {text: 'Later pages contain more data.', why: 'Each page has 50 rows. What grows is the number of rows that are read and thrown away.'},
+    {text: 'There is no index on the table.', why: 'Then page 1 would be slow too, because everything has to be sorted. An index alone does not make skipping free.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Brendan Gregg, [The USE method](https://www.brendangregg.com/usemethod.html): the three questions, software resources, and why 70% on average
+  can be too much.
+- PostgreSQL, [LIMIT and OFFSET](https://www.postgresql.org/docs/current/queries-limit.html): skipped rows still have to be computed.
+- PostgreSQL wiki, [Number of database connections](https://wiki.postgresql.org/wiki/Number_Of_Database_Connections): the starting point for a pool,
+  and why more connections can lower the throughput.

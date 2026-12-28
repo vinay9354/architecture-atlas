@@ -71,6 +71,21 @@ If you need to know what an order is to apply it, it does not.
 The sixth row causes real leaks. The door can confirm that you are Ana. It cannot know that order 1001 belongs to Ben.
 If every service assumes "the gateway has checked it", Ana can read Ben's order by changing a number in the address.
 
+### Where should the encryption end?
+
+The encrypted connection of a visitor has to end somewhere, because the proxy can only choose a service by the path if it can
+read the request. What happens after the proxy is your decision:
+
+| Behind the proxy          | You gain                                             | You give up                                                    |
+| ------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
+| No encryption             | Simple, easy to debug                                | Anyone who gets into your network can read along               |
+| A new encrypted connection | The network is no longer trusted                     | Certificates inside, which have to be renewed by a program     |
+| Passed through unopened   | Not even the proxy can read the data                 | No routing by path, no caching, no login check at the door     |
+
+The second line is a good default for anything with personal data. The third is for cases where the proxy belongs to somebody
+else, or a rule demands it. How the connection itself works is explained in [TLS and
+QUIC](../networking-and-security/tls-and-quic.mdx).
+
 ### Combining calls for a slow network
 
 A phone needs data from three services to draw one screen. Suppose a round trip from the phone takes 100 ms, and each

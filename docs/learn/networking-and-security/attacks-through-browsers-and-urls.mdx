@@ -1,0 +1,200 @@
+---
+title: "XSS, CSRF and SSRF: attacks through browsers and URLs"
+description: How an attacker borrows the trust of a user's browser or of your own server, and the defense that belongs to each case.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A bank trusts the browser of a signed-in customer. A database in a company trusts the web server beside it. An attacker who has
+neither the customer's password nor access to the company's network has another way: let the trusted one do the work.
+
+Three attacks use this idea. Their names look alike, so start with the question who is being tricked:
+
+| Attack                                   | Who is tricked              | What the attacker borrows                   | First defense                       |
+| ---------------------------------------- | --------------------------- | ------------------------------------------- | ----------------------------------- |
+| **Cross-site scripting** (XSS)           | The user's browser, inside your page | Everything the user can do on your site | Encode text when you write it into a page |
+| **Cross-site request forgery** (CSRF)    | The user's browser, from another site | The cookie that says “signed in”     | Require proof that your own page sent the request |
+| **Server-side request forgery** (SSRF)   | Your server                 | Its place inside your network               | Decide which addresses the server may call |
+
+After this lesson you can:
+
+- explain the three attacks and tell them apart;
+- choose the main defense for each, and a second layer behind it;
+- review a function that opens an address supplied by somebody else.
+
+You should know how input becomes a command ([Application security](./application-security.mdx)) and what a cookie is.
+
+## XSS: a stranger's script in your page
+
+A shop shows reviews. Somebody writes a review that contains a script instead of an opinion. If the shop copies the text into the
+page unchanged, the browser of every reader runs it. The browser cannot know that this part came from a stranger. The script can
+read the page, and it can send requests as the reader.
+
+**The main defense is output encoding.** When text goes into a page, characters with a meaning are replaced: `<` becomes
+`&lt;`, for example. The reader sees the same text, and the browser finds no command in it. The right encoding depends on the place. Inside
+an attribute, inside an address and inside a script, different characters are dangerous. That is why you encode when you write, not
+when you receive.
+
+You rarely do this by hand, because modern frameworks encode by default. So look for the places where somebody switched it off. In
+React the function is called `dangerouslySetInnerHTML`; other frameworks have their own. If users may format text, use a maintained
+library that removes everything except allowed elements.
+
+**Second layer:** a Content Security Policy is a header that tells the browser from where scripts may come. It limits the damage of
+a mistake. It does not repair the mistake.
+
+## CSRF: your cookie, their request
+
+A browser attaches the cookies of a site to requests for that site. A cookie does not say which page caused the request. So imagine
+that you are signed in at your bank and open another site in the next tab. That site makes your browser send a transfer request to the
+bank. The cookie may travel along, and the bank sees a signed-in customer.
+
+```mermaid title="A request from the wrong page"
+sequenceDiagram
+  participant E as Other site
+  participant B as Your browser
+  participant K as Bank
+  B->>K: sign in
+  K-->>B: cookie
+  B->>E: open a page
+  E-->>B: page that starts a request to the bank
+  B->>K: transfer, with the cookie
+  K->>K: is there proof that my own page sent this?
+  K-->>B: refused, no proof
+```
+
+**The main defense is a proof that the request came from your own page.** Your page contains a random value, the **CSRF token**, and
+sends it with each change. The other site can start a request, but it cannot read your page, so it does not know the value. Most web
+frameworks have this built in: use it instead of writing your own. Browsers also send headers that say where a request comes
+from, `Sec-Fetch-Site` and `Origin`, and the server can check them.
+
+**Second layer:** the cookie attribute `SameSite` tells the browser not to attach the cookie to many requests from other sites. OWASP
+advises it as an extra, not as a replacement. With the setting `Lax`, the cookie still travels when somebody follows a link. So
+one old rule stays important: **opening an address must never change anything.** Changes need `POST`, `PUT`, `PATCH` or `DELETE`.
+
+An interface that expects a token in the `Authorization` header does not have this problem, because browsers do not attach that
+header on their own. Move the token into a cookie, and the problem is back.
+
+### Protecting the session itself
+
+After signing in, a session identifier in a cookie stands for the user. Whoever has it is the user. Four habits protect it:
+
+- Mark the cookie `Secure` (only over encrypted connections) and `HttpOnly` (scripts cannot read it).
+- Create a new identifier when somebody signs in. Otherwise an attacker can plant a known one before.
+- End sessions on the server after a time, at sign-out and when the password changes. Deleting the cookie is not enough.
+- Never put the identifier into an address or a log.
+
+## SSRF: your server makes the call
+
+Many useful functions open an address that came from outside: a preview of a link, the import of a picture, a message to a partner's
+system. The request then comes from **your server**, which stands inside your network. It may reach an administration page, a
+database without a password, or the metadata service of the cloud, which can hand out temporary credentials to the machine that asks.
+
+The first idea is to look at the address and refuse internal names. That fails, for two reasons:
+
+- **A public name can point to an internal address.** Whoever owns the name decides what the lookup returns, and can return
+  something different the second time.
+- **A harmless address can redirect.** You checked the first one, and your program followed to the second.
+
+So check the address that will really be used, at the moment of connecting:
+
+```mermaid title="A careful way to open an address from outside"
+flowchart TB
+  U["Address from outside"] --> H{"HTTPS, and host<br/>on the allowed list?"}
+  H -->|"no"| R["Refuse and log"]
+  H -->|"yes"| D["Look up the name once"]
+  D --> P{"Are all results<br/>public addresses?"}
+  P -->|"no"| R
+  P -->|"yes"| C["Connect to exactly<br/>the checked address"]
+  C --> L["No redirects, short time limit,<br/>limited size"]
+  L --> F["Network filter allows<br/>the same few targets"]
+```
+
+The first steps are in your program and the last one is in the network. A mistake in one is caught by the other. How to filter outgoing
+traffic is part of [Network security](./network-security.mdx).
+
+**Keep a list of allowed hosts whenever you can.** With ten partners, ten names are easy to maintain, and everything else is refused.
+If users may enter any address, as with link previews, you can only block the internal ranges. That is weaker: numbers can be
+written in several ways, and there is a version 6 of the internet protocol too. Let a maintained library parse the address, and
+compare its result.
+
+### In practice: photos from delivery partners
+
+A parcel service receives messages from its delivery partners. A new version should also fetch a photo of the delivery, from an address
+in the message. The team decides:
+
+1. The service that receives messages stays unable to open connections to the internet. It only writes to a queue.
+2. A small separate program reads the queue and fetches the photo with the checks above. Each partner has its own list of hosts.
+3. This program has one right in the cloud: writing to one storage bucket. If somebody tricks it after all, there is little to borrow.
+4. The metadata service is set to the mode that needs a session token. On AWS this is version 2 (IMDSv2). It stops some
+   of these attacks, not all.
+
+There is an even better question before all this: can the partner upload the photo to you? Then your server opens nothing.
+
+## What to look for in a review
+
+| You see                                                | Ask                                                             |
+| ------------------------------------------------------ | --------------------------------------------------------------- |
+| A session cookie                                       | `Secure`, `HttpOnly`, `SameSite`? Where is the CSRF token checked? |
+| A field for an address, or a “callback”                | Who opens it, from which network, with which rights?            |
+| “We check the host name before the request”            | What about redirects, and a second lookup?                      |
+
+To detect attempts, log every refused address and every missing CSRF token, and have the browser report violations of the content policy. A few
+are normal. A hundred from one account are not.
+
+## Check yourself
+
+<Quiz
+  question="Your page encodes all text correctly. Another site makes a signed-in user's browser send a “delete account” request to you. What helps?"
+  options={[
+    {text: 'A stricter Content Security Policy on your page.', why: 'The policy controls scripts in your own page. This request starts on another site.'},
+    {
+      text: 'A random value from your own page that must come with the request.',
+      correct: true,
+      why: 'The other site can start the request, but it cannot read your page. Without the value, you refuse.',
+    },
+    {text: 'Encoding the request.', why: 'Encoding protects against scripts inside a page. Here the request itself is unwanted.'},
+  ]}
+/>
+
+<Quiz
+  question="Why is it not enough to check the host name of an address before your server opens it?"
+  options={[
+    {
+      text: 'The name can lead to an internal address, and the answer can redirect.',
+      correct: true,
+      why: 'Check the result of the lookup, connect to exactly that address, and do not follow redirects.',
+    },
+    {text: 'Host names are not encrypted.', why: 'That is a question of privacy. It does not decide where the connection goes.'},
+    {text: 'Checking takes too long.', why: 'The check costs very little. It is simply made at the wrong moment.'},
+  ]}
+/>
+
+<Quiz
+  question="An interface moves its access token from the Authorization header into a cookie. What must be added?"
+  options={[
+    {text: 'Nothing, the token is the same.', why: 'The token is the same, but the browser now sends it on its own.'},
+    {text: 'A longer token.', why: 'The attacker does not guess the token. The browser of the victim delivers it.'},
+    {
+      text: 'Protection against forged requests from other sites.',
+      correct: true,
+      why: 'Browsers attach cookies automatically, and never an Authorization header. The cookie brings CSRF back.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OWASP, [Cross Site Scripting Prevention Cheat
+  Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html): encoding for each place,
+  cleaning HTML, the content policy as a second layer.
+- OWASP, [Cross-Site Request Forgery Prevention Cheat
+  Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html): tokens, the headers
+  `Sec-Fetch-Site` and `Origin`, and the limits of `SameSite`.
+- OWASP, [Server Side Request Forgery Prevention Cheat
+  Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html): lists of allowed
+  hosts, checking the resolved address, redirects, and the limits of IMDSv2.
+- OWASP, [Broken Access Control, A01:2025](https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/): forged requests on both
+  sides, CSRF and SSRF, now count in this category.

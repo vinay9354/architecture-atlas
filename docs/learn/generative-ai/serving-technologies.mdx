@@ -1,0 +1,162 @@
+---
+title: Serving technologies
+description: Which layer each serving program belongs to, what vLLM, Triton, KServe, Ray Serve and others do, and how to choose layers before you choose products.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+“Should we take vLLM, KServe or Triton?” A team spends two weeks on a comparison table and cannot decide. No wonder. It is like asking: engine, gearbox or garage? These three do different
+jobs, and many teams use two of them together.
+
+**Serving technologies** are the programs between a file with model weights and an answer to a request. They form layers. If you know the layer first, only two or three candidates are left, and
+those can be compared.
+
+After this lesson you can:
+
+- put a serving program into its layer;
+- say which layers you need, and which not;
+- check whether a project is still alive before you depend on it.
+
+You should know batching and the KV cache ([Model serving](./model-serving.mdx)).
+
+## Four layers, from the request down to the GPU
+
+```mermaid title="The layers of a serving stack of your own"
+flowchart TB
+  G["Gateway:<br/>who may ask, how much, which model"] -->|"chosen model"| P["Platform:<br/>copies, new versions, scaling"]
+  P -->|"chosen copy"| E["Engine or model server:<br/>batching, cache, calculation"]
+  E -->|"calls"| B["GPU base:<br/>drivers, sharing, monitoring"]
+  T["Training and registry"] -->|"tested weights"| P
+```
+
+- The **gateway** is the common door for all applications. It has [its own lesson](./model-gateway.mdx).
+- The **platform** runs copies of a program on many machines. It knows little about models. For it, a model is something that starts, gets requests and is replaced one day.
+- The **engine** makes the tokens. Continuous batching and paged caches happen here. This is where most of the speed comes from. A **model server** does the same for models of many kinds, such as
+  sorting pictures or predicting prices.
+- The **GPU base** makes the hardware usable.
+
+If you use a hosted model, you need only the first layer.
+
+## Which program is in which layer?
+
+This is a selection, as of 29 December 2026. The state comes from the projects' own pages.
+
+| Program | Layer | Good at | License and state |
+| --- | --- | --- | --- |
+| vLLM | Engine | Language models of many families, on hardware of several makers | Apache 2.0, active |
+| SGLang | Engine | Language models, reuse of shared beginnings | Apache 2.0, active |
+| TensorRT LLM | Engine | Speed on NVIDIA GPUs | Mostly Apache 2.0, some parts under a license of NVIDIA; active |
+| llama.cpp, Ollama | Engine | One person, a laptop, small machines | MIT, active |
+| Triton Inference Server | Model server | Many models from different frameworks in one process | BSD, active |
+| TensorFlow Serving | Model server | Models made with TensorFlow | Apache 2.0, active |
+| BentoML | Model server and packaging | Python code and model as one service | Apache 2.0, active; company joined Modular in 2026 |
+| Ray Serve | Platform | Several steps in Python, spread over a cluster | Apache 2.0, active |
+| KServe | Platform | Models as objects in Kubernetes | Apache 2.0, active; CNCF, stage “incubating” |
+| Seldon Core | Platform | Pipelines and experiments with models | Business Source License: read the conditions |
+| llm-d, Dynamo | Platform, above engines | Routing by cache, separate prefill, for large installations | Open source, active, young |
+| NVIDIA GPU Operator | GPU base | Drivers and monitoring in Kubernetes | Apache 2.0, active |
+
+CNCF is the Cloud Native Computing Foundation, which looks after many open projects around Kubernetes.
+
+Two names from many older articles are missing, because their repositories are **archived**. Nobody repairs security holes there any more:
+
+- **TorchServe**, closed in August 2025.
+- **Text Generation Inference** by Hugging Face, closed in March 2026. Its own page recommends vLLM, SGLang and others.
+
+This is why the date above the table matters more than the table. Check three things yourself before you decide: the date of the last release, the license, and whether your model is on the supported list.
+
+## Choose the layers first
+
+```mermaid title="Three questions before any product"
+flowchart TB
+  A{"Is a hosted model<br/>good enough and allowed?"} -->|"yes"| H["Only a gateway"]
+  A -->|"no"| B{"Can your team run GPUs,<br/>also at night?"}
+  B -->|"no"| M["Rented endpoint<br/>with your own model"]
+  B -->|"yes"| C{"What kind of models?"}
+  C -->|"one or two<br/>language models"| L["One engine, on the<br/>platform you have"]
+  C -->|"many small ones<br/>of all kinds"| S["Model server<br/>and platform"]
+```
+
+Then look for the smallest set that is enough:
+
+| Situation | Start with | Add later, when you need it |
+| --- | --- | --- |
+| A developer tries models on a laptop | Ollama or llama.cpp | Nothing. It is not made for a hundred users |
+| One language model for a company, Kubernetes exists | vLLM or SGLang as a normal deployment, GPU Operator, gateway | KServe, when several teams bring models |
+| Fifty models for prices, pictures and fraud | Triton, on KServe | A language engine beside it, not in its place |
+| Search, reranking and generation in one chain of Python code | Ray Serve | Separate services, when the steps grow at different speeds |
+| Dozens of GPUs, long prompts, strict limits on delay | An engine, plus llm-d or Dynamo | |
+
+In the second row, note what is missing: a platform for models. An engine starts as a container, has a health check and speaks HTTP. Kubernetes can already restart, copy and replace such a thing.
+
+## An example: from question to plan
+
+A hospital wants to summarize doctors' letters. The letters may not leave the building. There are 2,000 letters a day, most of them between 8 and 18 o'clock. The hospital runs Kubernetes and has two people who know it well.
+
+1. **Hosted?** No, the data must stay.
+2. **Can the team run it?** Yes, in working hours. The doctors can write summaries themselves for one night, so nobody has to be on call.
+3. **Load:** 2,000 letters in 10 hours are 200 an hour, or one every 18 seconds. With 3,000 tokens in and 300 out, one GPU is mostly idle.
+4. **Layers:** an engine (vLLM), the GPU Operator and a simple gateway for sign-in and logs. A second GPU serves as a reserve.
+5. **Not needed:** a platform for models, separate prefill, routing by cache.
+
+What would change the plan? Ten more departments with their own models. Then the platform earns its place.
+
+## Compare two candidates fairly
+
+When two engines are left, public speed tests help little. They come from other models, other lengths and often from the maker. Test yourself:
+
+- your model, in the precision that you will use,
+- 500 of your real prompts, with their real lengths,
+- a rising number of requests at the same time, until your limit for delay is broken.
+
+Write down the **highest load within the limit**. Also write down how long the installation took, and whether the error messages helped. You will live with those longer than with a difference of ten percent.
+
+And keep the way out open. Most engines offer the same style of HTTP interface as OpenAI. If your applications use only its common part and go through the gateway, you can replace the engine in an afternoon.
+
+### Common mistakes
+
+- **Starting with the platform.** Weeks for a cluster of tools, and no user has seen an answer yet. Start with one engine and one model.
+- **Leaving the engine open to the whole network.** Even with a key set, vLLM protects only some of its addresses. Put the engine behind the gateway.
+- **Always taking the newest version.** Engines change every few weeks. Fix the version, and test the answers again before each update.
+
+## Check yourself
+
+<Quiz
+  question="Someone asks: “KServe or vLLM?” What is a good reply?"
+  options={[
+    {text: 'vLLM, because it is faster.', why: 'KServe makes no tokens, so it has no speed of its own to compare.'},
+    {
+      text: 'They do different jobs, and KServe can run vLLM.',
+      correct: true,
+      why: 'KServe looks after copies, versions and scaling. vLLM makes the tokens inside each copy.',
+    },
+    {text: 'KServe, because it supports more models.', why: 'It runs programs that support the models. The question mixes two layers.'},
+  ]}
+/>
+
+<Quiz
+  question="An article from 2024 recommends a serving program. What do you check first?"
+  options={[
+    {
+      text: 'Whether the project is still maintained.',
+      correct: true,
+      why: 'Two popular programs of that time are archived today. No feature helps if nobody repairs security holes.',
+    },
+    {text: 'How many stars it has.', why: 'Stars stay when the developers leave.'},
+    {text: 'Whether it is the fastest in the test of the article.', why: 'The result is two years old, and the engines have changed many times since.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- Repositories with license and state: [vLLM](https://github.com/vllm-project/vllm), [SGLang](https://github.com/sgl-project/sglang), [TensorRT LLM](https://github.com/NVIDIA/TensorRT-LLM),
+  [llama.cpp](https://github.com/ggml-org/llama.cpp), [Triton](https://github.com/triton-inference-server/server), [BentoML](https://github.com/bentoml/BentoML), [Ray](https://github.com/ray-project/ray),
+  [Seldon Core](https://github.com/SeldonIO/seldon-core), [llm-d](https://github.com/llm-d/llm-d), [Dynamo](https://github.com/ai-dynamo/dynamo).
+- Archived: [TorchServe](https://github.com/pytorch/serve) and [Text Generation Inference](https://github.com/huggingface/text-generation-inference).
+- KServe, [Introduction](https://kserve.github.io/website/), and CNCF, [KServe](https://www.cncf.io/projects/kserve/): tasks and stage.
+- vLLM, [Security](https://docs.vllm.ai/en/latest/usage/security/): what its own key does not protect.
+- NVIDIA, [GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html): what it installs.
+- Modular, [BentoML joins Modular](https://www.modular.com/blog/bentoml-joins-modular), 2026.

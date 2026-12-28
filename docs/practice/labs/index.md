@@ -44,7 +44,7 @@ upload private data. Code lives under `labs/` in the repository and solutions un
 
 The first topic pages each include a small practical exercise you can do now:
 
-- [Functional vs non-functional requirements](../../learn/architecture-practice/requirements.md#hands-on-lab-rewrite-vague-requirements) — rewrite vague requirements into testable ones.
-- [Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.md#hands-on-lab-a-trade-off-matrix-for-a-real-decision) — build a trade-off matrix for a real decision.
-- [The C4 model](../../learn/architecture-practice/c4-model.md#hands-on-lab-draw-your-system) — draw context and container diagrams for a system you know.
+- [Functional vs non-functional requirements](../../learn/architecture-practice/requirements.mdx#your-turn) — rewrite vague requirements into testable ones.
+- [Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.mdx#your-turn) — build a trade-off matrix for a real decision.
+- [The C4 model](../../learn/architecture-practice/c4-model.mdx#your-turn) — draw context and container diagrams for a system you know.
 - [Estimating load, throughput, storage, and capacity](../../learn/system-design/capacity-estimation.mdx#your-turn) — size a system with a spreadsheet and check it with Little's Law.

@@ -1,0 +1,177 @@
+---
+title: What to do with an old system
+description: Seven ways to deal with an old system, the order in which to ask about them, and how to get a mainframe that nobody dares to touch under control again.
+level: intermediate
+minutes: 18
+checked: 2026-12-29
+---
+
+An insurance company keeps its contracts on a mainframe, a large central computer. The program is from 1986. It calculates two million contracts each night, and it has not made a mistake for years. Two people understand it. One retires
+next year.
+
+Nobody dares to touch it. When the law changes, the company builds something **around** it: an export here, a table with exceptions there. By now, 40 other programs hang on it.
+
+A **legacy system** is an old system that the business still needs and that has become hard to change. Its age is not the problem. The fear is.
+
+After this lesson you can:
+
+- name seven ways to deal with an old system, and choose one with reasons;
+- say what evidence you need for the choice;
+- make a mainframe safer long before you replace it.
+
+You should know how to make a [list of all programs](./enterprise-architecture-practice.mdx).
+
+## Choosing among the seven ways
+
+Amazon Web Services calls them the **7 Rs**, because all the names begin with R. The idea is the same at every provider.
+
+| Way            | What happens                                                | Fits when                                                        | Watch out                                              |
+| -------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| **Retire**     | Switch it off, keep the data if you must                    | Nobody has used it for a whole year                              | The report that is needed only in December             |
+| **Retain**     | Leave it where it is, for now                               | It hangs on a machine, or a better moment is coming              | “For now” needs a date                                 |
+| **Rehost**     | Move it unchanged to rented machines                        | It runs well, and the date is fixed                              | All its problems move along                            |
+| **Relocate**   | Move a whole group of virtual machines at once              | Very many machines, very little time                             | Nothing gets better, only the place is new              |
+| **Replatform** | Move it with small changes, such as a managed database      | Little work saves much care later                                | The new version behaves slightly differently           |
+| **Repurchase** | Buy a finished product instead                              | Many companies need exactly the same thing                       | Your data and habits must fit the product              |
+| **Refactor**   | Rebuild it, wholly or in part                               | Its design stands in the way of an important goal                | The most expensive way, and it always takes longer     |
+
+One word causes quarrels: **refactor**. Among programmers it means tidying up code without changing what it does. At Amazon it means a new architecture. Microsoft separates the two: “refactor” for the code, “rearchitect” for the design. In your first
+meeting, agree on what you mean.
+
+### Ask in this order
+
+```mermaid title="The cheap answers first"
+flowchart TB
+  A{"Does anybody still need it?"} -->|"no"| R1["Retire"]
+  A -->|"yes"| B{"Does something hold it in place?"}
+  B -->|"yes"| R2["Retain, with a date"]
+  B -->|"no"| C{"Can you buy it, almost as it is?"}
+  C -->|"yes"| R3["Repurchase"]
+  C -->|"no"| D{"Does its design block an important goal?"}
+  D -->|"yes"| R4["Refactor"]
+  D -->|"no"| E{"Do small changes save much care?"}
+  E -->|"yes"| R5["Replatform"]
+  E -->|"no"| R6["Rehost or relocate"]
+```
+
+The first two questions are the most valuable ones, because every “switch it off” and “leave it” saves a whole project. The question about the design comes before the cheap ways of moving. Otherwise you move a program today that you must rebuild in a year.
+
+### Do not move and rebuild at the same time
+
+The temptation is great: “If we have to touch it anyway, let's do it properly.” Then two things change at once. If the result is wrong, is it the new code or the new place? Amazon therefore advises against rebuilding during a large move, whenever
+there is another way: move first, then improve.
+
+There is an exception. If the old design is the **reason** for the move, moving first brings nothing. Microsoft adds a practical hint: if a rebuild is planned within a year or two anyway, it often belongs in the budget for the move.
+
+## Evidence instead of memory
+
+“What depends on it?” is a question that nobody can answer from memory. Collect from four sources:
+
+- **The network.** Who connects to it? Record a whole period with a month's end in it, better a year's end too.
+- **Settings and timetables.** Addresses, passwords, nightly jobs, files that somebody collects.
+- **What is used in secret.** Printers, a clock, a mail server, the database that three programs share.
+- **People.** Ask the person who does the work on Monday morning. That is where you learn about the table on somebody's own computer.
+
+And do not ask only what the system **should** do. Ask what it **does**. In 40 years, mistakes have become rules. One customer group gets a discount because of a typing error in 1997, and it is in their contracts now.
+
+## A mainframe that nobody dares to touch
+
+Back to the insurance company. “Replace the mainframe” is a sentence for ten years. It is better to go in small steps, and each of them already takes away some of the fear.
+
+```mermaid title="The mainframe loses its fright step by step"
+flowchart TB
+  A["1 Write down what it does, with real cases"] -->|"you can check every change"| B["2 Put an interface in front"]
+  B -->|"the 40 programs no longer touch the insides"| C["3 Move the reading away"]
+  C -->|"it only calculates and saves now"| D["4 Decide for each part: leave, translate, buy, rebuild"]
+  D -->|"one part at a time"| E["5 Switch off what is empty"]
+```
+
+**1. Write down what it does.** The two people who understand it are your greatest treasure, and one leaves next year. But do not ask them for a manual of 800 pages. Take 1,000 real contracts, note input and result, and let them explain the strange ones. You get a
+collection of cases with which you can test **every** successor. Do this first, even if nothing else is decided.
+
+**2. Put an interface in front.** The 40 programs read its tables and files directly. So nobody can change a field. Build an interface with clear questions: “What does contract 4711 cost?” Then move the programs over, one after the other. The mainframe notices nothing. From
+now on, you can exchange what lies behind it.
+
+**3. Move the reading away.** Most requests only want to look something up. Copy each change to a modern database, and let websites and reports read there. This is called **change data capture**. The mainframe gets less to do, and the night has more
+time.
+
+**4. Decide for each part.** Now it is no longer one huge question, but many of a normal size:
+
+| Choice                                  | Good if                                              | Price                                                           |
+| --------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------- |
+| Leave it, behind the interface          | It rarely changes and calculates correctly           | The machine and the knowledge go on costing money               |
+| Run the same program on other machines  | Only the machine is too expensive                    | The old code stays, and so does the search for people           |
+| Translate the code with a tool          | There is a great deal of code, and good cases to test with | The result runs, but is it readable? Look at a sample first |
+| Buy a product                           | Your rules are not special                           | Moving two million contracts is a project of its own            |
+| Rebuild it                              | It is the heart of your business                     | Years, and only [piece by piece](../software-and-apis/strangler-fig-migration.mdx) |
+
+**5. Switch off what is empty.** Every part that has moved must be removed. Otherwise you soon have two mainframes: the old one and the one in the cloud.
+
+You may stop after step 3 and wait. The knowledge is safe, and new programs have a clean interface.
+
+### Three things that always surprise
+
+- **Letters.** Mainframes often store text in another code than all other computers. If you forget it, “Müller” becomes something unreadable, or the order of a list changes.
+- **Numbers.** They calculate with decimal numbers of a fixed length and round in their own way. With two million contracts, one cent each is 20,000 euros.
+- **The night.** Hundreds of jobs run in a fixed order, and one waits for the other. A new system that does everything at once must know this order too.
+
+For this reason, let the old and the new calculate **side by side** for some time, and explain each difference.
+
+## Why “everything new in two years” so often fails
+
+It sounds clean: build the new system next to the old one, and switch on one day. But for two years the old one has to follow every new law, so the target moves. The new one must be able to do **everything** on the first day, including what nobody has written
+down. And for two years, the company sees nothing for its money.
+
+One big switch is right if the system is **small**, so that you can rebuild and test it completely within a few weeks, or if a bought product replaces it as a whole.
+
+## When you should leave it alone
+
+| Situation                                                             | Decision                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| It runs, hardly changes, somebody knows it, spare parts are available | Leave it. Look again next year                                |
+| It runs, but only one person knows it                                 | Step 1 now. Do not wait for a budget                          |
+| It no longer gets security updates                                    | Act now: shield it from the network, then choose a way        |
+| Every new idea fails because of it                                    | Now it costs more than it looks. Interface, then piece by piece |
+| “It is written in an old language”                                    | That alone is no reason                                       |
+
+### Common mistakes
+
+- **Beginning with the technology.** “We are moving to microservices” is not a goal. “A new tariff in two weeks and not in nine months” is one.
+- **Letting the experts go too early.** Ask them for two days a week, also after they have retired.
+
+If it is not one system but a hundred, you need a sequence as well: [Move many systems in waves](./migration-waves-and-cutover.mdx).
+
+## Check yourself
+
+<Quiz
+  question="Only two people understand an important old program, and there is no money for a replacement this year. What is the most useful thing to do?"
+  options={[
+    {text: 'Wait until there is money for the whole replacement.', why: 'One of them leaves next year. After that, every way becomes more expensive.'},
+    {text: 'Ask them to write a complete manual.', why: 'It takes a year, nobody reads it, and the strange cases are the ones that will be missing.'},
+    {
+      text: 'Collect real cases with input and result, and have them explained.',
+      correct: true,
+      why: 'You can test every later change with them. It keeps the knowledge, even if nothing is ever replaced.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An office lease ends in ten months, and 60 programs run on machines in that building. A team wants to rebuild its program during the move. It runs without problems. What do you answer?"
+  options={[
+    {
+      text: 'Move it as it is, and rebuild it afterwards.',
+      correct: true,
+      why: 'The date is fixed. Two changes at once make each mistake hard to find, and a rebuild always takes longer than planned.',
+    },
+    {text: 'Rebuild it now, because it has to be touched anyway.', why: 'This is the most common reason for a move that ends late. The move is a deadline, the rebuild is a wish.'},
+    {text: 'Leave it in the building.', why: 'The building will be gone. “Retain” is only possible if there is still a place.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Amazon Web Services, [About the migration strategies](https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html): the seven ways, and the advice to modernize after a large move.
+- Microsoft, [Migration strategies](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/migration/rationalization-strategies): its own names, a date for everything that stays, and when a rebuild belongs to the move.

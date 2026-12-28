@@ -1,0 +1,197 @@
+---
+title: Computing on data that nobody may see
+description: How two parties can get a common result without showing each other their data, with confidential computing, secure aggregation and homomorphic encryption, each with a small example.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+A shop and a food brand want to know one number: how many of the shop's customers saw the brand's advertisement before they
+bought? The shop has a list of 36,000 buyers. The brand has a list of 900,000 people who saw it. Neither may give its list away.
+
+Somebody suggests: "We send each other hashes of the email addresses." That does not help. A hash is a fingerprint, and the
+same address always has the same one. The brand can calculate the fingerprints of all addresses it knows, and compare. It then
+sees **who** bought, not only how many.
+
+**Privacy-preserving computing** is a group of methods that produce a result from data without showing the data to those who
+calculate or receive it.
+
+After this lesson you can:
+
+- explain three such methods, and whom you still have to trust in each;
+- choose one for a given question;
+- recognize when the **result** gives away what the method protected.
+
+You should know the basics of [encryption and keys](../networking-and-security/encryption-and-keys.mdx). Whether a project is
+allowed at all is a question of [privacy law](../networking-and-security/privacy-law-in-a-design.mdx). These methods do not answer it.
+
+## Two leaks, not one
+
+```mermaid title="Two places where data can leak"
+flowchart TB
+    A["List of the shop"] -->|"rows"| J["Calculation:<br/>who can see the rows?"]
+    B["List of the brand"] -->|"rows"| J
+    J -->|"exact result"| O["Rules for the result:<br/>what does it reveal?"]
+    O -->|"safe number"| P["Both parties"]
+```
+
+The first question is who sees the **rows** during the calculation. This lesson is about that. The second is what the
+**result** says about one person. If the brand may ask with a list that contains only Mia, the answer "1" tells it that Mia
+bought. [Statistics that protect each person](./differential-privacy.mdx) deals with that. You need an answer to both.
+
+## Confidential computing: a sealed room
+
+Data is usually encrypted on disk and on the network, but not while a program works with it. Whoever controls the computer can
+read its memory. **Confidential computing** closes this gap. The processor keeps the memory of one program, or of one virtual
+machine, encrypted and separate. The operating system below, other customers and the cloud provider cannot look inside.
+
+**The example.** The shop and the brand agree on a small program: read both lists, count the matches, print one number.
+
+1. The program starts in the protected area. The processor signs a statement: "exactly this program, with this fingerprint, runs
+   here". This is called **attestation**.
+2. The key service of the brand compares the fingerprint with the program that both have checked. If it matches, it hands
+   over the key for the 900,000 rows. The shop does the same for its 36,000.
+3. The program decrypts, counts, and prints **9,000**. Then the memory is erased. Nobody has seen 936,000 rows.
+
+It runs nearly as fast as usual, and any program can be used. In exchange, you trust the maker of the processor, and **your own
+program**. If it writes rows to a log file, the sealed room is of no use.
+
+The protection also has a limit. In 2025, researchers showed with TEE.fail that a device for less than 1,000 dollars, plugged
+between processor and memory, can read out secret keys, on current servers from Intel and AMD. The attacker must be able to
+touch the machine. Both makers say that such attacks are outside of what they protect against. So ask who can open the door of the
+data center.
+
+## Secure aggregation: numbers behind masks
+
+Sometimes only a sum is needed. Then no special hardware is necessary.
+
+**The example.** Three hospitals want to know how many cases of a rare disease they have together. None wants to tell its own
+number. The numbers are 12, 7 and 20.
+
+Each pair secretly agrees on a random number. One adds it, the other subtracts it. All calculate with the last three digits
+only, so 1,005 becomes 5, and −63 becomes 937.
+
+| Hospital | Real | A and B: 417 | A and C: 250 | B and C: 833 | Sends   |
+| -------- | ---: | -----------: | -----------: | -----------: | ------: |
+| A        |   12 |         +417 |         +250 |              | **679** |
+| B        |    7 |         −417 |              |         +833 | **423** |
+| C        |   20 |              |         −250 |         −833 | **937** |
+
+The center adds 679 + 423 + 937 = 2,039, and keeps the last three digits: **39**. That is 12 + 7 + 20. Every mask was added once and
+subtracted once, so they are all gone. A single number such as 679 says nothing.
+
+Real systems must handle two more things. If hospital C loses its connection, its masks remain in the sum. Google
+published a protocol for phones that survives such losses. With about 1,000 phones and a million values each, they send 1.73 times as
+much data as without protection. The second is **teamwork against one**: if A and B compare their numbers, they know C's. With three
+participants, that is easy.
+
+This method is often used in **federated learning**. Phones train a common model on their own data, and send only changes. The
+center should see only the sum of the changes, because a single one can reveal what somebody typed.
+
+## Homomorphic encryption: calculating with closed envelopes
+
+With **homomorphic encryption**, a server calculates with encrypted numbers. It gets an encrypted result that only the owner of
+the key can open. The server never sees anything, and you do not have to trust its hardware.
+
+**The example.** You can follow it with a pocket calculator. It uses the Paillier method with tiny numbers, so it is not secure.
+The public key is 35, and all results are taken as remainders after division by 35² = 1,225.
+
+- Encrypt the 4: (1 + 35 × 4) × 2³⁵ gives the remainder **88**.
+- Encrypt the 9: (1 + 35 × 9) × 3³⁵ gives the remainder **712**.
+- The server sees only 88 and 712. It **multiplies** them: 88 × 712 = 62,656, with the remainder **181**.
+- The owner opens 181 with the secret key, and gets **13**. That is 4 + 9.
+
+The 2 and the 3 were chosen at random. With another choice, the same 4 looks different. So the server cannot even see whether two
+people sent the same number.
+
+Methods that can only add are practical today. **Fully** homomorphic methods can add and multiply as often as you like, and
+so calculate anything in principle. The price is speed: the British data protection authority mentions several thousand times slower than
+normal. So real uses are narrow. Apple uses it to look up an unknown caller. The phone sends the number encrypted, and the
+server finds the matching entry without learning who called.
+
+## Which one?
+
+|                       | Confidential computing                    | Secure aggregation                | Homomorphic encryption               |
+| --------------------- | ----------------------------------------- | --------------------------------- | ------------------------------------ |
+| Can calculate         | Anything                                  | Sums, and what is made of sums    | Sums easily, the rest slowly         |
+| You trust             | The processor's maker, and the program    | That not too many work together   | The mathematics, and the program     |
+| Speed                 | Nearly normal                             | Nearly normal, more messages      | From slow to extremely slow          |
+| Good for              | Joining two large lists, running a model  | Many participants, one total      | A small question to a foreign server |
+
+Two more names you will meet:
+
+- **Private set intersection** answers exactly the question of the shop: how many entries do two lists share? In one form, both
+  sides encrypt each address with their own key, one after the other. Equal addresses then look equal, and nobody can read
+  them. For the two lists that is 2 × 936,000 steps. At an assumed 10,000 a second, it takes about three minutes.
+- A **data clean room** is a service in which partners may only ask agreed questions. That is a contract with software, not
+  mathematics: the operator can usually see the rows.
+
+**Try the simple way first.** Does the question need rows about people at all? Often each side can calculate its own totals and share
+only these. Data that you never collect needs no protection.
+
+### Common mistakes
+
+- **Calling hashes anonymous.** Whoever can guess the input can test it.
+- **Checking only that the processor is genuine.** The attestation must also show the **right program**. Otherwise a genuine
+  processor runs the attacker's version.
+- **Letting one side change the program alone.** Then it can print the rows tomorrow. Both must approve each version.
+- **Inventing your own method.** Even small errors open everything. Use tested libraries.
+- **Forgetting the result.** An exact total for a group of one is a piece of personal data.
+
+## Check yourself
+
+<Quiz
+  question="Three shops use the masking method. They send 310, 845 and 902, and calculate with the last three digits. What is their total?"
+  options={[
+    {
+      text: '2,057',
+      why: 'That is the plain sum. Because everybody counts with three digits, the thousands are dropped.',
+    },
+    {
+      text: '57',
+      correct: true,
+      why: '310 + 845 + 902 = 2,057, and the last three digits are 057. The masks have cancelled out.',
+    },
+    {
+      text: 'You cannot tell without the masks.',
+      why: 'Each mask was added once and subtracted once. The sum needs no secrets.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A partner says: “Our program runs in a protected area of a genuine processor, so you can send your data.” What is missing?"
+  options={[
+    {
+      text: 'Proof of which program runs there.',
+      correct: true,
+      why: 'The protected area hides the program from others. It does not make the program honest. Compare its fingerprint with the version that you checked.',
+    },
+    {
+      text: 'A faster processor.',
+      why: 'Speed is not the problem. You do not know what is done with your data.',
+    },
+    {
+      text: 'A second encryption of the hard disk.',
+      why: 'It protects data at rest. The open question is what the program does while it works.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- [Confidential Computing Consortium](https://confidentialcomputing.io/): the definition. IETF, [RFC
+  9334](https://www.rfc-editor.org/rfc/rfc9334): attestation (checked on 17 December 2026).
+- [TEE.fail](https://tee.fail/), 2025: reading keys between processor and memory, and the answers of the makers.
+- Keith Bonawitz and others, [Practical Secure
+  Aggregation](https://research.google/pubs/practical-secure-aggregation-for-privacy-preserving-machine-learning/), 2017:
+  masks, lost participants, and the amount of data.
+- Apple, [Combining machine learning and homomorphic
+  encryption](https://machinelearning.apple.com/research/homomorphic-encryption): looking up a caller.
+- Information Commissioner's Office, [Privacy-enhancing
+  technologies](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-sharing/privacy-enhancing-technologies/):
+  the speed of homomorphic encryption. Checked on 17 December 2026.
+- Benny Pinkas and others, [Scalable Private Set Intersection](https://eprint.iacr.org/2016/930), 2016. Checked on 17 December
+  2026.

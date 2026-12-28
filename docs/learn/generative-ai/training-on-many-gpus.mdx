@@ -1,0 +1,159 @@
+---
+title: Training on many GPUs
+description: How a training job is split over many GPUs, how they exchange results in a ring, which network they need, and how such jobs are scheduled and survive failures.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+Take a language model with 8 billion parameters and 15 trillion tokens of text. As a rule of thumb, training needs six calculations for each parameter and token. A GPU that really achieves 400 trillion a second would
+need **57 years**. With 1,000 GPUs it would be 21 days, if they did not have to talk to each other.
+
+But they have to, many thousands of times. **Distributed training** splits one training job over many GPUs, so that they work like one large GPU. The art is in the talking: who needs which numbers, when, and over which cable.
+
+After this lesson you can:
+
+- choose between splitting the data and splitting the model;
+- explain a ring exchange, and calculate how long it takes;
+- plan network, scheduling and saved states for a large job.
+
+You should know slopes and training steps ([Deep learning](../ai-and-machine-learning/deep-learning.mdx)), and the 16 bytes for each parameter from [GPUs for language models](./gpus-and-distributed-training.mdx).
+
+## Four ways to split the work
+
+| Way | What each GPU has | What travels | Use it when |
+| --- | --- | --- | --- |
+| **Data parallelism** | The whole model, and its own part of the examples | The slopes, once for each step | The model fits on one GPU |
+| **Sharded data parallelism** | Its own examples, and a slice of parameters, slopes and averages | Slices of parameters and slopes, in each step | The 16 bytes for each parameter do not fit |
+| **Tensor parallelism** | A piece of **each** layer | Results inside each layer, all the time | A layer is too large or too slow; only over very fast links |
+| **Pipeline parallelism** | Some **whole** layers | Results at the border between two groups | The model is spread over several machines |
+
+Start at the top and go down only if you must. Large jobs combine them: tensor parallelism inside a machine, pipeline parallelism between neighbors, data parallelism over everything. For its largest Llama 3 model, Meta used up to 16,384 GPUs:
+128 copies, each cut into 16 groups of layers, with 8 GPUs for each group. 128 × 16 × 8 = 16,384.
+
+## The ring: how everybody gets the sum
+
+In data parallelism, each GPU has slopes from its own examples. Before the next step, all of them need the **average**. The simple way sends everything to one GPU, which adds it up and sends it back. Its cable is then the
+bottleneck, and with every GPU you add it gets worse.
+
+**Ring all-reduce** avoids that. The GPUs form a circle, and each one only sends to its right neighbor. Each list is cut into as many pieces as there are GPUs. With four GPUs:
+
+```mermaid title="Each GPU sends one piece at a time to its neighbor"
+flowchart LR
+  A["GPU 1<br/>1, 2, 3, 4"] -->|"piece"| B["GPU 2<br/>10, 20, 30, 40"]
+  B -->|"piece"| C["GPU 3<br/>100, 200, 300, 400"]
+  C -->|"piece"| D["GPU 4<br/>1000, 2000, 3000, 4000"]
+  D -->|"piece"| A
+```
+
+**Round one, three moves: collect.** Each GPU passes on a piece, and the neighbor adds its own number. Follow the first piece: GPU 1 sends 1, GPU 2 makes 11 of it, GPU 3 makes 111, GPU 4 makes 1111. At the same time, the other three pieces travel in the
+same way, each from another starting point. Now each GPU has **one** finished piece.
+
+**Round two, three moves: hand out.** The finished pieces go around the circle once more, and everybody copies them. At the end, all have 1111, 2222, 3333, 4444.
+
+Each GPU has sent six pieces of a quarter each, or 1.5 times its list. In general it is 2 × (n − 1) / n. For 8 GPUs that is 1.75, for 64 it is 1.97. So it **never exceeds twice the list**, however many GPUs join. And all
+cables are busy at the same time. It has been proved that no method can send less.
+
+The weak point: a ring is as slow as its slowest member. One bad cable slows down everyone.
+
+## The network decides whether it pays
+
+Our 8 billion slopes with 2 bytes are 16 GB. With 8 GPUs, each one sends 28 GB in every step. How long does that take?
+
+| Connection                                                        | Speed in one direction | Time for each step |
+| ----------------------------------------------------------------- | ---------------------: | -----------------: |
+| NVLink, between GPUs in one machine (H200, half of its 900 GB/s)  |               450 GB/s |             0.06 s |
+| Fast network between machines, 400 gigabits a second              |                50 GB/s |             0.56 s |
+| Ordinary network, 10 gigabits a second                            |              1.25 GB/s |               22 s |
+
+If a step calculates for two seconds, the first row is hardly noticeable. The last makes training senseless. Programs hide part of the time by exchanging the first slopes while they still calculate the others.
+
+### Direct access to foreign memory
+
+Normally, the operating system copies each packet several times, and the processor is involved every time. **RDMA** (remote direct memory access) leaves that out: the network card writes directly into the memory of the other machine. With GPUs
+it can even read from GPU memory without a detour through main memory.
+
+There are two common networks for it:
+
+- **InfiniBand** is a network of its own, with its own cards, cables and switches. It was built for supercomputers. A sender may only send if the receiver has room, so almost nothing is lost.
+- **RoCE** (RDMA over Converged Ethernet) carries the same kind of messages over Ethernet. There are more makers, and more people know it. But Ethernet may drop packets when it is full, and RDMA copes badly with that. So the
+  network must be set up with care, so that nothing overflows.
+
+Which one is better? Meta used both for Llama 3, each with 400 gigabits a second. It reports that both could be tuned to equal performance. So the knowledge in your team often decides. A third way is being built: the Ultra Ethernet Consortium, a
+group of many makers, writes a standard for Ethernet that is made for such loads. Version 1.1 is out.
+
+Training traffic is also unusual. Instead of many small streams there are a few huge ones, and all start at the same moment. If two of them take the same cable, both are slow while other cables are empty. That is why GPU clusters often have a second network
+for the exchange between GPUs alone.
+
+## Scheduling: all or nothing
+
+Two jobs need 8 GPUs each, and 12 are free. A normal scheduler starts 6 workers of each. Now both wait forever for their missing two, and 12 expensive GPUs do nothing.
+
+Training needs **gang scheduling**: a job gets all its places at once, or it waits. [Slurm](https://slurm.schedmd.com/overview.html), common in research centers, gives out whole sets of machines anyway. In Kubernetes, additions such as Kueue take care of it. Kubernetes has a function of its own too, but in December 2026 it is still
+in beta and switched off by default.
+
+Two more rules belong in the plan:
+
+- **Near each other.** Workers of one job should be in the same rack or behind the same switch. The scheduler must know the network for this.
+- **Shares for each team.** Each team has a guaranteed number of GPUs and may borrow idle ones. If the owner needs them back, the borrowed job is stopped.
+
+Stopping a job is only harmless if it can continue later. That leads to the last topic.
+
+## Something always breaks
+
+While Meta trained its largest Llama 3 model, there were 419 unexpected interruptions in 54 days. That is **one every three hours**. Most came from hardware.
+
+One failed GPU stops the whole job, because all the others wait for its slopes. So the job regularly saves a **checkpoint**: parameters, averages, the step number and the position in the data. After a failure, it continues from there.
+
+How often? For our model, a checkpoint has 8 billion × 12 bytes = 96 GB. If storage takes 2 GB a second, that is 48 seconds.
+
+- Every 10 minutes: 48 of 648 seconds are spent on saving, or 7 percent. A failure costs 5 minutes on average.
+- Every 60 minutes: 1.3 percent for saving. A failure costs half an hour on average.
+
+With a failure every three hours, once every 10 to 30 minutes is sensible. With one a month, once in a few hours is enough. It gets cheaper if each GPU writes its own part at the same time. **Test the restart** before the big run. A checkpoint that nobody has ever loaded is only a hope.
+
+### Common mistakes
+
+- **Adding GPUs without measuring.** Compare the time for each step with 1, 2, 4 and 8 GPUs. If 8 are only 4 times as fast, you pay double. Look for the reason first.
+- **Forgetting the data.** 64 GPUs read 64 times as fast. If the storage is too slow, all of them wait.
+- **Training because it is possible.** Most teams need no model of their own. [Choosing a language model](./llm-architecture-decisions.mdx) comes first.
+
+## Check yourself
+
+<Quiz
+  question="A ring of 8 GPUs grows to 16. How does the amount that each GPU sends in one exchange change?"
+  options={[
+    {text: 'It doubles, because there are twice as many partners.', why: 'Each GPU still only sends to its neighbor, and the pieces are half as large.'},
+    {
+      text: 'It hardly changes: from 1.75 to 1.88 times the list.',
+      correct: true,
+      why: '2 × 15 / 16 = 1.88. The amount always stays below twice the list.',
+    },
+    {text: 'It is halved, because the pieces are half as large.', why: 'The pieces are half as large, but there are about twice as many moves.'},
+  ]}
+/>
+
+<Quiz
+  question="A model fits on one GPU for use, but not for training. The machine has 8 GPUs. What do you try first?"
+  options={[
+    {text: 'Pipeline parallelism over 8 machines.', why: 'That is more complicated and slower. The machine you have may be enough.'},
+    {text: 'Plain data parallelism.', why: 'Each GPU would need the full 16 bytes for each parameter. That does not fit.'},
+    {
+      text: 'Sharded data parallelism inside this machine.',
+      correct: true,
+      why: 'Each GPU keeps an eighth of the parameters, slopes and averages. The links inside the machine are fast enough.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- Meta, [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783), 2024: the split over 16,384 GPUs, both networks, and the interruptions. Meta also describes its [RoCE
+  network](https://engineering.fb.com/2024/08/05/data-center-engineering/roce-network-distributed-ai-training-at-scale/).
+- Pitch Patarasuk and Xin Yuan, [Bandwidth Optimal All-reduce Algorithms](https://www.cs.fsu.edu/~xyuan/paper/09jpdc.pdf), 2009: the ring. [Horovod](https://arxiv.org/abs/1802.05799), 2018, made it common in machine learning.
+- Samyam Rajbhandari and others, [ZeRO](https://arxiv.org/abs/1910.02054), 2019: sharded training. Deepak Narayanan and others, [Megatron-LM](https://arxiv.org/abs/2104.04473), 2021: combining the ways.
+- InfiniBand Trade Association, [InfiniBand](https://www.infinibandta.org/about-infiniband/) and [RoCE](https://www.roceinitiative.org/), and the [Ultra Ethernet Consortium](https://ultraethernet.org/).
+- NVIDIA, [GPUDirect RDMA](https://docs.nvidia.com/cuda/gpudirect-rdma/), and [H200](https://www.nvidia.com/en-us/data-center/h200/).
+- Kubernetes, [Gang scheduling](https://kubernetes.io/docs/concepts/scheduling-eviction/gang-scheduling/), and [Kueue](https://kueue.sigs.k8s.io/docs/overview/): shares, all or nothing, and the network.

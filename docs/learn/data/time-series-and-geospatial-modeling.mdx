@@ -20,7 +20,7 @@ After this lesson you can:
 - keep summaries of old data without making them wrong;
 - store a position with the right type, order and unit.
 
-You should know what a primary key and an index are. [Relational databases](./relational-databases.md) explains both.
+You should know what a primary key and an index are. [Relational databases](./relational-databases.mdx) explains both.
 
 ## A measurement has an owner, a time and values
 
@@ -72,7 +72,7 @@ flowchart TB
 ```
 
 A query that names a time range skips all other slices. Dropping a slice removes a file and not millions of rows. How
-partitions work inside one server is covered in [advanced databases](./advanced-databases.md).
+partitions work inside one server is covered in [advanced databases](./advanced-databases.mdx).
 
 **How big should a slice be?** Look at three things: how much is read at once, how much is deleted at once, and how much
 fits in memory. The index of the newest slice should fit, because every new report touches it.

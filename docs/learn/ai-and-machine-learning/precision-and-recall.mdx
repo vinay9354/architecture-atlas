@@ -1,0 +1,172 @@
+---
+title: Precision, recall and the threshold
+description: Why “92% correct” can hide a useless alarm, how to count its two kinds of mistakes, and how to set the threshold from what each mistake costs.
+level: beginner
+minutes: 15
+checked: 2026-11-29
+---
+
+A model warns when a parcel will be late. You test it on 1,000 parcels and it is right in 92% of the cases. Is that good?
+
+In the same 1,000 parcels, 100 were late. So a program that always says “on time” is right in 90% of the cases. It never
+warned anybody. The 92% tells you almost nothing about the thing that you care about: does the alarm ring when it should,
+and only then?
+
+After this lesson you can:
+
+- count the two kinds of mistakes and calculate precision and recall;
+- choose a threshold from what the mistakes cost;
+- explain why a good alarm can still be mostly wrong when the event is rare.
+
+You should know why a model is tested on cases it has not seen ([Testing a model honestly](./testing-a-model.mdx)).
+
+## Two kinds of right, two kinds of wrong
+
+The model raised 120 warnings. 70 of those parcels really were late. That is enough to fill the whole table, which is called
+a **confusion matrix**.
+
+|                   | Warning | No warning | Total |
+| ----------------- | ------: | ---------: | ----: |
+| **Really late**   |      70 |         30 |   100 |
+| **Really on time** |     50 |        850 |   900 |
+| **Total**         |     120 |        880 | 1,000 |
+
+From here on, two questions matter.
+
+- **Precision**: of the warnings, how many were right? 70 ÷ 120 = 58%.
+- **Recall**: of the late parcels, how many did we catch? 70 ÷ 100 = 70%.
+
+Precision is what the people see who receive the warnings. Recall is what the people feel who were not warned. The 92% is the
+**accuracy**: all correct answers, (70 + 850) ÷ 1,000. It is dominated by the 850 easy cases.
+
+Sometimes you need a single number, for example to sort many models. The **F1 score** combines both, and is low if either one
+is low. Here it is 2 × 0.583 × 0.70 ÷ (0.583 + 0.70) = 0.64. It treats both mistakes as equally bad, which is seldom true.
+
+## The model gives a number, you draw the line
+
+Most classifiers do not say “late”. They say “0.62”. Somebody has to decide from which value on a warning goes out. That
+value is the **threshold**. Moving it exchanges one mistake for the other.
+
+| Threshold | Warnings | Right | Missed | False alarms | Precision | Recall |
+| --------: | -------: | ----: | -----: | -----------: | --------: | -----: |
+|       0.3 |      250 |    90 |     10 |          160 |       36% |    90% |
+|       0.5 |      120 |    70 |     30 |           50 |       58% |    70% |
+|       0.7 |       50 |    40 |     60 |           10 |       80% |    40% |
+
+None of these rows is the best one. That depends on the price of the mistakes. Suppose that a missed late parcel costs 10
+euros, because the customer calls. Then compare two ways to use the warning:
+
+- **It sends an automatic message.** A false alarm annoys somebody a little: 1 euro.
+- **It makes a person call the carrier.** A false alarm wastes time: 5 euros.
+
+| Threshold | Automatic message        | A person calls             |
+| --------: | -----------------------: | -------------------------: |
+|       0.3 | 10 × 10 + 160 × 1 = **260** | 10 × 10 + 160 × 5 = 900 |
+|       0.5 | 30 × 10 + 50 × 1 = 350   | 30 × 10 + 50 × 5 = **550** |
+|       0.7 | 60 × 10 + 10 × 1 = 610   | 60 × 10 + 10 × 5 = 650     |
+
+It is the same model, and the right threshold changes with what you do with the answer. So the threshold is not a detail for
+the data team. Whoever owns the process sets it, and it belongs in the configuration, where you can change it without
+training again.
+
+```mermaid title="Who decides what"
+flowchart TB
+  P["Parcel data"] -->|"goes into"| M["Model, owned by the data team"]
+  M -->|"score 0.62"| T{"Threshold, owned by the process"}
+  T -->|"above"| W["Warn or call"]
+  T -->|"below"| N["Do nothing"]
+```
+
+There may be two thresholds as well: above 0.9 act at once, between 0.5 and 0.9 ask a person, below that do nothing.
+
+## Rare events make good alarms look bad
+
+Now take the same model to a better carrier. Only 100 of 10,000 parcels are late there. The model is as good as before: it
+catches 70 of 100 late parcels, and rings falsely for 50 of every 900 punctual ones.
+
+- Right warnings: 70
+- False alarms: 9,900 × 50 ÷ 900 = 550
+- Precision: 70 ÷ 620 = 11%
+
+Nine of ten warnings are now wrong, and nothing about the model has changed. There are simply many more punctual parcels that
+can cause a false alarm. Fraud, broken machines and rare diseases all have this problem.
+
+Two curves are used to judge a model over all thresholds. Each has an area as its summary.
+
+| Curve                | Compares                             | A model that guesses gets          | Use it when                    |
+| -------------------- | ------------------------------------ | ---------------------------------- | ------------------------------ |
+| **ROC**              | Recall and the share of false alarms among all negatives | 0.5            | Both classes are common        |
+| **Precision-recall** | Precision and recall                 | The share of positives, here 0.01 | The event is rare              |
+
+In the example, the ROC curve is the same for both carriers. Only the precision-recall curve shows the trouble. If somebody
+presents an “AUC of 0.95” (area under the curve), ask which curve it is and how rare the event is.
+
+## Does 80% mean 80%?
+
+Sometimes you need the number itself, for example to calculate an expected cost. Then check that it means what it says. Take
+all parcels with a score around 0.8. If there are 200 of them, about 160 should be late. If only 120 were, the model is too
+sure of itself: its 80% is really 60%.
+
+A model whose numbers match reality is **calibrated**. A model can put cases in a perfect order and still be badly calibrated.
+You can repair it afterwards, with held-back data and a small correction on top of the score.
+
+### Common mistakes
+
+- **Reporting accuracy for a rare event.** Ask for the table with four numbers instead.
+- **Taking 0.5 because it is the default.** It is right only if both mistakes cost the same and the scores are calibrated.
+- **Promising recall without a number for the work.** 90% recall means 250 warnings here. Who will handle them?
+- **Measuring only cases that you acted on.** If nobody checks parcels without a warning, you never learn what you missed.
+  Check a small random sample of them.
+
+## Check yourself
+
+<Quiz
+  question="A disease affects 1 in 1,000 people. A test is announced as “99.9% accurate”. What do you ask?"
+  options={[
+    {text: 'Nothing, 99.9% is excellent.', why: 'A test that always says “healthy” is also right for 999 of 1,000 people.'},
+    {
+      text: 'How many of the sick it finds, and how many alarms are false.',
+      correct: true,
+      why: 'These are recall and precision. For rare events, they say what accuracy hides.',
+    },
+    {text: 'Whether 0.5 was used as the threshold.', why: 'That matters later. First you need to see both kinds of mistakes.'},
+  ]}
+/>
+
+<Quiz
+  question="A camera looks for cracks in brake discs. A missed crack is dangerous. A false alarm costs a second look. What do you do?"
+  options={[
+    {
+      text: 'Lower the threshold.',
+      correct: true,
+      why: 'You catch more cracks and accept more false alarms, because a second look is cheap compared with a broken brake.',
+    },
+    {text: 'Raise the threshold, so that alarms are reliable.', why: 'That improves precision, and lets more cracks through.'},
+    {text: 'Choose the threshold with the best F1 score.', why: 'F1 treats both mistakes as equally bad. Here they are far from equal.'},
+  ]}
+/>
+
+<Quiz
+  question="The same model has a precision of 60% in one country and 15% in another. Its recall and its rate of false alarms are the same. What explains it?"
+  options={[
+    {text: 'The model overfits in the second country.', why: 'Then recall or the rate of false alarms would be worse too.'},
+    {text: 'The threshold is wrong in the first country.', why: 'A different threshold would change recall and the false alarms.'},
+    {
+      text: 'The event is rarer in the second country.',
+      correct: true,
+      why: 'More harmless cases give more false alarms for each right one. Set a threshold for each country.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Google, Machine Learning Crash Course: [accuracy, precision and
+  recall](https://developers.google.com/machine-learning/crash-course/classification/accuracy-precision-recall) and [ROC and
+  AUC](https://developers.google.com/machine-learning/crash-course/classification/roc-and-auc).
+- T. Saito and M. Rehmsmeier, [The Precision-Recall Plot Is More Informative than the ROC
+  Plot](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0118432), 2015: rare events.
+- scikit-learn, [Metrics and scoring](https://scikit-learn.org/stable/modules/model_evaluation.html) and [Probability
+  calibration](https://scikit-learn.org/stable/modules/calibration.html).

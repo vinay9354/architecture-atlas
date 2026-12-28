@@ -1,0 +1,235 @@
+---
+title: Keeping a RAG index fresh
+description: How changes, new versions, withdrawn access and deletions reach the index in time, and how to notice when one of them did not.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+On Monday the safety team withdraws a repair procedure, because it can cause a fire. The document is gone from the document
+library the same minute. On Wednesday the assistant still explains the procedure step by step, politely and with a source.
+
+The index is a copy, and nobody told the copy. **Index freshness** is how far the index is behind its sources. A stale index is worse
+than a missing one, because the answers look exactly as good as before.
+
+After this lesson you can:
+
+- find changes and deletions in a source, and process only what changed;
+- replace a version without a moment in which both or none are found;
+- measure freshness, and find what was missed.
+
+You should know how documents become chunks ([Ingestion and chunking](./document-ingestion-and-chunking.mdx)). Search indexes have
+the same problem in general, and [How a search index works](../system-design/search-index.mdx) explains the safe
+way from a database to an index. This lesson is about documents from many sources, chunks and embeddings.
+
+## Four kinds of change
+
+| Change            | What the index must do                                   | If it fails                        |
+| ----------------- | -------------------------------------------------------- | ---------------------------------- |
+| New document      | Add its chunks                                           | "I do not know"                    |
+| New version       | Replace the old chunks                                   | A wrong answer with a source       |
+| Access withdrawn  | Change the label on its chunks; no new embedding needed  | Someone reads what they should not |
+| Deleted           | Remove the chunks and all other copies                   | Withdrawn text lives on            |
+
+The damage grows from top to bottom. So set different targets: for example an hour for new documents, and a few minutes for
+withdrawn access.
+
+## How you learn about a change
+
+There are three ways, and good systems use two of them.
+
+- **The source tells you.** It sends a message for each change. This is fast, but messages get lost, and your
+  receiver may be down.
+- **You ask for what changed.** You keep a marker and ask, "What changed since this marker?" After a break, you simply go on
+  from the old marker.
+- **You compare everything.** You list all documents in the source and in the index and look for differences. This is slow and finds
+  every mistake.
+
+Microsoft's advice for programs that read SharePoint and OneDrive combines them. A message only says that something changed in a library.
+The program then asks for all changes since its last marker. If no message has come for a long time, it asks
+anyway, at most once a day.
+
+```mermaid title="Three ways to notice a change work together"
+flowchart TB
+    S["Document library"] -->|"message: something changed"| J["Update job"]
+    T["Timer, once a day"] -->|"ask anyway"| J
+    J -->|"what changed<br/>since marker 881?"| S
+    J -->|"add, replace,<br/>relabel, delete"| I[("Index")]
+    R["Weekly comparison"] -->|"list of all documents"| S
+    R -->|"list of all documents"| I
+    R -->|"differences"| J
+```
+
+### Deletions and access rights are easy to miss
+
+A changed file has a new date. A deleted file has no date at all, because it is not there. A program that looks for new dates will
+therefore never notice a deletion.
+
+This is not theory. The indexer of Azure AI Search finds new and changed files in Azure Storage by their time stamps, but it does not notice
+deletions by itself. You have to mark a file as deleted first, let the indexer see the mark, and remove the file afterwards. And
+the rule must be in place from the first run, or documents that were deleted earlier stay in the index.
+
+Access rights have the same trap. When somebody changes who may open a folder, the files inside keep their text and often their
+date. Find out how your source reports such changes. SharePoint, for example, needs an extra setting before its messages include them.
+
+## Process only what changed
+
+Embedding all documents every night is simple, and for a few hundred documents it is fine. Beyond that, compare
+**hashes**. A hash is a short fingerprint of a text: the same text always gives the same one.
+
+1. Clean and cut the new version.
+2. Calculate the hash of each chunk, together with the headings it carries.
+3. Compare with the hashes in the index. Embed the new ones and remove those that are gone. For the others, keep the embedding.
+
+Now the way of cutting matters. Take a manual with 20 chunks, and add a sentence on the first page:
+
+- **Equal pieces:** every later cut moves by one sentence. Nearly all 20 chunks have a new hash.
+- **Cut at headings:** only the section with the new sentence changes. That is 1 chunk of 20.
+
+Assume 60 of 900 manuals change on a busy day, with 86 chunks each. Equal pieces mean up to 60 × 86 = 5,160 new embeddings. With
+two changed sections per manual, cutting at headings needs about 120.
+
+## Replace a version in one step
+
+If you delete the old chunks first, there is a moment without any. If you add the new ones first, there is a moment with both, and the assistant
+quotes two rules that contradict each other. Use a switch instead:
+
+```mermaid title="Version 4 replaces version 3"
+sequenceDiagram
+    participant J as Update job
+    participant I as Index
+    participant V as List of current versions
+    participant S as Search
+    J->>I: write chunks of version 4
+    S->>V: which version is current?
+    V-->>S: 3
+    S->>I: search, version 3 only
+    J->>V: current version is now 4
+    J->>I: delete chunks of version 3, a little later
+```
+
+The search asks only for current versions. A single write moves everyone from 3 to 4. Searches that are still running
+can finish with version 3, so delete it some minutes later.
+
+The same switch solves another problem: a rule that is published today and applies from 15 January. Index it now, and move the switch on
+that day.
+
+If the list of current versions is too long to send with each search, store a field `current` in the chunks and change it for all chunks of the document. That is
+not one step any more. If your store cannot change several entries at once, decide what is worse for a few seconds, two versions or none.
+
+### When everything must be built again
+
+Some changes touch every chunk: another embedding model, another cutting rule, a better parser. Embeddings from two models cannot be compared, so you
+cannot mix them in one index. Build a second index beside the first, let changes flow into both, test it with your fixed set of
+questions, and then switch over. The steps are in [How a search
+index works](../system-design/search-index.mdx#be-able-to-build-the-index-again).
+
+## A deletion has to reach every copy
+
+By the time you delete a document, its text is in more places than the index:
+
+- the raw files and the cleaned text;
+- the index for words **and** the index for meaning, if they are separate;
+- stored answers in a cache;
+- logs and traces that contain whole prompts;
+- test questions with expected answers;
+- backups.
+
+You can find these copies only if each one carries the number of the document. For caches this means: store with every answer the
+documents it used. For logs: store the numbers of the chunks and not their text. Backups cannot be changed, so keep a list of deletions and apply it after a restore
+([Data security and privacy](../networking-and-security/data-security-and-privacy.mdx#deleting-and-staying-deleted)).
+
+Do the urgent part first: put the document on a list that every search excludes. Then clean up the copies at the normal pace.
+
+## Measure how fresh you are
+
+"The job ran without errors" says nothing about the documents that it never saw. Measure from the outside:
+
+- **Delay.** For each document: the time at which it can be found, minus the time of the change in the source. Watch the slowest 5%, for each source
+  and for each kind of change.
+- **Oldest waiting change.** One number that rises when the job hangs. Set the alarm on this.
+- **Difference.** Documents in the source but not in the index, and the other way round. The second group are missed deletions, and it should be
+  empty.
+- **A test document.** Every hour, change a sentence in a document made for this purpose, and ask the search for it. This tests the whole way.
+
+Two clocks add up here. Suppose the job looks for changes every 15 minutes, needs up to 5 minutes for a document, and stored answers live for
+60 minutes. Then a withdrawn rule can still be quoted 15 + 5 + 60 = 80 minutes later. Removing the stored answers of a
+changed document brings that down to 20.
+
+Show readers the version and the date of the source next to the answer.
+
+## How fresh does it have to be?
+
+| Situation                                    | A good way                                              | Price                                       |
+| -------------------------------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| A few hundred documents, changed now and then | Build everything again each night, then switch         | Up to a day of delay                        |
+| Thousands of documents, daily changes        | Messages and markers, hashes, a weekly comparison       | A pipeline to run and to watch              |
+| Withdrawn access, safety notices             | A list of blocked documents, checked by every search    | One more lookup per question                |
+| Order status, stock, prices                  | Do not index. Ask the system that knows, when asked     | The source must answer quickly              |
+
+The last row saves the most work. A value that changes every minute does not belong in an index. [Advanced RAG
+patterns](./advanced-rag-patterns.mdx) shows how an assistant asks a database.
+
+Managed services take over parts of this, but not the decision when to run. A knowledge base in Amazon Bedrock, for example, works out by itself what was
+added, changed or deleted since the last run. The run itself has to be started after each change, by you or by a program.
+
+### Common mistakes
+
+- **Testing only additions.** Delete a document, withdraw a right, and check with a search that both arrived.
+- **Counting jobs, not documents.** All jobs are green, and 300 documents are missing because one folder cannot be read.
+- **Changing the embedding model for new documents only.** Old and new embeddings do not fit together, and old documents are found at random.
+- **Treating an unreadable source as empty.** A login expires, the list comes back with zero documents, and the comparison deletes everything. Stop if
+  more than a few percent would disappear.
+
+## Check yourself
+
+<Quiz
+  question="Your job looks every ten minutes for files with a new date. What will it miss?"
+  options={[
+    {text: 'Files that changed twice within ten minutes.', why: 'It reads the newest state, which is all it needs.'},
+    {
+      text: 'Files that were deleted.',
+      correct: true,
+      why: 'A deleted file has no date to look at. Use a source that reports deletions, or compare complete lists.',
+    },
+    {text: 'Files that are very large.', why: 'They take longer, but they have a new date like all others.'},
+  ]}
+/>
+
+<Quiz
+  question="Only the access rights of a document changed. What must the job do?"
+  options={[
+    {
+      text: 'Change the label on all its chunks, and drop stored answers that used it.',
+      correct: true,
+      why: 'The text is the same, so the embeddings stay valid. Stored answers can carry the text to people who lost access.',
+    },
+    {text: 'Embed all chunks again.', why: 'Embeddings depend on the text, and the text did not change.'},
+    {text: 'Nothing until the text changes.', why: 'Then people keep reading a document they no longer have access to.'},
+  ]}
+/>
+
+<Quiz
+  question="The weekly comparison finds that the source has 0 documents and the index 12,000. What should it do?"
+  options={[
+    {text: 'Delete the 12,000, because the source is always right.', why: 'The source is right, but your view of it may not be. An expired login looks just like this.'},
+    {text: 'Copy the 12,000 back into the source.', why: 'The index is the copy. It never writes to the source.'},
+    {
+      text: 'Stop, and call a person.',
+      correct: true,
+      why: 'So large a difference is almost certainly a fault in reading. A limit on deletions per run prevents an empty index.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Microsoft, [Changed and deleted blobs](https://learn.microsoft.com/en-us/azure/search/search-how-to-index-azure-blob-changed-deleted):
+  changes are noticed automatically, deletions are not.
+- Microsoft, [Discovering files and detecting changes at
+  scale](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/scan-guidance?view=odsp-graph-online): messages, markers, the
+  daily check, and changes of access rights.
+- Amazon, [Sync your data with a knowledge base](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-data-source-sync-ingest.html):
+  processing only what changed, and starting each run.

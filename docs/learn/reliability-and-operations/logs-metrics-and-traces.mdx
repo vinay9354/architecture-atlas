@@ -1,0 +1,212 @@
+---
+title: Logs, metrics and traces
+description: Three kinds of data that a running system can report about itself, which question each one answers, and how one shared number connects them.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+A customer writes: “The driver gave me the parcel at two o'clock. Your page said so at three.” Where did the hour go?
+
+The driver's scan passed through five programs, a queue and a database. Each has its own log, in its own format. The charts
+show averages, and those look fine. You can prove that something was slow, and not where.
+
+A system that can answer such a question is **observable**: from the data it sends out, you can work out what happened inside,
+even for a question that nobody thought of before. That data is called **telemetry**. It comes in three main kinds. **Metrics**
+are numbers over time. **Traces** follow one request through all programs. **Logs** record single events in detail.
+
+After this lesson you can:
+
+- pick the right kind of data for a question;
+- follow one request across programs and queues;
+- write a log line that a computer can search.
+
+You should know that one click can cause many calls between services. If not, read [Opening a web
+page](../networking-and-security/opening-a-web-page.mdx) first.
+
+## Each kind answers another question
+
+|                      | Metric                                   | Trace                                | Log                                        |
+| -------------------- | ---------------------------------------- | ------------------------------------ | ------------------------------------------ |
+| **Question**         | Is something wrong, and since when?      | Where in the chain?                  | What exactly happened there?               |
+| **Looks like**       | 14:05, checkout, 212 requests, 3 errors  | A tree of steps with their durations | “Payment refused, card expired, order 81”  |
+| **Cost grows with**  | The number of different label values      | The number of requests kept          | The number of lines, and their length      |
+| **Weak at**          | Explaining a single case                 | Showing long trends                  | Showing totals and rates                   |
+
+In a real search you use them in this order:
+
+```mermaid title="From an alarm to the reason"
+flowchart TB
+  M["Metric: 3% of requests are slow since 14:05"]
+  T["Trace of one slow request: 2.1 s of 2.3 s are in the stock service"]
+  L["Log of that step: waited for a locked table"]
+  M -->|"open an example"| T
+  T -->|"open the lines with the same trace number"| L
+```
+
+**Monitoring** means watching for problems you already know, mostly with metrics. It tells you **that** something is
+wrong. The other two help you find out **why**. How to turn metrics into alerts is the subject of [Monitoring and
+alerting](./monitoring-and-alerting.mdx).
+
+A fourth kind is on its way. A **profile** shows which function in a program uses the processor or the memory. In
+OpenTelemetry, the common standard for telemetry, profiles were still marked “alpha” in December 2026.
+
+## A trace follows one request
+
+A trace works like the tracking number of a parcel. Every place that handles the parcel scans the same number.
+
+- The **trace ID** is that number: 16 random bytes, created where the request comes in.
+- A **span** is one step: its name, its start, its duration and the result. It also knows which step caused it, its **parent**.
+
+Together the spans form a tree. Here is the scan from the opening. The durations are invented for the example.
+
+```mermaid title="One scan event, step by step"
+flowchart TB
+  A["Receive scan: 38 ms"]
+  B["Put into queue: 12 ms"]
+  C["Process scan: 45 ms, starts 58 minutes later"]
+  D["Save to database: 9 ms"]
+  E["Send message to phone: 230 ms"]
+  A -->|"calls"| B
+  B -->|"message waits in the queue"| C
+  C -->|"calls"| D
+  C -->|"causes"| E
+```
+
+Every single step is fast. The hour is **between** two steps: the message was waiting in the queue. No log of any one program
+would show this, because each program was doing its job quickly.
+
+## How the number travels
+
+A trace is only complete if every program passes the number on. For calls over HTTP, a standard of the World Wide Web Consortium
+(W3C) defines a header for it, `traceparent`:
+
+```text
+00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+│  │                                │                └ flags: 01 = this trace is being recorded
+│  │                                └ ID of the step that makes this call
+│  └ trace ID, the same everywhere
+└ version
+```
+
+A service that receives this keeps the trace ID. When it calls the next service, it puts the ID of its **own** current step in
+the third field. That is how the next one knows its parent.
+
+Three places need care:
+
+- **Queues.** There is no HTTP call between sender and receiver. The sender has to write the header into the message's
+  attributes, and the receiver has to read it there. If this is forgotten, the trace breaks into two pieces.
+- **One receiver, many messages.** A step can have only one parent. If you process 50 messages together, the step gets a
+  **link** to each of the 50 traces instead.
+- **The outside world.** Anyone can send you a `traceparent`. An attacker could use it to have every request recorded, at your
+  expense. At the entrance to your system, start a new trace. Never put personal data into the header.
+
+You rarely write any of this yourself. Libraries for common web frameworks, databases and queues do it. Test it all the same: send
+one request through the whole system and look for one single trace.
+
+## A log line that a computer can search
+
+Compare two lines about the same event:
+
+```text
+14:58:02 INFO processed event for parcel 1007 in 45ms
+
+{"time":"2026-11-27T14:58:02.412Z","level":"INFO","service":"scan-processor",
+ "event":"scan.saved","carrier":"c-12","duration_ms":45,
+ "trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"b7ad6b7169203331"}
+```
+
+You can read the first. The second you can also **ask**: all lines of carrier c-12 that took more than one second, or all lines
+of this one trace. This is a **structured log**.
+
+Rules that pay off soon:
+
+1. **The same field names in every service.** If one writes `user` and another `userId`, no search finds both.
+2. **A fixed name for each event**, and changing values in their own fields. Then you can count them.
+3. **Time in UTC, with milliseconds.** Servers in several time zones are confusing enough.
+4. **Write to standard output, and let the platform collect the lines** in one central place. A container that dies
+   takes its own files with it.
+5. **No passwords, keys, addresses or whole request bodies.** Many people can read logs, and they are kept for a long
+   time. Name the fields that may be logged, and leave out the rest.
+6. **“Error” means that somebody may have to act.** If customers type a wrong password, that is no error of the system.
+
+## Finding the lost hour
+
+Back to the customer. All three kinds of data help, each in its turn:
+
+1. **Metric.** The chart “time from scan to display”, one line for each delivery company, shows that a single company
+   was slow between 14:00 and 15:10. So it is not one parcel, and not everybody.
+2. **Trace.** One slow scan of this company shows 58 minutes between “put into queue” and “process”. The programs are fine. The
+   message had many others in front of it.
+3. **Log.** The lines of the receiving program show that this company sent 200,000 old scans at 13:58.
+
+The cause is now clear, and so are the possible fixes: more processing copies, or a separate queue for each company. Without the
+shared trace ID, step 2 would have been an afternoon of comparing clock times in five log files.
+
+You can try this yourself: [Lab 11](../../practice/labs/lab-11-tracing-and-structured-logging.md) builds traces and
+structured logs with two small services on your own computer.
+
+## What to record, and what it costs
+
+| You have                                           | Start with                                          | Because                                                       |
+| -------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
+| One program on one server                          | Structured logs, and four metrics                   | There is no chain to follow                                   |
+| Several services calling each other                | Add traces                                          | Otherwise each team proves that its own service is fast       |
+| Queues between services                            | Traces through the queue, and the age of the oldest message | Waiting time belongs to no program, so none reports it |
+| A slow program, and you know which one             | A profile                                           | A trace ends at the program's door                            |
+
+The four metrics are the **golden signals** from Google's SRE book: how long requests take, how many arrive, how many fail, and
+how full the system is.
+
+All of this costs money and a little time per request. How to keep the bill small without losing the interesting cases is the
+subject of [Telemetry that you can afford](./opentelemetry-and-telemetry-cost.mdx).
+
+### Common mistakes
+
+- **Averages only.** If 1 request in 100 takes ten seconds, the average hardly moves. Look at [percentiles](./tail-latency.mdx).
+- **A customer number as a metric label.** Each value becomes its own data series. Put it in logs and traces.
+- **Waiting for the telemetry system.** If it is slow, your service must drop data and carry on. Otherwise the watcher brings
+  down what it watches.
+- **Reading “no data” as “no problem”.** Perhaps the sender is broken. Raise an alarm when data stops coming.
+
+## Check yourself
+
+<Quiz
+  question="Customers complain that the shop has been slow since noon. Forty services take part. Where do you look first?"
+  options={[
+    {text: 'In the logs of all forty services.', why: 'You would read millions of lines without knowing which service, which minute or which kind of request.'},
+    {text: 'In the trace of a random request.', why: 'It may be one of the fast ones. First find out which requests are slow, and since when.'},
+    {
+      text: 'In the metrics, then in the trace of a slow request.',
+      correct: true,
+      why: 'Metrics show when it began and what is affected. A trace of an affected request shows where the time goes.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Each trace ends at the queue, and new traces begin behind it. What is the likely reason?"
+  options={[
+    {
+      text: 'The sender does not write the trace header into the message.',
+      correct: true,
+      why: 'The receiver finds no number and creates a new one. The header must travel as an attribute of the message.',
+    },
+    {text: 'Queues cannot be traced.', why: 'They can. The number has to travel inside the message, because there is no direct call.'},
+    {text: 'The messages wait too long.', why: 'Waiting makes a long gap in the trace. It does not break it.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- World Wide Web Consortium, [Trace Context](https://www.w3.org/TR/trace-context/), 2021: the `traceparent` header, starting a
+  new trace at the entrance, and the risks.
+- OpenTelemetry, [Signals](https://opentelemetry.io/docs/concepts/signals/) and
+  [Profiles](https://opentelemetry.io/docs/concepts/signals/profiles/): the kinds of telemetry and their status.
+- OpenTelemetry, [Conventions for messaging spans](https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/):
+  parents and links behind a queue. This document is still in development.
+- Google, Site Reliability Engineering, [Monitoring distributed
+  systems](https://sre.google/sre-book/monitoring-distributed-systems/): monitoring and the four golden signals.
+- Prometheus, [Metric and label naming](https://prometheus.io/docs/practices/naming/): each combination of labels is a series.

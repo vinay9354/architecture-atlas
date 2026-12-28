@@ -12,7 +12,7 @@ How do key skew, cache size, and TTL change the hit ratio, the average read late
 that reaches the database? This explorer replays ten simulated minutes of AtlasMart tracking reads
 and carrier scans through a cache-aside cache with a TTL and an eviction policy, the same model as
 [Lab 02](../practice/labs/lab-02-cache-hit-and-miss.md). It supports
-[Caching architecture](../learn/data/caching.md) (TTL, invalidation,
+[Caching architecture](../learn/data/caching.mdx) (TTL, invalidation,
 eviction, sizing, and hit-rate arithmetic).
 
 :::info[About this visualization]
@@ -149,13 +149,13 @@ a 3 ms mean, and 99% means 2.1 reads/s and 1.2 ms, which is why hit ratios are d
 
 ## Related pages
 
-- [Caching architecture](../learn/data/caching.md) — patterns, TTL and
+- [Caching architecture](../learn/data/caching.mdx) — patterns, TTL and
   invalidation, eviction policies, sizing, and the AtlasMart Status Cache.
 - [Lab 02: add a cache and compare hit/miss behavior](../practice/labs/lab-02-cache-hit-and-miss.md) — the
   same model in Python, plus stampedes and jittered expiry.
 - [Case study 04: e-commerce with flash-sale traffic](../case-studies/e-commerce-with-flash-sale-traffic.md)
   — a CDN-cached hot document and a cache that must never hold the stock counter.
-- [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.md)
+- [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.mdx)
   — the hit rate as the most sensitive assumption in the latency budget.
 - [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)
   — bounded staleness, the consistency a TTL cache offers.

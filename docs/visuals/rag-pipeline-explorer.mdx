@@ -14,9 +14,9 @@ support documents: it chunks them with the size and overlap you choose, scores e
 question, keeps the top K, packs whole chunks into a context budget, and shows the prompt that
 would be sent. It marks where a chunk boundary cuts the sentence that answers the question, so you
 can watch a retrieval "miss" happen before any model is involved. It supports
-[RAG fundamentals](../learn/generative-ai/rag-fundamentals.md),
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md), and
-[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md),
+[RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx),
+[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx), and
+[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
 and is the in-browser companion to [Lab 19](../practice/labs/lab-19-chunking-and-similarity.md).
 
 :::info[About this visualization]
@@ -91,13 +91,13 @@ search**, counts **words as tokens**, and **calls no model**; the details are un
    chunk in the whole index holds the sentence whole (if not, chunking split it; if so, ranking or the
    budget lost it), and whether all answer words reached the prompt across several sources.
 8. **Prompt.** A shortened version of the support assistant's template v3.2 from
-   [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md):
+   [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx):
    instructions, sources labelled `S1` to `Sk`, then the question. Nothing is sent.
 
 ### Simplifications
 
 - **Words stand in for tokens.** A real tokenizer usually produces more tokens than words, and the
-  count depends on the model ([LLM fundamentals](../learn/generative-ai/llm-fundamentals.md)).
+  count depends on the model ([LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx)).
 - **Keyword scoring stands in for embeddings.** BM25 matches spelling, not meaning; real RAG runs
   keyword and vector search together and fuses them (hybrid search with reciprocal rank fusion),
   which this explorer does not do.
@@ -162,15 +162,15 @@ With the same question and budget, the other presets give:
 
 ## Related pages
 
-- [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md): the ingestion and query workflows
+- [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx): the ingestion and query workflows
   this explorer shortens.
-- [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md):
+- [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx):
   chunking strategies, overlap, and the chunk-count arithmetic.
-- [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.md): what the
+- [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx): what the
   keyword stand-in replaces.
-- [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md):
+- [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx):
   BM25, fusion, reranking, thresholds, and top-K.
-- [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md): the
+- [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx): the
   context budget and template v3.2.
 - Labs: [Lab 17](../practice/labs/lab-17-basic-rag-pipeline.md) (a whole RAG pipeline),
   [Lab 18](../practice/labs/lab-18-keyword-vector-and-hybrid-retrieval.md) (keyword, vector, and hybrid

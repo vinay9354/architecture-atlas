@@ -14,8 +14,8 @@ checked: 2026-12-04
 > person signing it off.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md), [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md),
-[Tools and actions](../learn/generative-ai/tools-and-actions.md), and [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md).
+[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx), [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx),
+[Tools and actions](../learn/generative-ai/tools-and-actions.mdx), and [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx).
 Every number is a labelled **Sablewood assumption** (SW-n) or arithmetic from one. Token rates and
 cost units are illustrative, never prices. No model, framework, or product is recommended.
 
@@ -467,7 +467,7 @@ critic had approved. The workflow, not the agents, decides this has gone on long
 | `brief.state.changed.v1` | Job id, from, to, reason | Feeds portal and alerts |
 
 The source tools could be exposed to the agent runtime as MCP servers (as AtlasMart does; see
-[MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md), revision 2026-07-28 as of
+[MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.mdx), revision 2026-07-28 as of
 2026-12-04); the design does not depend on it, because scope and quote checks live in the gateway.
 
 ### Optional: partner agents over A2A
@@ -484,11 +484,11 @@ protocol between them would add hops without adding a trust boundary.
 
 ## Security and trust boundaries
 
-- **Identity:** staff sign in through the identity provider; plan decisions, top-ups, and sign-offs require the role from SSO groups (see [Identity and access management](../learn/networking-and-security/identity-and-access-management.md)). Agents act under a **job identity** scoped to one engagement and the approved catalogue scope, never a shared identity that can read every engagement: the confused-deputy risk of the pilot.
-- **Untrusted input and least privilege:** every source, licensed or client-provided, is delimited data with provenance (see [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md)); no role can send, publish, browse freely, run code, or write outside the job (Roles table), and the egress proxy enforces the allowlist independently of the agents.
+- **Identity:** staff sign in through the identity provider; plan decisions, top-ups, and sign-offs require the role from SSO groups (see [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx)). Agents act under a **job identity** scoped to one engagement and the approved catalogue scope, never a shared identity that can read every engagement: the confused-deputy risk of the pilot.
+- **Untrusted input and least privilege:** every source, licensed or client-provided, is delimited data with provenance (see [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx)); no role can send, publish, browse freely, run code, or write outside the job (Roles table), and the egress proxy enforces the allowlist independently of the agents.
 - **Output handling:** drafts render as text with claim links; links and images in model output are not rendered (LLM10 Improper Output Handling).
 - **Misinformation (LLM07):** the quote rule, independence rule, verifier, and sign-off together target confident but unsupported claims.
-- **Audit:** approvals, flags, ledger entries, and agent steps are kept for SW-10. Threat modelling for agents follows [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.md); deeper AI security is in [AI safety and security](../learn/generative-ai/ai-safety-and-security.md).
+- **Audit:** approvals, flags, ledger entries, and agent steps are kept for SW-10. Threat modelling for agents follows [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx); deeper AI security is in [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx).
 
 ## Reliability, failover, and disaster recovery
 
@@ -514,14 +514,14 @@ claims and ledger entries, both idempotent by id.
 
 ## Observability and operations
 
-- **Traces:** one trace per job, a span per activity, agent step, model call, and tool call, with role, envelope, tokens, and snapshot ids, never source text (see [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md); see also [AI observability](../learn/generative-ai/ai-observability.md)).
+- **Traces:** one trace per job, a span per activity, agent step, model call, and tool call, with role, envelope, tokens, and snapshot ids, never source text (see [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx); see also [AI observability](../learn/generative-ai/ai-observability.mdx)).
 - **Dashboards:** budget use by role and percentile per brief; loop detections; forced stops by reason; flagged sources by domain; unresolved findings; reviewer edit rate.
 - **Alerts:** any job above the ceiling (must be 0: a bug in enforcement); fetch refusals by the proxy rising (possible injection campaign); verification failures above 5% of claims on a job.
 - **Runbooks:** pause all jobs (a workflow-wide signal); remove a domain from the allowlist and re-verify affected claims; replay a job's trace for a reviewer.
 
 ### Evaluation of drafts
 
-A release gate for any change to a prompt, model, rubric, or limit (methods in [AI evaluation and safety](../learn/generative-ai/ai-evaluation-and-safety.md)):
+A release gate for any change to a prompt, model, rubric, or limit (methods in [AI evaluation and safety](../learn/generative-ai/index.md)):
 
 - **Golden set:** 40 past briefs (assumption) with reviewer-annotated claims and the sources they should use; measure claim coverage, citation support, and reviewer-judged quality.
 - **Per-draft checks:** claim linter (NFR-1), verbatim quote check, verifier support scores, source type mix, critic rubric scores, cost and steps.
@@ -651,11 +651,11 @@ quarterly updates and moves a brief type to it once its plans stop varying.
 
 ## Related topics
 
-- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx).
-- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 20: cloud operations agent with least privilege](./cloud-operations-agent-with-least-privilege.md); [Application security](../learn/networking-and-security/application-security.md).
-- **Next:** [AI infrastructure and LLMOps](../learn/generative-ai/ai-platforms.md);
-  [AI evaluation, observability, safety and security, governance](../learn/generative-ai/ai-evaluation-and-safety.md);
-  [advanced AI architectures](../learn/enterprise-and-industry/advanced-ai-architectures.md).
+- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx).
+- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Tools and actions](../learn/generative-ai/tools-and-actions.mdx); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx); [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.mdx); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 20: cloud operations agent with least privilege](./cloud-operations-agent-with-least-privilege.md); [Application security](../learn/networking-and-security/application-security.mdx).
+- **Next:** [AI infrastructure and LLMOps](../learn/generative-ai/index.md);
+  [AI evaluation, observability, safety and security, governance](../learn/generative-ai/index.md);
+  [advanced AI architectures](../learn/generative-ai/reasoning-models.mdx).
 
 ## References
 

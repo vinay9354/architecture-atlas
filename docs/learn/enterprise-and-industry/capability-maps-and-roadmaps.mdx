@@ -1,0 +1,185 @@
+---
+title: Plan by what the business must be able to do
+description: Draw a map of what a company must be able to do, find the places where it hurts, and turn that into a plan of steps that each bring something.
+level: intermediate
+minutes: 17
+checked: 2026-12-29
+---
+
+A wholesaler for garden tools has bought two competitors. Since then it has had **three order systems**. A customer who buys from all three gets three invoices,
+three passwords and three different prices for the same rake.
+
+At the yearly meeting, everybody has a wish. Sales wants a new customer database. The warehouse wants scanners. The head of IT wants to renew the
+network. One of the three order systems needs a new version, for 400,000 euros. There is money for two of the four. Who gets it?
+
+If you compare projects, the best speaker wins. There is a better way: first agree on what the company must be able to do, and where it hurts most. Then ask
+which project helps there.
+
+A **capability map** shows on one page what a business must be able to do. **Capability-based planning** means that you plan and pay for improvements to these
+abilities, and not for programs.
+
+After this lesson you can:
+
+- draw a map that survives the next reorganization;
+- show on it where money helps most;
+- turn it into a plan of steps, each of which is useful on its own.
+
+You should know the [list of all programs](./enterprise-architecture-practice.mdx) of a company. The wholesaler and its numbers are invented.
+
+## Abilities, not departments and not programs
+
+A **capability** is something that the business is able to do, such as “take orders”. It does not say who does it, or with which program. Try these three
+tests on each name:
+
+1. **Would it stay if we changed the program?** “Take orders” stays. “Look after the order database” does not.
+2. **Would it stay if another company did it for us?** “Deliver goods” stays, even if a parcel service does it.
+3. **Would it stay if we reorganized tomorrow?** “Department West” does not.
+
+That is why the map lasts. Programs change every few years, and departments even more often.
+
+Begin with five to ten large abilities, and divide each one into three to seven smaller ones. That is one page. A map with 400 boxes is read by nobody.
+
+## Put three things on the map
+
+An empty map is only a list of words. It becomes useful when you add something to each box:
+
+- **How many programs do this?** This number comes from your list of programs.
+- **How important is it for our goals?** The management decides that, not the IT department.
+- **How much does it hurt today?** Ask the people who do the work, and look for numbers: complaints, errors, days of waiting.
+
+A map with such marks is often called a **heat map**, because many people color the boxes. Write words or numbers into them as well. Not everybody sees the colors,
+and in a year nobody remembers what orange meant.
+
+The wholesaler's map looks like this. The marks go from 1 (low) to 5 (high).
+
+| Ability            | Programs | Important | Hurts | What is behind it                                    |
+| ------------------ | -------: | --------: | ----: | ---------------------------------------------------- |
+| Take orders        |        3 |         5 |     5 | Three systems, three invoices                        |
+| Set prices         |        3 |         5 |     4 | The price lists are copied by hand each Friday       |
+| Know the customers |        4 |         4 |     4 | The same customer exists up to three times           |
+| Manage stock       |        1 |         4 |     3 | An old mainframe, slow to change                     |
+| Deliver goods      |        2 |         3 |     2 | Works, two parcel services                           |
+| Pay salaries       |        1 |         1 |     1 | A bought service                                     |
+
+Now look at the four wishes again. The new version for one order system, at 400,000 euros, makes one of three better, and there are still three. The customer
+database helps only if it is the same for all. The network appears nowhere. That does not mean that it is useless. It means that
+somebody must say **which ability** it helps, or what risk it takes away.
+
+Two more things can be read from the map:
+
+- **Build or buy.** Customers do not choose the wholesaler because of its salary program, so it buys that. Its special prices for gardeners are something that
+  competitors cannot copy, so it may be worth building them itself. More in [Comparing costs and
+  vendors](../architecture-practice/comparing-costs-and-vendors.mdx).
+- **One owner for each kind of data.** If three programs know the address of a customer, which one is right? The answer is called the **system of record**. For
+  each important kind of data, name one program and one team.
+
+## Two abilities that hurt are often one problem
+
+“Take orders” has the highest marks. Should the wholesaler start there? First draw what needs what.
+
+```mermaid title="What must be there before what"
+flowchart TB
+  K["Know the customers: one customer, one number"] -->|"prices belong to a customer"| P["Set prices: one price list"]
+  P -->|"an order needs the right price"| O["Take orders: one system"]
+  M["Manage stock: an interface to the mainframe"] -->|"is the rake there?"| O
+  O -->|"one order"| I["One invoice"]
+```
+
+The ability that hurts most comes **last** here. One system for orders without one price list would only move the quarrel to another place.
+
+## From the map to a plan of steps
+
+A plan for several years is called a **roadmap**. A bad one is a list of projects with dates. A good one consists of states in which the company can really live, one after the
+other. Such a state in between is a **transition architecture**.
+
+| Until         | The company can do this now                                    | What still runs twice                    | Sure?      |
+| ------------- | -------------------------------------------------------------- | ---------------------------------------- | ---------- |
+| June          | Each customer has one number, in all three systems             | Three order systems, three price lists   | Decided    |
+| December      | One price list for all. Nobody copies on Fridays any more      | Three order systems                      | Decided    |
+| Next summer   | The first bought company orders through the main system        | Two order systems                        | Intended   |
+| The year after | One order system, one invoice                                 | Nothing                                  | A direction |
+
+Four rules make such a plan honest:
+
+1. **Each line is useful on its own.** Suppose the money runs out in December. The customers have one number and one price. That was worth it.
+2. **Each line says what the company can do**, not what the project does. “Part two finished” tells nobody anything.
+3. **The closer, the more exact.** Promise the next two quarters. After that, there are intentions. A plan with a day in two years' time is a story.
+4. **Each line has somebody who switches something off.** Otherwise there are four order systems in the end, and not one.
+
+Notice what happened to the 400,000 euros. If one of the systems will be gone in 18 months, does it still need a new version? Perhaps it does, because its support ends
+earlier. But now it is a different question, and a cheaper one: “How do we get safely through 18 months?”
+
+### Give the money to the ability
+
+If you pay for projects, each project ends with a party, and after that nobody has money to look after the result. If you pay for the ability “set prices”, there is
+one person with a budget who decides each quarter what helps most. This person also pays for old programs, and so has a reason to switch
+them off.
+
+Start with one ability. How teams and systems should fit together is explained in [Teams and
+architecture](../software-and-apis/teams-and-architecture.mdx).
+
+## When it is worth it
+
+| Situation                                                  | Do this                                                         |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| One product, one team                                      | A normal list of tasks. No map                                  |
+| Several departments argue about the same money             | A map with 20 to 40 boxes, made in two or three workshops       |
+| Two companies become one                                   | The same map for both, side by side. It shows quickly what exists twice |
+| One project needs to know what it touches                  | [Five to ten abilities](../architecture-practice/stakeholders-and-success-metrics.mdx) are enough |
+
+### Common mistakes
+
+- **Drawing the organization.** If the boxes have the names of departments, each boss defends a box.
+- **The IT department gives the marks alone.** Then old technology looks like the greatest pain. The people who sell rakes see it differently.
+- **Everything is important.** If all boxes have a 5, ask which two come first.
+
+## Check yourself
+
+<Quiz
+  question="Which of these is a capability?"
+  options={[
+    {text: '“Run the invoice server”', why: 'If you bought a service for invoices, there would be no server any more. The business would still have to write invoices.'},
+    {text: '“Accounting department, second floor”', why: 'This is a part of the organization. It may have another name after the next reorganization, and the work stays.'},
+    {
+      text: '“Send invoices”',
+      correct: true,
+      why: 'It stays true with any program, any department, and even if another company does it for you.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="“Take orders” hurts most. Why does the wholesaler still begin with the customer numbers?"
+  options={[
+    {
+      text: 'One order system needs one price list, and that needs one customer.',
+      correct: true,
+      why: 'The map shows where it hurts. What depends on what decides where you begin.',
+    },
+    {text: 'It is always best to begin with the easiest thing.', why: 'Easy is pleasant. But if nothing builds on it, you have only lost time.'},
+    {text: 'The customer database has the most programs, namely four.', why: 'The number of programs shows a possible problem. It does not say what must come first.'},
+  ]}
+/>
+
+<Quiz
+  question="The money for a roadmap runs out after the second of four steps. What shows that the plan was good?"
+  options={[
+    {text: 'The first two steps were finished on time.', why: 'They may be on time and still useless, if their benefit comes only with the fourth step.'},
+    {
+      text: 'The company can live with the result and has gained something.',
+      correct: true,
+      why: 'Each step should be a state in which people can work well, even if nothing comes after it.',
+    },
+    {text: 'It contained exact dates for all four steps.', why: 'Exact dates two years ahead show confidence, not knowledge.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- The Open Group, [TOGAF Series Guide: Business Capabilities](https://publications.opengroup.org/g211): how to make a capability map and use it for planning. The full text needs a
+  login.
+- The Open Group, [Capability-Based Planning](https://publications.opengroup.org/g193): connecting goals, abilities and projects.
+- Martin Fowler, [Business Capability Centric](https://martinfowler.com/bliki/BusinessCapabilityCentric.html): teams that belong to an ability for a long time,
+  with examples.

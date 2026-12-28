@@ -1,0 +1,192 @@
+---
+title: From a business question to a model in use
+description: The steps around the training itself, from the decision that a prediction should change to the day when the model is switched off, with the traps in each.
+level: intermediate
+minutes: 20
+checked: 2026-11-29
+---
+
+“Let us use AI on our tracking data.” Three months later, a team shows a model that predicts delivery times quite well. Then
+somebody asks what will be different on Monday. Nobody knows. The website still shows the carrier's promise, because nobody
+decided when to replace it.
+
+Projects like this seldom fail because of the method. They fail before the training, or after it. The **life cycle** of a model
+is the whole way: decide, collect, train, test, use, watch, and one day switch it off.
+
+After this lesson you can:
+
+- write down in three sentences what a model is for;
+- collect examples that do not mislead the training;
+- plan the end of a model on the day it starts.
+
+You should know what features, labels and a baseline are ([Testing a model honestly](./testing-a-model.mdx)).
+
+```mermaid title="The life of a model"
+flowchart TB
+  A["Decide what it is for"] --> B["Collect examples"]
+  B --> C["Train and test"]
+  C -->|"better than today"| D["Use it"]
+  D --> E["Watch the results"]
+  E -->|"real outcomes become new examples"| B
+  E -->|"no longer worth it"| F["Switch it off"]
+```
+
+The arrow back is what makes this different from normal software. The results of today are the lessons of next month. If nobody
+collects them, you have a model and no life cycle.
+
+## Begin with a decision
+
+Finish three sentences before anyone opens a notebook:
+
+1. **Who decides what?** The website decides which delivery date it shows. Customer service decides which parcels to chase.
+2. **Which prediction helps?** The hours from now until delivery, for each parcel on its way.
+3. **How will we see that it helped?** Fewer questions of the kind “Where is my order?” for each 1,000 orders.
+
+The third sentence is about the business, not about the model. A model can be more exact and change nothing.
+
+Then look for reasons to stop early. That is cheap now, and expensive later.
+
+| Ask                                                        | If the answer is no                                            |
+| ---------------------------------------------------------- | -------------------------------------------------------------- |
+| Do we measure how good today's way is?                     | Measure it first, or nobody can tell whether the model helps   |
+| Do we get the right answers, and soon enough?              | You cannot train on them, or you learn of mistakes months late |
+| Do we know every feature at the moment of the prediction?  | The test will look good and real use will not                  |
+| Can we live with wrong answers?                            | Use a rule, or let a person decide                             |
+| May we use this data for this purpose?                     | Ask a lawyer before you go on                                  |
+
+## Examples that mislead
+
+### The slow ones are missing
+
+It is Thursday evening. You want fresh data, so you take the ten parcels sent on Monday that have already arrived. Six took two
+days. The average is 2 days.
+
+But four parcels of that Monday are still on their way. Three of them will take 4 days, and one will take 9. The true average is
+(6 × 2 + 3 × 4 + 9) ÷ 10 = 3.3 days. **The recent past contains only the fast cases.** A model that learns from it promises too
+much.
+
+The way out is a waiting time. Use a parcel only if it was sent at least, say, 14 days ago. By then nearly all have arrived. Count
+those that have not, instead of dropping them silently.
+
+### Somebody has already acted
+
+Customer service calls the carrier about parcels that look late, and some then arrive on time. The data says: parcels that look
+like this are punctual. The next model learns not to warn. Write down when somebody stepped in, and keep a small share of cases in
+which nobody does, if that is acceptable.
+
+### The past was tidied up
+
+A useful feature is the carrier's punctuality over the last 28 days. For a parcel sent on 3 March, it has to be the value **as it was
+on 3 March**. The table in your warehouse may hold only today's value, or one that was corrected later. To join each example with the
+values that were known at its moment is called a **point-in-time join**. It is the main protection against [leaked
+answers](./testing-a-model.mdx).
+
+## The same calculation in training and in use
+
+A model for parcels uses “hours since the last scan”. In training, a data scientist calculated it in Python, with both times in
+universal time. In production, a developer wrote it again in Java and took one of the two in local time. In Paris in winter, every
+value is one hour off. There is no error message. The
+predictions are just a little worse, for ever.
+
+This is **training/serving skew**: the model gets other values in use than it learned from. Three measures help, best first:
+
+1. **One piece of code** for both, as a shared library.
+2. **Store what the model saw.** Write the feature values next to each prediction, and train the next model on these.
+3. **Compare.** Take a sample every day, calculate the features again from the raw data, and count the differences.
+
+A **feature store** is a system that does this for many models. It holds the definition of each feature once, the full history for
+training, and the latest value for quick reading. It is worth it if several models share features, or if a model needs fresh values
+within milliseconds, as in [fraud detection](../../case-studies/real-time-fraud-detection-pipeline.md). For one model that runs each
+night, a table and a shared library are enough.
+
+## A practical example
+
+An online shop sends 60,000 parcels a day and wants better delivery dates. All figures are assumptions.
+
+| Step          | What the team decided                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Purpose       | Show a date on the tracking page. Send a message if the parcel will be at least a day late            |
+| Baseline      | The carrier's promise, wrong by 14.5 hours on average                                                  |
+| Examples      | Twelve months of delivered parcels: 60,000 × 365 ≈ 21.9 million. None sent in the last 14 days        |
+| Features      | Carrier, regions, weekday, scans so far. No names and no addresses, because the model does not need them |
+| Test          | The last month, split by carrier                                                                      |
+| Limit in use  | The shown date changes only if the prediction moves by a day or more                                  |
+| Without model | If the prediction is missing or too old, the page shows the promise                                    |
+
+The last two rows come from thinking about people, not about data. A date that jumps back and forth every hour is worse than a date
+that is a bit wrong. And a tracking page must work on the day when the model does not.
+
+## Plan the end at the start
+
+A model that nobody needs still costs servers, attention and risk. Yet nobody switches it off, because nobody dares. So write the
+condition down before you start, while everybody is still calm. For example:
+
+> If there is no carrier for which the model is at least 10% better than the promise, eight weeks in a row, we switch it off.
+
+Other good reasons to stop: the carriers now send reliable times themselves, or the decision it helped with no longer exists.
+Switching off means that the old way takes over, that its jobs and access rights are removed, and that training data is deleted on
+the date you promised.
+
+### Common mistakes
+
+- **Starting with the data that happens to be there.** Start with the decision, then look for data.
+- **A single launch date.** The first version should be simple and early. The path from data to website is harder than the model, and
+  you learn most from having it.
+- **Collecting personal data in case it helps.** Each column must earn its place. What you do not have cannot leak.
+- **No owner after the project.** Somebody must answer when the numbers get worse. If the team is gone, switch the model off.
+
+## Check yourself
+
+<Quiz
+  question="You train every Sunday on all parcels that arrived last week. The model is too optimistic. Why?"
+  options={[
+    {text: 'One week is too little data.', why: 'Too little data makes a model unsteady, not always too optimistic.'},
+    {
+      text: 'Slow parcels of recent days have not arrived yet.',
+      correct: true,
+      why: 'Among recently sent parcels, only the fast ones have an answer. Choose by the sending date, and leave out the newest weeks.',
+    },
+    {text: 'Sunday is not a typical day.', why: 'The day of the training does not matter. What matters is which parcels have an answer by then.'},
+  ]}
+/>
+
+<Quiz
+  question="The model was excellent in the test and is mediocre in production. The code for the features exists twice. How do you find out whether that is the cause?"
+  options={[
+    {
+      text: 'Calculate stored production cases again with the training code, and compare.',
+      correct: true,
+      why: 'If the values differ, you have found the skew and can see in which feature. This is worth doing every day.',
+    },
+    {text: 'Train again with more data.', why: 'If production calculates other values, a new model will suffer in the same way.'},
+    {text: 'Run the test once more.', why: 'The test uses the training code. It will look excellent again.'},
+  ]}
+/>
+
+<Quiz
+  question="Which sentence is a good purpose for a model?"
+  options={[
+    {text: '“We use our tracking data for machine learning.”', why: 'It names a method and no decision. Nobody can say when it is done.'},
+    {text: '“We predict delivery times with an error below 9 hours.”', why: 'That is measurable, but what does anyone do with the prediction? It may change nothing.'},
+    {
+      text: '“Service calls the ten parcels most likely to be late, so that complaints fall.”',
+      correct: true,
+      why: 'It names who acts, what they need, and how you see whether it worked.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Google for Developers, [Introduction to Machine Learning Problem
+  Framing](https://developers.google.com/machine-learning/problem-framing) and [Rules of Machine
+  Learning](https://developers.google.com/machine-learning/guides/rules-of-ml): purpose, simple first versions, storing the features
+  that were used.
+- Google, Machine Learning Crash Course, [Monitoring
+  pipelines](https://developers.google.com/machine-learning/crash-course/production-ml-systems/monitoring): skew.
+- Feast, [Point-in-time joins](https://docs.feast.dev/getting-started/concepts/point-in-time-joins).
+- D. Sculley and others, [Hidden Technical Debt in Machine Learning
+  Systems](https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html), 2015: models that change their own
+  data.

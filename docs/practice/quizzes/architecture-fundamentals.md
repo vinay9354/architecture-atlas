@@ -24,7 +24,7 @@ attributes this sentence could mean, and say why an architect cannot design to i
 Availability (reachable when needed), durability (acknowledged data is not lost), and correctness
 or reliability in the narrow sense (behaves as specified). Each is measured differently and
 protected by different mechanisms, so one word cannot be turned into a design or a test. The
-[requirements page](../../learn/architecture-practice/requirements.md)
+[requirements page](../../learn/architecture-practice/requirements.mdx)
 shows the rewrite into separate, measurable statements.
 
 </details>
@@ -39,7 +39,7 @@ A functional requirement states what the system must do (a behaviour or capabili
 non-functional requirement states how well it must do it (a measurable quality attribute target).
 Non-functional requirements shape architecture more: the same features at 99% versus 99.99%
 availability, or at 10 versus 10,000 requests per second, lead to different systems.
-([Functional vs non-functional requirements](../../learn/architecture-practice/requirements.md))
+([Functional vs non-functional requirements](../../learn/architecture-practice/requirements.mdx))
 
 </details>
 
@@ -52,7 +52,7 @@ An SLI is the measurement (for example, the fraction of requests served under 30
 the internal target for that SLI over a period. The error budget is what the SLO permits to go
 wrong (100% minus the SLO), spent by incidents and risky changes. An SLA is the external contract,
 set looser than the SLO, with consequences if missed.
-([SLAs, SLOs, SLIs, error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.md))
+([SLAs, SLOs, SLIs, error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx))
 
 </details>
 
@@ -66,7 +66,7 @@ The engineer: the container diagram, which shows the deployable units, their tec
 how they talk. The head of customer experience: the system context diagram, which shows the
 system as one box with its users and external systems. Each audience needs a different zoom
 level; showing the wrong one wastes the meeting.
-([The C4 model](../../learn/architecture-practice/c4-model.md))
+([The C4 model](../../learn/architecture-practice/c4-model.mdx))
 
 </details>
 
@@ -79,7 +79,7 @@ A constraint is a fixed condition the design must satisfy and cannot negotiate a
 regulation, an existing platform standard, a budget, a deadline). A requirement describes what
 the system must achieve and can be traded, prioritized, or rewritten. Constraints narrow the
 design space before any option is considered.
-([Constraints, assumptions, dependencies, risks, and scope](../../learn/architecture-practice/constraints-risks-and-scope.md))
+([Constraints, assumptions, dependencies, risks, and scope](../../learn/architecture-practice/constraints-risks-and-scope.mdx))
 
 </details>
 
@@ -96,7 +96,7 @@ first?
 30.4-day average month; either is fine at this precision). It rules out any single instance or
 single zone for the read path, because one host or zone failure plus recovery time would consume
 the whole month's budget in one event.
-([Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.md))
+([Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.mdx))
 
 </details>
 
@@ -124,7 +124,7 @@ It is a solution, not a problem statement. The business goal was fewer "where is
 support calls; the stakeholder analysis and capability map show that customers lack timely status
 information, which can be fixed in the existing web account for far less. The right first
 questions are: what outcome, measured how, for whom, by when, under which constraints.
-([Stakeholders, business capabilities, and success metrics](../../learn/architecture-practice/stakeholders-and-success-metrics.md))
+([Stakeholders, business capabilities, and success metrics](../../learn/architecture-practice/stakeholders-and-success-metrics.mdx))
 
 </details>
 
@@ -139,7 +139,7 @@ constraint: launch before peak season. Assumption: carriers deliver webhooks wit
 scan. Dependency: the Order Management System exposes order ownership by order ID. An assumption
 is a risk until verified, so it goes into the RAID log with an owner and a verification step (for
 example, the proof of concept measures webhook latency).
-([Constraints, assumptions, dependencies, risks, and scope](../../learn/architecture-practice/constraints-risks-and-scope.md))
+([Constraints, assumptions, dependencies, risks, and scope](../../learn/architecture-practice/constraints-risks-and-scope.mdx))
 
 </details>
 
@@ -152,7 +152,7 @@ appears. What do you do with the ADR?
 Leave it unchanged and write a new ADR that supersedes it, linking both ways. ADRs are a history
 of decisions with their context at the time; editing an accepted one destroys the record of why
 the earlier choice made sense.
-([Trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.md))
+([Trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.mdx))
 
 </details>
 
@@ -169,7 +169,7 @@ the vendor already integrates with the carriers. Favour building: the data and p
 (no delivery addresses leaving the platform; NFR-6) and tight integration with the order system and
 identity provider. The deciding question: is this capability core to how AtlasMart competes, or a
 commodity? Commodities are bought; differentiators are built.
-([As-Is and To-Be architecture, gap analysis, and build vs buy](../../learn/architecture-practice/current-and-target-architecture.md))
+([As-Is and To-Be architecture, gap analysis, and build vs buy](../../learn/architecture-practice/current-and-target-architecture.mdx))
 
 </details>
 
@@ -184,7 +184,7 @@ unusable, pushes toward event-driven cache invalidation or push updates, tighten
 allowable backlog, and makes carrier latency (outside AtlasMart's control) the dominant risk.
 Ask: which customer outcome needs 5 seconds, how would we measure it end to end including the
 carrier, and what is the cost of the extra machinery against the support-call goal.
-([Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.md))
+([Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.mdx))
 
 </details>
 
@@ -214,7 +214,7 @@ shedding of non-critical work) above the tested point. Put the shedding threshol
 launch-day on-call plan in the requirements, and measure the actual peak so the next estimate
 replaces the guess.
 ([Capacity estimation](../../learn/system-design/capacity-estimation.mdx) and
-[SLOs and error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.md))
+[SLOs and error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx))
 
 </details>
 
@@ -231,7 +231,7 @@ design plus the ADR, with a clear "who must attend" rule; fitness functions in C
 properties the principles protect; a technical-debt register reviewed quarterly. It is lightweight
 because approval is pushed to the team for reversible decisions, reviews are asynchronous by
 default, and the automated checks replace standing committees.
-([Trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.md))
+([Trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.mdx))
 
 </details>
 
@@ -240,5 +240,5 @@ default, and the automated checks replace standing committees.
 - 12-15 explained without opening the answers: you are ready for the distributed systems and data
   pages.
 - 8-11: reread the pages linked in the answers you missed; they are short.
-- Under 8: start again from [What does a Solutions Architect do?](../../learn/architecture-practice/the-solutions-architect-role.md)
+- Under 8: start again from [What does a Solutions Architect do?](../../learn/architecture-practice/the-solutions-architect-role.mdx)
   and do the in-page labs rather than reading only.

@@ -1,0 +1,208 @@
+---
+title: Chaos experiments and game days
+description: How to find out whether your protections really work, by causing small failures on purpose, with a prediction, a limit and a stop button, and by practicing with people.
+level: intermediate
+minutes: 17
+checked: 2026-12-28
+---
+
+Your diagram shows a standby database. There is a time limit on each call, and a page that appears when the payment service is down. All of it was built two years ago. Does it
+still work?
+
+You have three ways to find out. You can hope. You can wait for a real failure, probably on a Friday evening. Or you can cause a small failure yourself, on a Tuesday morning, with everybody
+awake and coffee on the table.
+
+**Chaos engineering** is the third way: you run experiments on a system, in which you cause a failure on purpose, to see whether it can cope. In spite of the name, there is nothing chaotic
+about it. It is closer to a fire drill than to a fire.
+
+After this lesson you can:
+
+- write an experiment with a prediction, a limit and a condition for stopping;
+- choose which failure to try first;
+- run a game day, in which people practice too.
+
+It helps to have made a [failure analysis](../system-design/failure-analysis.mdx) of your system. It gives you the list of things to try.
+
+## An experiment has five parts
+
+```mermaid title="From a prediction to a repair"
+flowchart TB
+  N["Normal: what do users see?"] -->|"write it as a number"| H["Prediction: it stays like this"]
+  H -->|"smallest useful size"| F["Cause the failure"]
+  F -->|"watch all the time"| S{"Limit reached?"}
+  S -->|"yes"| X["Stop at once"]
+  S -->|"no"| V{"Prediction right?"}
+  X -->|"write down why"| R["Repair, then try again"]
+  V -->|"no"| R
+  V -->|"yes"| W["Try a little larger, or automate"]
+```
+
+**1. What is normal?** Choose something that a user notices, and write it as a number: “99.5% of the orders succeed, 95% of them within 500 ms.” Processor use is a bad choice. Nobody but you
+cares about it.
+
+**2. A prediction.** It names the failure, the protection and the result:
+
+> If one of the three order servers stops, the load balancer leaves it out within 20 seconds. Fewer than 0.5% of the orders fail. An alarm arrives within 3 minutes.
+
+This sentence is the most valuable part. While they write it, teams often notice that they do not agree on what should happen.
+
+**3. The smallest size that teaches something.** One server, one internal customer, 1% of the traffic. Not a whole zone on the first day.
+
+**4. A limit, and a way to stop.** “If more than 2% of the orders fail for one minute, we stop.” Try the stop button **before** the experiment. Tools can do it for you. In
+AWS Fault Injection Service, for example, you connect an alarm to the experiment, and when the alarm goes off, the experiment ends.
+
+**5. A result in writing.** What did we expect, what did we see, what do we change?
+
+There are three endings, and all of them are good. The prediction was right: you know now, instead of hoping. It was wrong: you found a mistake before your users did. You had to stop: then something was
+missing, perhaps an alarm or the preparation.
+
+**When should you not start?** If you already know that it will break. AWS puts it clearly: such an experiment brings no new insight. Repair first.
+
+## An example
+
+An online shop shows recommendations on each product page. They come from their own service. The design says: if it does not answer within 200 ms, the page appears without them.
+
+**Prediction:** if the service answers 5 seconds late, product pages stay as fast as before, only without recommendations.
+
+**Size:** one of 20 web servers, for 10 minutes. **Stop:** if 1% of the pages on this server fail.
+
+The result, in an invented but typical case: after 40 seconds, pages on this server take 3 seconds, and the experiment is stopped. The time limit of 200 ms is there. But the library
+**repeats** a failed call three times, with a pause in between. Nobody had known that. On paper there was protection.
+
+The repair is one line. The experiment is repeated a week later, and the prediction is right. Then it is tried with five servers.
+
+Notice what kind of failure was tried. The service was not dead, it was **slow**. A dead service would have refused the call at once, and the mistake would have stayed hidden. [Slow is often
+worse](../system-design/failure-analysis.mdx).
+
+## What to try first
+
+Take your list of possible failures, and choose by two questions: how bad would it be, and how sure are we? **Bad and unsure** comes first.
+
+|                                    | We are sure that it works                    | We are not sure                    |
+| ---------------------------------- | -------------------------------------------- | ---------------------------------- |
+| **A failure would be bad**         | Test now and then, automatically             | **Start here**                     |
+| **A failure would be harmless**    | Leave it                                     | Try it when there is time          |
+
+Good first experiments, from easy to hard:
+
+1. Stop one server. This should be boring. If it is not, you have saved yourself a bad night.
+2. Make a service that you need slow, then let it return errors.
+3. Fill a disk, or use up all database connections.
+4. [Switch the database](./failover.mdx) to its standby, under load.
+5. Cut the connection to a partner for half an hour.
+6. Take a whole zone away.
+
+Past incidents are the best source of ideas. “Would it hurt us again today?” is a question that you can answer with an experiment.
+
+### Test environment or real system?
+
+Begin in a test environment. There you find the simple mistakes, and you practice stopping. But it has less data, less traffic and different settings. That is why the
+[Principles of chaos engineering](https://principlesofchaos.org/) recommend real traffic, with an effect as small as possible.
+
+Go there when four things are true: the same experiment succeeded in the test environment, the stop button works, somebody is watching, and everyone affected knows about it. Choose a
+quiet hour in the working day. Not at night, when nobody can help. If your [error
+budget](../architecture-practice/service-levels-and-recovery-objectives.mdx) is used up, wait. Users have had enough for this month.
+
+## Game days: practice for people
+
+An experiment asks: does the system cope? A **game day** asks: do **we** cope? A failure is caused, and the team handles it as if it were real, with real alarms, real instructions and real
+access rights.
+
+The roles:
+
+- **One person leads.** They know the scenario, cause the failure and can stop everything.
+- **The team on duty** knows the date, but not what will happen.
+- **One person only watches** and writes down times: when was it noticed, when understood, when solved?
+- **Somebody from the business** takes part, if it is about telling customers or about a decision.
+
+A plan for three hours:
+
+| Time  | What                                                                                       |
+| ----- | ------------------------------------------------------------------------------------------ |
+| 9:30  | Rules, limits, how to stop, test the stop button                                           |
+| 10:00 | The failure begins. The leader is silent                                                   |
+| 11:00 | End, solved or not. Bring everything back to normal, and check it                          |
+| 11:15 | Talk about it while it is fresh. No blame, five improvements at most, each with a name     |
+
+Much of what turns up is not about code. The alarm goes to a team that was dissolved in spring. The instructions name a server that no longer exists. Only one person has the right to switch the database, and she is on
+holiday. No test of the program would have found this.
+
+Do not have a real system yet, or no time? Then take an hour, sit at a table and talk through a scenario: “It is 14:00, and the sign-in service is gone. What do you see first? What do you do?” That
+costs nearly nothing, and it finds a surprising amount.
+
+## Make it a habit
+
+A test from last year tells you about last year's system. So let a program repeat the experiments that succeeded, for example every week. If one fails, somebody has just broken a protection, and you know which week
+it was.
+
+| Your situation                                   | A sensible start                                                |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| Alarms are missing, incidents every week         | Not yet. First [see what is going on](./monitoring-and-alerting.mdx) |
+| A small team, a simple system                    | One hour at the table every three months, stop one server       |
+| Several teams, standby and time limits exist     | One experiment a month, a game day twice a year                 |
+| Many users, high promises                        | Small automatic experiments in the real system                  |
+
+The tools are the smallest problem. A command that stops a process is enough for the beginning. Later there are services such as AWS Fault Injection Service and Azure Chaos Studio, and free tools for
+Kubernetes such as Chaos Mesh and LitmusChaos. Protect them well. Whoever may use them can switch off your system.
+
+### Common mistakes
+
+- **Breaking things without a prediction.** Then you see that something breaks, but you do not learn whether that was expected.
+- **Surprising other teams.** They look for the cause for hours, and will never agree to an experiment again.
+- **Forgetting to clean up.** The artificial delay stays in, and next week it is a riddle. End each failure automatically after a fixed time.
+- **Only trying crashes.** Slow, full, wrong and half reachable are more frequent and more interesting.
+- **Many findings, no repairs.** Do not start the next experiment before the last repair is done.
+
+## Check yourself
+
+<Quiz
+  question="Which of these is a usable prediction?"
+  options={[
+    {text: '“We stop a server and see what happens.”', why: 'You will see something, but you cannot be wrong. So you will not notice what you misjudged.'},
+    {text: '“The system is resilient against the loss of a server.”', why: 'What does resilient mean here? No number, no time, nothing to compare.'},
+    {
+      text: '“If a server stops, fewer than 0.5% of the orders fail, and an alarm comes within 3 minutes.”',
+      correct: true,
+      why: 'It names the failure, what users see, and a time. Afterwards, everybody can say whether it was right.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You know that the shop breaks if the cache fails. A colleague wants to try it in the real system, to convince the management. What do you say?"
+  options={[
+    {
+      text: 'No. We know the result, so repair it first and then test.',
+      correct: true,
+      why: 'An experiment is for things you do not know. Here only the users would learn something. Show the management the failure analysis, or a test environment.',
+    },
+    {text: 'Yes, with a stop button nothing can happen.', why: 'It limits the damage, but there will be some, and you learn nothing new.'},
+    {text: 'Yes, but at night.', why: 'Fewer users are affected, but nobody is there to help, and the question is still already answered.'},
+  ]}
+/>
+
+<Quiz
+  question="In a game day, the system recovers by itself after 4 minutes. But the alarm arrives after 25. Was the day a success?"
+  options={[
+    {text: 'Yes, the system works, so nothing has to be done.', why: 'Next time it may not recover by itself, and then 25 minutes pass before anyone looks.'},
+    {
+      text: 'Yes, because it showed that the alarm is too slow.',
+      correct: true,
+      why: 'The point is to find such things on a quiet day. Now give the repair a name and a date.',
+    },
+    {text: 'No, because something did not work.', why: 'If everything always worked, you would not need the exercise.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- [Principles of chaos engineering](https://principlesofchaos.org/): the normal state, the prediction, real traffic, automation and a small effect.
+- Amazon Web Services, [Test resiliency using chaos
+  engineering](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_testing_resiliency_failure_injection_resiliency.html): how to write a prediction, test
+  environment first, and no experiment if you know that it will fail. It also names the tools.
+- Amazon Web Services, [Conduct game days
+  regularly](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/rel_testing_resiliency_game_days_resiliency.html): the purpose and who takes part.
+- Amazon Web Services, [Stop conditions for AWS Fault Injection Service](https://docs.aws.amazon.com/fis/latest/userguide/stop-conditions.html): alarms that end an experiment.
+- Microsoft, [What is Azure Chaos Studio?](https://learn.microsoft.com/en-us/azure/chaos-studio/chaos-studio-overview): the service for Azure.

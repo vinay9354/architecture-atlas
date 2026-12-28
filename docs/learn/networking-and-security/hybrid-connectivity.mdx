@@ -1,0 +1,213 @@
+---
+title: Connecting an office to the cloud
+description: When a VPN is enough and when you need a dedicated line, how routes switch over when a path fails, and why small requests work while large ones hang.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your company moves its order system to the cloud. The warehouse scanners, the printers and an old stock database stay where they are. They
+must talk to each other all day. You could open the stock database to the internet, but then everybody else could talk to it as well.
+
+**Hybrid connectivity** joins your own sites and your cloud networks into one private network. Machines reach each other by their private
+addresses, as if they were in the same building. There are two ways to build it: an encrypted tunnel over the internet, or a line of your
+own.
+
+After this lesson you can:
+
+- choose between a VPN, a dedicated line, or one with the other as a backup;
+- predict which path the traffic takes, and what happens when it fails;
+- find the reason when a connection works for small requests and hangs for large ones.
+
+You should be able to read a route table and know that the most specific route wins ([IP addresses, subnets and
+routes](./ip-routing-and-dns.mdx)).
+
+## Tunnel or line?
+
+A **virtual private network (VPN)** between two sites wraps each packet in a new, encrypted packet and sends that over the internet. Your router
+stands at one end, a gateway of the cloud provider at the other. The protocol is called
+IPsec.
+
+A **dedicated connection** is a physical line from your router to the provider's network, usually through a data center where both are
+present. Your traffic does not cross the internet.
+
+| | VPN | Dedicated connection |
+| --- | --- | --- |
+| Ready in | Hours | Often weeks or months, since someone must lay or connect a cable |
+| Speed (AWS) | Up to 1.25 Gbit/s per tunnel, or 5 with a larger kind | Commonly 1, 10 or 100 Gbit/s, up to 400 |
+| Response time | Changes with the internet | Steady |
+| Encrypted | Always | **Not by default** |
+| Fits | Offices, a quick start, a backup | Large amounts of data, data centers, steady response times |
+
+The fourth row surprises people. A private line is not a secret line. Other companies' equipment sits along the way. Encrypt with TLS from
+program to program, or run a VPN over the line. Some ports can also encrypt the line itself.
+
+### Do the numbers first
+
+You want to copy 10 terabytes every night. At the full 1.25 Gbit/s that takes 80,000 gigabits ÷ 1.25 = 64,000 seconds, almost 18 hours. At 10 Gbit/s it is 8,000 seconds, about 2 hours and 13 minutes. In practice both take longer, because nobody gets the full speed.
+
+If you only send orders and stock changes, a few megabits per second will do, and a VPN is enough. Start with the VPN
+and measure.
+
+## Routes that switch over by themselves
+
+Each side has to know which addresses are behind the other. With **static routes** you type them in. If the tunnel fails, the route may
+stay, and packets go into a hole.
+
+With **BGP** (Border Gateway Protocol) the two routers tell each other: “You can reach `192.168.0.0/16` through me.” If one falls silent, the
+other uses the next best route. So use BGP whenever there is more than one path, which should be always.
+
+```mermaid title="Two paths announce the same range"
+flowchart TB
+  D["Warehouse 172.16.0.0/16"]
+  D -->|"main path: dedicated line<br/>announces 172.16.0.0/16"| G["Cloud router"]
+  D -.->|"backup: VPN<br/>announces 172.16.0.0/16"| G
+  G --> N["Cloud networks<br/>announced as 10.0.0.0/8"]
+```
+
+**How fast is the switch?** BGP notices a dead partner only when it has heard nothing for the agreed hold time. The standard suggests 90
+seconds. An additional protocol called BFD (Bidirectional Forwarding Detection) sends small signs of life much more often, so a
+cut cable is noticed far sooner. On AWS dedicated connections it does nothing until you configure it on your
+own router.
+
+### The backup that takes over everything
+
+Suppose someone announces `172.16.0.0/17` and `172.16.128.0/17` over the VPN, “to be more exact”. The dedicated line still announces
+`172.16.0.0/16`. Which path does the cloud use now?
+
+The VPN, for everything. A `/17` is more specific than a `/16`, and that rule comes before all others. No preference setting can change it.
+The expensive line stands empty, and nobody notices until the VPN is full. So **announce exactly the same ranges on both paths**. Between
+equal ranges, preferences count. AWS, for example, then chooses the dedicated connection before the VPN.
+
+### Agree on what you accept
+
+BGP believes what it is told. If the warehouse router announces `0.0.0.0/0` by mistake, all of your cloud's internet traffic may go
+to the warehouse. Therefore each side should accept only the ranges it expects, and announce only its own.
+
+Watch for a second trap: if you pass the office's ranges on to the warehouse, the two sites start to talk **through the cloud**. That may be
+what you want. If nobody decided it, you have built a company network without a plan, and you pay for every gigabyte.
+
+## Small requests work, large ones hang
+
+This is the most famous problem of tunnels. You can log in, short pages appear, but a download stops at once.
+
+An ordinary network carries packets of up to 1,500 bytes. This limit is called the **maximum transmission unit (MTU)**. The tunnel needs some of that space for its own
+wrapping. A packet that was full before is now too large. Normally a router answers “too big, please send smaller ones”. That answer is an ICMP message. Many firewalls block all ICMP, and an AWS VPN does not support this discovery at all. So the sender never learns
+why its packets vanish. Small ones fit, large ones do not.
+
+The repair does not wait for that message. Your router lowers the size that both sides agree on when a TCP connection opens. This is called
+**MSS clamping**. MSS, the maximum segment size, is the space left for data after 20 bytes for each of the two inner headers.
+
+| | Without tunnel | In an AWS VPN, at best |
+| --- | ---: | ---: |
+| Largest packet | 1,500 bytes | 1,446 bytes |
+| Minus IP and TCP headers | 40 bytes | 40 bytes |
+| Largest piece of data (MSS) | 1,460 bytes | 1,406 bytes |
+
+The exact value depends on the encryption you chose; the provider has a table. Set it on **every** tunnel. If only the first one has it, the
+problem appears on the day when the second takes over.
+
+## Names must work in both directions
+
+An office computer asks for `tools.internal.shop.example`. Its DNS server has never heard of that name, because the name exists only in the
+cloud. So each side forwards the other's names:
+
+- The office DNS server sends all questions for `internal.shop.example` to an address in the cloud network, an **inbound endpoint**.
+- The cloud's DNS sends all questions for `corp.shop.example` to the office DNS servers, through an **outbound endpoint** and a rule.
+
+Never forward the same name in both directions, or the question goes round in circles.
+
+## Count what can fail
+
+An AWS VPN always has two tunnels, which end in different zones. That protects you against failures and maintenance on *their* side. If both tunnels start at one router
+in your office, with one internet line, then a loose plug stops everything.
+
+| Setup | Survives | Good for |
+| --- | --- | --- |
+| One router, two tunnels | Maintenance at the provider | A small office |
+| Two routers, two internet providers | Also a broken router or line | Most companies |
+| Dedicated line, VPN as backup | A cut cable, with less speed | Important, not critical |
+| Two lines at two locations | The loss of a location, at full speed | Factories, banks, warehouses that never stop |
+
+For the third row, ask what happens when 6 Gbit/s must fit into a VPN of 1.25. Decide in advance which traffic has to wait.
+
+### When it fails, look in this order
+
+1. **Name:** does the client get the private address?
+2. **Tunnel or line:** is it up? Has BGP the expected ranges, on both sides?
+3. **Routes:** is there one at every stop, and **one back**? Most errors are on the way back.
+4. **Firewalls:** do the logs show the packet accepted, and the reply as well?
+5. **Size:** do small packets pass and large ones not? Try `ping` with growing sizes and the “do not fragment” flag.
+
+### Common mistakes
+
+- **Two networks with the same range.** They cannot be joined directly. Check [the shared list of ranges](./cloud-network-plan.mdx) first.
+- **Treating the office as trusted.** An infected laptop now has a path to your cloud. Send all of this traffic through a firewall, and
+  allow only what is needed.
+- **A VPN for every employee's laptop** out of habit. For web tools there is a better way: [Zero trust
+  networks](./zero-trust-networks.mdx).
+- **Never testing the switch.** Turn off the main path on a quiet evening, twice a year.
+
+## The same parts at three providers
+
+| Part | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| VPN between sites | Site-to-Site VPN | VPN Gateway | Cloud VPN (HA VPN) |
+| Dedicated connection | Direct Connect | ExpressRoute | Cloud Interconnect |
+| Shared DNS | Route 53 VPC Resolver endpoints | DNS Private Resolver | Cloud DNS forwarding |
+| Hub for many networks | Transit Gateway | Virtual WAN | Network Connectivity Center |
+
+The last row is the next step: [Connecting many networks](./connecting-many-networks.mdx).
+
+## Check yourself
+
+<Quiz
+  question="The dedicated line announces 10.50.0.0/16. The backup VPN announces 10.50.0.0/16 and 10.50.8.0/24. Which path does traffic to 10.50.8.20 take?"
+  options={[
+    {text: 'The line, because the provider prefers it over a VPN.', why: 'That preference counts only between equal ranges. The /24 exists on one path only.'},
+    {
+      text: 'The VPN.',
+      correct: true,
+      why: 'The /24 is the most specific match, and it comes only over the VPN. The rest of the /16 uses the line.',
+    },
+    {text: 'Both, half and half.', why: 'Sharing is possible only between equal routes. Here one is more specific.'},
+  ]}
+/>
+
+<Quiz
+  question="After maintenance, traffic runs through the second tunnel. Users can open the report page, but the export of 20 MB hangs. What do you check first?"
+  options={[
+    {
+      text: 'The packet size setting on the second tunnel.',
+      correct: true,
+      why: 'Small answers pass, large ones vanish. That points to MSS clamping that was set only on the first tunnel.',
+    },
+    {text: 'The DNS records of the report page.', why: 'The page opens, so the name works.'},
+    {text: 'The route back to the office.', why: 'If it were missing, not even the page would open.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Tunnel options](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html),
+  [Route priority](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-route-priority.html) and
+  [Redundant connections](https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-redundant-connection.html): speed, two tunnels, and which route
+  wins.
+- AWS, [Best practices for your customer gateway device](https://docs.aws.amazon.com/vpn/latest/s2svpn/cgw-best-practice.html) and
+  [requirements](https://docs.aws.amazon.com/vpn/latest/s2svpn/CGRequirements.html): packet sizes, and no discovery of the path MTU.
+- AWS, [Direct Connect](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html),
+  [Encryption](https://docs.aws.amazon.com/directconnect/latest/UserGuide/encryption-in-transit.html) and
+  [Resiliency Toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html): line speeds, no encryption by
+  default, BFD, and how many lines.
+- AWS, [Resolving DNS queries between VPCs and your
+  network](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-overview-DSN-queries-to-vpc.html): inbound and outbound
+  endpoints.
+- IETF, [RFC 4271: BGP-4](https://www.rfc-editor.org/rfc/rfc4271) (hold time in section 10),
+  [RFC 5880: BFD](https://www.rfc-editor.org/rfc/rfc5880) and
+  [RFC 4459: MTU Issues with Tunneling](https://www.rfc-editor.org/rfc/rfc4459).
+- Provider names: [Azure ExpressRoute](https://learn.microsoft.com/en-us/azure/expressroute/expressroute-introduction),
+  [Azure DNS Private Resolver](https://learn.microsoft.com/en-us/azure/dns/dns-private-resolver-overview),
+  [Google Cloud VPN](https://cloud.google.com/network-connectivity/docs/vpn/concepts/overview) and
+  [Cloud Interconnect](https://cloud.google.com/network-connectivity/docs/interconnect/concepts/overview).

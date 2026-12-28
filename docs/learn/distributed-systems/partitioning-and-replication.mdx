@@ -32,7 +32,7 @@ A database is **stateful**: it owns data. A new, empty database server cannot an
 data it gets, copy it there, keep the copies equal, and send each request to the right place.
 
 So the first step is often to make more parts stateless. Put sign-in data into a shared store, files into [object
-storage](../system-design/object-storage.mdx), and results into a shared [cache](../data/caching.md). What remains
+storage](../system-design/object-storage.mdx), and results into a shared [cache](../data/caching.mdx). What remains
 stateful is small, and gets your full attention.
 
 ## Which limit do you hit?

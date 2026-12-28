@@ -1,0 +1,202 @@
+---
+title: How neural networks learn
+description: What a neuron, a layer and training are, worked through on networks small enough to calculate by hand, and when such a network is the wrong choice.
+level: intermediate
+minutes: 20
+checked: 2026-11-29
+---
+
+A customer sends a photo of a damaged parcel. You want a program that recognizes the damage. For a table you would think of
+useful columns: the size, the carrier, the day. But the photo is a million numbers for brightness and color. Which of them
+means “torn”? Nobody can write that down.
+
+A **neural network** finds the useful columns itself. It is built in layers. The first layers turn raw numbers into simple
+signals, such as edges. Later ones combine those into parts and things. **Deep learning** means using networks with many such
+layers.
+
+After this lesson you can:
+
+- calculate what a small network answers, and why it needs a bend;
+- explain how training finds the weights;
+- decide whether a network is worth it for your data.
+
+You should know weights, slopes and the learning rate ([The mathematics behind machine
+learning](./math-for-machine-learning.mdx)).
+
+## One neuron is one small calculation
+
+A **neuron** multiplies each input by a weight, adds the results and a starting amount called the **bias**, and passes the sum
+through a simple function. With inputs 1.0 and 0.5, weights 0.6 and −0.4, and a bias of 0.1:
+
+0.6 × 1.0 − 0.4 × 0.5 + 0.1 = 0.5
+
+The function at the end is the **activation**. The most common one is called **ReLU**. It is almost embarrassingly simple:
+negative numbers become 0, all others stay as they are. So the answer here is 0.5.
+
+### Why the bend matters
+
+Why have that last step at all? Take a lamp on a staircase with two switches. It is on when exactly one switch is up. No
+weighted sum can express that: if each switch alone pushes the sum up, both together push it up even more.
+
+Two neurons with ReLU can do it. Both add the two switches. The second one also has a bias of −1. The output is the first
+minus two times the second.
+
+| Switches  | First: ReLU(a + b) | Second: ReLU(a + b − 1) | Output: first − 2 × second |
+| --------- | -----------------: | ----------------------: | -------------------------: |
+| 0 and 0   |                  0 |                       0 |                          0 |
+| 0 and 1   |                  1 |                       0 |                          1 |
+| 1 and 0   |                  1 |                       0 |                          1 |
+| 1 and 1   |                  2 |                       1 |                          0 |
+
+The second neuron wakes up only when both switches are up, and takes the light away again. Without the bend, a second layer
+would be useless. A sum of sums is again just a sum, so a hundred layers could do no more than one.
+
+```mermaid title="The staircase lamp as a network"
+flowchart LR
+  A(["Switch a"]) -->|"× 1"| H1["First neuron"]
+  A -->|"× 1"| H2["Second neuron, bias −1"]
+  B(["Switch b"]) -->|"× 1"| H1
+  B -->|"× 1"| H2
+  H1 -->|"× 1"| O["Lamp"]
+  H2 -->|"× −2"| O
+```
+
+The two neurons in the middle are a **hidden layer**. We chose the weights by thinking. A real network has millions of them,
+and finds them by training.
+
+## Training: send the mistake backwards
+
+Take the smallest network that has a hidden layer: one input, one hidden neuron, one output. The input is 2 and the right
+answer is 1. All starting values are invented: the first weight is 0.5, the second 0.8, and both biases are 0.
+
+**Forward.** The hidden neuron gives 0.5 × 2 = 1. The output is 0.8 × 1 = 0.8. That is 0.2 too low. As the loss we take half of
+the squared error: 0.02.
+
+**Backward.** Now ask of every weight: if I raise you a little, how does the loss change? Start at the end, where it is easy, and
+work back.
+
+| Question                                     | Calculation                    | Slope |
+| -------------------------------------------- | ------------------------------ | ----: |
+| How does the output affect the loss?         | 0.8 − 1.0                      |  −0.2 |
+| How does the second weight affect it?        | −0.2 × what came in, 1         |  −0.2 |
+| How does the hidden neuron affect it?        | −0.2 × the second weight, 0.8  | −0.16 |
+| How does the first weight affect it?         | −0.16 × what came in, 2        | −0.32 |
+
+Each line uses the one before it. That is the whole trick, and it is called **backpropagation**: one walk back through the
+network gives the slope for every weight.
+
+**Step.** Move each value against its slope, with a learning rate of 0.1. The first weight becomes 0.532, the second 0.82, and
+the biases become 0.016 and 0.02. The network now says 0.906 instead of 0.8. The loss fell from 0.02 to 0.0045.
+
+A large network does the same with millions of weights and with a small group of examples at a time, a **mini-batch**. One pass
+over all examples is an **epoch**. Nearly all of the work is multiplying large tables of numbers. That is why training runs on
+[graphics processors](../generative-ai/gpus-and-distributed-training.mdx).
+
+## Why deep networks were hard to train
+
+The walk back multiplies one slope after another. If those are small, little is left at the first layers.
+
+For a long time, the usual activation was the **sigmoid**, an S-shaped curve from 0 to 1. Even at its steepest point, its slope
+is only a quarter. After five layers, a quarter of a quarter and so on leaves less than a thousandth of the signal. The first
+layers hardly learn anything. This is known as the **vanishing gradient**.
+
+Three ideas solved most of it:
+
+- **ReLU.** For positive sums its slope is exactly 1, so nothing gets lost there. A neuron whose sum is always negative does get
+  stuck at 0, and variants of ReLU avoid that.
+- **Shortcuts.** A layer adds its result to what came in, instead of replacing it. The signal then has a direct way back. These
+  are called **residual connections**.
+- **Normalization.** Between layers, the numbers are brought back to a common scale.
+
+Today's language models use the last two, together with smooth relatives of ReLU.
+
+### Settings that you will hear about
+
+- **Optimizer.** The rule that turns slopes into steps. **Adam** adapts the step for each weight, and works well with little
+  tuning.
+- **Early stopping, dropout and weight decay.** Three ways against [overfitting](./testing-a-model.mdx): stop in time, switch off
+  random neurons during training, and pull weights toward zero.
+- **Seed.** Training starts with random weights. Two runs give different models. Compare several runs before you believe in a small
+  improvement.
+
+## When a network is the wrong choice
+
+| Question                 | Points to boosted trees                 | Points to a network                            |
+| ------------------------ | --------------------------------------- | ---------------------------------------------- |
+| What is the input?       | A table with named columns              | Images, sound, text, long raw sequences        |
+| Who can name the signals? | People who know the work               | Nobody                                         |
+| Must you explain an answer? | Yes, for each case                   | An approximate explanation is enough           |
+| Where will it run?       | On the servers that you have            | Often on graphics processors                   |
+| Who looks after it?      | A small team                            | A team that can run training, or a ready-made model |
+
+A study of 45 data sets from 2022 found that ensembles of trees still beat deep networks on tables of medium size. So more data
+alone is no reason for a network. The reason is input for which nobody can name the columns.
+
+Even then you will rarely start from zero. Most teams take a network that somebody has trained on a huge collection and adapt it.
+[Networks for images, sequences and text](./neural-network-types.mdx) shows the kinds and how to reuse them. The kind behind
+chatbots has its own lesson: [how language models work](../generative-ai/llm-fundamentals.mdx).
+
+### Common mistakes
+
+- **A network because it is modern.** Without a comparison with boosted trees on the same data, you do not know what you are
+  paying for.
+- **Different preparation in training and use.** If images are cut or scaled in another way in production, the answers get worse,
+  and no error appears. Ship the preparation together with the model.
+- **Loading any model file you find.** Some file formats run code when they are opened. Check the source, and prefer formats that
+  hold only numbers.
+
+## Check yourself
+
+<Quiz
+  question="A colleague removes all activation functions from a network with ten layers, because it runs faster. What happens?"
+  options={[
+    {
+      text: 'It can do no more than a single layer.',
+      correct: true,
+      why: 'Sums of sums are again sums. The bend is what lets layers build on each other.',
+    },
+    {text: 'It learns the same, only more slowly.', why: 'It is not a matter of speed. Problems like the staircase lamp become impossible.'},
+    {text: 'It overfits, because nothing limits the numbers.', why: 'The opposite. It becomes too simple for most tasks.'},
+  ]}
+/>
+
+<Quiz
+  question="In the training step above, all four values went up. Why?"
+  options={[
+    {text: 'Because weights always grow during training.', why: 'They move against their slope, and that can be up or down.'},
+    {text: 'Because the learning rate is positive.', why: 'It always is. The direction comes from the slope.'},
+    {
+      text: 'Because the answer was too low.',
+      correct: true,
+      why: 'All inputs and weights were positive, so raising any value raises the answer. The slopes were negative, and the step goes against them.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You predict which customers will cancel, from 30 columns and 200,000 rows. Where do you start?"
+  options={[
+    {text: 'With a deep network, because 200,000 rows is a lot.', why: 'The number of rows is not the point. The columns already have names and meaning.'},
+    {
+      text: 'With boosted trees.',
+      correct: true,
+      why: 'A table with named columns is their home ground. They are cheap to run and easier to explain. Try a network later, as a challenger.',
+    },
+    {text: 'With a language model, because it can read any table.', why: 'It would be slow and costly for each row, and nothing suggests that it would be more accurate.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Google, Machine Learning Crash Course, [Neural
+  networks](https://developers.google.com/machine-learning/crash-course/neural-networks): neurons, activations and
+  backpropagation.
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning](https://www.deeplearningbook.org/), 2016, chapters 6 and 8.
+  Chapter 6 solves the two-switch problem with the same weights.
+- D. Kingma and J. Ba, [Adam](https://arxiv.org/abs/1412.6980), 2014.
+- K. He and others, [Deep Residual Learning for Image Recognition](https://arxiv.org/abs/1512.03385), 2015: shortcuts.
+- J. Ba and others, [Layer Normalization](https://arxiv.org/abs/1607.06450), 2016.
+- L. Grinsztajn and others, [Why do tree-based models still outperform deep learning on tabular
+  data?](https://arxiv.org/abs/2207.08815), 2022: 45 data sets.

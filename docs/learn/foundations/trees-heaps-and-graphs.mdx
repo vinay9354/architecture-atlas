@@ -1,0 +1,192 @@
+---
+title: Trees, heaps and graphs
+description: Three ways to arrange data that answer questions about ranges, about what comes next, and about what depends on what, with their uses in real systems.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+You build a service that sends reminders. Soon three questions come up. Which reminders are due between eight and nine? Which one is
+next? And if the customer service stops, which parts of the system stop with it?
+
+A [hash table](./data-structures-and-algorithms.mdx) finds one entry by its key, but it cannot answer any of these well. Each question
+has a structure that fits it: a **tree** for ranges, a **heap** for the next one, a **graph** for what is connected with what.
+
+After this lesson you can:
+
+- match a question to the structure that answers it cheaply;
+- explain why a database finds one row among millions with a handful of reads;
+- find a circle in the dependencies between services.
+
+You should know how cost grows with the amount of data, in particular the difference between looking at everything and [halving what is
+left](./data-structures-and-algorithms.mdx).
+
+## In order: search by halving
+
+Think of a printed dictionary. You open it in the middle, see that your word comes earlier, and forget the right half. Each look
+halves the rest. This is **binary search**. It finds one of a million sorted entries in 20 steps.
+
+A sorted list has a weakness. A new entry in the middle pushes all later ones along. With a million entries, that is half a million
+moves on average, for each new entry.
+
+A **search tree** keeps the halving and avoids the pushing. Each node holds a key. Smaller keys are on its left, larger ones on its
+right.
+
+```mermaid title="Finding 08:30 in a search tree"
+flowchart TB
+  A["10:00"] -->|"earlier"| B["08:20"]
+  A -->|"later"| C["14:00"]
+  B -->|"earlier"| D["08:00"]
+  B -->|"later"| E["08:30, found"]
+  C -->|"earlier"| F["12:15"]
+  C -->|"later"| G["17:45"]
+```
+
+Three looks find one of seven entries. A new entry is attached at the bottom, and nothing else has to move. For “between eight and nine”
+you go to the first match and then walk on in order.
+
+If entries arrive already sorted, a simple tree grows into one long branch and is no better than a list. So real trees **balance**
+themselves: they rearrange a few nodes when one side gets too deep.
+
+### Why databases use wide trees
+
+On a disk, each step to another node can mean another read. A tree with two branches needs 28 steps for 190 million rows. So
+databases put hundreds of keys into each node. With 300 keys per node (an assumption), four levels are enough, because 300 × 300 × 300 ×
+300 is 8.1 billion. The upper levels stay in memory, and one or two reads from the disk are left.
+
+This is the **B-tree**, and nearly every database index is one. [How databases store data](../data/storage-engines.mdx) explains it.
+
+## What comes next: the heap
+
+At any time, 50,000 reminders are waiting (an assumption). The service only wants the one that is due first. Sorting them all would
+be more than it needs, and searching the list for the smallest time looks at all 50,000, again and again.
+
+A **heap** is a tree with a weaker rule: **each entry comes before the two below it.** So the first one is always at the top. The rest is
+only roughly in order.
+
+```mermaid title="A heap of reminders: the next one is at the top"
+flowchart TB
+  A["08:00"] --> B["08:05"]
+  A --> C["08:30"]
+  B --> D["09:10"]
+  B --> E["08:20"]
+  C --> F["10:00"]
+  C --> G["09:00"]
+```
+
+When you take 08:00, the last entry (09:00) moves to the top and sinks. It changes places with the smaller one below it, first 08:05 and
+then 08:20, until the rule holds again. That is one step for each level. For 50,000 entries there are 16 levels.
+
+On a laptop, taking the next one from a heap of 50,000 took 0.5 µs. Searching a list for it and removing it took 1 ms, which is 2,000
+times longer.
+
+You meet heaps wherever something is most urgent: timers, [job schedulers](../system-design/job-scheduling.mdx), queues with priorities,
+and “the ten best results” among millions.
+
+**But would you use one here?** Look at the numbers again. If the service sends 100,000 reminders a day, even the slow list costs only 100
+seconds of computing per day. What matters more is that a heap in memory is gone after a restart, and that a second server cannot see
+it. So the reminders belong in a database table with an index on the due time. The index is a tree, its first entry is the next
+reminder, and it survives. The structure in your head stays the same.
+
+## What depends on what: the graph
+
+A **graph** is a set of things and the connections between them. If the connections have a direction, you draw arrows. The parts of a
+system and the calls between them are a graph. So are roads between cities, and the steps of a workflow.
+
+```mermaid title="Which service calls which? There is a circle"
+flowchart TB
+  W["Website"] -->|"calls"| O["Orders"]
+  W -->|"calls"| S["Stock"]
+  O -->|"calls"| S
+  O -->|"calls"| C["Customers"]
+  S -->|"calls"| P["Suppliers"]
+  P -->|"calls"| O
+```
+
+Three questions are useful for an architect:
+
+- **Who is affected if this stops?** Start at the service and follow the arrows backward. If Customers fails, Orders is in trouble, and
+  then everyone who calls Orders: the website and Suppliers, and so Stock.
+- **In which order can we start or release them?** Put each service after those it needs. This is a **topological sort**, and build
+  tools and workflow engines do it all the time.
+- **Is there a circle?** Orders needs Stock, Stock needs Suppliers, Suppliers needs Orders. No order of starting works, and a slow
+  service in the circle slows itself down.
+
+Python finds the circle for you. This check can run in every build:
+
+```python
+from graphlib import TopologicalSorter, CycleError
+
+needs = {
+    "website": {"orders", "stock"},
+    "orders": {"stock", "customers"},
+    "stock": {"suppliers"},
+    "suppliers": {"orders"},
+}
+try:
+    print("start in this order:", list(TopologicalSorter(needs).static_order()))
+except CycleError as error:
+    print("circle:", error.args[1])   # names the services in the circle
+```
+
+Without the last line of `needs`, it prints a possible order, such as customers, suppliers, stock, orders, website. The work grows only
+with the number of services and arrows, so even thousands are no problem. To remove a circle, let one of the services [announce what
+happened](../software-and-apis/event-driven-architecture.mdx) and not call the other.
+
+## From question to structure
+
+| Your question | Structure | Where you meet it |
+| --- | --- | --- |
+| The entry with this key | Hash table | Cache, key-value store |
+| All entries from here to there, or in order | Tree | Database index |
+| The smallest, the oldest, the most urgent | Heap, or the first entry of an index | Timers, schedulers |
+| First come, first served | Queue | [Message queue](../system-design/queues-and-logs.mdx) |
+| What is connected with what | Graph | Service maps, workflows, routes |
+| Which texts contain this word | [Inverted index](../system-design/search-index.mdx) | Search |
+
+Start from the question, never from the structure. If a product cannot answer your question cheaply, the reason is usually in this table:
+a key-value store is a hash table, so it has no ranges.
+
+### Common mistakes
+
+- **An index for each column.** Every index is one more tree that each write must update. Add those that your questions need.
+- **Keeping the only copy in memory.** Ask what happens at a restart, before you ask how fast it is.
+- **Following a graph without remembering where you were.** In a circle, the program runs forever. Mark what you have visited.
+
+## Check yourself
+
+<Quiz
+  question="You often need all payments of the last hour. The store finds a payment by its number and is built as a hash table. What do you do?"
+  options={[
+    {text: 'Nothing. A hash table is the fastest structure.', why: 'It is the fastest for one key. For a range it must look at every entry.'},
+    {
+      text: 'Add an ordered index on the time.',
+      correct: true,
+      why: 'In a tree, you go to the first payment of the last hour and read on from there.',
+    },
+    {text: 'Put the payments into a heap.', why: 'A heap gives you the first one cheaply. It does not list a range.'},
+  ]}
+/>
+
+<Quiz
+  question="Service A calls B, B calls C, and C calls A. What follows?"
+  options={[
+    {text: 'Start A first, then the others.', why: 'A needs B, B needs C, and C needs A. There is no service that can start first.'},
+    {text: 'It works, as long as all three are fast.', why: 'It works until one of them is slow. Then it waits, in the end, for itself.'},
+    {
+      text: 'None can start or be released safely before the others.',
+      correct: true,
+      why: 'A circle has no first member. Break it, for example by letting one of them publish an event.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026. The times were measured with Python 3.9 on an Apple M1.
+
+- Python, [heapq](https://docs.python.org/3/library/heapq.html): heaps, and how an entry sinks to its place.
+  [graphlib](https://docs.python.org/3/library/graphlib.html): sorting by dependency, and the error for a circle.
+- PostgreSQL, [B-tree indexes](https://www.postgresql.org/docs/current/btree.html): the usual index of a database.
+- Robert Sedgewick and Kevin Wayne, [Algorithms, 4th edition](https://algs4.cs.princeton.edu/home/), companion site: trees, heaps and
+  graphs in more depth.

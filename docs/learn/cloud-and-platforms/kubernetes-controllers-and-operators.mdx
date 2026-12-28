@@ -23,7 +23,7 @@ After this lesson you can:
 - say what an operator adds, and judge whether you want one;
 - find out why a resource is stuck.
 
-You should already know what a [container](./containers-and-images.md) is. Kubernetes runs containers in groups called
+You should already know what a [container](./containers-and-images.mdx) is. Kubernetes runs containers in groups called
 pods.
 
 ## The loop, one pass at a time
@@ -144,7 +144,7 @@ behind, and may keep costing money.
 | Your situation                                             | A good fit                          | Because                                                       |
 | ---------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------- |
 | A stateless web service                                    | The built-in Deployment             | Starting, replacing and updating copies is already solved     |
-| Objects that only need to be installed together            | A package or templates, see [ecosystem tools](./cloud-native-ecosystem-tools.md) | Nothing has to be watched afterwards |
+| Objects that only need to be installed together            | A package or templates, see [ecosystem tools](./cloud-native-ecosystem-tools.mdx) | Nothing has to be watched afterwards |
 | Steady operational work, such as renewing certificates | A widely used operator               | The work never ends, and others have tested the loop          |
 | A database in the cluster                                  | An operator, or a managed database  | Failover and backup need knowledge; compare who carries the risk |
 | An internal platform with your own building blocks         | Your own operator                   | Teams declare "a queue", and you decide how it is made         |

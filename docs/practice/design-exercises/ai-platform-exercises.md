@@ -58,8 +58,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   questions a day at 4,500 input and 350 output tokens.
 - **Decisions that dominate.** (1) ACL sync and pre-filtering by principals before ranking. (2)
   Deletion and retention reaching every index and cache. (3) Evaluation with permission-leak tests.
-- **Read first.** [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md);
-  [RAG platform components](../../learn/generative-ai/rag-platform-components.md);
+- **Read first.** [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx);
+  [RAG platform components](../../learn/generative-ai/rag-platform-components.mdx);
   [Lab 20](../labs/lab-20-citations-and-access-filters.md);
   [Case study 16](../../case-studies/enterprise-document-rag-with-access-control.md).
 - **Status.** Full exercise: [Design an enterprise RAG knowledge assistant](./enterprise-rag.md).
@@ -98,10 +98,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   outside the retention rules.
 - **Self-check.** (1) What does turn 60 of a long conversation cost in your design, and where is it
   capped? (2) When an employee leaves, what happens to conversations they shared?
-- **Read first.** [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md);
-  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md);
-  [Agent memory](../../learn/generative-ai/agent-memory.md);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md).
+- **Read first.** [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx);
+  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx);
+  [Agent memory](../../learn/generative-ai/agent-memory.mdx);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Document intelligence
@@ -136,9 +136,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   an instruction printed on an invoice is still data.
 - **Self-check.** (1) Which field errors does your validation catch, and which could reach payment
   unnoticed? (2) How would you notice that one supplier's accuracy dropped after a template change?
-- **Read first.** [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md);
-  [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md);
-  [AI evaluation](../../learn/generative-ai/ai-evaluation.md);
+- **Read first.** [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx);
+  [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx);
+  [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx);
   [Case study 24](../../case-studies/multimodal-knowledge-assistant.md) (PDF tables).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
@@ -173,8 +173,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) Which recall on golden set v3 does your design need, and which component
   changes first if it falls short? (2) A returns policy changes at 09:00: when do answers reflect
   it, and what stops the old version being cited?
-- **Read first.** [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md);
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md);
+- **Read first.** [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx);
+  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx);
   [Lab 17](../labs/lab-17-basic-rag-pipeline.md); [Lab 18](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md);
   [Lab 19](../labs/lab-19-chunking-and-similarity.md).
 - **Status.** Guided exercise (this page); full write-up not planned. The
@@ -197,9 +197,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   measure I per model before choosing image resolution.
 - **Self-check.** (1) How does a citation identify a page region that a person can open and check?
   (2) What happens when a photo contains text telling the assistant to ignore its rules?
-- **Read first.** [Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.md);
-  [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md);
-  [Advanced AI architectures](../../learn/enterprise-and-industry/advanced-ai-architectures.md).
+- **Read first.** [Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx);
+  [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx);
+  [Advanced AI architectures](../../learn/generative-ai/reasoning-models.mdx).
 - **Status.** Worked end to end in
   [Case study 24: multimodal knowledge assistant](../../case-studies/multimodal-knowledge-assistant.md)
   at Fenwright's scale; separate full write-up not planned.
@@ -221,8 +221,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) What stops a researcher that keeps fetching the same source, and after how
   many steps? (2) Which claims in the final brief can the critic trace to an approved source, and
   what happens to the rest?
-- **Read first.** [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.md);
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md).
+- **Read first.** [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx);
+  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
 - **Status.** Worked end to end in
   [Case study 21: multi-agent research workflow](../../case-studies/multi-agent-research-workflow.md)
   at Sablewood's scale; separate full write-up not planned.
@@ -244,8 +244,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) How is an approval bound to the exact order and refund amount, and what
   happens after 15 minutes? (2) A tool result quotes instructions from a customer's message: which
   layer stops them?
-- **Read first.** [Tools and actions](../../learn/generative-ai/tools-and-actions.md);
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md);
+- **Read first.** [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx);
+  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx);
   [Lab 21](../labs/lab-21-tool-calling-agent.md); [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md);
   [Lab 24](../labs/lab-24-prompt-injection-defenses.md).
 - **Status.** Worked end to end in
@@ -281,8 +281,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   command-line paths that send the same code.
 - **Self-check.** (1) An engineer loses access to a repository at 10:00: when do suggestions stop
   drawing on it? (2) What does your design do with a prompt that contains a live access key?
-- **Read first.** [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md);
-  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.md);
+- **Read first.** [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx);
+  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx);
   [AI gateway exercise](./ai-gateway.md) (team T5).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
@@ -318,9 +318,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   contain secrets to the model.
 - **Self-check.** (1) What is the most damaging change the agent's credential could make, and who
   would notice? (2) How do you measure whether proposed fixes save engineers time?
-- **Read first.** [CI/CD pipeline design](../../learn/cloud-and-platforms/delivery-pipelines.md);
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.md);
-  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.md).
+- **Read first.** [CI/CD pipeline design](../../learn/cloud-and-platforms/delivery-pipelines.mdx);
+  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx);
+  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Autonomous cloud operations agent
@@ -338,9 +338,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   2,600 operation records a year to audit.
 - **Self-check.** (1) Which identity holds write permission during an operation, and for how long?
   (2) Name the post-check that triggers rollback after a certificate rotation.
-- **Read first.** [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md);
-  [Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.md).
+- **Read first.** [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
+  [Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx).
 - **Status.** Worked end to end in
   [Case study 20: cloud operations agent](../../case-studies/cloud-operations-agent-with-least-privilege.md)
   at Nimbusreach's scale; separate full write-up not planned.
@@ -353,7 +353,7 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   480 tools.
 - **Decisions that dominate.** (1) Per-server audiences, per-tool scopes, and token exchange. (2)
   Review and pinning of tool definitions. (3) Pooled versus dedicated server hosting.
-- **Read first.** [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md);
+- **Read first.** [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx);
   [Case study 19](../../case-studies/secure-mcp-server-for-enterprise-tools.md).
 - **Status.** Full exercise: [Design an MCP server platform](./mcp-server-platform.md).
 
@@ -365,8 +365,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   input tokens a minute at the busiest hour.
 - **Decisions that dominate.** (1) Token reservation, budgets, and the provider quota ledger. (2)
   Evaluated fallback routes and their capacity. (3) Whether any cache is safe and worth it.
-- **Read first.** [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md);
-  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.md);
+- **Read first.** [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx);
+  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx);
   [Case study 18](../../case-studies/multi-model-ai-gateway.md).
 - **Status.** Full exercise: [Design an AI gateway](./ai-gateway.md).
 
@@ -378,7 +378,7 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Scale to assume.** Golden set v3 (300 questions, 100 scenarios) per release; a full run is
   about 1.7M input tokens, 1.12 CU (AI gateway exercise; answers only, before judge calls, for one
   bundle; a full gate run with judges for current plus candidate is 3.72 CU, as on the
-  [AI platform page](../../learn/generative-ai/ai-platform-and-llmops.md)); online review of 1% of 10,000 daily
+  [AI platform page](../../learn/generative-ai/ai-platform-and-llmops.mdx)); online review of 1% of 10,000 daily
   answers = 100 a day by supervisors; 20 releases a month across teams (assumption).
 - **Decisions that dominate.** (1) Dataset versioning and who owns each set. (2) Judge calibration
   against human labels. (3) Gates in CI: no metric drops more than 2 points, zero must-pass
@@ -389,8 +389,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   Online review: 100 answers at 2 minutes each (assumption) is 200 supervisor-minutes a day.
 - **Self-check.** (1) How do you show the LLM judge agrees with human labels, and how often is that
   rechecked? (2) Which result blocks a release, and who may override it?
-- **Read first.** [AI evaluation](../../learn/generative-ai/ai-evaluation.md);
-  [MLOps](../../learn/ai-and-machine-learning/mlops.md);
+- **Read first.** [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx);
+  [MLOps](../../learn/ai-and-machine-learning/mlops.mdx);
   [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md).
 - **Status.** Worked end to end in
   [Case study 23: LLM evaluation and observability platform](../../case-studies/llm-evaluation-and-observability-platform.md)
@@ -411,9 +411,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   unless volume grows by orders of magnitude.
 - **Self-check.** (1) What is each model's cold-start time, and which may scale to zero? (2) How is a
   model version rolled back, and how long does it take?
-- **Read first.** [Model serving and inference](../../learn/generative-ai/model-serving.md);
-  [Serving technologies compared](../../learn/generative-ai/serving-technologies.md);
-  [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md).
+- **Read first.** [Model serving and inference](../../learn/generative-ai/model-serving.mdx);
+  [Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx);
+  [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx).
 - **Status.** Worked end to end in
   [Case study 22: model-serving platform on Kubernetes](../../case-studies/model-serving-platform-on-kubernetes.md)
   at Orbitell's scale; separate full write-up not planned.
@@ -428,8 +428,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   against 35.35 CU a day hosted.
 - **Decisions that dominate.** (1) KV-cache memory from a formula, batching, and replicas. (2)
   Parallelism across GPUs only when one does not fit. (3) Break-even against the hosted API.
-- **Read first.** [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.md);
-  [Model serving and inference](../../learn/generative-ai/model-serving.md).
+- **Read first.** [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx);
+  [Model serving and inference](../../learn/generative-ai/model-serving.mdx).
 - **Status.** Full exercise: [Design a GPU inference cluster](./gpu-inference-cluster.md).
 
 ### Multi-model AI
@@ -466,7 +466,7 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) At what escalation rate does your cascade stop saving money, and which alert
   fires before then? (2) When the second provider serves traffic, which evaluation result allowed
   it to?
-- **Read first.** [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md);
+- **Read first.** [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx);
   [AI gateway exercise](./ai-gateway.md).
 - **Status.** Guided exercise (this page); full write-up not planned. Routing across providers is
   worked in
@@ -489,9 +489,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) When an agent acts for a user, which identity does the tool see, and can the
   agent ever do what the user could not? (2) How do you disable one agent, one tool, or one model
   within minutes?
-- **Read first.** [AI safety and security](../../learn/generative-ai/ai-safety-and-security.md);
-  [NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.md);
-  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.md);
+- **Read first.** [AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx);
+  [NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx);
+  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx);
   [Lab 24](../labs/lab-24-prompt-injection-defenses.md).
 - **Status.** Worked end to end in
   [Case study 25: production AI platform with governance](../../case-studies/production-ai-platform-with-governance.md)
@@ -515,8 +515,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) From a complaint ID, list each hop to the retrieved chunks and model version,
   and the store that holds it. (2) Where can customer data appear in your telemetry, and what masks
   it?
-- **Read first.** [AI observability](../../learn/generative-ai/ai-observability.md);
-  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md);
+- **Read first.** [AI observability](../../learn/generative-ai/ai-observability.mdx);
+  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
   [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md).
 - **Status.** Worked end to end in
   [Case study 23](../../case-studies/llm-evaluation-and-observability-platform.md) at
@@ -573,7 +573,7 @@ flowchart LR
     G4 --> D17
 ```
 
-How to read it: [AI evaluation and safety](../../learn/generative-ai/ai-evaluation-and-safety.md) receives arrows from three of the four groups, which is the point of this
+How to read it: [AI evaluation and safety](../../learn/generative-ai/index.md) receives arrows from three of the four groups, which is the point of this
 collection: in AI systems, evaluation and security are not a final review step but a design input
 for every exercise. Model infrastructure is the only group where hardware sizing leads.
 

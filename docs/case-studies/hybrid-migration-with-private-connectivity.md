@@ -12,8 +12,8 @@ checked: 2026-11-27
 > scanners resolve, and the moment after which going back costs more than going forward.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and uses AtlasMart
-itself: values from [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.md) and
-[Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.md)
+itself: values from [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx) and
+[Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx)
 are reused unchanged; new numbers are labelled assumptions (W-A*n*). Check provider documentation for
 prices, quotas, port speeds, and limits.
 
@@ -23,7 +23,7 @@ AtlasMart (fictional, `atlasmart.example`) ships its 60,000 orders a day from on
 (assumption W-A1), whose data centre (`172.16.0.0/16`) runs a packaged **Warehouse Management System
 (WMS)** on out-of-support virtualization hardware. The enterprise architecture review kept the package
 (good business fit) and decided to move its hosting
-([enterprise architecture practice](../learn/enterprise-and-industry/enterprise-architecture-practice.md)).
+([enterprise architecture practice](../learn/enterprise-and-industry/enterprise-architecture-practice.mdx)).
 The portfolio programme classifies the WMS as **replatform** and schedules it, with about ten related
 applications as one move group, in **wave 8 of 10**.
 
@@ -161,7 +161,7 @@ remaining two zones must hold 2, so **3 servers, one per zone** (n ÷ (n − 1) 
 
 ## Architecture options considered
 
-The strategies are defined on the [legacy modernization page](../learn/enterprise-and-industry/legacy-modernization.md#choosing-among-the-7-rs).
+The strategies are defined on the [legacy modernization page](../learn/enterprise-and-industry/legacy-modernization.mdx#choosing-among-the-seven-ways).
 
 | Option | Summary | Strengths | Weaknesses |
 |---|---|---|---|
@@ -276,12 +276,12 @@ Design notes, each reusing the networking page rather than redesigning it:
 | MTU and MSS | Tunnel MTU 1,400; MSS clamped to 1,360 on **both** paths, so a failover does not change segment size | Same, Step 5 |
 | Redundancy | Two edge routers, two paths, one site (assumption W-A15); a second dedicated link is the alternative in ADR-04 | Provider resiliency guidance |
 | Backup VPN addresses | Site public `198.51.100.20`; provider endpoints `203.0.113.21`, `203.0.113.22`; tunnel inside `169.254.10.8/30` and `169.254.10.12/30` (assumptions W-A16, extending the office pattern) | RFC 5737 documentation ranges |
-| Spoke layout (W-A13) | Private-app `/20`s at `10.50.16.0`, `.80.0`, `.144.0`; private-data `/22`s at `10.50.32.0`, `.96.0`, `.160.0`; no public subnets | [Address plan](../learn/networking-and-security/ip-routing-and-dns.md) pattern |
+| Spoke layout (W-A13) | Private-app `/20`s at `10.50.16.0`, `.80.0`, `.144.0`; private-data `/22`s at `10.50.32.0`, `.96.0`, `.160.0`; no public subnets | [Address plan](../learn/networking-and-security/ip-routing-and-dns.mdx) pattern |
 
 ### Provider equivalents
 
 Names checked against each provider's documentation on 2026-11-27; products change, so recheck.
-Hybrid DNS and transit names are in the [hybrid connectivity page's table](../learn/networking-and-security/hybrid-connectivity.md#provider-equivalents).
+Hybrid DNS and transit names are in the [hybrid connectivity page's table](../learn/networking-and-security/hybrid-connectivity.mdx#the-same-parts-at-three-providers).
 
 | Generic building block | AWS | Azure | Google Cloud |
 |---|---|---|---|
@@ -678,18 +678,18 @@ would need two writers on one stock ledger.
 
 ## Related topics
 
-- **Before:** [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.md);
-  [Networking fundamentals: IP, CIDR, routing, and DNS](../learn/networking-and-security/ip-routing-and-dns.md);
-  [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.md).
-- **Alongside:** [Hybrid and multi-cloud architecture](../learn/enterprise-and-industry/hybrid-and-multi-cloud.md);
-  [Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.md);
-  [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md);
-  [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.md);
+- **Before:** [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx);
+  [Networking fundamentals: IP, CIDR, routing, and DNS](../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx).
+- **Alongside:** [Hybrid and multi-cloud architecture](../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx);
+  [Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx);
+  [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
   [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx);
   [Cloud and enterprise platform exercises](../practice/design-exercises/cloud-and-enterprise-platform-exercises.md)
   (hybrid network and cloud migration briefs).
-- **Next:** [CDC and low-downtime database migration in depth](../learn/data/advanced-databases.md);
-  [event-driven integration across sites](../learn/software-and-apis/event-driven-architecture.md).
+- **Next:** [CDC and low-downtime database migration in depth](../learn/data/advanced-databases.mdx);
+  [event-driven integration across sites](../learn/software-and-apis/event-driven-architecture.mdx).
 
 ## References
 

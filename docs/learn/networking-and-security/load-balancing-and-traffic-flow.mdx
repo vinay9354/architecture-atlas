@@ -1,0 +1,206 @@
+---
+title: Bringing users to a healthy region
+description: How traffic reaches a service that runs in several zones and regions, what DNS steering and anycast do differently, and how to move users away from trouble.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your service runs in Frankfurt and in Virginia, so that it survives the loss of either. One night Frankfurt fails. Virginia is
+healthy and has room. Yet for several minutes users in Europe see an error, because their phones still send every request to
+Frankfurt. A second region helps only if something sends the users there.
+
+**Traffic steering** decides which location a user's request goes to, before any load balancer sees it. A [load
+balancer](../system-design/load-balancing.mdx) picks a server inside one location. This lesson is about the step before.
+
+After this lesson you can:
+
+- compare steering by DNS with steering by anycast, and say how fast each one reacts;
+- balance traffic between zones without overloading the smaller one;
+- decide what may fail over by itself, and what a person should decide.
+
+You should know [how DNS works](./how-dns-works.mdx), above all the time to live.
+
+## Three choices on the way to a server
+
+```mermaid title="Three choices, each with its own health check"
+flowchart TB
+  U["User in Paris"] -->|"1. which region?"| E{"Steering:<br/>DNS or anycast"}
+  E -->|"near and healthy"| F["Region Frankfurt"]
+  E -.->|"only if Frankfurt is out"| V["Region Virginia"]
+  F -->|"2. which zone?"| Z1["Zone a"]
+  F --> Z2["Zone b"]
+  Z1 -->|"3. which server?"| S["Healthy server"]
+```
+
+## Steering by DNS: a different answer for each user
+
+The user's device asks for the address of `shop.example.com`. A steering DNS service can give each asker a different answer:
+
+| Rule | The answer is | Good for |
+| --- | --- | --- |
+| Lowest latency | The region that is quickest to reach | Speed |
+| Geography | A region that you chose for a country | Languages, rules on where data may go |
+| Weights | A by share, for example 95% to 5% | Trying out a new region |
+| Failover | The main region, or the spare if the main one is unhealthy | A simple standby |
+
+This works with any protocol, costs little, and nothing stands in the path of the requests. It has two weak points.
+
+**It is slow to change.** Resolvers and programs keep the old answer until its time to live ends, and some keep it longer. With usual
+settings, two to three minutes pass before most users have moved. [How DNS works](./how-dns-works.mdx) does the calculation.
+
+**It guesses where the user is.** The question comes from the user's resolver, not from the user. If someone in Paris uses a resolver
+in another country, they may be sent to the wrong region. Some resolvers pass on a shortened form of the user's address, which helps.
+And “lowest latency” is measured over time: in the example of AWS itself, a visitor who is sent to Oregon this week may be sent to
+Singapore next week. So never rely on latency rules to keep data in one country.
+
+## Steering by anycast: one address in many places
+
+**Anycast** means that many locations announce the same IP address. The routers of the internet send each packet to one of them, usually
+one that is near. No resolver has to know where the user is.
+
+If a location fails, it stops announcing the address. Routers then send new packets to another one. Nothing has to expire in a cache,
+because the address never changes. Large DNS services, content delivery networks and the global load balancers of cloud providers work
+this way.
+
+You rarely run anycast yourself. You buy it:
+
+```mermaid title="Anycast entry, then the provider's network"
+flowchart TB
+  P["User in Paris"] -->|"203.0.113.10"| E1["Edge location Paris"]
+  N["User in New York"] -->|"203.0.113.10"| E2["Edge location New York"]
+  E1 -->|"private network"| F["Your region Frankfurt"]
+  E2 -->|"private network"| V["Your region Virginia"]
+  E1 -.->|"if Frankfurt is unhealthy"| V
+```
+
+The edge location takes the connection near the user, and the rest of the way runs on the provider's own network. The edge also knows
+which of your regions are healthy.
+
+Anycast has limits too:
+
+- **“Near” means near for routers,** not on the map. A user may land in a more distant location because of a contract between networks.
+- **Open connections can break** when routes change, because the next packet arrives at a location that knows nothing about the
+  connection. The client must reconnect.
+- **Open connections can also stay too long.** AWS Global Accelerator sends *new* connections to a healthy region at once. Connections that
+  already exist stay with the old region until they have been quiet for 340 seconds. A client that keeps trying on a dead connection
+  does not notice the healthy region. So set a timeout in the client and open a new connection after a failure.
+
+### Side by side
+
+| | DNS steering | Anycast entry |
+| --- | --- | --- |
+| Reacts to a failed region | In minutes | Within seconds, for new connections |
+| Knows the user's place | By guessing from the resolver | From the network itself |
+| Works for | Any protocol | What the product supports, often HTTP, TCP and UDP |
+| Fixed addresses for partners | No | Yes |
+| Stands in the path of requests | No | Yes, so you depend on it and pay for the traffic |
+| Good for | Internal tools, tight budgets | Public services in several regions |
+
+## Between zones: watch the unequal ones
+
+Inside a region, a load balancer usually has a node in each zone, and users are spread evenly over the nodes. May a node send requests to
+servers in other zones? Take the example from the AWS documentation: zone a has 2 servers, zone b has 8, and each node gets half of the
+traffic.
+
+| | Each server in zone a | Each server in zone b |
+| --- | ---: | ---: |
+| Only to its own zone | 25% of the traffic | 6.25% |
+| To all zones | 10% | 10% |
+
+In the first row, a server in zone a works four times as hard as one in zone b. Sending traffic across zones solves that, but it can cost
+money per gigabyte and adds a little time. AWS turns it on by default for its layer 7 load balancer, and off for its layer 4 one. If you
+keep traffic inside each zone, keep the number of servers equal.
+
+**Leave room for the lost zone.** Suppose peak traffic needs 6 servers, spread over three zones with 2 in each. If one zone fails, 4 are left
+for the work of 6. You need 3 per zone, 9 in total, so that two zones can carry it. For two regions that must replace each other, each one
+needs the capacity for everybody.
+
+## Who decides to move the traffic?
+
+| What failed | Who should decide | Why |
+| --- | --- | --- |
+| A server | The load balancer, at once | Happens often, and a mistake costs little |
+| A zone | A person or a tested rule, within minutes | Problems are often partial: slow, not dead |
+| A region | A person, with one prepared command | The other region must be ready, and data may be behind |
+
+Failing over a whole region by itself sounds attractive. Look at what can happen. The check has a problem, not the region. All traffic of
+Europe moves to Virginia. Virginia was not ready for it and slows down. Its check fails too, and the traffic moves back. Now both regions
+are in trouble because of a broken check.
+
+If the regions share data, there is another question: has the second region received the latest writes? If not, moving users loses
+orders. That is the subject of [Reads and writes in several regions](../system-design/multi-region-reads-and-writes.mdx).
+
+Two habits make the decision easy:
+
+- **Move in steps.** Global Accelerator has a dial for each region, from 0 to 100%. DNS has weights. Send 10%, look, then send the rest.
+  Taking a zone out works the same way: AWS calls it a _zonal shift_, and it ends by itself after at most three days unless you extend it.
+- **Practice when nothing is wrong.** Take a zone out on a quiet morning. You learn whether the rest can carry the load, while going back
+  is easy.
+
+### What should the check for a region ask?
+
+A check that only asks “does the load balancer answer?” stays green while every order fails. For the entry to a region, test one real path:
+load a product, read an account. Ask from several places on the internet, so that one bad connection does not look like a dead region. Route 53
+does this. It calls an endpoint healthy as long as more than 18% of its checkers can reach it.
+
+And if all regions look unhealthy at once, keep sending traffic. Global Accelerator does so: with no healthy target left, it uses all of
+them. When everything seems broken, the check itself is the most likely suspect.
+
+### Common mistakes
+
+- **A second region nobody has ever used.** Its settings are out of date, its limits too low, its certificate expired. Send it a small share
+  of real traffic every day.
+- **Steering that depends on the broken region.** If the console or the script to move traffic runs in Frankfurt, you cannot use it when
+  Frankfurt is down.
+
+## Check yourself
+
+<Quiz
+  question="Your two regions are behind DNS steering with a time to live of 60 seconds. A region fails. Why do some users still have errors after five minutes?"
+  options={[
+    {text: 'The DNS service needs five minutes to copy the change to its servers.', why: 'The new answer is available quickly. The old copies in other places are the problem.'},
+    {
+      text: 'Their programs or resolvers keep the old address longer than allowed.',
+      correct: true,
+      why: 'You cannot control every cache. A client that looks the name up again after a failure helps, and so does an address that never changes.',
+    },
+    {text: 'Anycast still sends them to the old region.', why: 'This setup does not use anycast. With DNS steering, the address decides.'},
+  ]}
+/>
+
+<Quiz
+  question="Zone a has 3 servers and zone b has 6. Traffic is split evenly between the zones and stays inside them. How does the load compare?"
+  options={[
+    {
+      text: 'A server in zone a gets twice as much as one in zone b.',
+      correct: true,
+      why: 'Half the traffic over 3 servers is 16.7% each. Half over 6 is 8.3% each. Use equal numbers, or allow traffic across zones.',
+    },
+    {text: 'All nine servers get the same.', why: 'Only if the balancer may send requests to servers in the other zone.'},
+    {text: 'A server in zone b gets more, because its zone is larger.', why: 'The split is by zone, not by number of servers. The larger zone has more servers for the same half.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Choosing a routing policy](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy.html),
+  [Latency-based routing](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-latency.html) and
+  [How Route 53 estimates a user's location](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-policy-edns0.html): the
+  rules, and why the region can change.
+- AWS, [How Route 53 decides whether an endpoint is
+  healthy](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html): checkers in many
+  places, and the 18%.
+- IETF, [RFC 4786: Operation of Anycast Services](https://www.rfc-editor.org/rfc/rfc4786) and
+  [RFC 7094: Architectural Considerations of IP Anycast](https://www.rfc-editor.org/rfc/rfc7094): announcing one address in many places,
+  and the risk for open connections.
+- AWS, [How Global Accelerator works](https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-how-it-works.html) and
+  [Health checks](https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html): new and open
+  connections, dials, and no healthy target.
+- AWS, [How Elastic Load Balancing
+  works](https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/how-elastic-load-balancing-works.html): the example with two
+  zones, and the defaults.
+- AWS, [Zonal shift](https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html): taking a zone out for up to three days at a
+  time.

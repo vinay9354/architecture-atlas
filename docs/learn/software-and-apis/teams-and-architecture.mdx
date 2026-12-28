@@ -1,0 +1,198 @@
+---
+title: Teams and architecture
+description: Why a system takes the shape of the organization that builds it, and how to design teams, their load and their cooperation together with the software.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+A company has a front-end team, a back-end team and a database team. The architects draw a new design with five independent
+services: search, booking, payment, reviews, accounts. After a year, the system has three layers. Each service consists of
+a screen part, a logic part and a table part, and each feature still needs all three teams.
+
+Nobody ignored the drawing. The people simply built what they could build without asking others all day, and the borders
+between the teams became the borders in the software.
+
+Melvin Conway described this in 1968, and it is called **Conway's law**: an organization can only produce designs that copy
+its own lines of communication. So the plan of the teams is a part of the architecture. If you leave it out, it decides
+anyway.
+
+After this lesson you can:
+
+- predict from the teams where a system will be easy or hard to change;
+- choose between four kinds of teams and three ways of working together;
+- see when a team has too much to look after, and what to take away.
+
+It helps to know how one [finds borders in the business](./finding-service-boundaries.mdx).
+
+## Why the law works
+
+Conway gives a small example. An organization had eight people for two compilers, programs that translate code. Five worked
+on the one for the language COBOL, three on the one for ALGOL. The first compiler ran in five steps, the second in three.
+
+The reason is simple. Two parts of a system can fit together only if their builders agree on how. Inside a team, that is a
+question across the table. Between teams, it is a meeting, a document or a ticket. So people avoid it. They solve problems
+inside their own part, even if the solution belongs elsewhere.
+
+Look at what waiting costs. All numbers are assumptions. A feature needs four days of work. Each time it goes to another
+team, it waits on average five days until that team has time.
+
+| Teams | Handovers | Waiting | Work | Until customers have it |
+| --- | ---: | ---: | ---: | ---: |
+| Front end, back end, database | 2 | 10 days | 4 days | 14 days |
+| One team with all three skills | 0 | 0 days | 4 days | 4 days |
+
+Working twice as fast would save two days. Avoiding the handovers saves ten.
+
+## Three answers
+
+- **Ignore it.** Then you get a system that looks like your organization chart, by accident.
+- **Accept it.** Two teams in different cities, eight time zones apart? Put a clear and narrow border between their parts,
+  because they will talk little.
+- **Use it.** First decide which architecture you want. Then form teams whose natural talks fit it. This is called the
+  **inverse Conway maneuver**.
+
+The third answer has a limit. If the software already exists, new teams do not change it overnight. For a while, people own
+code that does not fit their team, and work can even get slower. Change the teams and the code together, in small steps.
+
+## Four kinds of teams
+
+The book *Team Topologies* by Matthew Skelton and Manuel Pais gives useful names. In their model, most teams are of the
+first kind. The other three exist to make its work easier.
+
+```mermaid title="Three kinds of teams help the first one"
+flowchart TB
+  C["Customers"] -->|"wishes and problems"| S["Stream-aligned team: booking"]
+  P["Platform team"] -->|"offers a service: releases, logs"| S
+  X["Subsystem team: route calculation"] -->|"offers a service: best route"| S
+  E["Enabling team: test methods"] -->|"teaches for some weeks"| S
+```
+
+| Kind | What it does | Sign that something is wrong |
+| --- | --- | --- |
+| **Stream-aligned** | Owns one part of the business from the wish to the running system | It needs other teams for normal features |
+| **Platform** | Offers tools that others use by themselves, as an internal product | You must write a ticket and wait |
+| **Enabling** | Helps a team to learn something, then leaves | It does the work itself, and stays |
+| **Complicated subsystem** | Owns a part that needs rare knowledge, such as video compression | It exists only because the code is old and confused |
+
+A **stream** is a steady flow of work for one part of the business, such as booking. That is why such a team often owns
+exactly one [bounded context](./finding-service-boundaries.mdx).
+
+## Three ways of working together
+
+Teams do not need more contact. They need the right kind, for a limited time.
+
+- **Collaboration.** Two teams work closely, to find out something new. This is quick for discoveries and expensive for
+  everyone, so agree on an end.
+- **As a service.** One team uses what the other offers, with hardly any talk. This needs a clear border, good
+  documentation and a stable interface.
+- **Facilitating.** One team helps another to learn or to get past an obstacle, and then goes.
+
+Changes between them tell you a lot. If two teams have “collaborated” for a year, the border between them is in the wrong
+place, or they are really one team. If a service needs a meeting for each use, it is not yet a service.
+
+## How much can one team carry?
+
+A team can own only as much as it can understand. This limit is called **cognitive load**. A team above its limit answers
+slowly, makes poor decisions, and repairs only what is on fire.
+
+You can estimate it without a formula. Ask the team:
+
+- Could any two of you repair each of your services at three in the morning?
+- When did you last change each of them on purpose? What nobody touches, nobody understands.
+- How much of last week went into your own part of the business, and how much into tools, servers and requests of others?
+
+If the answers are bad, you have three ways: give a part to another team, let a platform take over the technical work, or
+delete something. Hiring helps less than expected, because a larger team needs more talk inside.
+
+This also limits the number of services. Five teams with forty services have eight each. Can five people really know eight
+programs, with their data and their alarms? Often some of them should be [merged](./merging-services.mdx).
+
+## An example: a travel company
+
+A company with 45 people has these teams: web (12), back end (18), database (5), test (6), release (4). Each feature goes
+through all of them. It wants to change that, and starts with the borders that a workshop has found.
+
+| New team | People | Kind | Owns |
+| --- | ---: | --- | --- |
+| Search | 8 | Stream-aligned | Finding trips, from the page to the data |
+| Booking | 9 | Stream-aligned | Booking and changing trips |
+| Payment | 7 | Stream-aligned | Paying, refunds, the link to the bank |
+| Customer | 8 | Stream-aligned | Account, reviews, support pages |
+| Platform | 9 | Platform | Release tools, logs, databases as a service |
+| Quality | 4 | Enabling | Teaches the others to test, for six months |
+
+The sum is still 45. Nobody was hired. The six testers and the five database experts are now spread over the new teams, and
+the people from the release team became part of the platform.
+
+They do not move everybody on one Monday. Booking comes first, with its people and its code. The other old teams go on as
+before. After three months, the company compares how long a feature takes, and corrects the plan.
+
+### How to see whether it works
+
+Ask each team what it can do **without asking anyone outside**: change its design, test, release during the day. Then count,
+for the last month, how many features needed a second team. This number should fall. If it does not, look for the shared part:
+a common table, one test environment, or a team that must approve everything.
+
+### Common mistakes
+
+- **New names, old work.** The “booking team” still has to ask the database team for each column.
+- **The platform as a gatekeeper.** Teams must use it, and wait for it. A good platform has users who would choose it freely.
+- **One team for new things, one for old ones.** Those who build never feel what they cause at night.
+- **Components without owners.** Everybody uses them, nobody repairs them. Keep a list of services with one responsible team
+  each.
+- **A new organization every year.** Teams need months to learn their part. Move the borders rarely, and in small steps.
+
+## Check yourself
+
+<Quiz
+  question="You want independent services for search and booking, but have a front-end, a back-end and a database team. What will probably happen?"
+  options={[
+    {
+      text: 'You get three layers, and each feature needs all teams.',
+      correct: true,
+      why: 'The borders between people become borders in the software. Form a team for search and one for booking, each with all skills.',
+    },
+    {text: 'You get two services, if the drawing is clear enough.', why: 'A drawing does not change who has to ask whom each day.'},
+    {text: 'The teams reorganize themselves around the services.', why: 'Teams rarely do this alone, since roles and managers follow the old plan.'},
+  ]}
+/>
+
+<Quiz
+  question="The platform team and the booking team have had daily meetings for eleven months. What does this tell you?"
+  options={[
+    {text: 'Cooperation is excellent, so leave it.', why: 'Close work is good for a discovery of some weeks. For a year it is expensive for both.'},
+    {
+      text: 'The border between them is unclear, or what the platform offers is not finished.',
+      correct: true,
+      why: 'After a time of close work, booking should be able to use the platform with hardly any talk.',
+    },
+    {text: 'Booking needs its own platform.', why: 'Then two teams build the same tools. First find out what all the meetings are about.'},
+  ]}
+/>
+
+<Quiz
+  question="A team of five owns nine services and is always late. What do you look at first?"
+  options={[
+    {text: 'Whether they can write code faster with better tools.', why: 'Perhaps a little. But the time goes into keeping nine programs in mind.'},
+    {text: 'Whether one more person can be hired.', why: 'The new person must learn nine services too, and the others must teach.'},
+    {
+      text: 'Which services can be merged, given away or switched off.',
+      correct: true,
+      why: 'The team is above what it can understand. Less to look after helps at once.',
+    },
+  ]}
+/>
+
+## Sources
+
+All web pages were opened on 28 December 2026. The travel company and its numbers are invented.
+
+- Melvin E. Conway, [How Do Committees Invent?](https://www.melconway.com/Home/Committees_Paper.html), 1968: the law, and the
+  two compilers.
+- Martin Fowler, [Conway's Law](https://martinfowler.com/bliki/ConwaysLaw.html): the three answers, distance between teams,
+  and the warning about existing systems.
+- Team Topologies, [Key concepts](https://teamtopologies.com/key-concepts): the four kinds of teams, the three ways of working
+  together, and cognitive load. The full book is by Matthew Skelton and Manuel Pais (IT Revolution, 2019).
+- DORA, [Loosely coupled teams](https://dora.dev/capabilities/loosely-coupled-teams/): what independent teams can do without
+  asking others, and how to measure it.

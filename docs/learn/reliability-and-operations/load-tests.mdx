@@ -1,0 +1,188 @@
+---
+title: Load tests
+description: How to find out what a system can really carry before your users do, which kind of test answers which question, and why many load tests show numbers that are too good.
+level: intermediate
+minutes: 17
+checked: 2026-12-28
+---
+
+Your estimate says that one server can answer 300 requests per second. The sale starts on Friday. Do you trust the estimate?
+
+An estimate rests on assumptions. Real systems have a lock that nobody thought of, a pool with a default size of 10, or a query that is fast with a
+thousand rows and slow with a million. You find these things either before Friday or on Friday.
+
+A **load test** sends artificial traffic to a system and measures how it behaves. It answers questions that no diagram answers: how much can it carry,
+what breaks first, and does it recover?
+
+After this lesson you can:
+
+- choose the kind of test that fits your question;
+- build a test that does not flatter you;
+- read the result and turn it into a decision.
+
+You should know [latency and throughput](./performance-fundamentals.mdx) and [percentiles](./tail-latency.mdx).
+
+## Each question has its own test
+
+| Question                                       | Test                | Load                                   | Duration              |
+| ---------------------------------------------- | ------------------- | -------------------------------------- | --------------------- |
+| Does the test itself work?                     | **Smoke test**      | A few requests                         | Seconds to minutes    |
+| Do we meet our target on a normal day?         | **Average load**    | As usual                               | 5 to 60 minutes       |
+| And at the busiest hour?                       | **Stress test**     | Above the average                      | 5 to 60 minutes       |
+| What if everybody comes at once?               | **Spike test**      | Very high, suddenly                    | A few minutes         |
+| Where is the end, and what breaks first?       | **Breakpoint test** | Rising slowly until something fails    | As long as it takes   |
+| Does it still work after days?                 | **Soak test**       | As usual                               | Hours                 |
+
+Names differ between tools and teams. Agree on the question, not on the name. And always begin with the smoke test: a “terrible result” may only be a mistake in
+the test script.
+
+**Why a soak test takes so long.** Suppose a server has 1,000 MB of free memory and loses 2 MB a minute through a mistake in the code. It runs out
+after 500 minutes, more than 8 hours. A test of 30 minutes loses 60 MB and passes.
+
+**Why a spike is not a stress test.** In a slow rise, new servers have time to start and caches have time to fill. In a jump, neither is ready.
+[Autoscaling](../cloud-and-platforms/autoscaling.mdx) shows how long that takes.
+
+## What the end of the road looks like
+
+This is a real measurement of a small server on a laptop. It has 8 workers, and each request takes about 25 ms. A growing number of clients each send a request,
+wait for the answer, and send the next one.
+
+| Clients | Requests per second | Mean time | 99th percentile |
+| ------: | ------------------: | --------: | --------------: |
+|       1 |                  40 |     25 ms |           28 ms |
+|       4 |                 163 |     25 ms |           27 ms |
+|       8 |                 326 |     25 ms |           27 ms |
+|      16 |                 328 |     49 ms |           75 ms |
+|      32 |                 330 |     96 ms |          174 ms |
+
+Up to 8 clients, more clients mean more work done, and nobody waits. At 8, all workers are busy: 8 ÷ 0.025 = 320 per second. From then on, more
+clients only make the line longer. This bend is the **knee**.
+
+Two lessons for your own results:
+
+- **“It handles 330 per second” is not the whole truth.** It does, but with no room left. Plan with clearly less. How much less is a question of [how waiting
+  grows](./scaling-laws-and-queues.mdx).
+- **Throughput alone hides the problem.** From 8 to 32 clients it stays the same, while the slowest requests take six times as long. Always show both.
+
+You can repeat this measurement in [Lab 01](../../practice/labs/lab-01-latency-and-throughput.md).
+
+## The most common mistake: a test that waits politely
+
+In the table, 32 clients could never have more than 32 requests under way. Each one waits for its answer first. Such a test is **closed**: when the server gets
+slower, the test sends less. It takes its foot off the pedal exactly when it gets interesting.
+
+Real visitors do not know about each other. They keep coming. A test is **open** if it starts requests at a fixed rate, whether or not earlier ones have been
+answered.
+
+```mermaid title="The same slow server, two kinds of test"
+flowchart TB
+  S["The server gets slower"] -->|"closed: clients wait"| C["Fewer new requests"]
+  C -->|"the line stays short"| CR["The result looks harmless"]
+  S -->|"open: requests keep coming"| O["Same number of new requests"]
+  O -->|"the line grows"| OR["You see the real delay"]
+```
+
+A calculation shows the difference. Send 400 requests per second to the server above, which can do 330. Each second, 70 are left over. After one minute 4,200
+requests are waiting, and a new one waits 4,200 ÷ 330 = **13 seconds**. The closed test with 32 clients reported 0.1 seconds.
+
+So use an open test for everything that comes from many independent users. A closed test fits when the number of callers really is fixed, such as 20 workers that
+read from a queue. In the tool k6, for example, `constant-arrival-rate` is open and `constant-vus` is closed.
+
+## Building a test you can trust
+
+- **Use data of the real size.** With 1,000 rows, everything is in memory and every query is fast. Copy the size and the spread, but never real personal data.
+- **Copy the mix.** If 75% of the real traffic reads and 25% writes, the test should too. Include the popular item that everybody opens, and the customer with
+  10,000 orders.
+- **Test cold and warm.** After a restart, caches are empty and connections are not open yet. Measure this phase separately. It is what users get after a failure.
+- **Watch the test machine.** If its own processor is at 100%, you have measured the test, not the system. Compare how many requests it wanted to send with how many
+  it sent.
+- **Decide about the neighbors.** A payment provider will not like your 10,000 fake payments. Put a stand-in there that answers as slowly as the real one. Tell the people
+  whose systems you do call.
+- **Look inside.** Record how busy every part is. Otherwise you know that it breaks, but not [what is full](./finding-a-bottleneck.mdx).
+
+### Pass or fail, decided in advance
+
+Write the condition down before the test. Otherwise any result will look acceptable. For the parcel tracking service of the earlier lessons:
+
+> At 210 reads and 70 writes per second for 30 minutes, with one of three servers switched off, 95% of the reads finish within 300 ms, fewer than 0.1% fail,
+> and no processor is more than 70% busy.
+
+Note the switched-off server. A failure during the busiest hour is exactly the case you are paying the third server for.
+
+## Go beyond the limit on purpose
+
+It is tempting to stop when the target is reached. Google's reliability engineers advise going on until something breaks, and testing each component on its own. Three things
+are worth knowing:
+
+1. **What breaks first?** That is the next thing to improve, and what you should watch in operation.
+2. **How does it break?** A healthy service answers as many requests as before and [refuses the
+   rest](../system-design/load-shedding-and-backpressure.mdx). A sick one collapses and answers almost nobody.
+3. **Does it come back?** Lower the load to normal. If the service stays broken until somebody restarts it, you have found your next long outage.
+
+## How often, and where?
+
+| Where                          | Good for                                               | Watch out for                                                   |
+| ------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------- |
+| On each change, small          | Noticing that one operation became slower              | Says nothing about the limit                                    |
+| A copy of the real system      | Finding the limit without risk                         | Expensive; a copy at half the size does not have half the limit |
+| The real system, quiet hours   | The truth, including everything you forgot to copy     | Real users: raise slowly, and have a stop button                |
+
+Repeat the large test before every known peak, and after changes to the structure. A result from last year belongs to last year's system.
+
+### Common mistakes
+
+- **Reporting the average.** The average can look fine while one request in a hundred takes seconds.
+- **Counting errors as answers.** A server that refuses everything within 2 ms has wonderful numbers.
+- **Testing one address again and again.** After the first request, every answer comes from the cache.
+- **Testing somebody else's system without asking.** From the outside, it looks like an attack.
+
+## Check yourself
+
+<Quiz
+  question="A test with 50 clients, each waiting for its answer, reports a 99th percentile of 200 ms. In operation, users wait for 10 seconds at the same throughput. How can that be?"
+  options={[
+    {text: 'The real servers must be slower than the test servers.', why: 'Possible, but not needed to explain it. The same servers can give both results.'},
+    {
+      text: 'The test never had more than 50 requests under way, but real users kept coming.',
+      correct: true,
+      why: 'A closed test limits its own line. With independent users, the line grows as long as more arrive than are finished.',
+    },
+    {text: 'A 99th percentile leaves out 1% of the requests.', why: 'It does, but here nearly everybody waits. The line itself was missing in the test.'},
+  ]}
+/>
+
+<Quiz
+  question="Your service runs well for two days after each deployment and then gets slower. Which test would have shown it?"
+  options={[
+    {text: 'A spike test with ten times the load.', why: 'It shows what happens in a sudden rush, and it ends after a few minutes.'},
+    {text: 'A breakpoint test until something fails.', why: 'It finds the limit of a fresh system. The problem here is the age.'},
+    {
+      text: 'A soak test with normal load for many hours.',
+      correct: true,
+      why: 'Leaks and slowly growing tables need time, not load.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="From 200 to 400 clients, the throughput stays at 1,000 per second and the mean time doubles from 200 to 400 ms. What does that mean?"
+  options={[
+    {
+      text: 'The limit was reached at 200 clients or before.',
+      correct: true,
+      why: 'More clients bring no more finished work, only more waiting. Test with fewer clients to find the knee.',
+    },
+    {text: 'The system can take more, because nothing has failed.', why: 'It does not fail because the clients wait politely. The time doubled for nothing.'},
+    {text: 'The network is too slow.', why: 'It might be the limit, but these numbers do not say so. Look at which part is full.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Grafana k6, [Load test types](https://grafana.com/docs/k6/latest/testing-guides/test-types/): the six kinds of test, their load and their duration.
+- Grafana k6, [Open and closed models](https://grafana.com/docs/k6/latest/using-k6/scenarios/concepts/open-vs-closed/): why a closed test slows down
+  together with the system.
+- Google, [Addressing cascading failures](https://sre.google/sre-book/addressing-cascading-failures/), chapter 22 of _Site Reliability Engineering_: testing
+  until something breaks, component by component, and testing the way back.

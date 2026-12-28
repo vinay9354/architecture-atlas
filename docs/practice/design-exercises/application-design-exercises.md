@@ -44,9 +44,9 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   path: cache placement, permanent versus temporary redirects, and how a disabled link is purged from
   caches. (3) Click analytics kept off the redirect path: an asynchronous event pipeline with aggregation.
 - **Read first.** [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
-  [Caching architecture](../../learn/data/caching.md);
-  [API design](../../learn/software-and-apis/api-design.md);
-  [Transport and application protocols](../../learn/networking-and-security/protocols.md) (HTTP
+  [Caching architecture](../../learn/data/caching.mdx);
+  [API design](../../learn/software-and-apis/api-design.mdx);
+  [Transport and application protocols](../../learn/networking-and-security/protocols.mdx) (HTTP
   redirects and caching).
 - **Status.** Full exercise: [Design a URL shortener](./url-shortener.md).
 
@@ -87,12 +87,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - Public, non-expiring links as the default way to share.
 - **Self-check.** (1) A supplier loses access at 10:00; until when can they still download a file they
   opened at 09:59, and why? (2) Where does a 2 GB upload resume after the network drops at 1.5 GB?
-- **Read first.** [API design](../../learn/software-and-apis/api-design.md);
-  [Relational databases and SQL internals](../../learn/data/relational-databases.md)
-  (metadata); [Storage architecture](../../learn/data/storage.md);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md).
+- **Read first.** [API design](../../learn/software-and-apis/api-design.mdx);
+  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
+  (metadata); [Storage architecture](../../learn/data/storage.mdx);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. The business portal this serves is
-  part of [Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/web-mobile-and-saas-applications.md).
+  part of [Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx).
 
 ### Notification service
 
@@ -132,14 +132,14 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) A campaign starts at 18:00; how long does an "out for delivery" message created at
   18:00:05 wait in your design? (2) The SMS provider times out after possibly accepting a message; what
   does your service do next, and why?
-- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
+- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Integration architecture](../../learn/software-and-apis/integration.md);
+  [Integration architecture](../../learn/software-and-apis/integration.mdx);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md);
   [Case study 06: real-time notification and event platform](../../case-studies/real-time-notification-and-event-platform.md).
 - **Status.** Guided exercise (this page); full write-up not planned. [Case study 06](../../case-studies/real-time-notification-and-event-platform.md)
   builds the same shape at full depth for a different fictional company (priority lanes, idempotent sends,
-  provider failover), and the [e-commerce page](../../learn/enterprise-and-industry/e-commerce.md) places it among
+  provider failover), and the [e-commerce page](../../learn/enterprise-and-industry/e-commerce.mdx) places it among
   AtlasMart's bounded contexts.
 
 ### Chat
@@ -183,12 +183,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) The gateway node holding a customer's connection crashes; trace how the customer
   receives the two messages the agent sent while they reconnected. (2) How does a client know message 41 is
   missing when message 42 arrives?
-- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.md);
+- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
   [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
-  (ordering); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
-  [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md).
+  (ordering); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. Connection gateways and registries
-  are covered in [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md) and in ADR-04 of
+  are covered in [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx) and in ADR-04 of
   [case study 06](../../case-studies/real-time-notification-and-event-platform.md).
 
 ### Email
@@ -228,11 +228,11 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) A disk fails between accepting a message and delivering it to the mailbox; is the
   message lost? (2) A customer's domain has no DMARC record; what do you tell them, and what can you not
   fix on their behalf?
-- **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md);
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
+- **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Storage architecture](../../learn/data/storage.md);
-  [Application security](../../learn/networking-and-security/application-security.md).
+  [Storage architecture](../../learn/data/storage.mdx);
+  [Application security](../../learn/networking-and-security/application-security.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Social feed
@@ -269,10 +269,10 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) A seller with 500,000 followers posts; what work happens in the next second, and
   what happens when a follower opens the feed? (2) A post is removed for breaking the rules; how long
   until it disappears from every feed?
-- **Read first.** [Caching architecture](../../learn/data/caching.md);
+- **Read first.** [Caching architecture](../../learn/data/caching.mdx);
   [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [NoSQL databases](../../learn/data/nosql-databases.md).
+  [NoSQL databases](../../learn/data/nosql-databases.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Search engine
@@ -286,9 +286,9 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Decisions that dominate.** (1) Index build and update path: full rebuilds plus near-real-time updates
   from catalogue change events. (2) Relevance: text matching, ranking signals, and how relevance is
   evaluated. (3) Index sharding and replication for query throughput and availability.
-- **Worked numbers.** The [e-commerce page](../../learn/enterprise-and-industry/e-commerce.md) sizes it: 50,000 × 8
+- **Worked numbers.** The [e-commerce page](../../learn/enterprise-and-industry/e-commerce.mdx) sizes it: 50,000 × 8
   KB = 400 MB of documents (about 600 MB on disk once indexed, as the
-  [search page](../../learn/enterprise-and-industry/search-architecture.md) sizes it), one shard with a full copy on each node; a readiness test at 420 × 1.5 = 630
+  [search page](../../learn/enterprise-and-industry/search-architecture.mdx) sizes it), one shard with a full copy on each node; a readiness test at 420 × 1.5 = 630
   queries per second ÷ 150 per node = 4.2, so 5 nodes across three zones. Updates average 50,000 ÷
   86,400 s ≈ 0.58 per second, so freshness is threatened by bursts (a bulk price change), not the average.
 - **A strong answer.**
@@ -308,14 +308,14 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - No full rebuild, so an index that drifts from the catalogue can never be repaired.
 - **Self-check.** (1) A product sells out; trace the path, and the time, until it stops showing as in
   stock. (2) Which number would make you split the index into several shards?
-- **Read first.** [Relational databases and SQL internals](../../learn/data/relational-databases.md)
-  (why the database is not the search engine); [Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.md);
+- **Read first.** [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
+  (why the database is not the search engine); [Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Search architecture](../../learn/enterprise-and-industry/search-architecture.md);
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md).
+  [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx);
+  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. AtlasMart's search tier is worked
-  in [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.md) and
-  [Search architecture](../../learn/enterprise-and-industry/search-architecture.md).
+  in [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx) and
+  [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx).
 
 ### Image hosting
 
@@ -353,14 +353,14 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) The CDN hit ratio falls from 95% to 80% on sale day; how many requests per second
   reach your origin, and does it cope? (2) A seller uploads a 50,000 × 50,000 pixel image; which check
   stops it, and where does that check run?
-- **Read first.** [Caching architecture](../../learn/data/caching.md) (CDN and HTTP
-  caching); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
+- **Read first.** [Caching architecture](../../learn/data/caching.mdx) (CDN and HTTP
+  caching); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
-  [Storage architecture](../../learn/data/storage.md);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md).
+  [Storage architecture](../../learn/data/storage.mdx);
+  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. Media storage tiers and origin
-  shielding are covered in [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.md); the
-  product pages that show these images are in [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.md).
+  shielding are covered in [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx); the
+  product pages that show these images are in [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx).
 
 ### Video streaming
 
@@ -375,7 +375,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Worked numbers.** A one-hour event (assumption AE-7) delivers 300 Gbit/s × 3,600 s ÷ 8 = 135,000 GB,
   about 135 TB. With 2 s segments and a 5-rung ladder (assumption AE-8), each origin shield asks the origin
   for 5 ÷ 2 = 2.5 segments per second plus playlists, however many viewers sit behind it, provided requests
-  are collapsed. The [media page's](../../learn/enterprise-and-industry/media-and-streaming.md) latency budget puts
+  are collapsed. The [media page's](../../learn/enterprise-and-industry/media-and-streaming.mdx) latency budget puts
   2 s segments at about 10 s behind live and low-latency parts at about 3.3 s.
 - **A strong answer.**
     - **VOD:** transcode each upload once into the ladder, package once as CMAF with HLS and DASH
@@ -396,13 +396,13 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - A purchase button driven by a server timer rather than by the stream.
 - **Self-check.** (1) One CDN fails ten minutes into the event; what do viewers see, and for how many
   seconds? (2) What does each extra rung in your ladder cost in storage, encoding, and cache hit ratio?
-- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.md);
-  [Caching architecture](../../learn/data/caching.md);
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md);
-  [Media and streaming architecture](../../learn/enterprise-and-industry/media-and-streaming.md);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md).
+- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
+  [Caching architecture](../../learn/data/caching.mdx);
+  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx);
+  [Media and streaming architecture](../../learn/enterprise-and-industry/media-and-streaming.mdx);
+  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. The full reference architecture,
-  with a worked delivery bill, is [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.md).
+  with a worked delivery bill, is [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx).
 
 ### Real-time messaging
 
@@ -441,13 +441,13 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - Restarting all gateways at once and creating the reconnect storm the design should absorb.
 - **Self-check.** (1) A client is offline for two minutes; what does it receive when it returns? (2) How
   many gateway nodes do you need, and which resource limits each one?
-- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.md);
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md);
+- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
+  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md);
-  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md).
+  [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx);
+  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. AtlasMart's live tracking push and
-  stock counter are worked in [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md); the
+  stock counter are worked in [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx); the
   WebSocket gateway fleet of [case study 06](../../case-studies/real-time-notification-and-event-platform.md)
   is a full-depth example.
 
@@ -517,19 +517,19 @@ flowchart LR
 ```
 
 How to read it: databases, storage, and caching receive the most arrows, because most consumer
-products are read-heavy and their designs turn on where data lives and how it is cached; the [industry architectures](../../learn/enterprise-and-industry/industries.md) and [emerging architectures](../../learn/enterprise-and-industry/emerging.md)
+products are read-heavy and their designs turn on where data lives and how it is cached; the [industry architectures](../../learn/enterprise-and-industry/index.md) and [emerging architectures](../../learn/enterprise-and-industry/index.md)
 arrows lead to the pages with the most product-specific depth (media and streaming, search
 architecture, real-time systems).
 
 | Exercise | Main domains | Secondary domains | Go deeper |
 |---|---|---|---|
 | URL shortener | Databases, storage, caching; Application and API | Performance; Security (abuse) | [Full exercise](./url-shortener.md) |
-| File sharing | Storage; Application and API | Security (sharing, malware) | [Storage architecture](../../learn/data/storage.md); [Application architecture](../../learn/software-and-apis/web-mobile-and-saas-applications.md) |
+| File sharing | Storage; Application and API | Security (sharing, malware) | [Storage architecture](../../learn/data/storage.mdx); [Application architecture](../../learn/software-and-apis/saas-tenancy.mdx) |
 | Notification service | Messaging and streaming | Integration; Delivery guarantees | [Case study 06](../../case-studies/real-time-notification-and-event-platform.md) |
-| Chat | Real-time systems; Distributed systems (ordering) | Networking | [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md) |
-| Email | Messaging (queues and retries); Storage | Networking (DNS); Security | [Storage architecture](../../learn/data/storage.md); [Application security](../../learn/networking-and-security/application-security.md) |
-| Social feed | Databases and caching; Partitioning | Performance | [NoSQL databases](../../learn/data/nosql-databases.md) |
-| Search engine | Search architecture; Databases | Change events; Data | [Search architecture](../../learn/enterprise-and-industry/search-architecture.md); [E-commerce](../../learn/enterprise-and-industry/e-commerce.md) |
-| Image hosting | Networking and CDN; Storage | Asynchronous processing | [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.md) |
-| Video streaming | Media and streaming; CDN | Performance; Cost | [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.md); [Case study 04](../../case-studies/e-commerce-with-flash-sale-traffic.md) |
-| Real-time messaging | Real-time systems; Publish and subscribe | Backpressure; Networking | [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md); [Case study 06](../../case-studies/real-time-notification-and-event-platform.md) |
+| Chat | Real-time systems; Distributed systems (ordering) | Networking | [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx) |
+| Email | Messaging (queues and retries); Storage | Networking (DNS); Security | [Storage architecture](../../learn/data/storage.mdx); [Application security](../../learn/networking-and-security/application-security.mdx) |
+| Social feed | Databases and caching; Partitioning | Performance | [NoSQL databases](../../learn/data/nosql-databases.mdx) |
+| Search engine | Search architecture; Databases | Change events; Data | [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx); [E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx) |
+| Image hosting | Networking and CDN; Storage | Asynchronous processing | [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx) |
+| Video streaming | Media and streaming; CDN | Performance; Cost | [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx); [Case study 04](../../case-studies/e-commerce-with-flash-sale-traffic.md) |
+| Real-time messaging | Real-time systems; Publish and subscribe | Backpressure; Networking | [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx); [Case study 06](../../case-studies/real-time-notification-and-event-platform.md) |

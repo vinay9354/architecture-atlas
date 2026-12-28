@@ -1,0 +1,196 @@
+---
+title: The programs that every company buys
+description: What the big business programs for finance, customers and staff do, how to connect them without breaking them, and why each fact needs exactly one owner.
+level: intermediate
+minutes: 18
+checked: 2026-12-29
+---
+
+At the end of the month, the finance team of an online shop closes the books. The shop system says that 1,842,000 orders were sold. The accounting system says 1,838,900. Which
+number is right? Four people search for three days. In the end, both were right. One counted an order when it was paid, the other when it was sent.
+
+Nobody at this shop would write their own accounting program. They bought one, and also one for the staff, one for customer service, and a hundred small ones. The programs work. The trouble starts
+**between** them.
+
+**Enterprise applications** are the large bought programs with which a company manages its money, its customers and its people. The work of an architect here is less about building, and more about deciding which program
+owns which fact, and how the others learn about it.
+
+After this lesson you can:
+
+- say what the usual programs are for, and which facts they own;
+- connect one of them without running into its limits;
+- close the access of a person who leaves, in all programs.
+
+You should know the [ways to connect two systems](../software-and-apis/integration.mdx). The shop is AtlasMart, our fictional example. Its numbers are assumptions.
+
+## Who is who
+
+| Program                              | What it does                                         | Facts that it usually owns                       |
+| ------------------------------------ | ---------------------------------------------------- | ------------------------------------------------ |
+| **ERP**, enterprise resource planning | Money and purchasing: books, bills, suppliers       | What was booked, bank details of suppliers       |
+| **CRM**, customer relationship management | Talks with customers: questions, complaints, offers | Who said what to which customer              |
+| **HR system**, for the staff         | Contracts, departments, holidays                     | Who works here, since when, until when           |
+| **Document management**              | Contracts and bills, with versions and time limits   | The signed document                              |
+| **Identity provider**                | The one login for everything                         | Accounts and groups, taken from the HR system    |
+
+Two kinds of programs behave very differently. A **system of record** answers, “What is true?” It is strict and slow, and it forgets nothing. A **system of engagement** answers, “What do I do
+next?” The screen of a support agent collects facts from many places and owns few of them.
+
+Trouble starts when the second kind keeps its own copies. If the CRM stores all orders, there are two places with orders, and one of them is always a little wrong. It is better to ask the shop for the orders at the moment when
+the agent opens the page.
+
+```mermaid title="Each fact has one home"
+flowchart TB
+  A["Support agent"] -->|"opens a customer"| C["CRM: owns the conversations"]
+  C -->|"asks for the orders right now"| S["Shop: owns customers and orders"]
+  S -->|"one file a day with sums"| E["ERP: owns the books"]
+  H["HR system: owns who works here"] -->|"starts, moves, leaves"| I["Identity provider"]
+  I -->|"login and accounts"| C
+  I -->|"login and accounts"| E
+```
+
+Decide the owner **for each field**, not for each program. The customer changes the delivery address in the shop. Accounting looks after the tax number. The CRM shows both and changes neither. What to do when the same
+person already exists in three programs is shown in [One customer, many records](./golden-records.mdx).
+
+## Connecting: count the calls first
+
+AtlasMart sells 60,000 orders a day, and the ERP must know about the money. The obvious idea is to send each order. Count first:
+
+```text
+sale and payment for each order:    60,000 × 2    = 120,000 calls
+returned orders, 2 in 100:          60,000 × 0.02 =   1,200 calls
+total for each day                                  121,200 calls
+allowed by the contract (assumption)                 50,000 calls
+```
+
+More than twice the allowed number, before any other program has asked for anything.
+
+Now ask what accounting really needs. It does not need order number 48,213. It needs sums: how much was sold, in which country, how was it paid, which tax applies? With 6 countries, 4 ways to pay and 3 tax rates, these are 6 × 4 × 3 = **72 lines
+a day**, in one file.
+
+Two things must not get lost on the way:
+
+- **The way back to the details.** An auditor points to one line and asks which orders it consists of. So keep the details in your own data store, with the number of the line.
+- **The comparison.** Each night, a program adds up the orders and compares the result with the lines. If they differ, nothing more is booked until somebody has looked.
+
+And give each file a number. If it arrives twice, the ERP must refuse the second one. Otherwise yesterday's sales are counted double.
+
+## Do not rebuild what you have bought
+
+The company wants the program to do something that it cannot do. The maker's partner offers to change it. That works on the first day. A year later comes the new version, and all changes must be
+tested, repaired or built again. So companies stay on the old version, first for a year and then for ten.
+
+There are three ways, and it is best to try them in this order:
+
+1. **Work the way the program does.** For salaries or travel expenses, you are not so different from others.
+2. **Use its settings.** The maker tests them with every version.
+3. **Build it beside the program.** Your own small service reads and writes through the official interface. If a new version comes, your service stays as it is.
+
+Changing the inside of the program comes last. If you need much of it, you have perhaps bought the wrong program.
+
+### The rules inside are there for a reason
+
+In an ERP, the person who creates a supplier may not also release money for this supplier. Otherwise one person could invent a company and pay it. This rule is called **segregation of duties**.
+
+A connection can break it without anybody noticing. For convenience, it gets an account that may do everything. Now it creates suppliers **and** releases payments. So give each connection its own account with few rights,
+and let the approval stay with a person in the ERP.
+
+Take special care with changed bank details. A classic fraud is a mail from a “supplier” with a new account number. A second person must confirm the change by calling a telephone number that you **already knew**.
+
+## Where does a process live?
+
+Most work crosses several desks. The question is who remembers how far it has come.
+
+| Process                                                             | Where it lives                             | Because                                              |
+| ------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| A supplier's bill does not match the order                          | In the ERP                                 | All facts and rules for it are there                 |
+| A new supplier: purchasing, law, security and finance must agree    | In a separate **workflow engine**          | No single program knows all the steps                |
+| Pay, reserve, send                                                  | In your own code, as a [saga](../distributed-systems/transactions-and-sagas.mdx) | Seconds, not days, and no people involved |
+
+A workflow engine stores the state of each case, waits for days if necessary, reminds people, and writes down who agreed. Many draw the steps in a common notation, **BPMN**.
+
+## When somebody leaves
+
+Of 3,500 people, 40 leave AtlasMart each week. Their access should end within an hour. A central login does the most visible part: nobody gets in any more. But look at what one person had, on average 11 accounts:
+
+| The program can                             | Accounts for each person | For 40 people | What happens                                                         |
+| ------------------------------------------- | -----------------------: | ------------: | -------------------------------------------------------------------- |
+| Central login, and accounts are closed automatically | 7               |           280 | Done within minutes                                                  |
+| Central login only                          |                        3 |           120 | No new login. The account remains, and so do its access keys. You keep paying for it |
+| Neither                                     |                        1 |            40 | Somebody must remember                                               |
+
+So 160 accounts a week remain open in some way. The automatic closing uses a standard called **SCIM**, with which the identity provider creates, changes and removes accounts in other programs. More on this in
+[Identity and access](../networking-and-security/identity-and-access-management.mdx#people-come-move-and-leave). What helps here:
+
+- **Ask for SCIM before you buy**, and again whenever a contract is renewed. Afterwards, it is a favor.
+- **Compare each week** the users in each program with the people in the HR system.
+- **Put outside workers into the HR system too**, with an end date. If they appear only on a bill, no event ever tells anybody that they have left.
+
+### And the programs that nobody knows?
+
+A department pays 20 euros a month for a practical tool, with a company card. After a year, it contains customer data. You find such tools in three places: in the records of the central login, in the expense reports, and in the network records. Ask what it is used for, give it an owner, and then decide.
+
+## Search and assistants see what the person may see
+
+An assistant that searches all documents of the company is useful, and dangerous. Suddenly somebody finds the list of salaries that has been lying in the wrong folder for years. Two rules apply to a search and to an
+[assistant with a language model](../generative-ai/rag-fundamentals.mdx):
+
+- **Filter before you search**, with the rights from the original program. Filtering afterwards is too late, because even the number of hits tells something.
+- **Act as the person who asks**, not with an account that may do everything.
+
+Rights change. If somebody loses access to a folder at 10:00, when does the search know it? Measure this time.
+
+Whether to rent or build a program at all is the subject of [Comparing costs and vendors](../architecture-practice/comparing-costs-and-vendors.mdx).
+
+### Common mistakes
+
+- **Two programs may change the same field.** The difference comes back after each repair.
+- **Big transfers at the end of the month.** That is exactly when finance needs the program.
+- **No way out.** Test once a year whether you can export all data, and whether anybody can read it.
+
+## Check yourself
+
+<Quiz
+  question="The CRM is slow when it asks the shop for orders. Somebody suggests copying all orders into the CRM each night. What is the danger?"
+  options={[
+    {text: 'None. A copy is always faster.', why: 'Faster, yes. But at 11 in the morning it shows the state of last night, and the customer on the phone has just changed the order.'},
+    {
+      text: 'Agents work with old orders, and there are two truths.',
+      correct: true,
+      why: 'Make the question faster first, for example by loading only the last five orders. If you need a copy, show its age and let nobody change it.',
+    },
+    {text: 'The CRM does not have enough space.', why: 'That would be a question of price. The real problem would remain even with unlimited space.'},
+  ]}
+/>
+
+<Quiz
+  question="Somebody has left the company. The central login is blocked. What can still be open in a program that supports only the central login?"
+  options={[
+    {
+      text: 'The account itself and its access keys.',
+      correct: true,
+      why: 'The login is only the door at the front. A script with an access key does not use it. That is why accounts must be closed too.',
+    },
+    {text: 'Nothing, because the login goes through the identity provider.', why: 'That is true for new logins. Keys and open sessions do not ask there again.'},
+    {text: 'Only the bill for the license.', why: 'You do keep paying. But that is the smaller problem.'},
+  ]}
+/>
+
+<Quiz
+  question="AtlasMart sends 72 lines a day to the ERP and not 121,200 calls. What must be there so that an auditor accepts this?"
+  options={[
+    {text: 'A signature by the head of finance under each file.', why: 'It shows who is responsible. It does not show which orders are in a line.'},
+    {text: 'A bigger contract with the maker of the ERP.', why: 'Then you could send each order, but this question is about the way with sums.'},
+    {
+      text: 'The orders behind each line, and a daily comparison.',
+      correct: true,
+      why: 'The auditor must be able to go from the sum to the single order, and see that somebody checks the sums.',
+    },
+  ]}
+/>
+
+## Sources
+
+- IETF, [RFC 7644: System for Cross-domain Identity Management](https://www.rfc-editor.org/rfc/rfc7644): creating, changing and removing accounts in other programs. Checked on 29 December 2026.
+- Object Management Group, [Business Process Model and Notation](https://www.omg.org/spec/BPMN/): the notation for processes. Checked on 12 December 2026.
+- Gregor Hohpe and Bobby Woolf, [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/): ways to connect programs. Checked on 12 December 2026.

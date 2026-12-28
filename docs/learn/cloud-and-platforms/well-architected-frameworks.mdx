@@ -1,0 +1,194 @@
+---
+title: "Well-architected frameworks: review a system with a list of questions"
+description: What the frameworks of AWS, Microsoft and Google ask about a system, how to run a review that ends in a few finished repairs, and how to keep the vendor out of the answers.
+level: intermediate
+minutes: 16
+checked: 2026-12-28
+---
+
+A clinic has its appointment system reviewed. The reviewer comes from network security and finds eleven weak spots there. All are fixed. In spring, a faulty update destroys the
+database. There is a backup, but restoring it takes nine hours. The clinic had believed one.
+
+Nobody had asked. The reviewer asked about what he knew.
+
+A **well-architected framework** is a collection of questions and good practices for one system, sorted by areas such as reliability, security and cost. The areas are called **pillars**.
+The collection makes sure that the questions do not depend on who happens to be in the room.
+
+After this lesson you can:
+
+- name the pillars and say where the three providers differ;
+- run a review that asks for proof;
+- turn the findings into a short list, and also accept a risk on purpose.
+
+You should know what [quality attributes and trade-offs](../architecture-practice/quality-attributes-and-trade-offs.mdx) are.
+
+## The pillars
+
+| Pillar                     | A question for the clinic                                           | AWS | Azure                | Google Cloud                     |
+| -------------------------- | ------------------------------------------------------------------- | --- | -------------------- | -------------------------------- |
+| **Operational excellence** | Who notices at night that no appointments can be booked?            | Yes | Yes                  | Yes                              |
+| **Security**               | Who can read patient data, and how would we notice misuse?          | Yes | Yes                  | Yes, with privacy and compliance |
+| **Reliability**            | How long does a full restore take? When was it last measured?       | Yes | Yes                  | Yes                              |
+| **Performance**            | What happens on Monday at 8:00, when everybody calls?               | Yes | Yes                  | Yes                              |
+| **Cost**                   | What does one booked appointment cost?                              | Yes | Yes                  | Yes                              |
+| **Sustainability**         | What runs at night although nobody uses it?                         | Yes | Guidance, no pillar  | Yes                              |
+
+So the three agree on nearly everything. That is good news: the questions are not about a provider but about systems. Microsoft has five pillars and treats sustainability as guidance for certain
+workloads. AWS and Google have six.
+
+### Additions for special systems
+
+The general questions fit every system. For special ones there are additions: AWS calls them *lenses*, for example for generative AI, software as a service or the health sector. Microsoft has
+guidance for *workloads* and for single services. Google has *perspectives*, for AI, for agents since December 2026, and for banks and insurers.
+
+First answer the general questions. An addition for AI does not help a system that has no working backup.
+
+## How a review runs
+
+AWS names three phases: prepare, review, improve. Most of the value is in the first and the last.
+
+```mermaid title="From the question to a finished repair"
+flowchart TB
+  P["Prepare: one system, its goals, the documents"] --> Q["Ask a question"]
+  Q -->|"what proves it?"| E{"Is there proof?"}
+  E -->|"yes"| OK["Done, next question"]
+  E -->|"no"| R["Risk: what can happen, how bad?"]
+  R -->|"worth repairing"| F["Repair, with owner and date"]
+  R -->|"not worth it"| A["Accept, with name and reason"]
+  F -->|"next review"| Q
+```
+
+**Prepare.** One system, not “our IT”. Bring its goals: for the clinic, one hour until it runs again, and at most 15 minutes of lost data. Without goals, nobody can say whether nine hours are bad.
+Send the questions a week before.
+
+**Ask for proof.** This is the difference between a review and a pleasant conversation:
+
+| Question                      | An answer               | Proof                                                          |
+| ----------------------------- | ----------------------- | -------------------------------------------------------------- |
+| Do you have backups?          | “Yes, every night.”     | The record of the last full restore, with the time it took     |
+| Can you handle Mondays?       | “So far, always.”       | A load test with twice the calls                               |
+| Are you told about failures?  | “We have monitoring.”   | The last alarm: when, to whom, how long until somebody reacted |
+
+**Improve.** The review is over when something has been repaired, not when the report is written.
+
+It is not an examination. AWS calls it a constructive conversation and explicitly not an audit. If teams are afraid of the result, they answer as people do in an examination: carefully, and not completely. So give no
+grades that are compared between teams.
+
+## From findings to a short list
+
+The clinic finds nine things. Nobody repairs nine things at the same time. Ask two questions for each: how bad would it be, and how much work is it?
+
+| Finding                                              | How bad             | Work    | Decision                                    |
+| ---------------------------------------------------- | ------------------- | ------- | ------------------------------------------- |
+| Restore takes 9 hours, the goal is 1                 | High                | Weeks   | **Start now**, plan the time                |
+| Former employees still have access                   | High                | Hours   | **Today**                                   |
+| Nobody is told when the text message service fails   | Medium              | Hours   | **This week**                               |
+| Mondays were never tested                            | Medium              | Days    | Next month                                  |
+| Test system runs at night                            | Low                 | Hours   | When there is time                          |
+| Only one region                                      | High, but very rare | Months  | **Accepted** by the director, look again in a year |
+
+AWS speaks of *high risk issues* and *medium risk issues* here. For small things there is deliberately no such label. They are optional.
+
+**Accepting is a real result.** A second region would double the cost for the clinic, and on such a day it could work on paper. That is a reasonable decision, if someone who may
+decide it signs it. It belongs in a [decision record](../architecture-practice/decisions-and-governance.mdx).
+
+The arithmetic for the first line shows why measuring is worth it. The database has 1,800 GB:
+
+```text
+goal:      1,800 GB in 1 hour  = 1,800,000 MB ÷ 3,600 s = 500 MB per second
+measured:  1,800 GB in 9 hours = 1,800,000 MB ÷ 32,400 s = about 56 MB per second
+```
+
+A factor of nine is not a setting that somebody forgot. It needs another method, for example a [copy that is deliberately kept some hours
+behind](../reliability-and-operations/backups.mdx), or less data in the main database.
+
+## When pillars conflict
+
+You cannot have everything at once. A second copy costs money. Encryption costs a little speed. The frameworks say that openly: Microsoft has a page with trade-offs for each pillar.
+AWS adds that security and operational excellence are generally *not* traded against the others.
+
+So do not try to get the maximum everywhere. Ask what this system needs. A test system may be cheap and fail. The appointment system may not.
+
+## Keep the vendor out of the answers
+
+The questions are good, but the author sells services. Often the answer in the framework is one of them. Translate before you ask:
+
+| In the framework                               | Your question                                                                       |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| “Use backup service X.”                        | Do backups run by themselves, are they out of reach of an attacker, has one been restored? |
+| “Turn on service Y for finding threats.”       | How do we notice a break-in, and after how long?                                    |
+
+A finding then names a missing ability, “we would not notice a break-in”, and not a product to buy. With such questions you can also review systems in your own data center or at another
+provider.
+
+The providers' tools help with collecting: the AWS Well-Architected Tool, the Azure Well-Architected Review, and at Google instructions for AI agents that ask the questions for each pillar. A
+tool sees the settings. It does not see that only one person knows how to restore the system.
+
+## Which kind of review, when?
+
+| You want to know                                            | Use                                                                                       | Effort             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------ |
+| Have we forgotten something important?                      | A well-architected framework                                                              | Half a day, plus preparation |
+| Does this design survive our difficult situations?          | [Scenarios on the design](../architecture-practice/evaluating-an-architecture.mdx)        | An afternoon or more |
+| May this system go live tomorrow?                           | [Production readiness](../reliability-and-operations/production-readiness.mdx)            | Hours              |
+| Is the company ready for the cloud?                         | A [cloud adoption framework](./cloud-adoption-frameworks.mdx)                             | Days               |
+
+A good rhythm: once while the design can still be changed, once before the start, then every year and after large changes.
+
+### Common mistakes
+
+- **Answering all questions.** Many do not concern your system. Write “does not apply, because …” and go on.
+- **Reviewing only what is finished.** Then every finding is expensive.
+- **The architect answers alone.** The people on night duty know the other half.
+- **Repeating the review without looking at the old list.** First ask: what became of the last findings?
+
+## Check yourself
+
+<Quiz
+  question="“Do you have backups?” “Yes, every night, and no error for two years.” What do you write down?"
+  options={[
+    {text: 'Fulfilled.', why: 'So far it is only certain that something is written. Whether it can be read again is open.'},
+    {
+      text: 'Open: when was a full restore last tested, and how long did it take?',
+      correct: true,
+      why: 'The goal is a running system within a certain time. Only a restore proves that.',
+    },
+    {text: 'High risk: change the backup product.', why: 'You do not know yet whether something is wrong. And a product is not a finding.'},
+  ]}
+/>
+
+<Quiz
+  question="A review finds that a system runs in only one region. The director accepts this, because an outage would cost less than a second region. What now?"
+  options={[
+    {text: 'The review has failed.', why: 'There is no passing or failing. A risk that someone knowingly carries is a result.'},
+    {text: 'Leave it out of the report, because nothing is being done.', why: 'Then in two years nobody knows that it was decided and why.'},
+    {text: 'Write down the reason, the name and a day to look again.', correct: true, why: 'The reasons can change, for example if the system becomes more important.'},
+  ]}
+/>
+
+<Quiz
+  question="Your system runs at a provider without a framework of its own. Can you use the one from AWS?"
+  options={[
+    {
+      text: 'Yes, if you take the questions and replace the products with abilities.',
+      correct: true,
+      why: 'The pillars apply to any system. Only many of the answers are tied to AWS.',
+    },
+    {text: 'No, it applies only to systems on AWS.', why: 'It was written for AWS, but “how long does a restore take?” fits everywhere.'},
+    {text: 'Yes, and you should then also use the recommended AWS services.', why: 'The framework is a list of questions, not an order form.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html): a conversation, not an audit.
+  [Definitions](https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html): the six pillars, the levels of risk, and what is not traded off. [Phases of a
+  review](https://docs.aws.amazon.com/wellarchitected/latest/userguide/wa-framework-review.html) and [Lens
+  Catalog](https://docs.aws.amazon.com/wellarchitected/latest/userguide/lens-catalog.html).
+- Microsoft, [Azure Well-Architected Framework](https://learn.microsoft.com/en-us/azure/well-architected/) and its [five
+  pillars](https://learn.microsoft.com/en-us/azure/well-architected/pillars), each with a page on trade-offs. [Azure Well-Architected
+  Review](https://learn.microsoft.com/en-us/assessments/azure-architecture-review/).
+- Google Cloud, [Well-Architected Framework](https://docs.cloud.google.com/architecture/framework): six pillars, perspectives and instructions for agents. [What's
+  new](https://docs.cloud.google.com/architecture/framework/whats-new): the perspective for agents.

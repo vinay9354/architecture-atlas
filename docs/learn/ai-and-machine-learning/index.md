@@ -1,30 +1,25 @@
 ---
-title: "AI and machine learning foundations"
-description: "What a model is, how it is trained and evaluated, how it fails, and the lifecycle, operations, and infrastructure around it."
+title: AI and machine learning
+description: How machines learn from examples, and what it takes to run a trained model for years.
 ---
 
-Before designing AI systems you need to know what a model is, how it is trained, how it fails, and
-what the lifecycle around it looks like. This section covers AI/ML/deep-learning distinctions and
-learning paradigms, classical machine learning, the mathematics that matters (vectors, similarity,
-gradients, probability), neural networks and transformers, the ML lifecycle, MLOps, and ML
-infrastructure. The mathematics is explained from first principles for readers without a math degree.
+Machine learning finds rules in examples instead of having them written by hand. These lessons explain how that works, with as
+little mathematics as possible, and then what surrounds a model in production. For language models and agents, go on to
+[generative AI](../generative-ai/index.md).
 
-## What you will learn here
+## How machines learn
 
-- Distinguish AI, ML, deep learning, and generative AI, and the learning paradigms
-- Explain classical algorithms and evaluation, overfitting, and bias-variance
-- Use vectors, dot products, cosine similarity, and gradient descent intuitively
-- Describe how neural networks and transformers work and why attention matters
-- Design an ML lifecycle with registries, monitoring, drift detection, and retraining
+- [When a computer should learn from examples](./learning-paradigms.mdx): what machine learning is, the kinds of learning, and how to decide between a written rule, a small table, a trained model and a ready-made one.
+- [The mathematics behind machine learning](./math-for-machine-learning.mdx): four ideas carry most of machine learning, and each is shown with a few houses and numbers that you can check by hand.
+- [Learning from tables with lines, trees and groups](./classical-machine-learning.mdx): how the methods behind most business models work, from a straight line to boosted trees, shown on six flats, and how to choose one.
+- [Testing a model honestly](./testing-a-model.mdx): how to find out whether a model will work on new cases, and the four mistakes that make a useless model look excellent.
+- [Precision, recall and the threshold](./precision-and-recall.mdx): why “92% correct” can hide a useless alarm, how to count its two kinds of mistakes, and how to set the threshold from what each mistake costs.
+- [How neural networks learn](./deep-learning.mdx): what a neuron, a layer and training are, worked through on networks small enough to calculate by hand, and when such a network is the wrong choice.
+- [Networks for images, sequences and text](./neural-network-types.mdx): what sets convolutional, recurrent and attention networks apart, and how to use a network that others have trained instead of starting from zero.
 
-**Prerequisites:** [Foundations](../foundations/index.md); no prior ML knowledge assumed.
+## From an experiment to a product
 
-## Lessons
-
-- [AI, ML, and learning paradigms](./learning-paradigms.md): what AI, machine learning, deep learning, and generative AI are, how symbolic and learned approaches differ, the learning paradigms, and how to choose rules or a model.
-- [Classical machine learning](./classical-machine-learning.md): regression, classification, clustering, trees and gradient boosting, features, splits, overfitting, tuning, interpretability, and how to evaluate a model against a baseline.
-- [Math for machine learning](./math-for-machine-learning.md): the mathematics behind ML from first principles: vectors and matrices, statistics, cosine similarity and Euclidean distance, gradients, gradient descent, and loss functions.
-- [Neural networks and deep learning](./deep-learning.md): how neural networks learn, from one neuron to the transformer: activations, backpropagation, optimizers, the main architectures, attention, and when deep learning is the wrong tool.
-- [ML lifecycle](./ml-lifecycle.md): the stages a production model passes through, from framing the decision and preparing data to training, evaluation, deployment, batch and online serving, monitoring, retraining, and retirement.
-- [MLOps](./mlops.md): running ML in production as an engineering discipline: pipelines, registries, experiment tracking, reproducible training, CI/CD and continuous training, drift, governance, and safe rollouts.
-- [ML infrastructure](./ml-infrastructure.md): the compute behind machine learning: CPU versus GPU, distributed training, training clusters and schedulers, the four inference modes, model endpoints, autoscaling, and security.
+- [From a business question to a model in use](./ml-lifecycle.mdx): the steps around the training itself, from the decision that a prediction should change to the day when the model is switched off, with the traps in each.
+- [Releasing a new model safely](./mlops.mdx): how to rebuild any model you ever released, compare a new one with the old one fairly, and bring it to customers in small steps.
+- [When a model gets worse](./model-drift.mdx): why a model decays although nobody changed it, how to notice it before the customers do, and when to train again or fall back to the simple way.
+- [Serving predictions](./ml-infrastructure.mdx): when to calculate a prediction, how many machines that takes, why processor load can mislead the autoscaler, and how to protect the model.

@@ -1,0 +1,175 @@
+---
+title: Measuring retrieval
+description: How to build a small set of test questions, calculate recall at k and other measures by hand, and tell a real improvement from luck.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+Your team changed the chunk size, and the assistant "feels better". A colleague tried three questions and thinks it feels worse. Both are right about the
+questions they tried. Neither of you knows whether to keep the change.
+
+Retrieval is the easiest part of an assistant to measure, because it has a right answer: either the passage that answers the question was found, or
+it was not. No language model has to be judged. That second task is harder and has [its own lesson](./ai-evaluation.mdx).
+
+After this lesson you can:
+
+- build a set of questions with the right passages marked;
+- calculate and read recall at k, reciprocal rank and nDCG;
+- judge whether a difference between two settings means anything.
+
+You should know the two stages of retrieval ([Retrieval and reranking](./retrieval-and-reranking.mdx)).
+
+## A list of questions with known answers
+
+A **labelled question set** is a list of real questions, each with the passages that answer it. Mark a place in the document, such as "WM-700
+manual, section Error codes, E18", and not the number of a chunk. Chunk numbers change each time you cut the documents in another way, and then the whole set would be
+worthless.
+
+1. **Take real questions**, from logs or from the people who answer them today. Remove personal data. Invented questions use the words
+   of the document, and that makes the search look better than it is.
+2. **Mix the kinds** on purpose: codes, everyday language, typing errors, follow-up questions. Include some that no document answers.
+3. **Collect candidates from several searches**, and let someone who knows the subject mark the right ones. If you only look at the results of
+   your present system, passages that it never finds count as wrong for ever.
+4. **Let two people judge** some of the same questions. If they disagree often, your rule for "answers the question" is not clear yet.
+5. **Set a part aside.** Tune on one part, and look at the other only for the final decision.
+
+Start with 50 questions.
+
+## Three searches, five questions
+
+Here are five questions, each with one right passage, and an invented result: the place at which each search returned it.
+
+| Question                             | By words  | By meaning | Merged |
+| ------------------------------------ | --------- | ---------- | ------ |
+| "E18 after cleaning the filter"      | 1         | 7          | 2      |
+| "clothes are soaking wet"            | not found | 2          | 4      |
+| "part 4055-112"                      | 1         | not found  | 2      |
+| "door does not open after washing"   | 4         | 1          | 1      |
+| "drum makes a grinding noise"        | 8         | 3          | 3      |
+
+**Recall at k** is the share of the right passages that are among the first k results. Take k = 5. The search by words has three of
+five in its first five places: 3 / 5 = 0.6. The search by meaning also has 0.6, but it misses **other** questions. The merged list has all five:
+1.0.
+
+**Reciprocal rank** also looks at the place: 1 for first place, 1/2 for second, 1/3 for third, 0 if not found. The average over all questions is the
+**mean reciprocal rank (MRR)**:
+
+- by words: (1 + 0 + 1 + 1/4 + 1/8) / 5 = 0.475
+- by meaning: (1/7 + 1/2 + 0 + 1 + 1/3) / 5 = 0.395
+- merged: (1/2 + 1/4 + 1/2 + 1 + 1/3) / 5 = 0.517
+
+So merging finds everything, but the right passage is often not at the top. That is the work of a reranker.
+
+Look at the questions about codes alone, the first and the third. By words both are in first place. After merging both are second. An average
+hides this. **Always look at each kind of question by itself.**
+
+### When some passages are better than others
+
+Sometimes one passage answers the question and another only helps. Give them 2 points and 1 point. **nDCG** (normalized discounted cumulative
+gain) then compares your order with the best possible one. Each passage gives its points divided by log2(place + 1), so a lower place gives less.
+
+Suppose the helpful passage (1 point) comes first and the answer (2 points) third:
+
+- yours: 1 / log2(2) + 2 / log2(4) = 1 + 1 = 2.0
+- the best order: 2 / log2(2) + 1 / log2(3) = 2 + 0.63 = 2.63
+- nDCG = 2.0 / 2.63 = 0.76
+
+A value of 1 is the best possible order. There are several versions of the formula, so compare only values from the same tool.
+
+## Which number for which stage?
+
+```mermaid title="Measure each stage where it can fail"
+flowchart TB
+    A["Search: 50 candidates"] -->|"recall at 50:<br/>is it there at all?"| B["Reranker"]
+    B -->|"recall at 5, nDCG at 5:<br/>is it at the top?"| C["Prompt"]
+    C -->|"judge the answer"| D["Language model"]
+```
+
+| You see                                | It means                                       | Work on                                       |
+| -------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
+| Recall at 50 is low                    | The passage is never found                     | Chunks, hybrid search, rewriting the question |
+| Recall at 50 is high, recall at 5 low  | It is found and then lost                      | Reranker, minimum score, number of passages   |
+| Both are high, answers are wrong       | The model has the passage and does not use it  | Prompt, model                                 |
+| Unanswerable questions get passages    | The minimum score is too low                   | Minimum score                                 |
+
+**Precision at k** is the share of the k results that are right. If each question has only one right passage, it can never be more than 1/5 for k = 5. It is
+useful when many passages are right.
+
+## Is the difference real?
+
+With 50 questions, a recall of 0.80 is itself uncertain. The rule of thumb for a share p of n questions is a margin of about 2 × √(p × (1 − p) /
+n):
+
+- 50 questions: 2 × √(0.8 × 0.2 / 50) = 0.11, so between 0.69 and 0.91;
+- 200 questions: 0.06;
+- 1,000 questions: 0.025.
+
+A rise from 0.80 to 0.82 with 50 questions is one single question. It proves nothing.
+
+You can do better by asking both settings the **same** questions and looking only at those where they differ. If the new setting finds 9 questions that the
+old one missed, and loses 1, that is convincing. If it gains 6 and loses 5, it is a coin toss, although the average went up. Then read the lost ones.
+
+### Common mistakes
+
+- **Letting a model write all questions from the documents.** It uses the words of the documents. Such questions are fine to find
+  broken parts, and too easy to choose between two searches.
+- **Tuning on the final test.** After twenty rounds, you have fitted the settings to these 50 questions.
+- **Keeping the set for ever.** Add new questions each month, especially those that went wrong.
+- **Measuring with all access rights.** Your test user sees everything, real users do not. Run a part of the set as a person
+  with few rights.
+- **Choosing by a public ranking.** In the BEIR comparison, search by meaning beat BM25 on some kinds of text and lost clearly on others. Test on yours.
+
+Put the measurement into your delivery pipeline, so that each change of chunking, model or prompt runs through it. [Lab
+25](../../practice/labs/lab-25-versioned-evaluation-dataset.md) builds such a set with versions.
+
+## Check yourself
+
+<Quiz
+  question="Ten questions with one right passage each. In eight cases it is among the first five, in six of those even in first place. What is recall at 5?"
+  options={[
+    {text: '0.6', why: 'That is recall at 1: the share in first place.'},
+    {
+      text: '0.8',
+      correct: true,
+      why: 'Eight of ten right passages are among the first five. The place inside the five does not matter.',
+    },
+    {text: '0.16', why: 'Eight right passages in 50 results is precision at 5.'},
+  ]}
+/>
+
+<Quiz
+  question="Why should the labels point to a place in the document and not to chunk numbers?"
+  options={[
+    {
+      text: 'Because the labels should survive a new way of chunking.',
+      correct: true,
+      why: 'You want to compare chunk sizes. With a new size all chunk numbers change, while the place in the document stays.',
+    },
+    {text: 'Because chunk numbers are secret.', why: 'They are not secret, only short-lived.'},
+    {text: 'Because it makes the search faster.', why: 'Labels are used only for the test, not for the search.'},
+  ]}
+/>
+
+<Quiz
+  question="With 50 questions, a new setting raises recall from 0.80 to 0.84. It finds 7 more questions and loses 5. What do you do?"
+  options={[
+    {text: 'Switch over, because 0.84 is more than 0.80.', why: 'Seven against five could easily be chance.'},
+    {text: 'Reject it, because it loses questions.', why: 'Almost every change loses some. The question is whether it gains clearly more.'},
+    {
+      text: 'Read the twelve that differ, and add more questions.',
+      correct: true,
+      why: 'The difference is too small to decide. The twelve cases may show a pattern, such as all lost ones being codes.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Elastic, [Ranking evaluation](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-rank-eval): definitions of recall,
+  precision, reciprocal rank and nDCG.
+- NIST, [Relevance judgments in TREC](https://trec.nist.gov/data/reljudge_eng.html): collecting candidates for judging, and what counts as relevant.
+- Nandan Thakur and others, [BEIR: A Heterogenous Benchmark for Zero-shot Evaluation of Information Retrieval
+  Models](https://arxiv.org/abs/2104.08663), 2021: how methods differ between kinds of text.

@@ -15,12 +15,12 @@ checked: 2026-12-05
 > two different models are interchangeable.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md) (the model
+[LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx) (the model
 gateway, routing, cascades, fallback, version pinning),
-[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md),
-[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md),
+[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx),
+[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx),
 [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
-and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md). No provider
+and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx). No provider
 or model is named: "Provider A", "B", and "C" stand for hosted LLM APIs with the properties stated.
 Every number is a labelled **Veridane assumption** or arithmetic from one; token rates and cost
 units (CU) are illustrative, not prices.
@@ -274,7 +274,7 @@ writes differently, may miss fields, and may refuse different things. So a route
 approved fallback only after it passes the use case's own evaluation set at thresholds model risk
 agreed (for extraction: field-level accuracy within 2 points of the primary, assumption), with its
 own prompt variant, re-run monthly and on every provider notice
-([AI evaluation](../learn/generative-ai/ai-evaluation.md)). Provider B failed the extraction
+([AI evaluation](../learn/generative-ai/ai-evaluation.mdx)). Provider B failed the extraction
 set, so underwriting queues instead: a slower answer beats a quietly worse one for pricing.
 
 ### Quotas and budgets
@@ -532,7 +532,7 @@ evaluation.
 - **Unbounded consumption (OWASP LLM06).** Input caps, `max_output_tokens`, rate limits, budgets,
   and a 30 s stream idle timeout (assumption) bound one caller.
 - **Not the gateway's job.** Prompt injection in retrieved content and the meaning of outputs stay
-  with the application ([AI safety and security](../learn/generative-ai/ai-safety-and-security.md)).
+  with the application ([AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx)).
 
 ## Reliability, failover, and disaster recovery
 
@@ -560,7 +560,7 @@ detector grows to about 6 vCPU at burst.
   429s by reason), visible to every team, with a daily showback export to FinOps.
 - **Traces:** one span per gateway stage and per upstream attempt, attributed after the GenAI
   conventions and joined by `traceparent`; no prompt text
-  ([AI observability](../learn/generative-ai/ai-observability.md)).
+  ([AI observability](../learn/generative-ai/ai-observability.mdx)).
 - **Alerts and runbooks:** page on any NFR-1 or NFR-7 canary failure; alert on a breaker open over
   5 minutes, fallback share above 20%, spend above 5× a team's baseline, audit lag above 60 s.
   Runbooks: open or close a route, raise a budget, disable a cache, rotate a key, suspend a route.
@@ -568,7 +568,7 @@ detector grows to about 6 vCPU at burst.
 ## Deployment and release strategy
 
 Gateway code ships by GitOps with signed images and a one-hour canary on 5% of traffic with
-automatic rollback ([CI/CD](../learn/cloud-and-platforms/delivery-pipelines.md)).
+automatic rollback ([CI/CD](../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 Catalog and policy changes are pull requests: a new route runs the use case's evaluation set in CI
 and needs model risk approval for decision support. Teams migrate one at a time (contact centre,
 then claims, then underwriting); a team's old provider keys are revoked the day it moves.
@@ -691,8 +691,8 @@ evaluation logic beside it anyway.
 
 ## Related topics
 
-- **Before:** [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
-- **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI observability](../learn/generative-ai/ai-observability.md); [AI safety and security](../learn/generative-ai/ai-safety-and-security.md); [Exercise: design an AI gateway](../practice/design-exercises/ai-gateway.md); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
+- **Before:** [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx).
+- **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Exercise: design an AI gateway](../practice/design-exercises/ai-gateway.md); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
 - **Next:** [Case study 14: enterprise API platform with authentication, quotas, and developer onboarding](./enterprise-api-platform.md).
 
 ## References

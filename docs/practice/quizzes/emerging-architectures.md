@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the scenarios
-the [emerging architectures](../../learn/enterprise-and-industry/emerging.md) pages work through: AtlasMart's
+the [emerging architectures](../../learn/enterprise-and-industry/index.md) pages work through: AtlasMart's
 distribution-centre edge pair, live tracking push and stock counter, product search, the Pellmora Foods reach
 measurement, the ransomware design, and the 2027 support-assistant options, plus the fictional Kelderbay Trade
 Network. Cyber resilience questions are defensive only.
@@ -30,7 +30,7 @@ firm: a late answer is worthless (the parcel goes round the recirculation loop),
 explicit deadline and a default when it passes. With 1 m between scanner and diverter at 2 m/s
 the deadline is 0.5 s, so the on-site sorter controller decides from a plan downloaded in
 advance. Hard deadlines (the safety stop) never cross a WAN at all.
-([Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md))
+([Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx))
 
 </details>
 
@@ -47,7 +47,7 @@ fix bugs or logging in that program, and side channels remain. It gives no outpu
 perfect join can still release a count that describes one person or a small group. Laplace
 noise, one cell per buyer, a threshold on the noisy count, and a budget ledger protect the people
 in the output.
-([Privacy-preserving computing](../../learn/enterprise-and-industry/privacy-preserving-computing.md))
+([Privacy-preserving computing](../../learn/enterprise-and-industry/privacy-preserving-computing.mdx))
 
 </details>
 
@@ -63,7 +63,7 @@ pipeline may be compromised, so recovery identities do not federate from the cor
 the recovery environment depends on nothing in production. (3) The newest backup is good: it
 may contain the attacker's changes, so recovery goes to the last known-clean point that
 investigation finds, which locked WAL archives make reachable.
-([Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.md))
+([Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx))
 
 </details>
 
@@ -80,7 +80,7 @@ answered?" needs a version per update; and personal data learned into weights is
 Established practice freezes weights between versioned releases that pass the same evaluation
 gate, and puts fast-changing knowledge in retrieval or agent memory, which can be updated,
 inspected, and deleted.
-([Advanced AI architectures](../../learn/enterprise-and-industry/advanced-ai-architectures.md))
+([Advanced AI architectures](../../learn/generative-ai/reasoning-models.mdx))
 
 </details>
 
@@ -98,7 +98,7 @@ time = backlog ÷ (drain rate − live rate) = 432,000 ÷ (90 − 60) = 14,400 s
 outage costs 4 hours of catch-up because the receiver, not the link, sets the drain rate.
 Replaying one completion per task instead of every raw scan would cut messages to about a third
 (about 1.3 hours), if the WMS API accepts completions, which is a question for the vendor.
-([Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.md))
+([Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx))
 
 </details>
 
@@ -114,7 +114,7 @@ today's 160. Nodes for messages: 100,000 ÷ 50,000 = 2; for connections: 100,000
 so 4. Connections now bind, so any two zones must hold 4 nodes: 2 per zone × 3 = 6 nodes, the
 same fleet as at 2 updates/s. The change halves egress and message work but saves no nodes;
 only a higher tested connection limit per node would.
-([Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md))
+([Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx))
 
 </details>
 
@@ -129,7 +129,7 @@ The indexer applies at most 500 updates/s to the live index, so 40,000 ÷ 500 = 
 1). Shoppers would see old prices for over a minute at the moment traffic peaks. The page's fix:
 bulk price changes carry an effective time and are published at least an hour before the sale.
 Checkout re-reads the owners anyway, so the index price is only ever a hint.
-([Search architecture](../../learn/enterprise-and-industry/search-architecture.md))
+([Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx))
 
 </details>
 
@@ -145,7 +145,7 @@ b = 1 ÷ 0.125 = 8 and the 95% half-width is b × ln 20 ≈ 8 × 3.0 = ±24 peop
 750 buyers over 28 days, about 187 a week, so ±24 is roughly ±13%, against ±0.8% for one final
 release. Usable for trends, but small cells fall under the threshold of 50 far more often; the
 page's "weekly totals at most" is the limit, and the budget, once spent, cannot be bought back.
-([Privacy-preserving computing](../../learn/enterprise-and-industry/privacy-preserving-computing.md))
+([Privacy-preserving computing](../../learn/enterprise-and-industry/privacy-preserving-computing.mdx))
 
 </details>
 
@@ -166,7 +166,7 @@ services solve. The oracle problem stays either way: a ledger records "delivered
 even when it is false. Trade-off: carriers trust AtlasMart's availability and non-censorship,
 observable through missing receipts. It changes if carriers refuse AtlasMart, or any joint
 operator, as the operator.
-([Blockchain and Web3](../../learn/enterprise-and-industry/blockchain-and-web3.md))
+([Blockchain and Web3](../../learn/enterprise-and-industry/blockchain-and-web3.mdx))
 
 </details>
 
@@ -184,7 +184,7 @@ channels. Investigation picks the last known-clean point; locked WAL segments ev
 restoring to it. The nightly warm copy plus WAL replay gives a 50-minute critical path; a full
 restore would be 62 minutes. Accepted: a second identity system to keep disciplined, warm-copy
 storage, and a signed-off exception if the clean point predates the warm copy.
-([Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.md))
+([Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx))
 
 </details>
 
@@ -201,7 +201,7 @@ verified or revoked centrally offline, so sign-in stays limited to cached creden
 than 12 hours. Trade-off: some work waits for resync. It would change if a class of stock could
 be owned by the floor alone (avoidance), making its adjustments safe offline; logged break-glass
 covers emergencies.
-([Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.md))
+([Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx))
 
 </details>
 
@@ -218,7 +218,7 @@ catalogue; a deterministic executor builds and dry-runs the plan; credentials ar
 per operation; post-checks trigger a pre-approved undo; logs remain untrusted input. Accepted:
 some night incidents wait for a person. It changes back if post-checks or undos start firing;
 watch for autonomy creep (near-instant approvals) either way.
-([Advanced AI architectures](../../learn/enterprise-and-industry/advanced-ai-architectures.md))
+([Advanced AI architectures](../../learn/generative-ai/reasoning-models.mdx))
 
 </details>
 
@@ -228,8 +228,8 @@ watch for autonomy creep (near-instant approvals) either way.
   [design method](../../learn/system-design/design-method.mdx) and the
   [system design exercises](../design-exercises/application-design-exercises.md).
 - 6-9: reread the pages linked in the answers you missed, then run their in-page labs (the floor
-  resync script on [Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.md)
-  and the coalescing simulation on [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.md)
+  resync script on [Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx)
+  and the coalescing simulation on [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx)
   are the quickest), and [Lab 13: GitOps reconciliation](../labs/lab-13-gitops-reconciliation.md).
-- Under 6: start again from the [section overview](../../learn/enterprise-and-industry/emerging.md), and for
+- Under 6: start again from the [section overview](../../learn/enterprise-and-industry/index.md), and for
   each page work its worked example by hand before reading its trade-offs table.

@@ -1,0 +1,177 @@
+---
+title: Protecting models and their data
+description: How poisoned documents, untrusted model files and curious questions can harm an AI system, and how to notice, stop and undo it.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+Your team downloads a free model, trains it further on old support tickets and connects it to the company wiki. Three decisions,
+three open doors. The model file comes from a stranger. The tickets contain personal data. The wiki can be edited by 4,000
+people.
+
+[AI safety and security](./ai-safety-and-security.mdx) is about text that misleads a model while it runs. This lesson is about
+the things you build the system from: **the data it learned from, the documents it searches, and the model itself**.
+
+After this lesson you can:
+
+- protect a search index against planted documents;
+- decide what must be checked before you use a model from outside;
+- prepare for an incident before it happens.
+
+You should know how a system answers from documents ([RAG fundamentals](./rag-fundamentals.mdx)).
+
+## Where something can go in, and where something can get out
+
+```mermaid title="Four places to protect"
+flowchart TB
+  D["Training data"] -->|"1: planted examples"| M["Model"]
+  F["Model file from outside"] -->|"2: hidden code or behavior"| M
+  W["Wiki, tickets, web pages"] -->|"3: planted documents"| I["Search index"]
+  I --> M
+  M -->|"4: learned data gets out"| U["Users"]
+```
+
+## Planted data
+
+**Poisoning** means changing the data so that the system later behaves as the attacker wants.
+
+**In the documents it searches.** This is the easiest way, because many people may write there. A single page that fits a
+certain question well is enough to change the answer to it. It works as soon as the page is indexed.
+
+- Store with each passage where it came from, who owns it, and how much you trust it.
+- Do not mix texts from customers with company policies. Use separate indexes, or at least a label that the search can filter by.
+- Remove invisible characters before you index.
+- Keep old versions of the index. Then you can find all passages from one source, take them out and go back.
+
+**In the data it learns from.** This needs more access, but it is harder to find and to undo. The model may behave normally until
+a certain word appears. Such a hidden behavior is called a **backdoor**. More training data does not protect you. In a study from 2025,
+about 250 prepared documents were enough, for a model with 600 million parameters and for one with 13 billion. If it happens, you
+have to clean the data and train again, or go back to an older model.
+
+So collect examples for training as carefully as you review code. Thumbs up and down from users are such data too. Somebody can
+press them a thousand times.
+
+## A model is software from a stranger
+
+A model file can harm you in two ways.
+
+1. **The file can contain code.** Some formats run code when they are opened, for example Python's pickle format. Choose a format that
+   stores only numbers, such as safetensors, and open unknown files in an isolated environment without access to anything.
+2. **The model can behave differently from what its page says.** Test it like your own, with [your own
+   cases](./ai-evaluation.mdx).
+
+Templates, settings and add-ons that come with a model change its behavior as well. Treat all of them like a
+[library from outside](../networking-and-security/infrastructure-and-supply-chain-security.mdx): a fixed version, a checked
+fingerprint, a copy in your own store.
+
+Keep a short record for each model:
+
+| Entry            | Why you will need it                                                  |
+| ---------------- | --------------------------------------------------------------------- |
+| Source and version | To find out whether you use a model that turned out to be bad       |
+| Fingerprint      | To notice that the file was exchanged                                 |
+| License          | Some forbid commercial use, or put conditions on what you build from it |
+| Training data, as far as known | For questions about privacy and copyright               |
+| Test results and date | To compare with the next version                                 |
+| Owner            | Somebody must decide when it is replaced                              |
+
+## What a model gives away
+
+**It repeats what it has seen.** What is in the prompt can come out in the answer. So filter documents by the rights of the user
+**before** they reach the model. Do not ask the model to keep a secret.
+
+**It can reveal who was in the training data.** By asking a model about a certain record and looking at how sure it is, an attacker can
+sometimes tell whether the record was used for training. Researchers showed this in 2017, for example with hospital data. There the mere
+fact is private: this person was a patient.
+
+**It can be copied.** With enough questions and answers, somebody can train a similar model. Researchers showed this in 2016. Hiding
+how sure the model is made it harder and did not prevent it.
+
+What helps against all three:
+
+- **Leave personal data out of the training.** This is the only complete protection. A later request to delete one person's data
+  is hard to fulfill if a model has learned it. Put such data into a search index, where you can delete it.
+- **Return only what the product needs.** An answer, without probabilities or scores.
+- **Know who asks.** Require a login, limit the number of questions, and look for unusual patterns.
+- **Protect stored embeddings like the text they were made from.** Much of the text can be recovered from them.
+
+If you publish the model file itself, limits on questions do not help, because everyone can try at home.
+
+## Prepare for the bad day
+
+Suppose somebody reports that the assistant recommends a strange website. What can you do in the next ten minutes? Only
+what you have built before.
+
+| Switch                                 | Helps against                                            |
+| -------------------------------------- | -------------------------------------------------------- |
+| Turn off a single tool                 | An agent that does harm with it                          |
+| Allow reading only                     | An unclear cause, while customers still need answers     |
+| Remove all documents of one source     | Planted text                                             |
+| Go back to the last version of model, prompt or index | A bad release                             |
+
+For the search for the cause you need [traces](./ai-observability.mdx) that name the version of the prompt and the model, the passages
+and the tool calls. In our case they show that all strange answers used the same wiki page. Remove the page, check who changed it
+and what else this person changed, and add the case to the tests. The rest works as in any other
+[security incident](../networking-and-security/security-incident-response.mdx).
+
+Practice it once. A switch that nobody has ever used does not work.
+
+## Which protection first?
+
+| Your situation                                   | Start with                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| You use a model through a provider, with a search index | Rights in the search, origin of each document, going back to an old index |
+| You use a free model on your own servers         | Safe file format, fixed version, license, your own tests       |
+| You train with your own data                     | Removing personal data, review of the examples, keeping every version |
+| You sell answers from your own model             | Login, limits, no probabilities in the answer                  |
+
+### Common mistakes
+
+- **“It is internal, so it is safe.”** A ticket is internal. Its text was written by a customer.
+- **Always loading the latest version of a model.** One day it is a different one.
+- **Training on chats because they are there.** You add personal data to something you cannot clean.
+
+## Check yourself
+
+<Quiz
+  question="A former employee's personal data must be deleted. Where is this hardest?"
+  options={[
+    {text: 'In the search index.', why: 'You can find the passages by their origin, delete them, and rebuild the index if necessary.'},
+    {
+      text: 'In a model that was trained with it.',
+      correct: true,
+      why: 'The data is spread over the numbers in the model. In practice you train again without it.',
+    },
+    {text: 'In the logs of the prompts.', why: 'They should have a short life, and can be searched and deleted.'},
+  ]}
+/>
+
+<Quiz
+  question="Your model was trained on billions of words. Does that protect it against a few hundred planted documents?"
+  options={[
+    {text: 'Yes, they disappear in the mass.', why: 'That sounds plausible, but the study from 2025 found that the necessary number did not grow with the amount of data.'},
+    {text: 'Yes, if the model is large enough.', why: 'About 250 documents worked for models of very different sizes.'},
+    {
+      text: 'No, the origin of the data has to be checked.',
+      correct: true,
+      why: 'The number needed stayed nearly the same. So you need trusted sources and not just more data.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OWASP Gen AI Security Project, [LLM05:2026 Data and Model
+  Poisoning](https://genai.owasp.org/llm2026/llm052026-data-and-model-poisoning/): the places to plant data, files that run code,
+  and protection.
+- Alexandra Souly and others, [Poisoning Attacks on LLMs Require a Near-constant Number of Poison
+  Samples](https://arxiv.org/abs/2510.07192), 2025: 250 documents.
+- OWASP Gen AI Security Project, [LLM09:2026 Vector and Embedding
+  Weaknesses](https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/): recovering text from embeddings.
+- Python, [pickle](https://docs.python.org/3/library/pickle.html), and Hugging Face,
+  [Safetensors](https://huggingface.co/docs/safetensors/index): formats that can and cannot run code.
+- Florian Tramèr and others, [Stealing Machine Learning Models via Prediction APIs](https://arxiv.org/abs/1609.02943), 2016.
+- Reza Shokri and others, [Membership Inference Attacks against Machine Learning Models](https://arxiv.org/abs/1610.05820), 2017.

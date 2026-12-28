@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
 120-application portfolio, its distribution-centre WMS migration, and its hybrid estate from the [enterprise
-architecture](../../learn/enterprise-and-industry/enterprise.md) pages.
+architecture](../../learn/enterprise-and-industry/index.md) pages.
 
 **Questions:** 12 (4 per level)
 
@@ -27,7 +27,7 @@ approves every change becomes the bottleneck it was meant to remove. A solution 
 optimizes one system, while EA trades off across systems and may make one system worse to make
 the estate better (retiring a team's favourite tool). What it supplies across the estate is
 visibility, ownership, and sequencing.
-([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.md))
+([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ business, information systems, and technology architecture to migration planning
 management. An ontology is a classification grid (six interrogatives against levels of detail)
 that says which kinds of description a complete architecture needs. Zachman is a completeness
 check; it says nothing about order, priority, or decisions, so use it to spot gaps, then stop.
-([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -57,7 +57,7 @@ them breaks or slows them; a wave is a batch of applications going live in one p
 Waves are built from whole move groups. Splitting a direct dependency puts its chatty calls on
 the hybrid link: 200 sequential calls with 5 ms added each cost 1,000 ms per user action, the
 classic one-second regression after a "no change" rehost.
-([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.md))
+([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
 
 </details>
 
@@ -72,7 +72,7 @@ governs it and who can compel access. Sovereign offerings add jurisdiction-bound
 staffing, and key control, sometimes run by a local partner or disconnected, and they are
 separate services with narrower catalogs and separate accounts. If residency alone is the
 requirement, a standard in-country region usually meets it.
-([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.md))
+([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx))
 
 </details>
 
@@ -90,7 +90,7 @@ decision. Reserved rollback 15 brings it to 90, leaving 30 minutes of buffer ins
 it still fits. The rollback point moves to minute 75: until then the on-premises database has
 had no writes since the pause and rollback is a re-point. The shrinking buffer is a signal to
 find the drain time's cause before the real window.
-([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.md))
+([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
 
 </details>
 
@@ -105,8 +105,8 @@ trip. The page's latency budget is 300 ms. What happens, and what are your optio
 the chatty tiered-hybrid failure. Options: batch the calls into a few coarse ones, cache or
 serve a read copy (CDC) in the cloud, or move the page back into the WMS move group so it moves
 with its data. The deeper lesson is that the dependency was direct and should have been typed so
-during discovery. ([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.md)
-and [Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.md))
+during discovery. ([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx)
+and [Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
 
 </details>
 
@@ -122,7 +122,7 @@ messages to the Notification Worker; confirm zero inbound flows for 30 days and 
 test with quick rollback; then retire, removing accounts, keys, firewall rules, and DNS records.
 At 25 CU per application per month: 14 × 25 = 350 CU per month, 4,200 CU per year released, for
 14 × 10 = 140 person-days of decommissioning that the roadmap must fund.
-([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.md))
+([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
 
 </details>
 
@@ -137,7 +137,7 @@ audiences are engineers, it has no modelling tool, and C4 plus a YAML repository
 questions, so ArchiMate stays skipped. If a real problem appears, pick the smallest piece, tailor
 it in an ADR with owner and dropped parts, embed it in existing templates, and review it yearly.
 The revisit trigger: the repository outgrows YAML and C4, or a regulator asks for formal models.
-([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -155,7 +155,7 @@ for shared platforms, data domains, or hard-to-reverse choices, the board only f
 and standards changes); **drivers**, autonomous teams and automated platforms; **trade-off**,
 drift where rules are not automated, so fitness functions and guardrails enforce them; **what
 would change it**, regulated change that needs sign-off evidence, or many expiring exceptions.
-([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.md))
+([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
 
 </details>
 
@@ -172,7 +172,7 @@ objectives through one crosswalk; adopt ITIL vocabulary while keeping SRE incide
 canary-pipeline change evidence; **drivers**, the skip table's revisit triggers have fired;
 **trade-off**, a crosswalk to maintain, with an owner; **what would change it**, a regulator
 demanding sign-off evidence that automation cannot produce.
-([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -188,7 +188,7 @@ redesign (rehost or replatform first, refactor in the cloud) unless the redesign
 bulk copy plus CDC before the window; **drivers**, direct dependencies, one writer per data set;
 **trade-off**, a larger, later wave versus a split costing time now; **what would change it**,
 the refactor being the reason to move, or a cutover window too short for the group.
-([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.md))
+([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
 
 </details>
 
@@ -205,7 +205,7 @@ cost it and, if the benefit wins, adopt partitioned multi-cloud for this workloa
 policy intent, one SIEM, copies inside C-4; **drivers**, contract value against platform,
 people, and egress cost (move results, not raw data); **trade-off**, dual skills; **what would
 change it**, the demand staying hypothetical or one customer not covering the cost.
-([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.md))
+([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx))
 
 </details>
 
@@ -215,6 +215,6 @@ change it**, the demand staying hypothetical or one customer not covering the co
   or to [case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md),
   which carries the WMS migration through in full.
 - 6-9: reread the pages linked in the answers you missed, then do the in-page lab
-  [classify a portfolio and pack it into waves](../../learn/enterprise-and-industry/legacy-modernization.md#hands-on-lab-classify-a-portfolio-and-pack-it-into-waves).
-- Under 6: start again from [Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.md)
+  [classify a portfolio and pack it into waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx#how-many-waves).
+- Under 6: start again from [Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx)
   and do its portfolio-classification lab before rereading the migration and hybrid pages.

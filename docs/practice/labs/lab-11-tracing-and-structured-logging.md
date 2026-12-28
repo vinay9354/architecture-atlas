@@ -26,11 +26,11 @@ logs alone), and that removing propagation splits every request into disconnecte
 
 - Correlation and trace ids, context propagation, the `traceparent` format and its validation
   rules, structured logging, and percentiles per route from
-  [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.md).
+  [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
 - Nearest-rank percentiles and tail latency from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md).
+  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
 - Synchronous calls between services and partial failure from
-  [Microservices architecture](../../learn/software-and-apis/microservices.md).
+  [Microservices architecture](../../learn/software-and-apis/microservices.mdx).
 
 ## Prerequisites
 

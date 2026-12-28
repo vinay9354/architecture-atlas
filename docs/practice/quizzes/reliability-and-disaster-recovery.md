@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
-AtlasMart Order Tracking System as the [reliability](../../learn/reliability-and-operations/reliability.md) pages do:
+AtlasMart Order Tracking System as the [reliability](../../learn/reliability-and-operations/index.md) pages do:
 three zones in one EU region, NFR-2 at 99.9%, NFR-7 (RPO 5 minutes, RTO 1 hour), and a warm standby in a second EU
 region. The calculations use the pages' own assumed figures, not vendor numbers.
 
@@ -27,7 +27,7 @@ so a multi-AZ database can fail over to a standby that has every committed write
 are far apart, so replication is asynchronous and a regional failover usually loses the most
 recent, unshipped writes (RPO greater than zero), on top of a much larger engineering and
 operating burden.
-([High availability design](../../learn/reliability-and-operations/high-availability.md))
+([High availability design](../../learn/reliability-and-operations/high-availability.mdx))
 
 </details>
 
@@ -41,7 +41,7 @@ They answer different questions. Availability is the long-run fraction of time t
 reliability is the probability of no failure over a stated period. With a constant failure rate,
 R(t) = e^(−t / MTBF); the assumed MTBF of 1,440 hours over a 720-hour month gives e^(−0.5) ≈ 0.61.
 Incidents are short, so time up stays high, but one happens in roughly four months out of ten.
-([Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.md))
+([Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.mdx))
 
 </details>
 
@@ -56,7 +56,7 @@ off or minimal, so recovery must provision and scale compute (tens of minutes to
 Warm standby: a complete, smaller copy of the stack runs and can serve, so recovery is promote,
 scale out, and switch traffic (minutes to about an hour). In both, the RPO is replication lag; the
 strategy sets only a lower bound on the RTO, because an untested runbook can be slower than either.
-([Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md))
+([Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx))
 
 </details>
 
@@ -71,7 +71,7 @@ during the failure (which needs the control plane); cache what you need from els
 keys, secrets, DNS answers, configuration) with a last-known-good copy that outlives the expected
 outage; and keep the data plane independent of control-plane and cross-region calls on the
 request path.
-([Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.md))
+([Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.mdx))
 
 </details>
 
@@ -89,7 +89,7 @@ is about 0.0013 × 43,830 minutes ≈ 57 minutes a month against a 43.8-minute b
 99.95% dependencies consume 0.1% between them, the whole budget. Validating tokens locally takes
 the IdP off the chain, and serving stale status from a zone-redundant cache puts the database in
 parallel for reads; together they give about 99.97%, roughly 13 minutes a month.
-([High availability design](../../learn/reliability-and-operations/high-availability.md))
+([High availability design](../../learn/reliability-and-operations/high-availability.mdx))
 
 </details>
 
@@ -104,7 +104,7 @@ state the lesson.
 replica sufficed, 1-of-3 = 1 − 0.005³ = 0.999999875. The difference is several nines, from the
 same three replicas. Lesson: capacity planning and reliability arithmetic must use the same k, and
 the common-cause term (one release on every replica) still dominates either figure.
-([Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.md))
+([Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.mdx))
 
 </details>
 
@@ -120,7 +120,7 @@ the critical path is 5 + 15 + max(3 + 5, 10) + 5 + 5 = 40 minutes, leaving 20 mi
 1-hour RTO. The largest single item is the human decision, which is why the runbook gives the
 incident commander explicit criteria and a time box. Every duration is an assumption until a game
 day measures it.
-([Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md))
+([Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx))
 
 </details>
 
@@ -135,7 +135,7 @@ Backlog: 1,200 s × 5.6/s ≈ 6,720 notifications. New ones keep arriving at 5.6
 rate is 15 − 5.6 = 9.4/s: 6,720 ÷ 9.4 ≈ 715 s, about 12 minutes. Without the cap the worker would
 hit the provider's rate limit and retry into it. Before sending, the worker checks current status
 so a stale out-for-delivery notice is dropped when "delivered" is already true.
-([Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.md))
+([Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.mdx))
 
 </details>
 
@@ -153,7 +153,7 @@ changes); active-active across regions means asynchronous writes, a non-zero RPO
 resolution or single-primary routing, plus much more operating effort. Trade-off accepted: a
 regional event costs up to the 1-hour RTO. What would change it: a 99.99% target with no tolerance
 for regional events, or global users needing low-latency writes near them.
-([High availability design](../../learn/reliability-and-operations/high-availability.md))
+([High availability design](../../learn/reliability-and-operations/high-availability.mdx))
 
 </details>
 
@@ -170,7 +170,7 @@ owners of affected dependencies told. Abort conditions in SLO terms (the fast-bu
 failover taking more than 5 minutes) and a stop switch tested beforehand. An error-budget check:
 the experiment runs only if the budget policy allows risk. A recorded result that leads to a fix or
 a wider experiment.
-([Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.md))
+([Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.mdx))
 
 </details>
 
@@ -186,7 +186,7 @@ not), and automatic switching can flap between regions and cause data divergence
 is costly to undo. Trade-off accepted: about 15 minutes of the 40-minute critical path is the
 decision. What would change it: an RTO of minutes together with health signals proven reliable in
 game days, and fencing that guarantees region A stops writing.
-([Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md))
+([Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx))
 
 </details>
 
@@ -203,7 +203,7 @@ cached secrets keep inbound webhook verification working, and raised minimum rep
 remove the need to pull images. Trade-off: more hub infrastructure and cost. What would change it:
 a hub that cannot be made zonal and as available as the workloads, which argues against central
 egress itself.
-([Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.md))
+([Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.mdx))
 
 </details>
 
@@ -212,9 +212,9 @@ egress itself.
 - 10-12 explained without opening the answers: move on to performance and scalability, and try the
   [multi-region disaster recovery exercise](../design-exercises/multi-region-disaster-recovery.md).
 - 6-9: reread the pages linked in the answers you missed, then redo the availability arithmetic in
-  [High availability design](../../learn/reliability-and-operations/high-availability.md) and the
-  runbook timing in [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md)
+  [High availability design](../../learn/reliability-and-operations/high-availability.mdx) and the
+  runbook timing in [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)
   by hand.
-- Under 6: start again from [High availability design](../../learn/reliability-and-operations/high-availability.md),
+- Under 6: start again from [High availability design](../../learn/reliability-and-operations/high-availability.mdx),
   then do [Lab 03](../labs/lab-03-queue-retries-and-dead-letter.md) to see a queue turn an outage into
   delay.

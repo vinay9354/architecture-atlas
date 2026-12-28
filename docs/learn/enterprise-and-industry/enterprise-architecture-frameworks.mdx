@@ -1,0 +1,193 @@
+---
+title: Enterprise architecture frameworks
+description: Which question TOGAF, Zachman, ArchiMate, ITIL, COBIT and others answer, and how to take the small part that helps you and leave the rest on the shelf.
+level: intermediate
+minutes: 17
+checked: 2026-12-29
+---
+
+It is your first week in a large company. The architects speak of TOGAF. The people who run the servers speak of ITIL. The auditors want COBIT, the security team has NIST CSF, and
+finance has just discovered FinOps. Everybody asks which of them **you** follow.
+
+It sounds like five religions. In fact these are answers to five different questions. As soon as you know the question, most of the mystery is gone.
+
+A **framework** is a collection of words, steps, pictures or checks for a kind of work that comes up again and again. Somebody outside your company wrote it and looks after it.
+
+After this lesson you can:
+
+- say which question each of the common frameworks answers;
+- take one useful part of it without buying the whole package;
+- notice when a framework only produces paper.
+
+You should know what [enterprise architecture](./enterprise-architecture-practice.mdx) is for.
+
+## First the question, then the name
+
+| Your question                              | Frameworks that answer it          | What you get                                        |
+| ------------------------------------------ | ---------------------------------- | --------------------------------------------------- |
+| How do we plan a change across the whole company? | TOGAF                       | Steps and words                                     |
+| Have we forgotten to describe something?   | Zachman                            | A grid to compare with                              |
+| How do we draw it?                         | ArchiMate, [C4](../architecture-practice/c4-model.mdx) | Symbols and their meaning       |
+| How do we run services every day?          | ITIL, [SRE](../reliability-and-operations/reliability-engineering.mdx) | Roles, words and habits |
+| Who is responsible, and how do we prove it? | COBIT, [NIST CSF](../networking-and-security/compliance.mdx) | Goals to measure yourself against |
+| Is this system built well?                 | [Well-Architected](../cloud-and-platforms/well-architected-frameworks.mdx), Twelve-Factor App | Questions for a review |
+| What does it cost, and is it worth it?     | [FinOps](../reliability-and-operations/cloud-cost.mdx) | Habits for technology and finance together |
+| How do we move to the cloud?               | [Cloud adoption frameworks](../cloud-and-platforms/cloud-adoption-frameworks.mdx) | A plan for people and technology |
+
+One rule follows from this table. **Frameworks in different rows can work together. Frameworks in the same row compete.** Two ways of approving changes lead to a quarrel, and in the end
+people ignore both. The row with the pictures is a small exception: you may use one language for engineers and another for a model of the whole company, as long as each
+has its own readers.
+
+## The five names you will hear most
+
+**TOGAF** comes from The Open Group, an organization for standards. Its heart is a cycle of steps for a large change:
+
+```mermaid title="The steps of TOGAF, simplified"
+flowchart TB
+  V["Vision: what do we want?"] -->|"agreed"| D["Describe: business, data and applications, technology"]
+  D -->|"gap between today and target"| P["Plan: which steps, in which order?"]
+  P -->|"projects start"| G["Accompany: is it built as agreed?"]
+  G -->|"something has changed"| V
+  R["Requirements"] <-->|"checked in every step"| D
+```
+
+The full version has eight phases with letters from A to H and one phase of preparation. The tenth edition divides the work into a stable core and guides for special situations. Useful are the words, which many
+architects know, and the questions of each phase. The danger: whoever produces every document of every phase writes for months, while the teams build something else.
+
+**Zachman** is a grid. The columns are six questions: what, how, where, who, when and why. The rows go from a rough idea to the running system. Its owner stresses that it is not a method. It never tells you what to do
+first. But it is quick to hold it against a design. “We have described *what* and *how* in detail. Did anybody write down *why*?”
+
+**ArchiMate**, also from The Open Group, is a drawing language with exact meanings. With it, a tool can answer, “Which business processes depend on this server?” Few people outside architecture can read it. More in [Diagram
+tools](../architecture-practice/diagram-tools.mdx).
+
+**ITIL** describes how to run services. Its greatest success is its vocabulary. An “incident” is an interruption now, a “problem” is the cause behind it. When you work with an outside company, it helps if both
+mean the same. ITIL becomes a burden if every small change needs a form and a meeting.
+
+**COBIT** comes from ISACA, an association of auditors and security people. It helps the management to steer technology and to check it. Its 40 goals stand in five groups. If no auditor asks for it, you hardly need it.
+
+### Versions change
+
+Three of the five got a new version in 2026: ITIL version 5, ArchiMate 4 and COBIT 7. A course or an internal document may still describe the one before. That is rarely a disaster. But write next to each rule which
+version it comes from.
+
+## Take a piece, not the package
+
+Suppose a design review keeps missing the same thing: nobody asks what happens when a part fails. Now look for a piece that helps.
+
+```mermaid title="From a problem to a small piece of a framework"
+flowchart TB
+  A["1 Which decision goes wrong?"] -->|"nobody asks about failures"| B["2 What is the question?"]
+  B -->|"is this system built well?"| C["3 Take the smallest piece"]
+  C -->|"five questions about reliability"| D["4 Put it where people already work"]
+  D -->|"in the form for reviews"| E{"5 After a year: did it change a decision?"}
+  E -->|"yes"| F["Keep it"]
+  E -->|"no"| G["Remove it, and note why"]
+```
+
+The first box is the most important one. “Our reviews overlook failures” is a problem. “We should introduce TOGAF” is not a problem. It is a solution that is looking for one.
+
+Write half a page for each piece: which part you use, what you leave out, why, and who looks after it. It is a normal [decision
+record](../architecture-practice/decisions-and-governance.mdx).
+
+## One piece of work, several frameworks
+
+Companies suffer most when each framework gets its own documents. Then the same risk stands in three lists, with three different marks. The way out is a **crosswalk**: a table that says which piece of
+your work answers which question of which framework. You do the work once and show it several times.
+
+A small online shop reviews its payment service. The review has four parts:
+
+| Part of the review                 | Helps the review itself          | Also answers                                      |
+| ---------------------------------- | -------------------------------- | ------------------------------------------------- |
+| Picture of the system with borders | Everybody talks about the same   | NIST CSF: do you know what you have?              |
+| List of attacks and protections    | Finds gaps                       | NIST CSF: how do you protect it?                  |
+| Alarms, backups, plan for failures | Finds gaps                       | NIST CSF: detect, respond, recover                |
+| Decisions and accepted risks       | Nobody asks again next year      | COBIT: who is responsible? TOGAF: was it built as agreed? |
+
+What does it cost? Assume that five people read for an hour and talk for an hour. That is 10 hours for each review. With three important services, once a year, it is 30 hours. If each of the three frameworks had its own
+meeting, it would be 90, and nobody would find a single additional risk.
+
+## An example: two frameworks knock at the door
+
+The shop wants to go to the stock market. Suddenly there are two demands. The auditors want COBIT. And a company that will take over telephone support works with ITIL and asks for a weekly meeting that approves each change.
+
+The shop delivers new versions 30 times a day. A weekly meeting for that is impossible. What now?
+
+- **COBIT:** no new process. The shop makes a crosswalk from what exists: decision records, logs of the delivery, reviews of access rights. Two of the auditors' questions have no answer. That is useful, because those two are real gaps.
+- **ITIL:** the shop takes over the words. An incident is called an incident from now on, in both companies. Instead of the meeting, it shows what the meeting is for: no change goes out without a second person, tests, and a way back.
+  Its [delivery pipeline](../cloud-and-platforms/delivery-pipelines.mdx) proves that for each change.
+
+Always ask, “What is this rule meant to prevent?” The intention is nearly always sensible. How you fulfill it is often up to you. If a law or a contract demands the exact form, then it is not up to you. Read it before
+you argue.
+
+## What fits whom?
+
+| Your situation                                    | A sensible beginning                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| One team, one product                             | No framework with a big name. C4 pictures, decision records, a list of review questions |
+| Several teams in the cloud                        | The same, plus questions from Well-Architected, SRE for running, FinOps for cost   |
+| Hundreds of programs, many architects             | Words and questions from TOGAF, perhaps ArchiMate in a tool                        |
+| Bank, insurance company, public office            | What the supervisor demands, with **one** crosswalk for all of it                  |
+
+A certificate shows that somebody knows the vocabulary. That helps in a large company. It does not show that this person makes good decisions.
+
+### Common mistakes
+
+- **Theater.** Documents are written because the framework lists them. Test it: which decision did this document change in the last year? But be fair to things for rare events. An emergency plan may lie
+  there for years and still be worth it.
+- **Collecting.** Each department has its favorite. Agree on one answer for each question.
+- **The tool first.** An expensive tool for models is bought, and it stays empty. Begin with text files. Buy a tool when you miss it.
+- **A passed audit as proof of a good design.** The audit shows that controls exist. Whether the shop survives Black Friday is another question.
+
+## Check yourself
+
+<Quiz
+  question="What can the Zachman grid not tell you?"
+  options={[
+    {text: 'Whether you have described the reason for a system.', why: 'That is exactly its strength. “Why” is one of the six columns.'},
+    {
+      text: 'What you should do first.',
+      correct: true,
+      why: 'It is a way of sorting descriptions, not a sequence of steps. For an order, you need a method or, better still, a problem.',
+    },
+    {text: 'Whether the technical details are missing.', why: 'The rows lead from the rough idea to the running system, so you can see which level is empty.'},
+  ]}
+/>
+
+<Quiz
+  question="A team wants to describe everything in ArchiMate from now on. What do you ask first?"
+  options={[
+    {
+      text: '“Which decision goes wrong today because you do not have it?”',
+      correct: true,
+      why: 'If there is a good answer, you know which small part to try. If there is none, you have saved a lot of work.',
+    },
+    {text: '“Which tool do you want to buy for it?”', why: 'The tool comes at the end. Without a question that it should answer, it will stay empty.'},
+    {text: '“Does everybody in the team have a certificate?”', why: 'Knowing the symbols does not explain what they are needed for.'},
+  ]}
+/>
+
+<Quiz
+  question="Security, auditors and architects each keep their own list of risks. The same risk has a different mark in each. What helps?"
+  options={[
+    {text: 'A fourth list that combines the three.', why: 'Now there are four, and after a month all four differ.'},
+    {text: 'Everybody uses the framework of the auditors.', why: 'Then two groups work with words that do not fit their questions, and secretly keep their old lists.'},
+    {
+      text: 'One list, and a table that says which framework each entry serves.',
+      correct: true,
+      why: 'This is a crosswalk. The work is done once, and each group finds its own view of it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- The Open Group, [The TOGAF Standard, 10th Edition](https://www.opengroup.org/togaf): the core and the guides. The phases were checked on 27 November 2026.
+- Zachman International, [About the Zachman Framework](https://zachman-feac.com/zachman/about-the-zachman-framework): columns, rows, and why it is not a method.
+- The Open Group, [ArchiMate 4 announcement](https://www.opengroup.org/The-Open-Group-Announces-ArchiMate%C2%AE-4-Specification): the version and its purpose.
+- PeopleCert, [ITIL](https://www.peoplecert.org/browse-certifications/it-governance-and-service-management/ITIL-1): version 5.
+- ISACA, [COBIT](https://www.isaca.org/resources/cobit) and the [announcement of COBIT
+  7](https://www.isaca.org/about-us/newsroom/press-releases/2026/isaca-launches-updated-cobit-7-with-enhanced-assessment-model-and-modern-digital-platform): purpose, five domains, 40 objectives, date.
+- NIST, [Cybersecurity Framework 2.0](https://csrc.nist.gov/pubs/cswp/29/the-nist-cybersecurity-framework-csf-20/final): goals without a fixed way to reach them.
+- [The Twelve-Factor App](https://12factor.net/): twelve rules for web applications.

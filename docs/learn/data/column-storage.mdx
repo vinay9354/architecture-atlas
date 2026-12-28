@@ -1,0 +1,206 @@
+---
+title: Why analytics stores data by column
+description: How the same table can be hundreds of times cheaper to read when it is stored by column, and why your operational database does not work that way.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+A web shop stores its orders in PostgreSQL. Finding one order takes a few milliseconds. Then somebody asks for the sales per
+country in November. The query runs for minutes, and during that time customers wait longer for their pages.
+
+The database is not badly built. It is built for the other question.
+
+Two kinds of work have become known by their abbreviations. **OLTP** (online transaction processing) runs the business: many
+short reads and writes of single records. **OLAP** (online analytical processing) looks at the business: few questions, each
+over millions of records. They want data laid out on disk in opposite ways.
+
+After this lesson you can:
+
+- explain where the difference in speed comes from, and estimate it;
+- choose a file format for a stream and for a report;
+- recognize work that a column store does badly.
+
+You should know what a table and an index are.
+
+## The same table, cut in two directions
+
+A disk reads neighboring bytes together. So the question is which values are neighbors.
+
+```mermaid title="Four orders, stored by row and by column"
+flowchart TB
+    subgraph R["Row store: one order after the other"]
+        R1["order 1: date, country, amount, address, …"]
+        R2["order 2: date, country, amount, address, …"]
+        R1 ~~~ R2
+    end
+    subgraph C["Column store: one column after the other"]
+        C1["all dates"]
+        C2["all countries"]
+        C3["all amounts"]
+        C4["all addresses, …"]
+    end
+    Q1["Show order 1"] -->|"reads one place"| R1
+    Q2["Sales per country"] -->|reads| C1
+    Q2 -->|reads| C2
+    Q2 -->|reads| C3
+    R2 ~~~ C1
+```
+
+In a **row store**, all values of one order lie together. Showing an order means reading one place. Adding one means writing
+one place.
+
+In a **column store**, all values of one column lie together. The sales question touches three columns and leaves the
+rest alone.
+
+### Do the sum
+
+Assume 100 million orders over 25 months, with 20 columns of 10 bytes on average.
+
+| What is read                                                | Calculation                         | Result  |
+| ----------------------------------------------------------- | ----------------------------------- | ------: |
+| Everything, as a row store without a fitting index          | 100 million × 20 × 10 bytes         |   20 GB |
+| Three columns only                                          | 100 million × 3 × 10 bytes          |    3 GB |
+| Three columns, and only the files for November              | 3 GB ÷ 25                           |  120 MB |
+| The same, compressed to a quarter (assumption)              | 120 MB ÷ 4                          |   30 MB |
+
+That is more than 600 times less. No single trick does it. It is three small ones multiplied.
+
+## Neighbors that look alike take little space
+
+A column holds one kind of value, and often the same few values again and again. That compresses very well:
+
+- **A dictionary.** With 200 different countries, store a list of the 200 names once, and one byte for each order. “Netherlands”
+  shrinks from 11 bytes to 1.
+- **Runs.** If the rows are sorted by date, the same date stands there 130,000 times in a row. Store it once, with the number of
+  repeats.
+- **Differences.** For growing numbers, store only the step from one to the next.
+
+In a row store, the neighbors are a date, a country, an amount and an address. They have nothing in common.
+
+Unpacking costs processor time, but reading less from disk usually saves more. C-Store, an influential design of 2005, was
+built on exactly this trade.
+
+## Skipping what cannot match
+
+Parquet is a widely used file format of this kind. Inside, a file is divided twice:
+
+```mermaid title="Inside a Parquet file"
+flowchart TB
+    subgraph G1["Row group 1: 1 to 15 November"]
+        A1["dates"] ~~~ A2["countries"] ~~~ A3["amounts"]
+    end
+    subgraph G2["Row group 2: 16 to 30 November"]
+        B1["dates"] ~~~ B2["countries"] ~~~ B3["amounts"]
+    end
+    F["Footer: where each piece starts,<br/>with its smallest and largest value"]
+    G1 ~~~ G2
+    G2 ~~~ F
+    Q["Query for<br/>20 November"] -->|"1. reads first"| F
+    Q -->|"2. then only this group"| G2
+```
+
+A **row group** holds a large block of rows, and within it each column lies in one piece. The footer at the end says where the
+pieces are. It can also hold the smallest and largest value of each piece. A reader fetches the footer first and then skips
+every piece that cannot contain the answer.
+
+This only helps if similar values lie together. If orders are stored in random order, each group contains all dates from January
+to December, and nothing can be skipped. So sort the data by what people filter on most, which is nearly always the time.
+
+## Why not use it for everything?
+
+Now save one order. In a column store, its 20 values belong in 20 places, each of them compressed. To change one value, the
+engine must unpack and rewrite a whole piece.
+
+Column stores therefore want data in large portions. ClickHouse, a database of this kind, recommends at least 1,000 rows
+per insert, and better 10,000 to 100,000. Reading one complete order is also slow, since it must be put together from 20 places.
+
+That is why most companies keep the data twice: in a row store for the business, and as a copy in a column store for
+questions. [Data pipelines](./data-pipelines.mdx) keep the copy up to date. The copy is a little behind. In return, no report
+can slow down a customer.
+
+| Your work                                                | Row store                    | Column store                       |
+| -------------------------------------------------------- | ---------------------------- | ---------------------------------- |
+| Show or change one order                                 | Yes                          | No                                 |
+| Many small transactions at the same time                 | Yes                          | No                                 |
+| Totals over months, a few columns                        | Only with small data         | Yes                                |
+| Wide tables with 200 columns, where each query needs five | Reads all 200               | Yes                                |
+| A report over 100,000 rows, once a day                   | Yes, and you save a system   | Not needed                         |
+
+A second copy of the row store, a read replica, keeps reports away from customers. But it has the same layout, so the reports
+are not faster.
+
+## Choosing a file format
+
+The same split exists for files:
+
+| Format               | Layout      | Good for                                          | Know this                                                         |
+| -------------------- | ----------- | ------------------------------------------------- | ----------------------------------------------------------------- |
+| JSON                 | Row, text   | Exchange between systems, a first look            | Large, and nothing checks the types                               |
+| Avro                 | Row, binary | Streams, and files that are written record by record | The structure is stored with the file, and can change by [clear rules](./data-contracts.mdx) |
+| Protocol Buffers     | Row, binary | Calls between services                            | You need the separate definition to read it, and it is not meant for very large data |
+| Parquet and ORC      | Column      | Reports and everything you scan                   | Written in large blocks, so never record by record                |
+
+A common path is: events travel as Avro, land in storage, and are rewritten as Parquet in portions of some hundred megabytes.
+
+### Common mistakes
+
+- **`SELECT *` in a column store.** You ask for all 20 columns, and lose the first and largest advantage.
+- **Inserting row by row.** It creates thousands of tiny pieces that must be merged later. Collect rows first.
+- **Choosing it because the table is “big”.** If all your queries look up one record by its key, a row store with an index is
+  faster at any size.
+
+## Check yourself
+
+<Quiz
+  question="A table has 50 columns of equal size. A query needs 2 of them, for all rows. How much does a column store read, compared with reading the whole table?"
+  options={[
+    {
+      text: 'The same, but it is compressed.',
+      why: 'Compression comes on top. The larger effect is that 48 columns are not read at all.',
+    },
+    {
+      text: 'About 4%, and less after compression.',
+      correct: true,
+      why: 'Two of 50 columns are 4%. Similar values next to each other then compress well.',
+    },
+    {
+      text: 'Half, because it needs an index first.',
+      why: 'No index is involved. Each column can be read by itself.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your Parquet files hold all orders of the year in random order. Queries for one day read all files. What helps most?"
+  options={[
+    {
+      text: 'Stronger compression.',
+      why: 'The files get a little smaller, but every query still reads all of them.',
+    },
+    {
+      text: 'More, smaller files.',
+      why: 'Each of them still contains some orders from every day, so none can be skipped.',
+    },
+    {
+      text: 'Writing them again, divided and sorted by date.',
+      correct: true,
+      why: 'Then most files and row groups have a range of dates that does not match, and the reader skips them.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Mike Stonebraker and others, [C-Store: a column-oriented
+  DBMS](https://www.vldb.org/archives/website/2005/program/paper/thu/p553-stonebraker.pdf), 2005: storing for reading or for
+  writing, and trading processor time for disk.
+- Apache Parquet, [Concepts](https://parquet.apache.org/docs/concepts/), [File
+  format](https://parquet.apache.org/docs/file-format/), [Encodings](https://parquet.apache.org/docs/file-format/data-pages/encodings/)
+  and [Page index](https://parquet.apache.org/docs/file-format/pageindex/): row groups, the footer, dictionaries, runs, and
+  skipping with smallest and largest values.
+- ClickHouse, [Bulk inserts](https://clickhouse.com/docs/optimize/bulk-inserts): the recommended number of rows.
+- Apache Avro, [Specification](https://avro.apache.org/docs/1.12.0/specification/): the structure is stored in the file.
+- Protocol Buffers, [Overview](https://protobuf.dev/overview/): when it is not a good fit.

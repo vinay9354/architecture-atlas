@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions follow the
-AtlasMart Order Tracking team through the [observability](../../learn/reliability-and-operations/observability.md)
+AtlasMart Order Tracking team through the [observability](../../learn/reliability-and-operations/index.md)
 pages: one carrier event traced across four components, an alert set that pages only on SLO burn and hard safety
 conditions, a six-engineer rotation, and the sale-day freshness incident.
 
@@ -26,7 +26,7 @@ The Ingestor sits at a trust boundary, and the W3C specification allows a restar
 parties must not choose AtlasMart's trace ids or its sampling decisions, and a forged header could
 otherwise steer internal tracing. The Ingestor records the carrier's own request id as a span
 attribute, so the two can still be matched during an investigation.
-([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md))
+([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx))
 
 </details>
 
@@ -41,7 +41,7 @@ trace id, span id, and a stable event name, plus the event's own fields. The tra
 the line to its trace. Writing to standard output lets a node agent collect and forward logs to the
 central store, so they survive the pod, follow one pipeline (where redaction is applied as a safety
 net), and services do not depend on the backend.
-([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md))
+([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx))
 
 </details>
 
@@ -56,7 +56,7 @@ It is a cause, not a symptom: causes are many, change with every release, and of
 driven by symptoms through SLO burn rates (P1-P3), plus a short list of hard safety alerts (H1-H4)
 for conditions with no budget, such as a risk of losing acknowledged events or being blind. The CPU
 rule becomes a ticket or a dashboard panel.
-([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md))
+([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx))
 
 </details>
 
@@ -70,7 +70,7 @@ the response sequence for an incident type (a carrier outage, a sale-day surge),
 roles, calling several runbooks. A good alert runbook gives the user impact and first dashboard,
 read-only quick checks, ordered safe mitigations with how to verify and undo each, when and to whom
 to escalate, and when it was last exercised.
-([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.md))
+([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx))
 
 </details>
 
@@ -87,7 +87,7 @@ histogram. How many series is that, and what happens if someone adds a `shipment
 series, against a platform total of 750,000. Metric cost follows the number of series, not traffic,
 so unbounded identifiers belong in span attributes and log fields; an exemplar on the metric links
 a spike to one real trace instead.
-([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md))
+([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx))
 
 </details>
 
@@ -103,7 +103,7 @@ budget: 14.4 × 5% = 72% of requests slow, which a loose objective will almost n
 opens tickets and the pager watches the 800 ms SLI (14.4 × 1% = 14.4%). At 1 read/s an hour holds
 3,600 requests: 1.44% × 3,600 ≈ 52 failures, and P1 also requires at least 100 requests in the
 short window so a quiet five minutes cannot page alone.
-([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md))
+([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx))
 
 </details>
 
@@ -118,7 +118,7 @@ Primary-only: 1 ÷ 6 ≈ 16.7% of weeks, under 25%; a secondary from the same si
 2 ÷ 6 ≈ 33%, so primary-plus-secondary needs eight. Weeks on call: 52 ÷ 6 ≈ 8.7 a year, so about
 8.7 × 0.81 ≈ 7 pages a year each. Interrupt load: (0.81 × 6 h + 5 × 0.5 h) ÷ 40 h ≈ (4.9 + 2.5) ÷ 40
 ≈ 18% of the on-call week, inside the 25% budget.
-([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md))
+([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx))
 
 </details>
 
@@ -133,7 +133,7 @@ The backlog grows by 210 − 100 = 110 events/s. Events are later than 60 s once
 60 s of work (6,000 events), after about 6,000 ÷ 110 ≈ 55 s. Each event takes 20 ms of which 8 ms is
 CPU, so a saturated replica uses 50 × 8 ms = 0.4 vCPU, 50% of its 0.8 vCPU request, below the 70%
 target. About 520,000 late events against a 144,000-event monthly budget used about 3.6 times it.
-([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.md))
+([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx))
 
 </details>
 
@@ -151,7 +151,7 @@ cuts the slowest traces, and 10% head sampling keeps only about 96 of 960 daily 
 Trade-off accepted: a stateful gateway tier, about 1,005 spans/s × 90 s × 1 KB ≈ 90 MB of buffer, and
 routing by trace id. SLIs stay on unsampled metrics either way. What would change it: traces longer
 than any affordable buffer, which argues for span links and shorter traces.
-([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md))
+([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx))
 
 </details>
 
@@ -168,7 +168,7 @@ pages a week from 12 carriers for little user impact. Trade-off: a single carrie
 for working hours. Record it as a decision, not an omission. What would change it: a declared sale
 day, when headroom signals are routed to the pager, or one carrier's lag becoming user-visible
 without moving SLO-F.
-([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md))
+([Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx))
 
 </details>
 
@@ -185,7 +185,7 @@ runbook, and a headroom alert routed to a ticket. Act on several: lag-based auto
 a burst load test and sale-day paging of headroom (detect), the runbook check (mitigate), and the
 NFR-4 amendment (process). No budget exception: customers felt the delay whoever started it, so
 ingestion changes freeze except reliability fixes while the Tracking API keeps shipping.
-([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.md))
+([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx))
 
 </details>
 
@@ -202,8 +202,8 @@ readiness. On-call: four people primary-only is exactly 25% with no slack for le
 checklist asks for a rotation of at least six. Recommend merging into a larger rotation or a shared
 operations arrangement until the team grows, with functional escalation to the platform team. What
 would change it: a larger team or very low expected page volume.
-([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.md)
-and [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md))
+([Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx)
+and [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx))
 
 </details>
 
@@ -215,6 +215,6 @@ and [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/m
   [Lab 11](../labs/lab-11-tracing-and-structured-logging.md) to follow one trace id through logs and
   spans.
 - Under 6: start again from
-  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md),
+  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx),
   then rerun the queue simulation in the hands-on lab of
-  [Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.md).
+  [Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx).

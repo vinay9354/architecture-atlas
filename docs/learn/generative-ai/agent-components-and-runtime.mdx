@@ -1,0 +1,214 @@
+---
+title: The agent runtime
+description: What has to surround an agent's loop in production, where its state lives, which part enforces each limit, and how much capacity it needs.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+The first version of an agent is a loop of fifty lines. It works in the demo. Then you give it to 400 colleagues. On
+Tuesday a new release restarts the program, and eleven half-finished tasks disappear. On Wednesday one task calls the
+model 300 times. On Thursday somebody asks who approved a refund, and nobody can say.
+
+None of this is the model's fault. The loop lacks a home. An **agent runtime** is the service that runs the loop: it
+calls the model, passes tool calls on, keeps the state of each task, enforces the limits and records what happened.
+
+After this lesson you can:
+
+- name the parts around the loop, and what each one must not be able to do;
+- place each limit so that it holds even if one part fails;
+- estimate how many workers an agent needs.
+
+You should know [how the loop works](./agent-fundamentals.mdx) and
+[whose rights a call uses](./agent-identity-and-approvals.mdx).
+
+## Five parts, and what each may not do
+
+```mermaid title="The parts around the loop"
+flowchart TB
+  U["Person"] -->|"task"| O["Runtime:<br/>runs the loop"]
+  O -->|"messages"| MG["Model gateway"]
+  MG --> LLM["Model"]
+  O -->|"proposed call"| TG["Tool gateway"]
+  TG -->|"with the person's rights"| S["Business systems"]
+  O -->|"after each step"| ST[("Task state")]
+  O -->|"please approve"| AP["Approvals"]
+  AP -->|"decision"| TG
+  TG -->|"who did what"| AU["Audit record"]
+```
+
+The boxes matter less than the lines that are missing:
+
+- **The runtime has no keys to the business systems.** Only the tool gateway can get a pass, and only for the current
+  person. If the loop is confused, it can ask for wrong things. It cannot do them.
+- **The model runs nothing.** Its output is a proposal, which the gateway checks.
+- **Approvals are stored outside the loop.** So the loop cannot approve itself.
+- **The state is stored outside the process.** So any copy of the program can carry on.
+
+The **model gateway** is the one way to all models, with access, quotas and logging
+([Model gateway](./model-gateway.mdx)). For agents it needs one addition: a task number on each call. Then it can add up
+what a task costs.
+
+You do not need five services for this. In a small system the gateways can be modules in one program, as long as every
+call really passes them.
+
+## The state of a task
+
+What must be saved so that another worker can continue?
+
+| Saved                            | Why                                              |
+| -------------------------------- | ------------------------------------------------ |
+| Status: running, waiting, done   | So that somebody can find stuck tasks            |
+| Messages and tool results        | They are the model's whole knowledge of the task |
+| Counters: calls, tokens, seconds | A restart must not reset a limit                 |
+| The person, and open approvals   | Rights and waiting decisions                     |
+| Versions of prompt, tools, model | To explain later why it acted as it did          |
+
+Save after every step. Give the record a version number that goes up with each change, and accept a change only if the
+number still fits. Otherwise two workers could continue the same task at once, and both send the refund.
+
+**Waiting is not running.** When a task needs an approval, the runtime saves it, marks it as waiting and frees the
+worker. The answer may come after a minute or never. A new worker takes the task from the store. For waits of hours or
+days, such as an answer from another company, use a workflow engine instead
+([Agents that work for days](./advanced-and-long-running-agents.mdx)).
+
+## Every limit needs two guards
+
+A limit in the prompt is a request. A limit in the loop is better, but loops have bugs too. So each limit gets a first
+guard, which can stop cleanly, and a second one in another part, which holds if the first one fails. The values are
+examples:
+
+| Limit                         | First guard                      | Second guard                                 |
+| ----------------------------- | -------------------------------- | -------------------------------------------- |
+| 8 model calls for each task   | Runtime, before each call        | Model gateway counts by task number          |
+| 30,000 tokens for each task   | Runtime, before each call        | Model gateway has a budget for each task     |
+| 12 tool calls for each task   | Runtime                          | Tool gateway counts by task number           |
+| 120 seconds of work           | Runtime, passed on to every call | The worker ends tasks that are over the time |
+| Approval valid for 15 minutes | Approvals service                | Tool gateway checks again before it acts     |
+| Refund up to 150.00           | Rule in the tool gateway         | The order system's own limit for this person |
+
+**Check before you spend.** Suppose a task has used 27,600 tokens, and the next call would read 21,000 and may
+write 300. Checked afterwards, the task ends at 48,900. Checked before, it stops at 27,600 and hands over what it has.
+So the runtime reserves the input plus the largest allowed answer, and later corrects the number to what was really
+used.
+
+The clock needs one decision: does waiting for a person count? If it did, an approval after three minutes would come too
+late every time. Count only the time in which the agent works, and give approvals their own clock.
+
+With several customers on one platform, each needs a budget and a queue of its own. Otherwise one customer's runaway
+task uses up everybody's quota ([Many customers in one system](../software-and-apis/saas-tenancy.mdx)).
+
+## Worked example: how many workers?
+
+Assume 3,000 tasks a day, and 450 of them in the busiest hour. A task works for about 15 seconds: three model calls of 4
+seconds, four tool calls of half a second, and a little time around them. The number of tasks at work at the same time
+is the arrival rate times the duration
+([Little's law](../reliability-and-operations/scaling-laws-and-queues.mdx#littles-law-how-many-are-inside)):
+
+- 450 tasks ÷ 3,600 seconds = 0.125 tasks a second
+- 0.125 × 15 seconds = **about 2 tasks at once**
+- if every task ran to the limit of 120 seconds: 0.125 × 120 = **15 tasks at once**
+
+A worker spends nearly all its time waiting for the model or a tool, so one process can handle many tasks. Three copies
+with room for 20 tasks each are plenty, and one of them may fail.
+
+And the approvals? Say 90 of the 450 tasks need one, and people answer within a minute on average: 90 ÷ 3,600 × 60 = 1.5
+open approvals at once. They hold no worker, because they are saved and waiting.
+
+What is scarce is something else: the quota at the model. In the busiest hour there are 450 × 3 = 1,350 calls. With
+3,000 tokens each, that is about 67,500 input tokens a minute. Ask for a quota with room for bad days, and give the
+agent its own, so that it cannot starve other applications.
+
+## Buy the loop, own the controls
+
+Many frameworks and managed services offer the loop: calls to different models, tool plumbing, saved conversations,
+traces. That saves work. The market changes every month, so choose by questions, not by names:
+
+| Ask                                                     | A good answer                                     | A reason to say no                       |
+| ------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------- |
+| Can every tool call go through my gateway?              | Yes, unchanged                                    | It calls systems with a login of its own |
+| Where is the state?                                     | In my store, or one I can read, export and delete | Only in memory, or hidden                |
+| Can it pause for a person and continue after a restart? | Yes, by task number                               | Only while the process lives             |
+| Can I see each model call and its tokens?               | Traces in a common format                         | Only in its own console                  |
+| What stays if I replace it?                             | Gateways, approvals, audit record, tests          | Everything has to be built again         |
+
+The first question decides. A framework that goes around your gateway also goes around the rights, the approvals and the
+audit record.
+
+## Failures you should plan for
+
+| What fails                     | What the person should see                                                  |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| The model does not answer      | Another model through the gateway, or the plain search without an agent     |
+| One business system is down    | The agent works without that tool and says what is missing                  |
+| A worker stops in the middle   | Nothing. Another one continues from the last saved step                     |
+| The state store is down        | No new tasks. Without saved counters there are no limits                    |
+| The agent does something wrong | Somebody presses the stop switch: no new tasks, all open approvals canceled |
+
+Test the last one before you need it. A stop that requires a new release takes too long.
+
+You can watch the parts at work in the [agent trace viewer](../../visuals/agent-trace-viewer.mdx): each bar is one model
+call, tool call, check or wait. [Lab 23](../../practice/labs/lab-23-agent-traces-tokens-and-cost.md) produces such
+traces, and [AI observability](./ai-observability.mdx) shows what to measure.
+
+## Check yourself
+
+<Quiz
+  question="A release restarts all workers while 40 tasks wait for an approval. What happens in a good design?"
+  options={[
+    {
+      text: 'The 40 tasks start again from the beginning.',
+      why: 'That costs the tokens again and may repeat actions. The saved state makes it unnecessary.',
+    },
+    {
+      text: 'Nothing. They are saved, and a worker continues when the answer comes.',
+      correct: true,
+      why: 'A waiting task needs no worker. Its messages, counters and open approval are in the store.',
+    },
+    {
+      text: 'The release must wait until all approvals are given.',
+      why: 'Then a person on holiday could block your release.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A framework is excellent, but it calls your order system with a login that you enter in its settings. What is the problem?"
+  options={[
+    {
+      text: 'Its calls avoid the checks of rights, approvals and records.',
+      correct: true,
+      why: 'All users share that login. The tool gateway, where your rules are, never sees the call.',
+    },
+    {
+      text: 'The password could be too short.',
+      why: 'Even a perfect password gives every user of the agent the same rights.',
+    },
+    {
+      text: 'Calls through a framework are too slow.',
+      why: 'A few milliseconds hardly matter next to seconds for the model.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Tasks work for 15 seconds, and 720 arrive in an hour. How many are at work at once, on average?"
+  options={[
+    {text: '12', why: 'That is the number arriving each minute.'},
+    {text: '48', why: 'That is 720 divided by 15. You need the arrivals for each second times the duration.'},
+    {
+      text: '3',
+      correct: true,
+      why: '720 ÷ 3,600 is 0.2 a second, times 15 seconds is 3.',
+    },
+  ]}
+/>
+
+## Sources
+
+- OWASP, [LLM06:2026 Unbounded Consumption](https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/): limits on
+  calls, tokens and time as protection. Checked on 4 December 2026.
+- OWASP, [LLM03:2026 Excessive Agency](https://genai.owasp.org/llm2026/llm032026-excessive-agency/): checks between the
+  tool and the system behind it. Checked on 28 December 2026.
+- Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): what
+  frameworks save, and what they hide. Checked on 28 December 2026.

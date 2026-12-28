@@ -1,0 +1,255 @@
+---
+title: Race conditions, locks and deadlocks
+description: How two correct steps at the same time give a wrong result, how a lock prevents it, how two locks can stop everything, and what helps across several servers.
+level: beginner
+minutes: 25
+checked: 2026-12-29
+---
+
+Ten tickets are left for a concert. Fifty people press “Buy” at the same moment. Afterwards you have sold 50 tickets, and the program
+says that 8 are left. No line of the code is wrong when you read it. No error was reported.
+
+This is a **race condition**: the result depends on which of several activities happens to be faster. It is one of the most unpleasant
+kinds of mistake. It is rare, it hides during tests, and it damages data in silence.
+
+After this lesson you can:
+
+- find the gap in a program or a design where a race can happen;
+- close it with a lock, or in a way that needs no lock;
+- explain why a lock in your program does not help when it runs on two servers.
+
+You should know what a [thread](./processes-and-threads.mdx) is, and be able to read a little Python.
+
+## A small program that sells too much
+
+This is the whole program. You can run it.
+
+```python
+import threading, time
+
+stock = 10
+sold = []
+
+def buy(customer):
+    global stock
+    seen = stock                    # 1. read
+    if seen > 0:                    # 2. check
+        time.sleep(0.001)           #    others run in the meantime
+        stock = seen - 1            # 3. write
+        sold.append(customer)
+
+threads = [threading.Thread(target=buy, args=(n,)) for n in range(50)]
+for t in threads: t.start()
+for t in threads: t.join()
+print(f"sold {len(sold)}, stock says {stock}")
+```
+
+On a laptop it printed `sold 50, stock says 8`, five times out of five. Here is what happens to two of the buyers:
+
+```mermaid title="Two buyers read the same number"
+sequenceDiagram
+  participant A as Buyer A
+  participant S as Stock
+  participant B as Buyer B
+  A->>S: how many?
+  S-->>A: 10
+  B->>S: how many?
+  S-->>B: 10
+  A->>S: write 9
+  B->>S: write 9
+  Note over S: two sold, but only one fewer
+```
+
+Between reading and writing there is a **gap**. In the gap, the number that A remembers becomes old. A does not know this, and writes
+over B's change, or B over A's. That is a **lost update**.
+
+You can recognize the pattern in any program and any design: **read, decide, write**. It has many faces:
+
+- Is this user name free? Then create the account.
+- Has this email been sent? If not, send it.
+- Is there enough money? Then subtract it.
+
+### Why your tests did not find it
+
+The short sleep in the program stands for things that take time in reality, such as a question to a database. Without it, the gap lasts
+less than a microsecond, and two buyers hardly ever meet in it. The mistake is still there. With a million purchases a day, “hardly
+ever” happens now and then. A test that passes does not prove that there is no race.
+
+## A lock: one at a time
+
+A **lock** can be held by only one thread. Everybody else who wants it must wait. (It is also called a **mutex**, for mutual
+exclusion.) Put the three steps under a lock, and nobody can get into the gap:
+
+```python
+lock = threading.Lock()
+
+def buy(customer):
+    global stock
+    with lock:                      # wait here until it is free
+        seen = stock
+        if seen > 0:
+            time.sleep(0.001)
+            stock = seen - 1
+            sold.append(customer)
+```
+
+Now the program prints `sold 10, stock says 0`.
+
+Three rules make a lock work:
+
+1. **Everybody uses the same lock.** One forgotten place in the code that changes `stock` without it, and the race is back.
+2. **The whole pattern is inside**, from reading to writing. A lock around the writing alone protects nothing.
+3. **As little as possible is inside.** Everything under the lock happens one after the other. Here one purchase takes 1 ms, so the
+   program can never sell more than 1,000 tickets per second, on however many cores. If you ask a payment service under the lock and it
+   takes 300 ms, only three per second are left.
+
+If not one but, say, five may enter at the same time, you use a **semaphore**. It is a lock with several places, and good for limits
+such as “at most five calls to this partner at once”.
+
+## Two locks can stop everything
+
+A program moves money between accounts. Each account has a lock. A transfer takes the lock of the first account, then that of the
+second.
+
+At the same moment, Ana sends money to Ben, and Ben sends money to Ana:
+
+```mermaid title="Each waits for the other"
+flowchart TB
+  T1["Transfer Ana to Ben"] -->|"holds"| A["Lock of Ana"]
+  T2["Transfer Ben to Ana"] -->|"holds"| B["Lock of Ben"]
+  T1 -->|"waits for"| B
+  T2 -->|"waits for"| A
+```
+
+Neither can go on, and neither gives up what it has. This is a **deadlock**. The program does not crash. It stands still, and often only a
+part of it, so nobody notices for a while.
+
+A deadlock needs four things at once: only one can hold a lock, everybody keeps what they have while they wait, nobody can take it away
+from them, and the waiting forms a circle. Prevent one of the four, and it cannot happen. The last one is usually the easiest:
+
+**Always take the locks in the same order.** For example, always the account with the lower number first. Then both transfers want
+Ana's lock first. One gets it, the other waits, and no circle can form.
+
+If you cannot guarantee an order, set a time limit for waiting. Whoever reaches it gives back everything and tries again after a short,
+random pause. Without the random part, both may try again at the same moment, forever.
+
+Databases have the same problem, because they lock rows. PostgreSQL finds the circle and cancels one of the transactions. You cannot
+rely on which one. So your program must be ready to repeat a cancelled transaction, and it should change rows in a fixed order.
+
+## Two servers, and the lock is useless
+
+Your shop grows and runs on two servers. The lock is in the memory of one program. The program on the other server has its own lock and
+does not know about yours. Both sell the last ticket.
+
+**The protection must be where the data is.** If the number is in a database, let the database do it in a single step:
+
+```sql
+UPDATE concert SET stock = stock - 1
+WHERE  id = 7 AND stock > 0;
+```
+
+There is no gap any more. The database reads, checks and writes as one operation. If it reports one changed row, the ticket is yours. With
+zero, it is sold out. This is simpler than a lock, and faster too.
+
+Sometimes the decision is too complicated for one statement. Then store a **version number** with the row, and write only if it has not
+changed since you read it:
+
+```sql
+UPDATE shipment SET status = 'in the van', version = 4
+WHERE  id = 42 AND version = 3;
+```
+
+Zero changed rows mean that someone was faster. Read again, decide again, try again. This is called **optimistic** locking, since it hopes
+that conflicts are rare and only checks at the end.
+
+## Less to share, less to protect
+
+The safest data is data that nobody can change. Two styles of programming look at this differently:
+
+- In **object-oriented** programming, an object holds data and the functions that change it. All rules for the stock are in one place.
+  But if two threads use the same object, it needs a lock, and you cannot see that from outside.
+- In **functional** programming, a function takes values and returns a new value. It changes nothing. A thousand threads can call it at
+  once.
+
+Most good programs mix them. The decision is a function without side effects: *given this shipment and this scan, what is the new
+status?* Only the last step, saving, touches shared data, and there the database protects it. If saving fails, you can simply call the
+function again.
+
+An [event loop](./processes-and-threads.mdx) also reduces the problem, because only one piece of code runs at a time. It does not remove
+it. Whenever a request waits, others run. If you read before the wait and write after it, the gap is back.
+
+## Which protection fits?
+
+| Situation | Good choice | What it costs |
+| --- | --- | --- |
+| A number or list in the memory of one program | A lock | The work inside happens one after the other |
+| A simple change in a database | One statement with a condition | Nearly nothing |
+| A complicated decision, conflicts are rare | Version number | Now and then you do the work twice |
+| A complicated decision, conflicts are frequent | Lock the row (`SELECT … FOR UPDATE`) in a short transaction | Others wait, and deadlocks are possible |
+| A long job that only one server may do | A [lease](../system-design/locks-and-leases.mdx) | Another service, and care with pauses |
+| Something must exist only once | A unique rule in the database | You must handle the error |
+
+[Isolation in databases](../data/isolation-and-mvcc.mdx) explains what a transaction protects by itself, and what it does not.
+
+### Common mistakes
+
+- **Look first, then insert.** “No account with this name exists” may be wrong a millisecond later. Only a unique rule is safe.
+- **A slow call under a lock.** If the partner hangs, everybody hangs.
+- **Not releasing after an error.** In Python, `with` releases the lock even then. If you do it by hand, one error is enough to
+  stop the program forever.
+- **Repairing a race with a pause.** A sleep makes it rarer and harder to find. It does not close the gap.
+- **Forgetting that attackers can aim.** Someone who sends 20 requests at once can use one voucher several times. Such a gap is a security
+  problem.
+
+The [lab on race conditions](../../practice/labs/lab-05-race-condition.md) lets you lose updates in memory and in a database, and repair both.
+
+## Check yourself
+
+<Quiz
+  question="A voucher may be used once. The program reads “used: no”, gives the discount and then writes “used: yes”. What is the best repair?"
+  options={[
+    {
+      text: 'One statement that sets “used” only if it is still “no”.',
+      correct: true,
+      why: 'Check and change happen in one step in the database. Only the request that changed a row gives the discount.',
+    },
+    {text: 'Read the voucher a second time before writing.', why: 'That makes the gap smaller. Two requests can still both read “no”.'},
+    {text: 'A lock in the program, because a voucher is only used for a short time.', why: 'It works while there is one copy of the program. A second server has its own lock.'},
+  ]}
+/>
+
+<Quiz
+  question="Program X takes lock 1 and then lock 2. Program Y takes lock 2 and then lock 1. Now and then both stand still. What do you change?"
+  options={[
+    {text: 'Add a third lock for the first two.', why: 'It can work, but then everything goes one after the other, and a new lock is one more thing to forget.'},
+    {text: 'Restart them as soon as they stand still.', why: 'That treats the result. It will happen again under the next load.'},
+    {
+      text: 'Both take lock 1 first.',
+      correct: true,
+      why: 'With one fixed order, no circle of waiting can form.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You remove the sleep from the ticket program, run it 20 times, and it always sells exactly 10. Is it correct now?"
+  options={[
+    {text: 'Yes, 20 runs are enough.', why: 'The gap became very short. It is not gone, and a busy server will find it.'},
+    {
+      text: 'No, the race only became rarer.',
+      correct: true,
+      why: 'Reading and writing are still two steps. You see it from the code, not from the number of successful runs.',
+    },
+    {text: 'Yes, because Python runs one thread at a time.', why: 'It can still switch threads between the reading and the writing.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 28 and 29 December 2026. The program ran with Python 3.9 on an Apple M1.
+
+- Remzi and Andrea Arpaci-Dusseau, [Concurrency: An Introduction](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf) and [Common
+  Concurrency Problems](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-bugs.pdf): races, the four conditions for a deadlock, and the fixed
+  order.
+- PostgreSQL, [Explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html): row locks, and how a deadlock ends.
+- Python, [threading](https://docs.python.org/3/library/threading.html): locks and semaphores.

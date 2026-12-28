@@ -1,0 +1,209 @@
+---
+title: Running a relational database
+description: How to size connection pools, change a table while people use it, and pass changes on to other systems without filling the disk.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+It is Monday, 10 o'clock. You release a small change: one new column. The command needs a lock on the table `orders`. A report
+that started at 9:50 is still reading that table, so your command waits. All later queries now wait behind your command. After
+thirty seconds every connection is taken, and the shop is down. The change itself would have taken a millisecond.
+
+**Operating** a database means keeping it healthy while many programs use it and its structure keeps changing. This lesson is
+about three things that go wrong: connections, changes to the structure, and the log that feeds other systems.
+
+After this lesson you can:
+
+- work out how many connections a database needs, and when to put a pooler in between;
+- plan a change to a busy table in steps that stop nobody;
+- explain how a forgotten reader can fill the disk of the main server.
+
+You should know tables and transactions ([Relational databases](./relational-databases.mdx)). The examples follow PostgreSQL.
+
+## Connections are expensive, so share them
+
+In PostgreSQL each connection has its own process on the server, and opening one takes several round trips and a sign-in. So a
+program keeps some connections open and lends them to its requests. This is a **connection pool**.
+
+How many are needed? Count how many are **busy at the same time**: queries per second × seconds for each query. ([Scaling laws and
+queues](../reliability-and-operations/scaling-laws-and-queues.mdx) explains why.) Assume 400 queries per second, 5 ms each:
+
+```text
+400 × 0.005 = 2 connections busy on average
+```
+
+You want room for peaks, so perhaps 10 or 20. But not 500. The server has a limited number of processors and disks, so 500 queries
+at once only wait inside the database instead of in front of it.
+
+### Add up the worst case
+
+The pool of one program is small. The sum is what counts, and autoscaling multiplies it:
+
+| Client             | Copies at most, with a release running | Pool | Connections |
+| ------------------ | -------------------------------------: | ---: | ----------: |
+| Web service        |                                     31 |   10 |         310 |
+| Background worker  |                                      3 |    5 |          15 |
+| People and tools   |                                        |      |          10 |
+| **Total**          |                                        |      |     **335** |
+
+The numbers are assumptions. PostgreSQL usually allows 100 connections by default, and changing that needs a restart. So this
+service works on quiet days and fails on the busiest one, when the web service grows to its maximum.
+
+### A pooler in between
+
+A **pooler**, such as PgBouncer, accepts many cheap connections from programs and passes their work on over a few real ones.
+
+```mermaid title="Many clients share a few real connections"
+flowchart TB
+  W["Web service<br/>up to 31 copies"] -->|"up to 310 connections"| P["Pooler<br/>2 copies"]
+  B["Background worker"] -->|"up to 15"| P
+  P -->|"20 real connections"| D[("Database")]
+  T["Schema changes,<br/>people"] -->|"up to 10, directly"| D
+```
+
+The setting that matters is when a real connection goes back:
+
+- **Session mode:** when the program disconnects. Everything works, and little is saved.
+- **Transaction mode:** after each transaction. This saves the most. But the next transaction may use another connection, so
+  whatever a program sets for “its” connection is lost or, worse, lands with somebody else. With PgBouncer, `SET`, `LISTEN` and
+  locks that belong to a session do not work in this mode.
+
+Run at least two poolers. Otherwise you have added a single point that can fail.
+
+## Change a table without stopping anybody
+
+Two facts make changes dangerous. Most forms of `ALTER TABLE` need a lock that keeps **everybody** out, readers too. And a
+waiting lock request blocks those that come after it, as on that Monday morning.
+
+So ask two questions about each command: does it have to read or rewrite the whole table, and what does it block meanwhile?
+
+| Change in PostgreSQL                         | Danger                                             | Safer way                                                          |
+| -------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| Add a column, with or without a fixed default | None while it runs; needs the full lock for a moment | Set `lock_timeout`, and try again later if it does not get the lock |
+| Add a column whose default differs per row, such as a random ID | Rewrites the whole table         | Add it empty, then fill it in small portions                       |
+| Create an index                              | Blocks all writes until it is ready                | `CREATE INDEX CONCURRENTLY`                                        |
+| Add a foreign key or a check                 | Reads the whole table under a lock                 | Add it as `NOT VALID`, then `VALIDATE CONSTRAINT`                  |
+| Change the type of a column                  | Usually rewrites the whole table                   | A new column, and the steps below                                  |
+
+`CREATE INDEX CONCURRENTLY` has a catch. It takes longer, and it cannot run inside a transaction. If it fails, it leaves an
+invalid index behind. Queries ignore it, but every write still pays for it. Drop it and start again.
+
+### Expand, move, contract
+
+You want to replace the column `name` with `first_name` and `last_name`. During a release, old and new versions of your program
+run side by side. If the new release renames the column, the old program breaks at once. If you must go back, the new structure
+breaks you again.
+
+The way out is to make the change in steps, so that at each moment the old and the new program both work:
+
+```mermaid title="A change in steps, each one safe to stop at"
+flowchart TB
+  A["1. Expand<br/>add the new columns, empty"] -->|"old program does not notice"| B["2. Write both<br/>new program fills old and new"]
+  B --> C["3. Fill old rows<br/>1,000 at a time, with pauses"]
+  C -->|"check: no difference left"| D["4. Read new<br/>keep writing both"]
+  D -->|"after some days"| E["5. Contract<br/>stop writing old, then drop it"]
+```
+
+How long does step 3 take? Assume 20 million rows, in portions of 1,000 that take 0.2 seconds each with the pause. That is
+20,000 × 0.2 = 4,000 seconds, a bit more than an hour. One single statement might be faster, but it would keep locks on 20 million
+rows until the end.
+
+Until step 5, you can go back at any time. Step 5 deletes data, so it gets its own release.
+
+## One log, several readers
+
+The database writes each change to its [write-ahead log](./storage-engines.mdx) before anything else. Other systems read that log
+as well:
+
+- **Copies** of the server apply the same changes, as a [replacement or for reading](../system-design/choosing-replication.mdx).
+- **The backup** keeps the log, so that you can [go back to any moment](../reliability-and-operations/backups.mdx).
+- **Other systems**, such as a search index or a data warehouse, get each changed row. This is **change data capture**.
+  Compared with a query every few minutes, it also sees deletions, and it misses no change in between.
+  [Data pipelines](./data-pipelines.mdx) describes the receiving side.
+
+**The server keeps the log until each reader has it.** For each reader it remembers a position, called a **replication slot**. If
+the reader stops, the position stays, and the log grows. Suppose your database writes 2 GB of log an hour, and the disk has 300 GB
+free. A reader that dies on Friday evening fills the disk after 300 ÷ 2 = 150 hours, a little over six days. Then the main server
+stops, because of a report that nobody missed.
+
+By default PostgreSQL sets no limit here. `max_slot_wal_keep_size` sets one. Past the limit, the server may delete the log, and the
+reader has to start again with a full copy. So you choose what to protect, the main server or the stream. In any case, set an alarm
+on the distance between the server and each reader, and delete slots that nobody uses.
+
+Two more things to know about these streams:
+
+- **After a crash, some changes come twice.** The receiver must [recognize a
+  repeat](../distributed-systems/idempotency-and-delivery.mdx).
+- **Changes to the structure are not sent.** Add a new column on the receiving side first. And if you drop a whole
+  [partition](./advanced-databases.mdx) to delete old data, the receiver does not see any deletion. It needs its own rule.
+
+## What to watch, and what to do first
+
+| Sign                                              | Likely cause                                             | First step                                                    |
+| ------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
+| Errors: too many connections                      | More copies of a service, or connections not returned    | Add up the worst case; then smaller pools or a pooler         |
+| Programs wait for a connection, the database is idle | Transactions stay open during calls to other services | Do such calls before or after the transaction                 |
+| Disk fills although the tables do not grow        | A reader of the log has stopped                          | Look at the replication slots                                 |
+| Tables grow although nothing is added             | An old open transaction keeps [old row versions](./isolation-and-mvcc.mdx) | Find it and end it                          |
+
+### Common mistakes
+
+- **More connections as a cure for slowness.** If queries wait for the disk, more of them wait longer.
+- **Testing a change on an empty table.** It takes a millisecond there. Try it on a copy with real sizes.
+- **Treating the main server's stream as someone else's problem.** The team that reads the log can stop your database. Agree on the
+  limit and the alarm.
+
+## Check yourself
+
+<Quiz
+  question="Your service makes 600 queries per second. Each takes 10 ms. How many connections are busy on average?"
+  options={[
+    {text: '600, one for each query.', why: 'A connection is free again after 10 ms and can serve the next query.'},
+    {
+      text: '6',
+      correct: true,
+      why: '600 × 0.010 = 6. A pool of 15 to 20 in total leaves room for peaks.',
+    },
+    {text: '60', why: 'That would be right if each query took 100 ms.'},
+  ]}
+/>
+
+<Quiz
+  question="You want to rename a column in a table that two versions of your program use during a release. What is safe?"
+  options={[
+    {
+      text: 'Rename it at night, when few people are online.',
+      why: 'Fewer people see the error, but the old version still breaks, and so does going back.',
+    },
+    {
+      text: 'Add the new column, fill both, move the readers, and drop the old one later.',
+      correct: true,
+      why: 'At each step both versions of the program work, and you can stop or go back until the last one.',
+    },
+    {
+      text: 'Stop all old copies first, then rename, then start the new ones.',
+      why: 'That works, but the service is down meanwhile, and going back means another stop.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, with the documentation of PostgreSQL 19. The rates and sizes in the examples are
+assumptions.
+
+- PostgreSQL documentation, [Connections and
+  authentication](https://www.postgresql.org/docs/current/runtime-config-connection.html): the default limit and the restart.
+- PgBouncer, [Features](https://www.pgbouncer.org/features.html): the modes, and what does not work in transaction mode.
+- PostgreSQL documentation, [ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html): locks, rewrites, `NOT VALID`.
+- PostgreSQL source code, [Notes on the lock
+  manager](https://github.com/postgres/postgres/blob/master/src/backend/storage/lmgr/README): new requests wait behind earlier ones.
+- PostgreSQL documentation, [CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html): building without blocking
+  writes, and invalid indexes.
+- PostgreSQL documentation, [Logical decoding
+  concepts](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html): slots, and changes that come twice.
+- PostgreSQL documentation, [Replication settings](https://www.postgresql.org/docs/current/runtime-config-replication.html):
+  `max_slot_wal_keep_size` and its default.
+- PostgreSQL documentation, [Restrictions of logical
+  replication](https://www.postgresql.org/docs/current/logical-replication-restrictions.html): changes to the structure.

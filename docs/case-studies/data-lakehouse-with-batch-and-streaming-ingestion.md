@@ -13,11 +13,11 @@ checked: 2026-11-27
 > sends everything at once.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.md),
-[Batch, streaming, ETL/ELT, and pipelines](../learn/data/data-pipelines.md),
-[Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.md),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),
-and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md) without
+[Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx),
+[Batch, streaming, ETL/ELT, and pipelines](../learn/data/data-pipelines.mdx),
+[Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx),
+[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
+and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx) without
 repeating them. Every number is a labelled **Corvina assumption** or arithmetic from one; for prices,
 quotas, and service limits, check the provider's current documentation.
 
@@ -488,7 +488,7 @@ stated purpose, at the coarsest precision that serves it, for the shortest time.
 - **Pseudonymisation** uses a keyed hash whose key lives in the trips team's KMS key ring; the
   platform can compute pseudonyms through a service but cannot read the key, so it cannot reverse
   them. Pseudonymised data is still personal data (see
-  [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md#step-6-reduce-what-is-sensitive-tokenization-masking-pseudonymization-anonymization)).
+  [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx#pseudonyms-are-not-anonymity)).
 - **Coarsening is not anonymisation.** A sequence of 200 m cells from the same home cell every
   morning can still single out a person. That is why Silver keeps the pseudonym away from Gold and
   why Gold aggregates suppress any cell-period with fewer than 10 trips (assumption). Whether the
@@ -558,7 +558,7 @@ release", "CDC slot lag", and "finance publish blocked".
 ## Cost model
 
 Illustrative Corvina rates, not prices, in the units of the
-[FinOps page](../learn/reliability-and-operations/cloud-cost.md): **1 vCPU-hour = 1 CU**;
+[FinOps page](../learn/reliability-and-operations/cloud-cost.mdx): **1 vCPU-hour = 1 CU**;
 730 hours a month; object storage 0.02 CU per GB-month (0.01 infrequent access); broker disks 0.1 CU
 per GB-month; 0.005 CU per 1,000 storage requests.
 
@@ -682,10 +682,10 @@ Option A becomes the better choice when any of these holds:
 
 ## Related topics
 
-- **Before:** [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.md); [Batch, streaming, ETL/ELT, and pipelines](../learn/data/data-pipelines.md); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
-- **Alongside:** [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.md); [Data modeling, metadata, and data governance](../learn/data/data-modeling-and-governance.md); [OLTP vs OLAP, dimensional modeling, and BI](../learn/data/analytics-and-dimensional-modeling.md); [Storage architecture](../learn/data/storage.md); [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Case study 13](./real-time-fraud-detection-pipeline.md); exercises: [data lake](../practice/design-exercises/data-lake.md), [CDC pipeline](../practice/design-exercises/cdc-pipeline.md), [real-time analytics](../practice/design-exercises/real-time-analytics.md).
-- **Next:** [feature stores and ML data pipelines](../learn/ai-and-machine-learning/mlops.md);
-  [transportation and mobility industry architecture](../learn/enterprise-and-industry/industries.md).
+- **Before:** [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Batch, streaming, ETL/ELT, and pipelines](../learn/data/data-pipelines.mdx); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Alongside:** [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx); [Data modeling, metadata, and data governance](../learn/data/data-modeling-and-governance.mdx); [OLTP vs OLAP, dimensional modeling, and BI](../learn/data/analytics-and-dimensional-modeling.mdx); [Storage architecture](../learn/data/storage.mdx); [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Case study 13](./real-time-fraud-detection-pipeline.md); exercises: [data lake](../practice/design-exercises/data-lake.md), [CDC pipeline](../practice/design-exercises/cdc-pipeline.md), [real-time analytics](../practice/design-exercises/real-time-analytics.md).
+- **Next:** [feature stores and ML data pipelines](../learn/ai-and-machine-learning/mlops.mdx);
+  [transportation and mobility industry architecture](../learn/enterprise-and-industry/index.md).
 
 ## References
 

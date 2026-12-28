@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's EU
 lakehouse (Bronze, Silver, and Gold, the nightly ELT, clickstream, and the delivery-performance star schema) as the
-[data engineering](../../learn/data/data-engineering.md) pages build it.
+[data engineering](../../learn/data/index.md) pages build it.
 
 **Questions:** 12 (4 per level)
 
@@ -26,7 +26,7 @@ to discover its real shape; validation checks data against written rules on ever
 a loop: profile, write rules with the owner, validate, re-profile to catch slow drift. A rule
 without a threshold produces arguments about whether it failed; a rule without an action produces
 a dashboard of red checks that nobody acts on.
-([Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md))
+([Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ destination's own engine. Cheap object storage and scalable SQL engines made ELT
 because a transformation bug is fixed by rerunning from raw rather than re-extracting. AtlasMart is
 ELT, except that customer identifiers are pseudonymized on the way into Silver and raw Bronze is
 restricted and kept only 90 days: ETL-style reduction where sensitive data must not spread.
-([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md))
+([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx))
 
 </details>
 
@@ -58,7 +58,7 @@ centralizes metadata and access (catalog, lineage, policy) across stores that ma
 are, often querying in place; it has no standard definition. A fabric-style catalog can be part of
 a mesh's platform. Ask which concrete capabilities are meant (catalog, lineage, policy enforcement,
 virtualization) and evaluate those.
-([Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md))
+([Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx))
 
 </details>
 
@@ -73,7 +73,7 @@ at day end is semi-additive: it sums across carriers and regions for one day, bu
 (take the last value or the daily average). On-time rate is non-additive: compute it from additive
 parts (on-time deliveries divided by deliveries) at query time, never by summing or averaging rates
 of groups of different sizes, which gives small regions the weight of large ones.
-([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.md))
+([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx))
 
 </details>
 
@@ -92,7 +92,7 @@ Commits: 60 × 24 = 1,440 a day. Files: 12 × 1,440 = 17,280 a day, averaging 16
 entry for every query touching its partition. Compacting each hour to 256 MB gives about 63-72
 files a day (an average hour of about 667 MB becomes 3 files), roughly 250× fewer. The cost is
 rewriting Bronze bytes a second time: 2 vCPU for 5 minutes per hour, 2 × 5/60 × 24 = 4 CU a day.
-([Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md))
+([Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx))
 
 </details>
 
@@ -109,7 +109,7 @@ third would end at 17:00 and miss, so two (and with idempotent tasks the orchest
 only the failed task and its descendants). The backfill is 7 × 64 = 448 vCPU-hours: on the nightly
 pool, 448 ÷ 16 = 28 hours, which collides with the next night. On a separate 64-vCPU pool it takes
 448 ÷ 64 = 7 hours (448 CU) during the day.
-([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md))
+([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx))
 
 </details>
 
@@ -126,7 +126,7 @@ reads only the five columns, 5 × 4 = 20 bytes per row: 13.44 M × 20 B ≈ 269 
 A row store reads whole rows: 13.44 M × 44 B ≈ 591 MB. A full scan of the retained fact is
 480,000 × 185 = 88.8 M rows × 44 B ≈ 3.9 GB. Compression of similar column values widens the gap
 further.
-([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.md))
+([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx))
 
 </details>
 
@@ -143,7 +143,7 @@ visible; a duplicate would double count deliveries in Gold. For Q2, the warn thr
 publish and open a ticket for the steward. The thresholds follow the harm: one duplicate corrupts
 every count, while a small share of invalid rows is a known defect to fix without losing a day's
 data. Here Q1 decides: nothing is published until the duplicates are fixed.
-([Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md))
+([Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx))
 
 </details>
 
@@ -163,7 +163,7 @@ revisit trigger. It then separates the options: scale the SQL engine over the sm
 serve Gold from a warehouse while Bronze and Silver stay in the lakehouse (a second copy and
 pipeline that can drift); or a full move (losing replay and the shared ML copy). It names the
 evidence needed (concurrency, query latency, cost) and records the outcome as a new ADR.
-([Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md))
+([Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx))
 
 </details>
 
@@ -181,7 +181,7 @@ around H + 1 h 30 min), holds far more session state, and still misses the lates
 accepted: the live aggregate undercounts slightly. What would change it: if the live number became
 the reported or billed figure, or the late share grew well beyond 2%; then measure the delay
 distribution and choose the watermark from it.
-([Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md))
+([Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx))
 
 </details>
 
@@ -198,7 +198,7 @@ consumers first (the upgrade order `BACKWARD` assumes), with reconciliation coun
 both versions; retire the old version only when every consumer has switched. Trade-off: a period
 of double publishing and storage. A cheaper path (an Avro alias) is acceptable only if every
 consumer's reader supports it.
-([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md))
+([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx))
 
 </details>
 
@@ -216,17 +216,17 @@ grain, which cannot be rebuilt once dropped. Trade-offs: another table to load a
 rows updated as milestones occur, and care for repeated delivery attempts; both carry shipment keys,
 so both keep the 180-days-after-delivery retention. Replace instead only if no one asks event-level
 questions.
-([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.md))
+([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx))
 
 </details>
 
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: move on to the messaging and streaming pages, starting
-  with [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md).
+  with [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
 - 6-9: reread the pages linked in the answers you missed, then do the in-page lab on
-  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md)
+  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx)
   (an idempotent daily load with reconciliation).
 - Under 6: start again from
-  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md)
-  and work through the [data engineering](../../learn/data/data-engineering.md) pages in order, doing each page's mini-lab rather than reading only.
+  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx)
+  and work through the [data engineering](../../learn/data/index.md) pages in order, doing each page's mini-lab rather than reading only.

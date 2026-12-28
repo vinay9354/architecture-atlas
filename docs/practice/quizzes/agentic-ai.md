@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
-support agent assistant that runs through the [agents](../../learn/generative-ai/agents.md) pages (3,000 agent tasks a
+support agent assistant that runs through the [agents](../../learn/generative-ai/agent-fundamentals.mdx) pages (3,000 agent tasks a
 day, six tools, approvals for writes).
 
 **Questions:** 12 (4 per level)
@@ -27,7 +27,7 @@ owns the control flow: in a workflow, code fixes what runs next; in an agent, th
 the next tool call in a loop, inside limits that code enforces. Autonomy (how much the agent may
 do without a human decision inside the loop) is set per tool by the system around the model, so
 the same model can sit behind a suggestion-only assistant or a bounded autonomous agent.
-([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md))
+([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ about the world or a person (a support agent's preferred answer format); procedu
 how to act (the system prompt, tool policies, reviewed team notes). AtlasMart skips episodic agent
 memory because the audit log and trace store already hold what happened, under their own
 retention, and evaluation reads them there; domain facts belong in the versioned knowledge base.
-([Agent memory](../../learn/generative-ai/agent-memory.md))
+([Agent memory](../../learn/generative-ai/agent-memory.mdx))
 
 </details>
 
@@ -57,7 +57,7 @@ request (a tool call or resource read) against a published schema. A2A connects 
 agent as peers; the unit is a task with a lifecycle, possibly long-running, and the other side is
 opaque. If the other side is a deterministic function (no planning, no questions back), expose it
 as an MCP tool or plain API; an "agent" that never plans is the A2A anti-pattern.
-([MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md))
+([MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx))
 
 </details>
 
@@ -72,8 +72,8 @@ cancelling a pending refund request), and irreversible (money paid out, a messag
 deleted without a backup). Reads are low impact and reversible, so supervisors watch dashboards
 and can suspend the agent. `create_refund_request` and `open_carrier_claim` are financial or
 external commitments, so a human approves each before it runs, plus a supervisor above 150.00.
-([Tools and actions](../../learn/generative-ai/tools-and-actions.md) and
-[Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.md))
+([Tools and actions](../../learn/generative-ai/tools-and-actions.mdx) and
+[Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx))
 
 </details>
 
@@ -92,7 +92,7 @@ tokens, so 90 × 0.5 + 6 × 2 = 45 + 12 = 57 CU a day. Mixed design: 70% RAG (7,
 18.55M in, 1.75M out, 12.78 CU) plus 30% agent (27M in, 1.8M out, 17.10 CU) = 29.88 CU a day.
 Against the all-RAG baseline of 18.25 CU, that is about +212% versus +64%, and the extra spend
 buys nothing for policy questions, which also gain latency and tool permissions they do not need.
-([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md))
+([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx))
 
 </details>
 
@@ -108,7 +108,7 @@ Arrival rate 450 ÷ 3,600 = 0.125 tasks a second. Little's Law at the 120-second
 2 × 20 = 40 slots, well above 15. Approvals are parked in the approvals service and session state,
 not in a worker: even if all 90 busiest-hour proposals ran to the 15-minute expiry,
 0.025 × 900 = 22.5 would be open, and none holds a slot.
-([Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md))
+([Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx))
 
 </details>
 
@@ -124,8 +124,8 @@ reduce it?
 expose only the tools a task needs (no write tools for a pure tracking question, which is also a
 security control), and keep `tools/list` in a deterministic order so the stable prompt prefix can
 be cached.
-([Tools and actions](../../learn/generative-ai/tools-and-actions.md) and
-[MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md))
+([Tools and actions](../../learn/generative-ai/tools-and-actions.mdx) and
+[MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx))
 
 </details>
 
@@ -141,7 +141,7 @@ before output tokens (about 432,000 input tokens per claim over a 6-day life). D
 model runs only when the carrier status changes, about 2 times per claim, so 200 calls a day,
 0.6M in and 0.04M out, 0.6 × 0.5 + 0.04 × 2 = about 0.38 CU a day. Durable timers make waiting
 free; the loop's context would be mostly waiting.
-([Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md))
+([Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx))
 
 </details>
 
@@ -161,7 +161,7 @@ multi-agent (separate team, separate permissions); a full supervisor costs 45.60
 day and adds attack surface. Trade-off accepted: another trust boundary, so the delegated work must
 carry the end user's identity and narrow scopes (no authority laundering) plus a structured handoff
 summary. Would change: if finance exposed plain functions, model them as tools instead.
-([Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.md))
+([Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx))
 
 </details>
 
@@ -178,7 +178,7 @@ hold customer data, ids, or instruction-like text from tool results; unreviewed 
 scope inside the store before ranking, using the human's identity; policy such as thresholds is
 enforced in services, never by memory. Trade-off: review effort and slower learning. Would change:
 high-volume, low-risk personal preferences can be self-edited without review.
-([Agent memory](../../learn/generative-ai/agent-memory.md))
+([Agent memory](../../learn/generative-ai/agent-memory.mdx))
 
 </details>
 
@@ -195,8 +195,8 @@ refunds are correct, a value limit enforced in the tool gateway, idempotency key
 path, sampling review and monitoring, and the suspend switch. Approvals that remain stay bound to an
 argument hash with expiry. Without this it is excessive autonomy (OWASP LLM03). Would change:
 irreversible or customer-visible effects keep human-in-the-loop regardless of amount.
-([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md) and
-[Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md))
+([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx) and
+[Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx))
 
 </details>
 
@@ -214,8 +214,8 @@ activities; idempotency keys come from workflow id and step; budgets live in the
 the workflow holds a delegation grant, never a stored user token; every failure path escalates.
 Trade-off: less adaptivity. Would change: open-ended work whose plan must be generated, with
 budgets, checkpoints, an owner, and review in place.
-([Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md) and
-[Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md))
+([Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx) and
+[Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx))
 
 </details>
 
@@ -225,5 +225,5 @@ budgets, checkpoints, an owner, and review in place.
   [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md) to see the cost numbers in traces.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md) to make approval binding concrete.
-- Under 6: start again from [Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md) and build the
+- Under 6: start again from [Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx) and build the
   loop yourself in [Lab 21](../labs/lab-21-tool-calling-agent.md) rather than only reading.

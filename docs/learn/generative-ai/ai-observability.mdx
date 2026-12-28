@@ -1,0 +1,218 @@
+---
+title: AI observability
+description: What to record when a language model answers or an agent acts, so that you can explain a wrong answer, find out where the money goes, and notice falling quality.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A support assistant told customers the wrong refund period for three days. All dashboards were green: few errors, normal
+speed. The reason was a rebuild of the search index that had lost one document. The model received an old policy instead and
+wrote a fluent answer from it.
+
+Ordinary monitoring asks “did the request fail?”. Here, no request failed.
+
+**AI observability** means recording enough about each AI request to explain afterwards what the model saw, what it did, what
+it cost, and how good the result was.
+
+After this lesson you can:
+
+- decide what to record for an answer and for an agent's task;
+- assign model costs to a feature without counting twice;
+- set targets for quality, and handle prompts that contain personal data.
+
+You should know what a trace, a span and a metric are ([Logs, metrics and
+traces](../reliability-and-operations/logs-metrics-and-traces.mdx)).
+
+## Three things that are new
+
+- **An answer can be wrong and look fine.** Quality needs a judgment by a person, by a rule or by another model. It arrives
+  later than the answer, and only for some answers.
+- **The same input can give another output.** Repeating one request proves little. You have to look at many.
+- **Each request has its own price.** It depends on the amount of text. An agent that goes in circles can cost many times
+  as much as a normal task.
+
+## One answer as a trace
+
+Record a step for each thing that can go wrong. This is one answer of an assistant that searches in documents:
+
+```mermaid title="One answer, with what each step records"
+flowchart TB
+  A["Answer a question: feature, prompt version 14"]
+  A -->|"1"| S["Search: index version, 20 found, 4 removed by access rules"]
+  S -->|"2"| K["Rank: numbers of the 5 passages kept"]
+  A -->|"3"| M["Model call: model version, 2,650 tokens in, 250 out, first word after 0.9 s"]
+  A -->|"4"| C["Check sources: 5 of 5 exist"]
+  M -.->|"minutes later"| Q["Quality score, linked by the trace number"]
+```
+
+With this trace, the case from the opening takes minutes. The search step shows the index version and the numbers of the
+passages. The current policy is not among them.
+
+Notice what is **not** in the trace: the text of the question, the passages and the answer. Numbers and versions are enough
+to find most errors.
+
+For an agent, add one step for each model call and each tool call, with the reason why the task ended. Time spent
+waiting for a person's approval gets its own step, or your agent looks slow when it is only waiting. The [agent trace
+viewer](../../visuals/agent-trace-viewer.mdx) lets you walk through three such traces, and [Lab
+23](../../practice/labs/lab-23-agent-traces-tokens-and-cost.md) has you record them yourself.
+
+### Use standard names, but expect changes
+
+OpenTelemetry, the common standard for telemetry, defines names for these steps, for example `chat` for a model call and
+`execute_tool` for a tool call. They moved to a repository of their own, whose first release came out in November 2026. All
+of them still had the status “Development” then, so names may change. Set them in one place, and write down which version you
+use.
+
+The best such place is a **model gateway**, a service that all model calls pass through ([The model gateway](./model-gateway.mdx)).
+It sees every call, but not the search or the agent's plan. Those programs report their own steps.
+
+## Three kinds of waiting
+
+People notice when the first word appears, so one duration is not enough.
+
+| Measure                      | What it covers                               | If only this gets worse, look at               |
+| ---------------------------- | -------------------------------------------- | ---------------------------------------------- |
+| **Time to first token**      | Waiting in line, and reading the input       | Longer prompts, a queue at the provider        |
+| **Time per output token**    | Writing                                      | The model, or how busy its server is           |
+| **End to end**               | Everything, with search and tools            | The search, slow tools, more steps per task    |
+
+To get the writing speed, divide the output tokens by the time **after** the first one. If you divide by the whole
+duration, you mix two different problems.
+
+Also record how full the input is, compared with the limit you set. Near the limit, something gets cut off, often without
+an error.
+
+## Where the money goes
+
+Take the token counts that the provider returns with each answer. Do not estimate them from the length of the text. Then:
+
+**cost of a call = input tokens × input price + output tokens × output price**
+
+If the provider charges less for repeated input from its cache, count that part separately.
+
+An example with assumed prices of 1 € per million input tokens and 4 € per million output tokens:
+
+| Feature                     | Tokens each       | Cost each  | Per day  | Cost per day |
+| --------------------------- | ----------------- | ---------: | -------: | -----------: |
+| Answers                     | 2,650 in, 250 out | 0.00365 €  |   10,000 |      36.50 € |
+| Agent tasks, 3 model calls  | 9,000 in, 600 out |  0.0114 €  |    3,000 |      34.20 € |
+
+The agent handles fewer than a quarter of the requests and causes almost half of the cost. The bill of the provider would show you
+one number, 70.70 €. To see the difference, add labels to each call: feature, team, model and prompt version. Do not
+use the customer number as a label for a metric, because each [label value costs
+money](../reliability-and-operations/opentelemetry-and-telemetry-cost.mdx). It belongs in the trace, if anywhere.
+
+**Count in one place.** The step for the whole agent task may show the sum of its model calls. If you add up all steps, you
+count the same tokens twice. Use the numbers from the gateway for the total. Retries and the calls of a judge cost money too.
+
+## How good were the answers?
+
+No single signal is enough. Combine four, and link each to its trace:
+
+| Signal                              | Strength                              | Weakness                                   |
+| ----------------------------------- | ------------------------------------- | ------------------------------------------ |
+| **Thumbs up or down**               | Comes directly from the user          | Few people press it, mostly unhappy ones   |
+| **What people do next**             | Costs nothing: they copy, rephrase, ask for a person | Needs interpretation        |
+| **A model as judge, on a sample**   | Many answers per day                  | Has to be [checked against people](./ai-evaluation.mdx) |
+| **People review a small sample**    | Finds errors nobody expected          | Slow and expensive                         |
+
+Take a random sample **and** all suspicious cases. The random part tells you the true rate. The suspicious part helps you
+find causes. Do not mix them into one percentage. Every confirmed failure becomes a new case in the golden set.
+
+Watch the search too. The share of questions without a good passage would have raised the alarm in our example on the first
+day.
+
+## Targets for an AI feature
+
+Two kinds of targets need different treatment. The values are examples:
+
+| Target                                                             | Measured on              | If it is missed                         |
+| ------------------------------------------------------------------ | ------------------------ | --------------------------------------- |
+| 99.5% of requests give a complete, valid answer, over 30 days      | Every request            | Wake somebody if it falls fast          |
+| 99% of answers start within 3 seconds, over 30 days                | Every answer             | The same                                |
+| 95% of the checked answers are supported by their sources, over 7 days | 500 checked answers a day | Open a ticket, stop prompt and model releases |
+
+The third target allows 175 unsupported answers among 3,500 checked in a week. It arrives late and jumps around on a small
+sample. A call at three in the morning would not help. A stop for new releases does. How to alert on fast losses is in
+[Monitoring and alerting](../reliability-and-operations/monitoring-and-alerting.mdx).
+
+For agents, also watch how many tasks end because they reached a [limit](./agent-components-and-runtime.mdx), and how
+often the same tool is called with the same input. Both rise when a new prompt sends the agent in circles.
+
+## Prompts are the most sensitive thing you record
+
+Customers write names, addresses and illnesses into a chat. The full text is the best help when you look for an error, and
+the worst thing to lose. OpenTelemetry's rules therefore say that tools should **not** record this text unless you switch it
+on. For production they recommend a separate store, with only a reference in the trace.
+
+1. **Decide whether you need the text.** Test data may be enough.
+2. **Remove personal data before storing.** Hiding it on the screen is too late. It is already in the database and its
+   backups.
+3. **Keep it apart,** with access for a few people, a record of who read what, and a short life, for example 30 days. Trends
+   need only numbers, which can stay longer.
+4. **Test the removal.** Put an invented customer with a recognizable name into the test traffic, and raise an alarm if the
+   name shows up in the store.
+5. **Treat stored text as hostile.** It may contain [planted instructions](./ai-safety-and-security.mdx) or code. Show it as
+   plain text.
+
+If the store is down, still answer the customer, and note the gap.
+
+### Common mistakes
+
+- **Only watching errors and speed.** Both are fine while the answers are wrong.
+- **Feedback without a trace number.** You know that somebody was unhappy, and not with what.
+- **Comparing scores of two judges.** If you change the judge, the score moves although nothing else did.
+- **Using a trace as evidence.** Traces may be sampled or lost. Who approved a payment belongs in a complete
+  [audit log](./agent-identity-and-approvals.mdx).
+
+## Check yourself
+
+<Quiz
+  question="The first word now appears after 2.6 seconds and not after 0.9. The writing speed afterwards is the same. What do you check first?"
+  options={[
+    {text: 'Whether the model got slower.', why: 'Then the writing speed would usually fall too.'},
+    {
+      text: 'Whether the prompts got longer.',
+      correct: true,
+      why: 'The time to the first word covers waiting in line and reading the input. A longer input takes longer to read. After that, look at queues at the provider.',
+    },
+    {text: 'Whether the answers got longer.', why: 'Longer answers take longer to finish, but do not delay the first word.'},
+  ]}
+/>
+
+<Quiz
+  question="You add up the tokens of all steps in all traces. The result is twice as high as on the provider's bill. Why?"
+  options={[
+    {
+      text: 'The same tokens are in the step of the task and in the steps of its model calls.',
+      correct: true,
+      why: 'Sums on an upper step repeat what is below. Count only the model calls, best at the gateway.',
+    },
+    {text: 'The provider forgot some calls.', why: 'That is possible, but a factor of two points to double counting on your side.'},
+    {text: 'Input and output have different prices.', why: 'That changes the cost and not the number of tokens.'},
+  ]}
+/>
+
+<Quiz
+  question="The share of supported answers fell from 96% to 93% this week. What is the right reaction?"
+  options={[
+    {text: 'Wake up the engineer on duty.', why: 'The value comes from a sample over days. Nothing can be saved in the next ten minutes.'},
+    {text: 'Wait. Samples always vary.', why: 'With 3,500 checked answers, three points are far more than chance.'},
+    {
+      text: 'Stop releases of prompts and models, and read the failed answers.',
+      correct: true,
+      why: 'That prevents a second cause on top of the first. The traces of the failed answers show what they have in common.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OpenTelemetry, [Semantic conventions for generative AI, release
+  0.1.0](https://github.com/open-telemetry/semantic-conventions-genai/releases/tag/v0.1.0), November 2026: names and status.
+- OpenTelemetry, [Spans for generative
+  AI](https://github.com/open-telemetry/semantic-conventions-genai/blob/v0.1.0/docs/gen-ai/gen-ai-spans.md): recording
+  instructions, inputs and outputs, and storing them elsewhere.

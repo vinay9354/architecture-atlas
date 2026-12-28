@@ -1,0 +1,212 @@
+---
+title: Consumer groups and rebalancing
+description: How readers of a log share the work, what happens to events when one crashes, restarts or is too slow, and how to keep repeats and pauses small.
+level: advanced
+minutes: 25
+checked: 2026-12-28
+---
+
+Your notification service runs on six servers and reads events from a log. You release a new version, one server after the other. For a few
+minutes, no notifications go out. Then some customers get the same message twice. Nothing has crashed, and the new version has no bug.
+
+What you saw is a **rebalance**: the log gave the work of a server that left to the others, and then gave it back.
+
+A **consumer group** is a set of readers that share one job. The group reads each event once, and each partition belongs to one
+reader at a time. Another group reads everything again for itself.
+
+After this lesson you can:
+
+- say which events are late, repeated or lost when a reader disappears;
+- find the cause when a group rebalances again and again;
+- release a new version without a pause.
+
+You should know [partitions and offsets](./event-streaming.mdx). The names and numbers are from Apache Kafka 4.4.
+
+## What a reader saves, and when
+
+A reader fetches a batch of events, handles them, and saves its position for each partition. Saving the position is called a
+**commit**. Whoever takes over the partition starts at the last commit.
+
+| Commit                    | After a crash                                         |
+| ------------------------- | ----------------------------------------------------- |
+| After the work is done    | Events since the last commit are handled again        |
+| Before the work is done   | Events that were not finished are lost                |
+
+So commit afterwards, and make sure that [a repeat does no harm](../distributed-systems/idempotency-and-delivery.mdx).
+
+By default, the Kafka library commits by itself every 5 seconds. That is fine as long as you finish all events of a batch before you ask for the
+next one. If you hand events to background threads, it commits events that nobody has finished. Then switch it off and commit
+yourself.
+
+## What happens in a rebalance
+
+A rebalance starts when the members or the partitions change: a reader joins, leaves, crashes or is too slow, or somebody adds partitions.
+
+```mermaid title="Reader B crashes"
+sequenceDiagram
+  participant A as Reader A
+  participant K as Kafka
+  participant B as Reader B
+  B->>K: commit: finished up to 500
+  Note over B: handles 501 to 540, then crashes
+  Note over K: no sign of life for 45 seconds
+  K->>A: you now also have partition 3
+  A->>K: where do I start?
+  K-->>A: at 501
+  Note over A: handles 501 to 540 a second time
+```
+
+Two things follow, and you can calculate both:
+
+- **Late:** nobody reads the partitions of B until Kafka notices. The default is 45 seconds. Assume that B had 2 partitions with 30 events per second
+  each. Then 2 × 30 × 45 = 2,700 events wait.
+- **Repeated:** everything after the last commit. With one commit every 5 seconds, that is at most about 2 × 30 × 5 = 300 events, if B kept up.
+
+If B stops in an orderly way, it can save its position and say goodbye. Then there is hardly any wait and no repeat. So **catch the stop signal,
+finish the batch, commit, and close**.
+
+### Why the others stop too
+
+In the older method, called eager, **all** readers give back **all** partitions first. Then everything is distributed again. For a moment, the whole
+group stands still.
+
+There are two better ways:
+
+| Method                              | Who pauses                                         | How you get it                                      |
+| ----------------------------------- | -------------------------------------------------- | --------------------------------------------------- |
+| Eager                               | The whole group                                    | The default in the library, `RangeAssignor`         |
+| Cooperative                         | Only partitions that change hands                  | Choose `CooperativeStickyAssignor`                  |
+| New protocol, ready since Kafka 4.0 | Only partitions that change hands, and no reader waits for the slowest one | Set `group.protocol=consumer` |
+
+The new protocol is on by default in the server but **not** in the library. According to Kafka's plan, that changes with version 5.0. You can switch a running group by restarting its readers one by one.
+
+## The loop that never ends
+
+A reader can be alive and still be thrown out. Kafka demands that it asks for new events at least every 5 minutes
+(`max.poll.interval.ms`). Otherwise the reader could hang forever and block its partitions.
+
+By default, it gets up to 500 events at once. Assume that each one calls a partner's service, which today needs 0.8 seconds
+instead of 0.1:
+
+> 500 × 0.8 seconds = 400 seconds, and that is more than 300
+
+The reader leaves the group before it has finished, and its commit is refused. The next reader gets the same 500 events, needs just as
+long, and is thrown out too. The partner gets every request again and again, and the position does not move.
+
+**How to fix it:** fetch fewer events at once. With 100 events, the batch takes 80 seconds. Give the call to the partner a [time
+limit](../distributed-systems/timeouts-retries-and-backpressure.mdx). Only then think about a longer interval, because it also means that a
+reader that really hangs is noticed later.
+
+## Releasing without a pause
+
+Without preparation, each of the six servers causes two rebalances, when it leaves and when it comes back: twelve for one release.
+
+**Fixed members** help here. You give each reader a permanent name (`group.instance.id`). If it stops and returns with the same
+name before the 45 seconds are over, Kafka keeps its partitions for it, and there is no rebalance at all. The price: if it really
+crashes, its partitions wait until the time is up, even if the reader was shut down properly.
+
+So measure how long a restart takes. If it is 20 seconds, fixed members fit. If it is 3 minutes, the new protocol without fixed names is
+better.
+
+Autoscaling has the same effect as a release. If the number of readers goes up and down every minute, the group is busy with itself. Let it
+grow quickly and [shrink slowly](../cloud-and-platforms/autoscaling.mdx).
+
+## The reader that does not know it was replaced
+
+Reader B freezes for 60 seconds, for example because its machine is overloaded. Kafka gives its partition to A. Then B wakes up, in the
+middle of an event, and carries on. For a moment, **two** readers work on the same partition.
+
+Kafka refuses B's commit. But it cannot stop B from writing to your database or sending an email. So the protection must be there: a key that
+recognizes repeats, or a version number, so that an older write does not replace a newer one. [Locks and
+leases](../system-design/locks-and-leases.mdx) describes the same problem for locks.
+
+If your reader keeps something in memory for each partition, such as a running total, save it when Kafka takes the partition away. The library calls
+your code at that moment. After a freeze, it is too late for that: the code learns that the partition is **lost**. Then do not
+save anything, because somebody else has gone on with it.
+
+## Share groups: without fixed partitions
+
+Sometimes the order does not matter, and each event is just a job. Kafka's **share groups** drop the rule “one reader per partition”. Several readers take events from the same partition, and each event is confirmed individually.
+
+| Question                      | Consumer group                          | Share group                                                      |
+| ----------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
+| Who gets an event?            | The reader of its partition             | Any free reader, for 30 seconds by default                       |
+| More readers than partitions? | The extra ones do nothing               | All of them work                                                 |
+| Order                         | Within a partition                      | Not guaranteed                                                   |
+| An event that always fails    | Your code must deal with it             | Given up after 5 attempts by default                             |
+
+In version 4.4, a share group can write events that it has given up to a dead letter topic. You must name the topic in
+`errors.deadletterqueue.topic.name`. By default there is none, and only the headers are written, not the event itself, unless you also turn on the
+copy.
+
+## Which cause for which problem?
+
+| You see                                             | Probable cause                                        | First step                                         |
+| --------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| A pause of the whole group at each release          | Eager method                                          | New protocol, or cooperative                       |
+| One partition stands still for 45 seconds           | A crash without a goodbye                             | Stop in an orderly way                             |
+| Rebalances all the time, no progress                | A batch takes longer than 5 minutes                   | Fewer events in each batch                         |
+| Repeats after each release                          | No commit before stopping                             | Finish the batch and commit                        |
+
+### Common mistakes
+
+- **Setting the 45 seconds very low.** A short hiccup then counts as a failure.
+- **Two services with the same group name.** Each gets only a part of the events, and nobody sees an error.
+- **Never testing it.** Kill a reader in the middle of a batch, and count the repeats.
+
+## Check yourself
+
+<Quiz
+  question="A reader handles 80 events, commits, handles 30 more and crashes. What does its successor do?"
+  options={[
+    {text: 'It starts with the next new event.', why: 'It starts at the last commit, not at the end of the log.'},
+    {
+      text: 'It handles the 30 events again.',
+      correct: true,
+      why: 'Nobody told Kafka that they were finished. So the work must be harmless when it is repeated.',
+    },
+    {text: 'It handles all 110 events again.', why: 'The first 80 are committed, so the successor starts after them.'},
+  ]}
+/>
+
+<Quiz
+  question="A group rebalances every few minutes, all servers are busy, and the lag grows. What do you check first?"
+  options={[
+    {
+      text: 'How long one batch takes',
+      correct: true,
+      why: 'If it takes longer than the allowed 5 minutes, the reader is removed, and the next one starts the same batch again.',
+    },
+    {text: 'Whether there are too few servers', why: 'More servers cause more rebalances, and each one would fail at the same batch.'},
+    {text: 'Whether the log has lost events', why: 'The log is fine. The position does not move because no batch is ever committed.'},
+  ]}
+/>
+
+<Quiz
+  question="With fixed members, a server is replaced and comes back after 20 seconds. The limit is 45 seconds. What happens to its partitions?"
+  options={[
+    {text: 'Another reader takes them for 20 seconds.', why: 'That would be the case without a fixed name, if the server says goodbye.'},
+    {text: 'They are distributed again among all.', why: 'Fixed names exist to avoid exactly that. Kafka waits until the limit.'},
+    {
+      text: 'They wait 20 seconds and then go on.',
+      correct: true,
+      why: 'Kafka knows the name and keeps the place free. The price is a short pause for these partitions, and none for the others.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, for Apache Kafka 4.4.
+
+- [Consumer rebalance protocol](https://kafka.apache.org/44/operations/consumer-rebalance-protocol/): the new protocol, its setting and the plan
+  for version 5.0.
+- [Consumer settings](https://kafka.apache.org/44/configuration/consumer-configs/): 45 seconds, 5 minutes, 500 events, automatic
+  commits every 5 seconds, fixed members, and how partitions are assigned.
+- [KafkaConsumer](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html) and
+  [ConsumerRebalanceListener](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/ConsumerRebalanceListener.html): slow
+  readers, refused commits, and partitions that are taken away or lost.
+- [Design](https://kafka.apache.org/44/design/design/): fixed members and share groups.
+- [Group settings](https://kafka.apache.org/44/configuration/group-configs/): 30 seconds, 5 attempts, and the dead letter topic of a share group.
+- [KIP-848](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/217387038/KIP-848+The+Next+Generation+of+the+Consumer+Rebalance+Protocol):
+  why the older methods make readers wait for each other.

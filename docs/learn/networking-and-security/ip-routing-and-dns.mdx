@@ -1,0 +1,216 @@
+---
+title: IP addresses, subnets and routes
+description: How to read an address range such as 10.0.16.0/20, how a packet finds its way from one network to the next, and what NAT does and does not do.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {packetJourney} from '@site/src/viz/scenarios/packet-journey';
+
+A colleague sends you this message: “The server is at 10.0.33.9. I can reach it from the test machine, but not from the
+new one.” Both machines are in the same cloud network. No program is broken. The new machine is simply told to send its
+packets somewhere else. To find that, you need to read two things: an address range and a route table.
+
+An **IP address** is the number that identifies a machine's connection to a network. IP stands for Internet Protocol. A
+**route** is a rule that says where to send packets for a certain range of addresses.
+
+After this lesson you can:
+
+- work out which addresses a range such as `10.0.16.0/20` contains;
+- read a route table and predict where a packet goes;
+- explain why a machine with a private address can reach the internet, but the internet cannot reach it.
+
+It helps to know [what happens when you open a web page](./opening-a-web-page.mdx). How a name turns into an address is
+the subject of [How DNS works](./how-dns-works.mdx).
+
+## An address has two parts
+
+A version 4 address (IPv4) is 32 bits, written as four numbers from 0 to 255: `10.0.16.7`. The first part names the
+network. The rest names one machine in it. Think of a street and a house number: only the postman in that street cares
+about the house number.
+
+Where does the street end and the house number begin? That is what the number after the slash says. **CIDR notation**
+(Classless Inter-Domain Routing) writes a range as its first address and the number of bits that are fixed. In
+`10.0.16.0/20`, the first 20 bits are fixed and the other 12 are free. Twelve free bits give 2¹² = 4,096 addresses.
+
+| Range ends in | Free bits | Addresses  | Typical use                              |
+| ------------- | --------: | ---------: | ---------------------------------------- |
+| `/32`         |         0 |          1 | One single machine in a rule             |
+| `/28`         |         4 |         16 | The smallest subnet that AWS allows      |
+| `/24`         |         8 |        256 | A small office                           |
+| `/20`         |        12 |      4,096 | The applications of one zone             |
+| `/16`         |        16 |     65,536 | A whole cloud network                    |
+| `/8`          |        24 | 16,777,216 | All private addresses that start with 10 |
+
+A **smaller number after the slash means a larger range**. Each step down doubles it.
+
+### Find the range an address belongs to
+
+To which `/20` does `10.0.37.5` belong? The 20 fixed bits are the first two numbers (16 bits) and 4 bits of the third. The
+third number keeps 4 free bits, so ranges start at every multiple of 2⁴ = 16: at 0, 16, 32, 48 and so on. The last start at or
+below 37 is 32. So the answer is `10.0.32.0/20`, which runs from `10.0.32.0` to `10.0.47.255`.
+
+A **subnet** is a range cut out of a larger one. A `/16` holds sixteen `/20` subnets. You can also go the other way: the four
+neighbors `10.0.0.0/20`, `10.0.16.0/20`, `10.0.32.0/20` and `10.0.48.0/20` are together exactly `10.0.0.0/18`. One rule for the
+`/18` then covers all four. This only works for neighbors that start on the right boundary.
+
+You cannot use every address. Cloud providers keep some for themselves. AWS reserves five in each subnet, so a `/28` with 16
+addresses has room for 11 machines.
+
+## Private addresses may be used by everyone
+
+Three ranges are set aside for use inside organizations: `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. Your home network
+almost certainly uses one of them, and so does your neighbor's. That is fine, as long as the two networks never have to talk to
+each other directly. On the public internet these addresses lead nowhere.
+
+It stops being fine when two companies merge, or when an office is connected to a cloud network and both chose `10.0.0.0/16`. A
+packet for `10.0.5.5` then has two possible destinations. One side must change its addresses, which is slow and risky. So write
+down who uses which range **before** you create a network. [Planning a cloud network](./cloud-network-plan.mdx) shows how.
+
+**What about IPv6?** Version 6 addresses have 128 bits, such as `2001:db8:10:16::7`. There are enough for every machine to have a
+public one. The notation and the routing rules below are the same. The difference is in protection: since machines need not hide
+behind a shared address, firewall rules alone decide who may reach them.
+
+## How a packet finds its way
+
+No machine knows the whole route. Each one looks at the destination, picks the next stop, and hands the packet over. The list it
+uses is the **route table**. Here is one for a subnet in a cloud network that uses `10.0.0.0/16`:
+
+| Destination      | Next stop                                                                |
+| ---------------- | ------------------------------------------------------------------------ |
+| `10.0.0.0/16`    | Local: deliver inside this network                                       |
+| `10.0.32.0/22`   | A firewall that inspects traffic                                         |
+| `192.168.0.0/16` | The link to the office                                                   |
+| `0.0.0.0/0`      | The gateway to the internet                                              |
+
+Several lines can match one packet. The rule is always the same: **the most specific route wins**, which means the one with the
+longest fixed part. The order of the lines does not matter.
+
+- `10.0.18.4` matches the first and the last line. `/16` is more specific than `/0`, so it is delivered locally.
+- `10.0.33.9` matches three lines. The `/22` runs from `10.0.32.0` to `10.0.35.255`, so it wins: the packet goes to the firewall.
+- `203.0.113.20` matches only the last line. `0.0.0.0/0` contains every address. It is called the **default route**.
+
+This is the answer to the opening question. The old machine's subnet had no `/22` line. The new one has it, and the firewall drops
+the packets.
+
+```mermaid title="Each stop only decides about the next one"
+flowchart TB
+  A["Your machine<br/>10.0.16.7"] -->|"not in my subnet: to the gateway"| G["Router of the network"]
+  G -->|"10.0.18.4: local"| L["Machine in another subnet"]
+  G -->|"192.168.4.1: office route"| O["Office router"]
+  G -->|"203.0.113.20: default route"| N["Internet gateway"]
+  N -->|"next router, and so on"| I["Destination"]
+```
+
+### Who writes the route table?
+
+In a cloud network you do, in your infrastructure code. These are **static routes**: they change only when you change them. Between
+organizations, and between an office and a cloud, routers tell each other which ranges they can reach. These are **dynamic
+routes**. If a link fails, its routes disappear and traffic takes another way. The protocol for this is called BGP, the Border
+Gateway Protocol. You meet it in [Connecting an office to the cloud](./hybrid-connectivity.mdx).
+
+**The way back needs a route too.** A connection works only if replies find their way home. When you add a route to the office,
+check that the office has one to you. A missing return route looks exactly like a server that does not answer.
+
+## NAT: many machines, one public address
+
+Your laptop has the address `192.168.1.20`. How can a website answer it, if that address leads nowhere on the internet?
+
+**Network address translation (NAT)** replaces the private sender address with a public one on the way out, and remembers the
+exchange. In the common form it changes the port number too. That is how it tells apart thousands of machines that share one
+address.
+
+```mermaid title="NAT rewrites the sender and remembers it"
+sequenceDiagram
+  participant M as 10.0.16.7
+  participant N as NAT 198.51.100.4
+  participant S as Server
+  M->>N: from 10.0.16.7 port 50000
+  Note over N: notes: my port 61001 is 10.0.16.7 port 50000
+  N->>S: from 198.51.100.4 port 61001
+  S-->>N: reply to port 61001
+  N-->>M: reply to 10.0.16.7 port 50000
+```
+
+Three things follow from the note it keeps:
+
+- **Connections start only from the inside.** A packet from outside that matches no note has nowhere to go. That is useful for
+  servers that should fetch updates but never be called.
+- **The list can fill up.** On AWS, one public address of a NAT gateway carries up to 55,000 connections at the same time to one
+  destination. A busy service that opens a new connection for each call to one partner can reach that. Reuse connections, or add
+  addresses.
+- **If the device fails, connections fail.** All traffic to the internet depends on it.
+
+NAT is not a firewall. It hides who is inside, but a hacked machine inside can still call out to anywhere. [Firewalls and
+segmentation](./network-security.mdx) covers what does protect you.
+
+## Follow two packets
+
+Before each step, say which device decides next and what it looks at.
+
+<FlowPlayer scenario={packetJourney} />
+
+## When it does not work, ask in this order
+
+| Question                                       | How to find out                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------------- |
+| Did the name give the address I expect?        | `dig shop.example.com`                                                 |
+| Is the address in my subnet, or beyond it?     | Work out the range, as above                                           |
+| Which route wins?                              | The route table of **that** subnet; on Linux `ip route get 10.0.33.9`  |
+| Is there a route back?                         | The route table on the other side                                      |
+| Does a firewall drop it?                       | Its rules and logs. A timeout suggests a drop; “refused” means that you did reach something |
+
+### Common mistakes
+
+- **Reading the slash the wrong way.** `/16` is 256 times larger than `/24`. A firewall rule with `/8` instead of `/28` opens a door
+  for 16 million addresses instead of 16.
+- **Taking the default range.** Tools suggest the same range to everybody, so sooner or later two networks collide.
+
+## Check yourself
+
+<Quiz
+  question="A route table has 10.0.0.0/8 to the office, 10.0.0.0/16 local, and 0.0.0.0/0 to the internet. Where does a packet for 10.0.200.1 go?"
+  options={[
+    {text: 'To the office, because that line comes first.', why: 'The order does not matter. Only how specific the range is.'},
+    {
+      text: 'It stays local.',
+      correct: true,
+      why: 'All three lines match. /16 fixes more bits than /8 and /0, so it is the most specific.',
+    },
+    {text: 'To the internet, because 0.0.0.0/0 matches everything.', why: 'It does match, but it is the least specific range there is. It is used only if nothing else fits.'},
+  ]}
+/>
+
+<Quiz
+  question="How many addresses does a /21 have, and which /21 follows 10.0.8.0/21?"
+  options={[
+    {
+      text: '2,048 addresses, and 10.0.16.0/21.',
+      correct: true,
+      why: '32 minus 21 leaves 11 free bits: 2,048 addresses. Three of these bits are in the third number, so ranges start at multiples of 8.',
+    },
+    {text: '2,048 addresses, and 10.0.9.0/21.', why: 'The size is right, but a /21 covers eight values of the third number: 8 to 15.'},
+    {text: '512 addresses, and 10.0.10.0/21.', why: 'That is a /23. It has 9 free bits.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 4632: Classless Inter-domain Routing](https://www.rfc-editor.org/rfc/rfc4632): the notation, and the rule that the
+  longest match wins.
+- IETF, [RFC 791: Internet Protocol](https://www.rfc-editor.org/rfc/rfc791) and
+  [RFC 8200: Internet Protocol, Version 6](https://www.rfc-editor.org/rfc/rfc8200): addresses.
+- IETF, [RFC 1918: Address Allocation for Private Internets](https://www.rfc-editor.org/rfc/rfc1918): the three private ranges, and
+  the cost of changing addresses after a merger.
+- IETF, [RFC 3022: Traditional IP Network Address Translator](https://www.rfc-editor.org/rfc/rfc3022): how NAT changes addresses and
+  ports.
+- AWS, [Subnet CIDR blocks](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html): the five reserved addresses and
+  the allowed sizes.
+- AWS, [How route priority works](https://docs.aws.amazon.com/vpc/latest/userguide/route-tables-priority.html): the most specific
+  route in a cloud network.
+- AWS, [NAT gateway basics](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html): 55,000 connections per
+  address and destination.

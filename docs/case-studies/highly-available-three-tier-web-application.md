@@ -81,7 +81,7 @@ university partner asked for a written availability commitment before renewing.
 
 NFR-1 is request-based, so an outage at exam peak counts for more than one at 3 a.m. The SLA for
 universities is looser (99.5%), so a missed SLO triggers engineering action long before a contractual
-one (see [SLAs, SLOs, SLIs, and error budgets](../learn/architecture-practice/service-levels-and-recovery-objectives.md)).
+one (see [SLAs, SLOs, SLIs, and error budgets](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
 
 ## Workload assumptions and capacity estimates
 
@@ -136,7 +136,7 @@ standby, read replica) ≈ **1.4 TB provisioned**, plus backups and archived log
   needs a human at 3 a.m. to stay up is a design defect.
 - **C-3** Four months to the next exam season.
 - **C-4** The application stays a monolith; this case changes where it runs, not how it is
-  structured (see [Architecture styles](../learn/software-and-apis/architecture-styles.md)).
+  structured (see [Architecture styles](../learn/software-and-apis/architecture-styles.mdx)).
 - **C-5** Learner personal data is processed (names, contact details, results). Which privacy laws
   apply depends on facts such as where learners live; that is for counsel, and this case is not legal
   advice. Card data never reaches Brightfold (FR-3: the payment provider tokenizes it).
@@ -154,7 +154,7 @@ standby, read replica) ≈ **1.4 TB provisioned**, plus backups and archived log
 ### Availability arithmetic
 
 Series components multiply availabilities; parallel components multiply unavailabilities (method
-from [High availability design](../learn/reliability-and-operations/high-availability.md)).
+from [High availability design](../learn/reliability-and-operations/high-availability.mdx)).
 Per-component figures are **assumptions for this fictional example**, never provider commitments.
 
 | Component | Assumed availability | Reasoning |
@@ -436,14 +436,14 @@ WHERE answer.client_seq < EXCLUDED.client_seq;
   primary. Lab 09 shows the effect: [Replication lag](../practice/labs/lab-09-replication-lag.md).
 - **Cache-aside with short TTLs.** Rendered catalogue fragments live 5 minutes and are invalidated on
   publish; on a miss or cache error the app reads the replica, so the cache is not in the
-  availability chain (see [Caching architecture](../learn/data/caching.md)).
+  availability chain (see [Caching architecture](../learn/data/caching.mdx)).
 - **Backups and point-in-time recovery (PITR).** Daily snapshots plus continuous write-ahead-log
   archiving, kept 14 days, restore to any moment in that window (NFR-5); copies go to a second region
   and a separate backup account the app team cannot delete from (NFR-6). PITR, not the standby,
   protects against a bad migration or accidental `DELETE`, which the standby replicates instantly.
 - **Indexes** follow the hot queries: `(attempt_id, question_id)` is the key of `answer`;
   `attempt (learner_id, state)` serves "my active attempts" (see
-  [Relational databases and SQL internals](../learn/data/relational-databases.md)).
+  [Relational databases and SQL internals](../learn/data/relational-databases.mdx)).
 
 ## API and integration contracts
 
@@ -458,7 +458,7 @@ WHERE answer.client_seq < EXCLUDED.client_seq;
 
 Versioning is by path; the real compatibility risk is a rolling deploy, when two versions serve side
 by side, so every change accepts the previous version's requests (see
-[API design](../learn/software-and-apis/api-design.md)).
+[API design](../learn/software-and-apis/api-design.mdx)).
 
 ## Security and trust boundaries
 
@@ -474,7 +474,7 @@ Four trust zones (internet, edge, app, data) and only these allowed paths; every
 | Deploy pipeline (workload identity) | PostgreSQL | 5432, migrations role | Schema changes only from the pipeline |
 
 - **Edge.** The WAF applies the provider's managed rule sets for common web attack classes (injection,
-  cross-site scripting; see the OWASP Top 10 in [Application security](../learn/networking-and-security/application-security.md))
+  cross-site scripting; see the OWASP Top 10 in [Application security](../learn/networking-and-security/application-security.mdx))
   and rate-limits sign-in and password-reset routes per client.
 - **TLS.** Managed certificates for `brightfold.example` renew automatically; an alert still fires
   21 days before expiry (assumption).
@@ -484,12 +484,12 @@ Four trust zones (internet, edge, app, data) and only these allowed paths; every
 - **Least-privilege database access.** The app role has DML on its own schema only (no DDL, no
   superuser); migrations use a pipeline-only role; engineers get time-limited read-only access via
   single sign-on, writes are break-glass and audited (see
-  [Identity and access management](../learn/networking-and-security/identity-and-access-management.md)).
+  [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx)).
 - **Secrets and keys.** Credentials live in the provider's secrets manager with automatic rotation,
   fetched at start-up via workload identity, never in images or the repository; data, snapshots,
   and archives are encrypted with keys from the key management service.
 - **Personal data.** Whether the second-region backup copy is acceptable is a data-residency decision
-  for the privacy lead and counsel (see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md)).
+  for the privacy lead and counsel (see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx)).
 
 ## Reliability, failover, and disaster recovery
 
@@ -519,7 +519,7 @@ dashboards but never removes running ones, or a database blip would empty the po
   [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)).
 - **Latency budget (assumptions).** Of 400 ms p95: edge and TLS 40, application 200, session 2,
   database 60 (with the synchronous commit), the rest queueing headroom (see
-  [Performance fundamentals](../learn/reliability-and-operations/performance-fundamentals.md)).
+  [Performance fundamentals](../learn/reliability-and-operations/performance-fundamentals.mdx)).
 - **Load shedding.** If p99 passes 2 s, non-exam routes (catalogue search, recommendations) return
   503 with a retry-after hint before exam routes are allowed to slow down.
 
@@ -562,7 +562,7 @@ changes use expand and contract (add first, use next, remove a release later) so
 run side by side and a rollback never meets a schema it does not understand.
 
 Infrastructure is code applied through the same pipeline (see
-[Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.md));
+[Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.mdx));
 staging has the same three-zone topology at smaller sizes, so failover is testable.
 
 ## Cost model
@@ -684,18 +684,18 @@ places (see [Consistency models, CAP, and PACELC](../learn/distributed-systems/c
 
 ## Related topics
 
-- **Before:** [High availability design](../learn/reliability-and-operations/high-availability.md);
+- **Before:** [High availability design](../learn/reliability-and-operations/high-availability.mdx);
   [Capacity estimation](../learn/system-design/capacity-estimation.mdx);
-  [The C4 model](../learn/architecture-practice/c4-model.md).
-- **Alongside:** [Network security and load balancing](../learn/networking-and-security/load-balancing-and-traffic-flow.md);
-  [Networking fundamentals](../learn/networking-and-security/ip-routing-and-dns.md);
-  [Cloud building blocks](../learn/cloud-and-platforms/cloud-building-blocks.md);
-  [Compute options and sizing](../learn/cloud-and-platforms/compute-options.md).
-- **Next:** [reliability engineering and game days](../learn/reliability-and-operations/reliability-engineering.md);
-  [disaster recovery strategies, backups, and PITR in depth](../learn/reliability-and-operations/disaster-recovery.md);
-  [observability and SRE](../learn/reliability-and-operations/observability.md);
-  [CI/CD and deployment strategies](../learn/cloud-and-platforms/devops.md);
-  [FinOps](../learn/reliability-and-operations/cost-and-sustainability.md);
+  [The C4 model](../learn/architecture-practice/c4-model.mdx).
+- **Alongside:** [Network security and load balancing](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
+  [Networking fundamentals](../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [Cloud building blocks](../learn/cloud-and-platforms/cloud-building-blocks.mdx);
+  [Compute options and sizing](../learn/cloud-and-platforms/compute-options.mdx).
+- **Next:** [reliability engineering and game days](../learn/reliability-and-operations/reliability-engineering.mdx);
+  [disaster recovery strategies, backups, and PITR in depth](../learn/reliability-and-operations/disaster-recovery.mdx);
+  [observability and SRE](../learn/reliability-and-operations/index.md);
+  [CI/CD and deployment strategies](../learn/cloud-and-platforms/index.md);
+  [FinOps](../learn/reliability-and-operations/index.md);
   [case study 10, multi-region active-passive and active-active DR](./multi-region-disaster-recovery.md).
 
 ## References

@@ -1,0 +1,191 @@
+---
+title: Edge computing
+description: When it pays to run programs near users or machines and not in a cloud region, what each kind of edge can do, and how to look after hundreds of small sites.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+A supermarket chain watches its shelves with cameras. There are 20 in each store, and each sends 4 megabits of video per
+second. That is 80 megabits per second, all day, from a store whose line can send 50. And on the day the line fails, the
+tills must still work.
+
+**Edge computing** means running programs close to where data is created or used, and not in one of the large data centers
+of a cloud provider. "Close" can mean a server in the store, a box in a mobile network, or a small program at a
+[content delivery network](../system-design/content-delivery-network.mdx).
+
+After this lesson you can:
+
+- name the reason that justifies an edge, or see that there is none;
+- predict when moving a program closer to the user makes it slower;
+- ask a provider the right question about a broken connection.
+
+You should know what a cloud region is. [Cloud service models](../cloud-and-platforms/cloud-service-models.mdx) explains
+the basics.
+
+## Four good reasons
+
+The cloud region is the right starting point: one place to run, repair and secure. Leave it only for a reason that you can
+name.
+
+| Reason               | The question                                       | Example                                             |
+| -------------------- | -------------------------------------------------- | --------------------------------------------------- |
+| **Independence**     | Must work go on when the line is down?             | Tills, a warehouse, a ship                          |
+| **Delay**            | Is the way to the region and back too long?        | A sorting gate with [0.5 seconds](./real-time-systems.mdx) |
+| **Amount of data**   | Is there more data than the line can carry?        | Cameras, vibration sensors                          |
+| **Place of the data** | May the data leave the building or the country?   | Patient data, some government work                  |
+
+For the store, the amount decides. A small server in the store looks at the pictures and reports only "shelf 7 is empty".
+Assume 200 reports an hour with a picture of 100 kilobytes: that is 20 megabytes an hour. The video would be 80 ÷ 8 × 3,600
+= 36,000 megabytes an hour. **The edge reduces the data by a factor of 1,800.**
+
+## How near is near?
+
+```mermaid title="Places where a program can run"
+flowchart TB
+    R["Cloud region:<br/>everything, far away"] -->|"some milliseconds nearer"| C["Edge of a CDN:<br/>small programs, many cities"]
+    R -->|"provider's hardware<br/>in your building"| D["Distributed cloud:<br/>a rack on your site"]
+    R -->|"your own hardware,<br/>managed from afar"| S["Site server:<br/>store, factory, ship"]
+    S -->|"cable or Wi-Fi"| V["Device: camera,<br/>till, machine"]
+```
+
+| Place                 | Good for                                              | When the line to the region fails                    |
+| --------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| Edge of a CDN         | Redirects, checking a login token, small changes to a page | Only what needs no region goes on               |
+| Distributed cloud rack | The provider's services in your building             | Running programs go on; ask about everything else    |
+| Site server           | Work that must never stop                             | Goes on, **if you designed it that way**             |
+| Device                | Measuring, control, storing for later                 | Usually goes on                                      |
+
+### Ask what stops, not what runs
+
+"Distributed cloud" sounds like a small cloud of your own. Look closely. Amazon's Outposts rack is an example. If the
+connection to the region is lost, virtual machines that are running go on. But requests to start or stop one take effect
+only after the connection is back. Amazon says itself that the racks are not designed for places with little or no
+connection.
+
+So ask each provider: what happens after an hour without a connection? After a day? Can people still log in? Can a failed
+machine be replaced?
+
+## Closer to the user is not always faster
+
+A shop moves a page from its region to the edge of a CDN. The user is now 10 ms away, not 80. But the page asks the database
+three times, one question after the other, and the database is still in the region.
+
+| The program runs    | User to program | Three questions to the database | Total      |
+| ------------------- | --------------: | ------------------------------: | ---------: |
+| In the region       |           80 ms |                    3 × 1 = 3 ms |  **83 ms** |
+| At the edge         |           10 ms |                  3 × 80 = 240 ms | **250 ms** |
+
+The numbers are assumptions, the effect is real. The page became three times slower. **A program should be near what it talks to
+most often.** Cloudflare even offers a setting that moves such programs back toward the database.
+
+Three ways out: keep a copy of the data at the edge, ask one combined question, or leave the page in the region and let the
+edge do only what needs no data.
+
+Programs at a CDN are also small by design. At Cloudflare, each instance has 128 megabytes of memory. Many such platforms
+isolate programs with lightweight techniques such as [WebAssembly](../cloud-and-platforms/webassembly-on-servers.mdx).
+
+## Looking after 300 sites
+
+One server in a store is easy. Three hundred are a different job. Nobody there can repair them, some are always switched off,
+and each one is slightly different after a year of manual changes. Four rules help.
+
+1. **Sites fetch, you do not push.** A small agent at each site asks "what should run here?" and makes it so. This is
+   [GitOps](../cloud-and-platforms/gitops.mdx). No door from outside must be open, and a site that was off catches up by
+   itself.
+2. **Update in rings.** First a test store, then 3 real ones, then 30, then the rest. Stop as soon as a ring has problems.
+   Updates need a way back that works without a technician.
+3. **Expect old versions.** Some store is always behind. Your cloud service must understand the last version as well as the new
+   one.
+4. **Replace, do not repair.** Send a new box that sets itself up from the stored description. Practice this. The data that
+   exists only on site needs a copy somewhere else.
+
+Count these costs before you decide. If one visit by a technician costs 200 euros, and each site needs one a year, 300 sites
+cost 60,000 euros a year, before any hardware. (The numbers are assumptions.)
+
+## Somebody can carry the server away
+
+A data center has guards. A store has a back room with a mop in it. Assume that a stranger can touch the machine.
+
+- **Give each site its own identity and its own rights.** A stolen server must not open the data of other stores. Block it in
+  one place.
+- **Encrypt the disk,** with the key in a chip on the board, a so-called TPM. The disk alone is then worthless.
+- **Check what started.** With secure boot, only signed software runs. The machine can also prove to the cloud what it
+  started, before it receives any secrets. This is called **remote attestation**.
+- **Do not trust what comes back.** Check data from a site like a request from the internet.
+- **Keep little.** Personal data that is not on site cannot be stolen there.
+
+## Do you need an edge?
+
+| Situation                                              | Start with                                                 |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| A website for people around the world                  | A CDN, and one region                                      |
+| Short failures of the line are annoying, not dangerous | A second line from another provider, and a paper procedure |
+| Work must go on for hours without a line               | [A site that can decide alone](./sites-that-work-offline.mdx) |
+| More data than the line can carry                      | A site server that sends results                           |
+| Many sensors and machines                              | A gateway, see [industrial devices](./iot-and-industrial.mdx) |
+
+### Common mistakes
+
+- **An edge because it is modern.** If none of the four reasons applies, you get 300 more machines and no benefit.
+- **A cache where you need a copy.** A cache holds what someone asked for by chance. Without a line, the first missing item
+  stops the work.
+- **Programs at the edge, data in the region.** Count the questions to the database first.
+- **A test with a good line only.** Pull the plug for a whole day, in a real store.
+
+## Check yourself
+
+<Quiz
+  question="A page at the edge of a CDN is 15 ms from the user and 60 ms from its database. It asks the database four times, one after the other. In the region, it would be 60 ms from the user and 1 ms from the database. What is faster?"
+  options={[
+    {
+      text: 'The edge, because the user is only 15 ms away.',
+      why: 'That is only the first step. The four questions add 4 × 60 = 240 ms, 255 ms in all.',
+    },
+    {
+      text: 'The region.',
+      correct: true,
+      why: '60 + 4 × 1 = 64 ms, against 15 + 4 × 60 = 255 ms at the edge.',
+    },
+    {
+      text: 'Both are the same, because the distance is the same.',
+      why: 'The long distance is crossed once from the region, but four times from the edge.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A provider installs its rack in your factory. What do you ask first, if the factory must survive a day without a connection?"
+  options={[
+    {
+      text: 'How many virtual machines fit into the rack.',
+      why: 'That matters for the size, but a large rack does not help if it needs the region.',
+    },
+    {
+      text: 'How fast the connection to the region is.',
+      why: 'The question is what happens when there is none.',
+    },
+    {
+      text: 'What stops working without a connection, and after how long.',
+      correct: true,
+      why: 'Running programs often go on, but starting, replacing and logging in may depend on the region.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- NIST, [SP 500-325: Fog Computing Conceptual
+  Model](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.500-325.pdf), 2018: layers between devices and the
+  cloud. Checked on 17 December 2026.
+- Amazon Web Services, [Outposts rack questions and answers](https://aws.amazon.com/outposts/rack/faqs/): what happens
+  without a connection to the region.
+- Cloudflare, [Placement](https://developers.cloudflare.com/workers/configuration/placement/) and
+  [Limits](https://developers.cloudflare.com/workers/platform/limits/): running near the database, and memory.
+- OpenGitOps, [Principles](https://opengitops.dev/): sites that fetch their state.
+- NIST, [SP 800-193: Platform Firmware Resiliency](https://csrc.nist.gov/pubs/sp/800/193/final): protecting and recovering the
+  software below the operating system.
+- IETF, [RFC 9334: Remote attestation](https://www.rfc-editor.org/rfc/rfc9334): proving what a machine runs. Checked on
+  17 December 2026.

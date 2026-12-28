@@ -1,0 +1,214 @@
+---
+title: Changing event schemas between teams
+description: How to change the form of an event while old and new programs run side by side. Who updates first, what a registry checks, and how to make a breaking change.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your team publishes the event “order dispatched”. Four other teams read it. You want to replace the field `carrier` with a list, because an order
+can now travel with two carriers.
+
+With an [API](./api-design.mdx), you could offer a second address and count who still calls the first one. With events, it is harder. You
+send one message to everybody, and you may not even know who reads it. And the log still contains last week's events in the old
+form.
+
+The **schema** of an event is its form: the fields, their types, and which of them may be missing. Changing it safely means
+that for some time, old and new programs must understand old and new events.
+
+After this lesson you can:
+
+- decide who has to update first for a given change;
+- say what a schema registry checks, and what it cannot see;
+- carry out a breaking change step by step.
+
+You should know what [events](./event-driven-architecture.mdx) are. For tables and reports, read [data
+contracts](../data/data-contracts.mdx); this lesson is about running services.
+
+## Four combinations, not two
+
+During a change, four combinations can occur:
+
+|                  | Old event                                 | New event                                                 |
+| ---------------- | ----------------------------------------- | --------------------------------------------------------- |
+| **Old receiver** | Works, as always                          | Happens if the sender updates first                       |
+| **New receiver** | Happens during a replay, and if the receiver updates first | Works, that is the goal                  |
+
+If new receivers understand old events, the change is **backward compatible**. If old receivers understand new events, it is
+**forward compatible**. If both are true, it is **fully compatible**, and nobody has to coordinate anything.
+
+### Who updates first?
+
+| Change                                   | Old receiver, new event           | New receiver, old event            | So                                 |
+| ---------------------------------------- | --------------------------------- | ---------------------------------- | ---------------------------------- |
+| Add a field with a default value         | Ignores it                        | Uses the default                   | Any order                          |
+| Add a field that receivers require       | Ignores it                        | **Fails:** the field is missing    | Senders first, and no old events left |
+| Remove a field that receivers require    | **Fails:** the field is missing   | Ignores it                         | Receivers first                    |
+| Rename a field or change its type        | **Fails, or gets wrong data**     | **Fails, or gets wrong data**      | See “A breaking change” below      |
+
+“Ignores it” is not a law of nature. Avro and Protocol Buffers, two common formats for messages, work like this. With JSON it depends
+on your code: some libraries refuse a field that they do not know. Set yours to accept it.
+
+The rule to remember: **new fields get a default value.** Then you are in the first row, and can go home early.
+
+### A default value can lie
+
+Suppose you add `parcel_count` with the default 1. A new receiver reads an old event about an order with three parcels, and gets
+“1”. It cannot tell a real 1 from a missing value. If the difference matters, choose a default that says “unknown”, such as
+an empty value.
+
+## What a registry does
+
+A **schema registry** is a service that stores every version of a schema and refuses a new version that breaks the agreed
+rule.
+
+```mermaid title="Where the registry stands"
+flowchart TB
+  D["Change to a schema"] --> B{"Build: does the registry accept it?"}
+  B -->|"no, rule broken"| X["Build fails, nothing is sent"]
+  B -->|"yes, gets number 43"| R[("Registry")]
+  P["Sender"] -->|"event with number 43"| L[("Event log")]
+  L --> C["Receiver"]
+  R -->|"schema number 43"| C
+```
+
+Each message carries only the number of its schema. The receiver fetches the schema for that number once, and then knows
+exactly how the message was written, even if it is months old.
+
+Let the **build** register new schemas. The libraries of Confluent's registry can also do it from the running program. In production, a check then fails when the program is already live, and any program can change the contract.
+
+### “Compatible with the last version” is not enough
+
+Confluent's registry checks “backward” by default, and compares only with the **latest** version. Look at three
+versions of an event in Avro:
+
+| Version | Field `gift`                                     | Compared with the version before     |
+| ------- | ------------------------------------------------ | ------------------------------------ |
+| 1       | `true` or `false`                                |                                      |
+| 2       | Removed                                          | Fine: new receivers ignore the field |
+| 3       | A text such as “birthday”, empty by default      | Fine: the default fills the gap      |
+
+Each step passes. But a receiver with version 3 that replays an event of version 1 finds `true` where it expects a text, and
+stops. If your log keeps old events, choose the **transitive** variant, which compares with all versions. And never use an old
+field name again for something else.
+
+### What no registry can see
+
+- **A new meaning.** “Dispatched” was sent when the carrier took the parcel. Now it is sent when the label is printed. All fields are
+  the same, and every delivery time is wrong.
+- **A new unit.** Grams become kilograms. The type is still a number.
+- **A new value.** The status `lost` appears. Depending on the format and the rule, this passes the check, and a program that
+  knows only three values fails.
+
+Treat the first two as breaking changes. For the third, write into the contract from the start how to handle an unknown value.
+
+## A breaking change, step by step
+
+Back to `carrier`, which becomes a list. First, look for a way around: **add** the new field `carriers` with an empty list as the default, and
+keep filling `carrier` with the first one. If that is honest enough for the old receivers, it is the whole solution. You remove
+the old field when nobody reads it any more.
+
+If the old form would be wrong, you need two versions at the same time:
+
+```mermaid title="Two versions side by side"
+flowchart TB
+  O["Order service"] -->|"writes both in one transaction"| B[("Outbox")]
+  B --> V1[("orders.v1")]
+  B --> V2[("orders.v2")]
+  V1 -->|"until they move"| A["Statistics, fraud check"]
+  V2 -->|"already moved"| N["Tracking, notifications"]
+```
+
+1. **Announce** the new version, the reason and the last day of the old one.
+2. **Send both.** Write both events in the same transaction to the [outbox](../distributed-systems/outbox-and-inbox.mdx). Otherwise a
+   crash can leave one of them missing.
+3. **Move the receivers one by one.** Each team chooses its own day.
+4. **Watch who still reads v1.** The message system knows which groups of receivers are active. Talk to them.
+5. **Stop sending v1**, and delete the topic only when its last events are no longer needed.
+
+### The dangerous moment is the switch
+
+A receiver that moves from v1 to v2 must not miss anything, and must not do anything twice. Both topics have their own positions, so
+“continue at the same place” does not exist.
+
+The safe way: stop reading v1, start v2 a little **earlier** than the place where you stopped, and let the
+[protection against repeats](../distributed-systems/idempotency-and-delivery.mdx) sort it out. This only works if the same fact has **the same
+event number in both versions**. The sender has to provide that. It is easy on the first day and impossible later.
+
+### How long does it take?
+
+Assume four teams that need 1, 2, 3 and 8 weeks, and a log that keeps events for 7 days. The old version ends after the slowest
+team, so after 8 weeks. Its last events disappear one week later. With
+60,000 events of 1 KB a day, the second form costs 60 MB a day, so almost nothing. The real price is the attention of
+five teams.
+
+## Which rule should you choose?
+
+| Situation                                                            | Rule                                  | Who updates first |
+| -------------------------------------------------------------------- | ------------------------------------- | ----------------- |
+| Many teams, and receivers read old events again                      | Full, transitive                      | Anyone            |
+| Receivers are few and quick, and old events are read again           | Backward, transitive                  | Receivers         |
+| Receivers update slowly, for example devices at customers            | Forward, transitive                   | Senders           |
+
+For events between teams, start with “full, transitive”. It forbids the most, and that is the point.
+
+### Common mistakes
+
+- **Checking after the release.** The registry then refuses messages at night. Check in the build.
+- **A version only in the topic name.** Copied into a file, an event no longer says what it is. Put the version into the event too.
+- **Forgetting stored copies.** Dead letter queues and archives contain old forms, and somebody will replay them.
+
+## Check yourself
+
+<Quiz
+  question="You remove a field that receivers require. Who must update first?"
+  options={[
+    {text: 'The sender, because the change starts there.', why: 'Then old receivers get events without the field that they need, and fail.'},
+    {
+      text: 'The receivers.',
+      correct: true,
+      why: 'A new receiver no longer needs the field and ignores it in old events. Once all have moved, the sender can leave it out.',
+    },
+    {text: 'It does not matter.', why: 'That is true only for a field with a default value, which receivers can do without.'},
+  ]}
+/>
+
+<Quiz
+  question="The sender changes `weight` from grams to kilograms. The registry accepts it. Why is it still a breaking change?"
+  options={[
+    {
+      text: 'Because receivers now calculate with wrong values.',
+      correct: true,
+      why: 'The registry compares names and types, not meaning. A new field such as weight_kg would have been safe.',
+    },
+    {text: 'Because the registry is set up incorrectly.', why: 'No setting helps. The type is a number before and after.'},
+    {text: 'It is not, if the registry accepts it.', why: 'The registry finds many mistakes, but not this kind. A parcel of 500 would suddenly weigh half a ton.'},
+  ]}
+/>
+
+<Quiz
+  question="A receiver moves from topic v1 to topic v2. How does it avoid missing an event?"
+  options={[
+    {text: 'It starts v2 at the position where it stopped in v1.', why: 'Each topic counts its own positions. The same number means a different event.'},
+    {text: 'It starts v2 with the next new event.', why: 'Everything between the last event read in v1 and that moment would be missing.'},
+    {
+      text: 'It starts v2 a bit earlier and ignores repeats.',
+      correct: true,
+      why: 'An overlap is harmless if both versions of an event have the same number. A gap is not.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Confluent, [Schema evolution and
+  compatibility](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html): the rules, the default,
+  transitive checks, and who updates first.
+- Confluent, [Serializers and
+  deserializers](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html): the schema
+  number in each message, and registering from a program.
+- Apache Avro 1.12, [Specification](https://avro.apache.org/docs/1.12.0/specification/), “Schema Resolution”: unknown fields, default
+  values and types that do not fit.
+- Protocol Buffers, [Updating a message type](https://protobuf.dev/programming-guides/proto3/#updating): new and unknown fields.

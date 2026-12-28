@@ -1,0 +1,192 @@
+---
+title: Latency and throughput
+description: What makes a system fast for one user and what lets it serve many, where the time of a request goes, and how to split a time limit over the steps of a request.
+level: beginner
+minutes: 16
+checked: 2026-12-28
+---
+
+A café has one barista, who needs two minutes for a coffee. You could buy a faster machine, so that a coffee takes one
+minute. Or you could hire a second barista. In both cases the café makes 60 coffees an hour instead of 30. But only the
+faster machine gives **you** your coffee sooner, unless there is a line.
+
+Software has the same two numbers, and people mix them up all the time. “The system is too slow” can mean two different
+things, and they have different remedies.
+
+**Latency** is the time that one request takes, from sending it to getting the answer. **Throughput** is how many requests the
+system finishes per second.
+
+After this lesson you can:
+
+- say whether a problem is about latency, throughput or both;
+- tell working time from waiting time in a slow request;
+- split a time limit over the steps of a request, and see whether it can hold.
+
+You need nothing more than a rough idea of what [happens when you open a web
+page](../networking-and-security/opening-a-web-page.mdx).
+
+## Two numbers that move separately
+
+| Change                             | Latency of one request             | Throughput                           |
+| ---------------------------------- | ---------------------------------- | ------------------------------------ |
+| Less work per request              | Better                             | Better                               |
+| More servers, no line before       | The same                           | More room, not used yet              |
+| More servers, long line before     | Much better, the line disappears   | Better                               |
+| Put many small jobs in one batch   | Worse, the first job waits         | Much better                          |
+| Move the server closer to the user | Better                             | The same                             |
+
+The row about batches surprises many people. Here is a small measurement. A laptop wrote small rows into a SQLite database, and each
+save had to reach the disk for good. With one row per save, it managed 255 rows per second. With 2,000 rows per save, it managed about
+307,000. The disk needs nearly the same time for a save, whether it holds one row or many.
+
+The price is waiting. If rows arrive at 100 per second, a batch of 2,000 takes 20 seconds to fill. So limit a batch by size
+**and** by time: “2,000 rows, or whatever is there after 50 ms”.
+
+A nightly report wants throughput, and nobody cares about one row. A user who taps a button wants latency. Decide first which
+one you are asked for.
+
+## Where the time goes
+
+```mermaid title="Three parts of every answer time"
+flowchart TB
+  C["Client"] -->|"travel: set by distance"| Q["Waiting in line"]
+  Q -->|"waiting: grows with load"| S["Server works"]
+  S -->|"work: set by code and data"| R["Answer is ready"]
+  R -->|"travel back"| C
+```
+
+- **Travel** depends on distance and on how often a message has to cross it. Between continents, one round trip takes many tens of
+  milliseconds, and no faster server changes that.
+- **Work** is what your code, the database and the disk really do.
+- **Waiting** happens when everything that could do the work is busy. The line is often invisible: requests wait for a thread,
+  a database connection, a lock or the disk.
+
+Only waiting grows with the number of users. This gives you a simple test. Compare a quiet hour with a busy one:
+
+| Quiet hour | Busy hour | What it tells you                                                               |
+| ---------- | --------- | ------------------------------------------------------------------------------- |
+| Slow       | Slow      | Travel or work. Make the work smaller, or the way shorter. More servers do not help. |
+| Fast       | Slow      | Waiting. Find [what is full](./finding-a-bottleneck.mdx).                       |
+
+And waiting does not grow evenly. At 50% load it is small, at 90% it dominates everything. [Scaling laws and
+queues](./scaling-laws-and-queues.mdx) shows the curve and lets you play with it.
+
+## Always say where and for whom
+
+“Our latency is 80 ms” is not a complete sentence. Two things are missing.
+
+**Where was it measured?** One request has several latencies. The service sees 80 ms. The gateway in front of it sees 110 ms. The user
+sees 900 ms, because of the network and the browser. All three are correct. Only the last one makes users leave.
+
+**For which share of the requests?** Most requests are fast and a few are very slow, so an average describes nobody. Use a
+**percentile**: a 95th percentile of 300 ms means that 95% of the requests took 300 ms or less. [Tail
+latency](./tail-latency.mdx) explains why the slowest 1% matter more than you would think.
+
+A complete target therefore sounds like this: “At 210 reads per second, 95% of the answers leave the gateway within 300 ms.” It names
+the load, the share, the place and the time. You can test it, and two people will get the same result.
+
+## Split the limit: a latency budget
+
+A **latency budget** divides a time limit over the steps of a request. Each team then knows its share, and you notice before you build
+whether the plan can work at all.
+
+Take the target from above for a parcel tracking service. The times of the steps are assumptions, measured with hardly any load.
+
+```mermaid title="The steps of one read, with little load"
+flowchart TB
+  G["Gateway: 15 ms"] -->|"passes the request on"| A["Tracking service: 30 ms"]
+  A -->|"asks for the parcel"| D["Database: 40 ms"]
+  D -->|"returns rows"| R["Build and send the answer: 10 ms"]
+```
+
+Together that is 95 ms. The limit is 300 ms, so 205 ms are left. It looks comfortable.
+
+Now add load. For a simple line, the time grows by the factor 1 ÷ (1 − utilization). Use it for the two steps that can have a
+line, the service and the database:
+
+| How busy both are | Service | Database | All steps | Limit of 300 ms   |
+| ----------------- | ------: | -------: | --------: | ----------------- |
+| Hardly            |   30 ms |    40 ms |     95 ms | 205 ms left       |
+| 70%               |  100 ms |   133 ms |    258 ms | 42 ms left        |
+| 90%               |  300 ms |   400 ms |    725 ms | missed by 425 ms  |
+
+The formula is rough. It describes averages, while the target is about 95% of the requests. But the conclusion is solid. **“Stay under
+70% busy” is not a rule about cost. It is part of the latency target.** Whoever raises it to 85% to save servers changes what users
+feel.
+
+The budget also shows where to work first. The database has the largest share, and it grows fastest. Ten milliseconds saved there become
+33 at 70% load. Ten milliseconds saved in the gateway stay ten.
+
+Try other numbers in the [latency budget calculator](../../visuals/latency-budget-calculator.mdx). It also shows what a retry or a
+second region does to the budget.
+
+## Which remedy for which part?
+
+| The time goes into        | What helps                                                              | What it costs                          |
+| ------------------------- | ----------------------------------------------------------------------- | -------------------------------------- |
+| Travel                    | Fewer round trips, or a [content delivery network](../system-design/content-delivery-network.mdx) | Copies that may be old   |
+| Work                      | An index, a better query, a [cache](../data/caching.mdx), smaller answers | Time to find the cause; more to maintain |
+| Waiting                   | More capacity, or less work for whatever is full                        | Money, or time for the search          |
+| Work nobody waits for     | Do it later, through a [queue](../system-design/queues-and-logs.mdx)    | The result comes later; one more part to run |
+
+### Common mistakes
+
+- **Tuning code while requests stand in line.** If a request works for 40 ms and waits for 400, making the work 10% faster barely shows.
+  Look at the load first.
+- **Counting failed requests as fast ones.** An error after 2 ms makes the numbers look better. Google advises tracking the time of
+  errors separately.
+- **Measuring only in your own service.** Everything in front of it is missing, including the line at your own door.
+- **Giving away the whole budget.** If the steps add up to exactly 300 ms on a quiet day, the first busy day breaks the promise.
+
+You can watch latency and throughput part ways on your own computer in [Lab
+01](../../practice/labs/lab-01-latency-and-throughput.md).
+
+## Check yourself
+
+<Quiz
+  question="A page takes 900 ms at three in the morning, when nobody else is there, and 920 ms at noon. What should you do?"
+  options={[
+    {text: 'Add servers, so that each has less to do.', why: 'Nobody is waiting in line at three in the morning, and the page is just as slow. More servers change nothing.'},
+    {
+      text: 'Look for slow work or too many round trips.',
+      correct: true,
+      why: 'The time hardly depends on the load, so it is not waiting. It is work or travel.',
+    },
+    {text: 'Nothing, because the load does not matter.', why: 'The load does not matter, but 900 ms do.'},
+  ]}
+/>
+
+<Quiz
+  question="You collect 500 messages and write them in one go, instead of one by one. What happens?"
+  options={[
+    {
+      text: 'More messages per second, but a single one may take longer.',
+      correct: true,
+      why: 'The fixed cost of a write is shared by 500 messages. The first one has to wait until the batch is full or its time is up.',
+    },
+    {text: 'Both get better, because there is less work.', why: 'There is less work in total. But a message that used to be written at once now waits for others.'},
+    {text: 'Both stay the same, because the same data is written.', why: 'Most of the cost of a small write is the write itself, not the data in it.'},
+  ]}
+/>
+
+<Quiz
+  question="Your service and database run at 70%, and the target is met with 42 ms to spare. Someone suggests 85% to save money. What do you answer?"
+  options={[
+    {text: 'Fine, 15% are still free.', why: 'At 85%, the factor is 1 ÷ 0.15 = 6.7 instead of 3.3. The two steps take twice as long as at 70%.'},
+    {text: 'Fine, if the code gets a little faster.', why: 'The two steps would need 467 ms instead of 233. A little faster is not enough.'},
+    {
+      text: 'The target would be missed, so it is a decision about the product.',
+      correct: true,
+      why: '(30 + 40) ÷ 0.15 = 467 ms, plus 25 ms for the rest. That is 492 ms against a limit of 300.',
+    },
+  ]}
+/>
+
+## Sources
+
+- Google, [Monitoring distributed systems](https://sre.google/sre-book/monitoring-distributed-systems/), chapter 6 of _Site
+  Reliability Engineering_: latency, traffic, errors and saturation, and why errors are timed separately.
+- Ivo Adan and Jacques Resing, [Queueing Systems](https://www.win.tue.nl/~iadan/queueing.pdf), 2015, chapter 4: the factor for a line
+  with one server.
+- SQLite, [Frequently asked questions](https://www.sqlite.org/faq.html), question 19: why many rows per save are so much faster than
+  one.

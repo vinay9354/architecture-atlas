@@ -1,0 +1,189 @@
+---
+title: DevOps and small changes
+description: Why small changes that reach the shared code every day are safer than large ones, and how branches, reviews and automatic tests make that possible.
+level: beginner
+minutes: 18
+checked: 2026-12-28
+---
+
+Two developers start on the same Monday, each on a copy of the code. One changes how prices are rounded. The other adds
+discounts, using the old rounding. Both work for four weeks, and both copies pass their tests. When the copies are put
+together, a hundred places conflict. Worse, the parts that fit without a conflict now compute wrong totals.
+
+Neither of them made a mistake. They found out too late what the other was doing.
+
+**DevOps** is a way of working in which the people who build a service also help to run it, and in which the way from an
+idea to the running system is automatic and measured. Its most useful habit is simple: make changes small, and bring them
+together often.
+
+After this lesson you can:
+
+- explain with numbers why a long-lived copy of the code is a risk;
+- choose between one shared branch and several long-lived ones;
+- set the few rules that keep a shared branch working.
+
+You should have used Git once or twice, and know what an [automatic test](../foundations/software-testing.mdx) is.
+
+## One loop, many times
+
+A change goes around a loop, and what you learn from the running system decides the next change.
+
+```mermaid title="The way of one change"
+flowchart TB
+  P["Decide on a small change"] --> C["Write it, with a test"]
+  C --> T["Build and test automatically"]
+  T --> D["Bring it to production in steps"]
+  D --> W["Watch what users experience"]
+  W -->|"what we learned"| P
+```
+
+If ten changes go out together and something breaks, there are ten
+suspects. If one goes out, there is one, and you can take it back without losing the other nine.
+
+## Why waiting makes a branch expensive
+
+A **branch** is a separate line of work in Git. Technically it is almost free: a name that points to one **commit**, a
+saved state of all files. What costs you is the distance that grows while the branch lives.
+
+Here is a simple model, with two assumptions. Ten other changes reach the shared code each working day. Each of them has a
+1% chance of conflicting with yours. The chance that at least one conflicts is 1 − 0.99<sup>n</sup>, where n is the number
+of changes that arrived while you worked.
+
+| Your branch lives | Other changes meanwhile | Chance of at least one conflict |
+| ----------------- | ----------------------: | ------------------------------: |
+| 1 day             |                      10 |                             10% |
+| 2 days            |                      20 |                             18% |
+| 10 days           |                     100 |                             63% |
+| 20 days           |                     200 |                             87% |
+
+The real gap is larger, because an old branch usually also contains more changes of its own.
+
+Git finds only one kind of conflict: two people changed the same lines. The rounding and the discount were in different
+files. Only a test of the combined code finds that.
+
+## One trunk or several branches
+
+**Trunk-based development** has one shared branch, the trunk. Everyone brings work into it at least once a day, directly or
+through a branch that lives for a day or two and belongs to one person or pair. The trunk can be released at any time.
+
+**GitFlow**, described by Vincent Driessen in 2010, keeps two permanent branches, one for released versions and one for the next
+version. Features, releases and urgent repairs each get further branches.
+
+```mermaid title="The same change on two roads"
+flowchart TB
+  subgraph G["GitFlow"]
+    F["Feature branch"] -->|"after days or weeks"| V["Development branch"]
+    V -->|"for a release"| R["Release branch"]
+    R -->|"when stable"| M["Released versions"]
+    R -.->|"copy repairs back"| V
+  end
+  subgraph B["Trunk-based"]
+    S["Short branch"] -->|"within two days"| K["Trunk"]
+    K -->|"any time"| L["Release"]
+  end
+```
+
+| Your situation                                                     | A good fit                                    |
+| ------------------------------------------------------------------ | --------------------------------------------- |
+| A web service with one version in production                       | Trunk-based                                   |
+| Installed software, with several versions that all need repairs    | A branch for each supported version           |
+| Slow tests that often fail for no reason                           | Repair the tests first, then shorten branches |
+
+Driessen agrees. In 2020 he added a note to his own article: for software that is delivered continuously, he recommends a much
+simpler way of working.
+
+### “My feature takes three weeks”
+
+Then bring it in as fifteen small parts. Unfinished parts must not disturb anyone, so either nothing calls them yet, or a [feature
+flag](./feature-flags.mdx) keeps them switched off.
+
+## Four rules that keep the trunk working
+
+**1. Nobody writes to the trunk directly.** You propose a change in a **pull request**. It shows the differences, the results of the
+automatic checks, and the discussion. At least one other person approves.
+
+**2. A machine checks each change.** **Continuous integration** means that every change is brought into the shared code often, and that
+each time an automatic build and tests show whether it still works. Aim for an answer in about ten minutes. People who wait an hour
+collect several changes, and the changes grow again.
+
+**3. A broken trunk comes first.** While it is broken, nobody knows whether new work is good. If the repair is not obvious, take the
+change back.
+
+**4. Reviews are quick.** A request that waits for two days is a branch that lives two days longer. A small one can be read in ten
+minutes. Let machines comment on format and known mistakes, so that people can think about the design.
+
+With many changes a day, add a **merge queue**. Two requests can each pass their tests and still break the trunk together. The queue
+tests each one combined with those before it, and only then lets it in.
+
+## A worked example: from 20 days to one
+
+All numbers are assumptions. A team keeps branches for 10 days. It cuts a release every 20 working days and tests that release
+for 5 days. How long does a finished line of code wait, on average, until customers have it?
+
+- In the branch: on average half of its life, 10 ÷ 2 = 5 days.
+- For the next release: half of the interval, 20 ÷ 2 = 10 days.
+- In the test phase: 5 days.
+
+That makes 20 working days. Now the team uses one-day branches and releases each change when it has passed. The wait is half a day in
+the branch and about an hour and a half in the [pipeline](./delivery-pipelines.mdx).
+
+Nobody types faster. Nearly all of the 20 days was waiting. The order of the steps matters: first quick and dependable tests, then
+short branches, and only then the end of the big releases.
+
+## Two things to know about Git
+
+- **The name of a commit is computed from its content and its history.** So it tells you exactly which code you have. It does not
+  prove who wrote it, because the author is a text that anyone can fill in.
+- **A deleted file is still in the history.** If a password gets into Git, every copy has it. Make it invalid at once.
+
+### Common mistakes
+
+- **Running a failed test again until it passes.** Soon nobody believes a red result. Take such a test out, give it an owner, and
+  repair it.
+- **Three approvals for each change.** People then collect changes into large requests, which are read less carefully.
+- **A “DevOps team” between developers and operations.** That is one more [handover](../software-and-apis/teams-and-architecture.mdx).
+
+## Check yourself
+
+<Quiz
+  question="Two pull requests touch different files. Each passes all tests. After both are merged, the trunk is broken. What would have prevented it?"
+  options={[
+    {text: 'A stricter review of each request.', why: 'Each one is correct alone. A reviewer sees one request at a time.'},
+    {
+      text: 'Testing the second one combined with the first.',
+      correct: true,
+      why: 'The mistake exists only in the combination. A merge queue tests exactly that before the change gets in.',
+    },
+    {text: 'Longer branches, with more time to test.', why: 'Then even more combinations stay untested until the end.'},
+  ]}
+/>
+
+<Quiz
+  question="A company sells software that hospitals install themselves. Three versions are in use, and all get security repairs. What fits?"
+  options={[
+    {
+      text: 'A long-lived branch for each supported version.',
+      correct: true,
+      why: 'The repairs need a place where the old version still exists. New work can still go into one trunk.',
+    },
+    {text: 'Only a trunk. Old versions get no branch.', why: 'Then a hospital could get a repair only together with every new feature.'},
+    {text: 'One branch for each hospital.', why: 'Each repair would have to be copied to every customer, and the versions would drift apart.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- DORA, [Trunk-based development](https://dora.dev/capabilities/trunk-based-development/): merging at least once a day, few active
+  branches, and the effect of heavy reviews.
+- [Trunk Based Development: Short-lived feature branches](https://trunkbaseddevelopment.com/short-lived-feature-branches/): a couple of
+  days, one person or pair.
+- Vincent Driessen, [A successful Git branching model](https://nvie.com/posts/a-successful-git-branching-model/): GitFlow, with the
+  note of 2020.
+- Martin Fowler, [Continuous Integration](https://martinfowler.com/articles/continuousIntegration.html): the practice and the
+  ten-minute build.
+
+Checked on 27 November 2026:
+
+- _Pro Git_, [Git Objects](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects): how the name of a commit is made.

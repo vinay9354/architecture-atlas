@@ -14,11 +14,11 @@ checked: 2026-12-12
 > regulator, while keeping personal data in the logs under control.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Security operations](../learn/networking-and-security/security-operations.md),
-[Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),
-[Storage architecture](../learn/data/storage.md), and
-[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md). It does not
+[Security operations](../learn/networking-and-security/security-operations.mdx),
+[Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx),
+[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
+[Storage architecture](../learn/data/storage.mdx), and
+[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx). It does not
 re-teach SIEM, SOAR, or detection engineering; it designs the platform underneath them. Every number
 is a labelled **Wexmoor assumption** (W-n) or arithmetic from one.
 
@@ -438,7 +438,7 @@ was significant enough for an early warning, within the 24 h stage.
 - Producers write to the log account with write-only roles; no workload or platform administrator can
   delete or shorten retention. Archive objects for classes A and E use **compliance-mode object lock**
   (WORM) for their retention, and legal holds suspend expiry during investigations (see
-  [object lock](../learn/data/storage.md#object-versioning-and-object-lock-worm)).
+  [object lock](../learn/reliability-and-operations/backups.mdx#out-of-reach-of-an-attacker)).
 - **Tamper evidence:** each hourly batch file gets a SHA-256 hash; hashes are chained (each includes
   the previous one) and a signed daily digest is stored in a separate security account. A daily job
   recomputes and verifies them (NFR-5). This is the same idea as the append-only Merkle logs of
@@ -459,7 +459,7 @@ was significant enough for an early warning, within the 24 h stage.
   classes. Every query on the SIEM and the lake is itself logged to class A, and the platform team's
   own access is reviewed by the SOC lead: the people who run the logs are watched by the logs.
 - Collection minimizes first: no request bodies, tokens masked at the agent, payment data never
-  logged. See [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
+  logged. See [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
 
 **OT boundary (ADR-04).** The OT DMZ collector gathers OT firewall logs, jump-host session logs, and
 alerts from a passive OT network monitoring sensor, then sends them through a hardware one-way
@@ -494,10 +494,10 @@ for ICS matrix; see NIST SP 800-82r3 for OT security guidance.
   "no logs" is treated as an incident, not as quiet.
 - **Pipeline SLOs:** consumer lag per destination, end-to-end canary latency (NFR-1), daily count
   reconciliation (NFR-2), digest verification (NFR-5). See
-  [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.md).
+  [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx).
 - **SOC metrics:** alerts per day, precision per rule, median time to triage; untuned rules lose
   their paging severity until fixed (the alert-fatigue arithmetic is on the
-  [security operations](../learn/networking-and-security/security-operations.md) page).
+  [security operations](../learn/networking-and-security/security-operations.mdx) page).
 
 ## Deployment and release strategy
 
@@ -627,10 +627,10 @@ detection delay, which a critical-infrastructure operator cannot.
 
 ## Related topics
 
-- **Before:** [Security operations](../learn/networking-and-security/security-operations.md); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
-- **Alongside:** [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.md); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Storage architecture](../learn/data/storage.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Network security architecture](../learn/networking-and-security/network-security.md); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Enterprise applications](../learn/enterprise-and-industry/enterprise-applications.md) (SaaS and IdP sources); [IoT and industrial](../learn/enterprise-and-industry/iot-and-industrial.md); [Case study 08](./multi-account-landing-zone-and-hub-and-spoke-network.md); [Case study 15](./zero-trust-application-architecture.md).
-- **Next:** [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.md);
-  [real-time systems](../learn/enterprise-and-industry/real-time-systems.md).
+- **Before:** [Security operations](../learn/networking-and-security/security-operations.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Alongside:** [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx); [Storage architecture](../learn/data/storage.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Network security architecture](../learn/networking-and-security/network-security.mdx); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Enterprise applications](../learn/enterprise-and-industry/enterprise-applications.mdx) (SaaS and IdP sources); [IoT and industrial](../learn/enterprise-and-industry/iot-and-industrial.mdx); [Case study 08](./multi-account-landing-zone-and-hub-and-spoke-network.md); [Case study 15](./zero-trust-application-architecture.md).
+- **Next:** [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.mdx);
+  [real-time systems](../learn/enterprise-and-industry/real-time-systems.mdx).
 
 ## References
 

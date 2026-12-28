@@ -1,0 +1,157 @@
+---
+title: Notice an intruder early
+description: How to set traps that almost never give a false alarm, search for intruders that no rule has found, and practice attacks together with the defenders.
+level: advanced
+minutes: 15
+checked: 2026-12-29
+---
+
+At 02:03, somebody opens a file on the shared drive of the IT department: “Backup: notes for the emergency”. It contains an account, `adm-backup-svc`, with a password. At 02:09, somebody tries to sign in with it. It fails.
+
+At 02:10, the telephone of the person on duty rings. For this account was never real. It exists only in this one file, and nobody has an honest reason to use it. Now the person knows three things: somebody is inside, on which
+laptop, and what they are looking for.
+
+Attackers usually need time between the first access and the damage. They look around, search for passwords, and look for the backups. This time is your chance.
+
+After this lesson you can:
+
+- set traps that cost little and are almost never wrong;
+- search for an intruder whom no alarm has reported;
+- practice an attack so that something is better afterwards.
+
+You should know how [an alarm is made from logs](../networking-and-security/security-operations.mdx).
+
+## Traps that nobody touches by mistake
+
+Most alarms have a problem: something similar also happens on normal days. Was it an attack, or just a colleague in a hurry? With a trap, this question does not arise.
+
+- A **honeytoken** is a false piece of data: a password, a key, a file, a customer who does not exist.
+- A **honeypot** is a false computer. It offers a sign-in and records who knocks.
+
+| Trap                                              | Where                                      | It goes off when                              |
+| ------------------------------------------------- | ------------------------------------------ | --------------------------------------------- |
+| An account in an old note                         | Shared drive                               | Somebody signs in with it                     |
+| A cloud key without any rights                    | Settings of an old build job               | Somebody uses it, for anything                |
+| A false computer called “backup”                  | In the network of the real backups         | Somebody connects to it                       |
+| Three invented customers with their own mail addresses | In the customer database              | A mail arrives there: the list has been stolen |
+
+The last one is special. It also reports a theft that happened **somewhere else**, for example at a service provider to whom you gave the list.
+
+### Five rules
+
+1. **It must not open anything.** The false account has no rights. Otherwise you have built a real hole.
+2. **Each exists only once.** If the same key lies in five places, you do not know where the intruder was.
+3. **Write down where each one lies**, in a protected list. In two years, somebody will find it and be frightened.
+4. **The alarm goes straight to a person.** Do not put it into the list with 300 others.
+5. **Set it off yourself once a month.** A trap whose alarm no longer arrives is worse than none, because you rely on it.
+
+Begin with five. That takes one day. The work lies in rule 5, not in setting them up.
+
+What traps cannot do: they do not stop anybody, and a careful intruder may walk past. They come on top of good rules and do not replace them.
+
+## Searching without an alarm
+
+Suppose that nothing has rung. Does that mean nobody is there? Or that no rule fits? In **threat hunting**, people go and look, on the assumption that somebody is already inside.
+
+It begins with a sentence that can be checked, and not with scrolling through logs:
+
+> If somebody were preparing to delete our backups, they would first list which ones exist. So: who has asked for the list of backups in the last 90 days, and who of them has nothing to do with it?
+
+```mermaid title="Every search leaves something behind"
+flowchart TB
+  H["An assumption that can be checked"] -->|"which logs would show it?"| S["Search 90 days"]
+  S -->|"found something"| I["Incident: start the response"]
+  S -->|"found nothing"| R["Make it a rule, so that a computer searches from now on"]
+  S -->|"the logs are missing"| L["A gap: collect this log"]
+```
+
+All three results are useful. If nothing remains after a search but “everything all right”, you will have to do the same work again next month.
+
+Three more assumptions for a beginning:
+
+- An administrator's account was used on a device that is not an administrator's device.
+- On several servers, the protection program went silent at the same time.
+- A program for remote access is running where nobody installed one.
+
+A search needs logs from the past. If they are deleted after 14 days, you can only search 14 days back.
+
+## Practicing an attack together
+
+You can hire people who try to break in secretly (**red team**). That shows whether the whole company notices. It is expensive, and at the end there is often a report that says, “We got in.”
+
+For most companies, another way is more useful at first. In a **purple team** exercise, attackers and defenders sit in **one room**. One of them does a single, harmless step. The others look: did we see it?
+
+A morning could look like this:
+
+| Step, announced in advance                                | Expected                            | Result                                | What changes                  |
+| --------------------------------------------------------- | ----------------------------------- | ------------------------------------- | ----------------------------- |
+| Open the false note and use its account                   | Alarm within 5 minutes              | After 1 minute                        | Nothing                       |
+| Switch off the protection program on **one** test server  | Alarm within 10 minutes             | None. It was only in a weekly report  | New rule, tested the same day |
+| Delete a backup in a **test** vault, with a normal role   | Refused, and an alarm               | Refused, but nobody was told          | Alarm added                   |
+
+The second and third rows are worth the whole morning. The lock held, and nobody would have known that somebody was shaking it.
+
+The collection [MITRE ATT&CK](https://attack.mitre.org/) helps with choosing steps. It lists what real attackers do. Do not try to cover all of it. Take the ten steps that fit your greatest worry.
+
+Before you begin, put in writing: who permits it, which systems belong to it, who may stop it, and that only test data is used. Without this paper, an exercise is a break-in.
+
+## Look at yourself from the outside
+
+Attackers begin with what they can see from the internet: the test page from three years ago, the remote access that somebody opened for a weekend. You can look for this too. Certificates for public names appear in public lists, so a forgotten address can often be found there.
+
+The list alone changes nothing. Each address needs **an owner, a reason and somebody who installs updates**. If one of the three is missing, switch it off. This also applies to companies that look after your systems from outside. Their access is yours. Give it an end, a
+name and a log.
+
+## What comes first?
+
+| Your situation                                     | Next step                                              |
+| -------------------------------------------------- | ------------------------------------------------------ |
+| Logs are not collected in one place                | Do that first. Everything else builds on it            |
+| Logs yes, few rules                                | Five traps, then ten rules                             |
+| Good rules, but you do not know whether they work  | A morning in one room, every three months              |
+| All of this has been running for a year            | Regular hunting, and then perhaps a secret test        |
+
+### Common mistakes
+
+- **A trap with a real password.** “So that it looks genuine.” Then it is.
+- **Not telling anybody about it.** At least two people must know the list. Otherwise the company investigates itself for a night.
+- **A search that ends with a presentation.** It ends with a rule, an incident or a gap.
+- **Blaming the defenders.** Whoever is laughed at for a missed step will not come next time. The gap is the result you were looking for.
+
+And if all of this fails? Then the [recovery](./cyber-resilience.mdx) has to work.
+
+## Check yourself
+
+<Quiz
+  question="Why is an alarm from a honeytoken more reliable than most others?"
+  options={[
+    {text: 'Because it is checked by a better program.', why: 'It often runs through the same program as all the others.'},
+    {
+      text: 'Because nobody has an honest reason to touch it.',
+      correct: true,
+      why: 'With most rules, normal work looks similar to an attack now and then. With a trap, there is no normal work.',
+    },
+    {text: 'Because attackers do not know that such things exist.', why: 'Many do know. They still have to try accounts and keys, and cannot tell by looking which one is false.'},
+  ]}
+/>
+
+<Quiz
+  question="You search for signs that somebody is looking at the backups. You find nothing. What is a good end to this search?"
+  options={[
+    {text: 'Report that no attackers are in the network.', why: 'You checked one assumption. That says nothing about all others.'},
+    {text: 'Repeat the search by hand every month.', why: 'A computer can do this every minute, and does not forget it during the holidays.'},
+    {
+      text: 'Turn it into a rule that runs from now on.',
+      correct: true,
+      why: 'Then the thinking was done once, and you can use the next search for something new.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- MITRE, [D3FEND: Deceive](https://d3fend.mitre.org/tactic/d3f:Deceive/): kinds of false accounts, files and networks.
+- MITRE, [Inhibit System Recovery](https://attack.mitre.org/techniques/T1490/): that attackers go for backups before they do damage.
+- CISA, [#StopRansomware Guide](https://www.cisa.gov/stopransomware/ransomware-guide): preparing for an attack.

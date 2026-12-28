@@ -23,7 +23,7 @@ After this lesson you can:
 - recognize when a tool based on eBPF fits a problem in networking, monitoring or security;
 - list what to check before you let such a tool onto your machines.
 
-You should already know [what an operating system does](../foundations/computers-and-operating-systems.md). For the
+You should already know [what an operating system does](../foundations/computers-and-operating-systems.mdx). For the
 Kubernetes examples, it helps to know [pods and nodes](./kubernetes-scheduling.mdx).
 
 ## Why not simply change the kernel?
@@ -87,7 +87,7 @@ eBPF tool that records requests, errors and durations for programs in many langu
 
 There is a limit. The kernel sees that a request to `/checkout` took 800 ms. It does not know that the basket held 40
 articles, or which discount rule was slow. For such questions you still add
-[measurements in the application](../reliability-and-operations/monitoring-and-alerting.md).
+[measurements in the application](../reliability-and-operations/monitoring-and-alerting.mdx).
 
 ### Security: noticing, and stopping
 
@@ -95,7 +95,7 @@ A web server that suddenly starts a command shell is suspicious. An eBPF program
 At certain hooks it can also refuse: the kernel asks "may this happen?", and the program answers no. Tetragon is one tool
 of this kind. It filters inside the kernel and reports only what matches your rules.
 
-This complements the [other layers of protection](../networking-and-security/infrastructure-and-supply-chain-security.md).
+This complements the [other layers of protection](../networking-and-security/infrastructure-and-supply-chain-security.mdx).
 It does not replace them.
 
 ## Why counting in the kernel is cheap

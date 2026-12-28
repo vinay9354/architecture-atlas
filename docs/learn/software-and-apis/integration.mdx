@@ -1,0 +1,216 @@
+---
+title: Integrating systems
+description: How systems that were never made for each other exchange data. Choosing between a call, a message, a file and an event, protecting your own model, and finding what never arrived.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A company has a web shop, a system for orders, one for the warehouse, one for accounting and one for customer service. One was bought ten
+years ago, one is rented from a provider, and three were written by different teams. An order has to pass through all five.
+
+At first, somebody connects the shop to the warehouse. Then the warehouse to accounting. Three years later, nobody dares to update the
+order system, because nobody knows who reads from it.
+
+**Integration** is the work of letting separate systems exchange data and start each other's work, so that each can still change and fail on
+its own.
+
+After this lesson you can:
+
+- choose a way to connect two systems from four questions;
+- keep the odd ideas of a foreign system out of your own;
+- find data that got lost without an error message.
+
+You should know what an [API](./api-design.mdx) and a [queue](../system-design/queues-and-logs.mdx) are.
+
+## Four questions for each connection
+
+1. **How quickly must the other side know?** In seconds, in minutes, or by tomorrow?
+2. **How much, and in what form?** A few large files, or millions of small messages?
+3. **Who owns the other side?** Your team, another team, or another company? How often does it change?
+4. **What if the other side is down for an hour?** Wait, collect, or go on and repair it later?
+
+The answers lead to one of five ways:
+
+| Way                  | Good for                                                       | Price                                                              |
+| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Direct call**      | An answer is needed now                                        | If the other side is down, you are too                             |
+| **Message or event** | Several receivers, bursts, the receiver may be down            | You run a message system, and data is a little late                |
+| **File at night**    | Large amounts, accounting, partners who want it that way       | Up to a day old; one bad line can stop the whole file              |
+| **Copying changes** from the database | An old system without any interface            | You depend on its internal tables                                  |
+| **Shared database**  | Parts of one application with one owner                        | For separate systems: every change of a table can break the others |
+
+The last one is tempting, because it works on the first day. Two teams write to the same table, and from then on neither can change it alone.
+There is also no place to check who may do what.
+
+A company needs several ways at once. The shop asks the warehouse directly “is it in stock?”. It announces “order placed” as
+an event. Accounting gets a file at night, because it closes the books once a day anyway.
+
+## From a web of lines to an order
+
+Between 5 systems there are 5 × 4 ÷ 2 = 10 possible connections. Between 20, there are 190. Each one that you really build has its own format,
+its own errors, and one person who understands it.
+
+```mermaid title="Three ways to bring order into it"
+flowchart TB
+  subgraph M["Message system in the middle"]
+    S1["Shop"] -->|"order placed"| B[("Broker")]
+    B --> W1["Warehouse"]
+    B --> A1["Accounting"]
+  end
+  subgraph I["An interface in front of each old system"]
+    S2["Shop"] -->|"calls"| P["Order API"]
+    P -->|"translates"| O["Old order system"]
+  end
+  M ~~~ I
+```
+
+**A message system in the middle.** Each system connects once. A new receiver does not change the sender.
+
+**An interface in front of each old system.** Nobody touches the tables of the old system any more. If you [replace it step by step](./strangler-fig-migration.mdx), only the
+interface has to be adapted. Some companies build this in layers: interfaces for systems, on top of them interfaces for processes, and on top of
+those one for each channel, such as the app. That pays off with many channels. With three systems, it is only more to run.
+
+**A central platform.** An **enterprise service bus** (ESB) passes on, translates and controls everything. A rented version with ready-made
+connections is called **iPaaS**, integration platform as a service. It is quick for connecting bought products with each other. The danger is the same for both: the rules
+of the business move into the platform, and then a single team has to approve every change.
+
+So a rule for everything in the middle: **it may pass on and translate, but it must not decide.** Who gets a discount belongs in the shop.
+
+## Do not let the foreign model in
+
+The old order system calls a customer `KD_NR_2`, and status 7 means “sent, but only partly”. If your code uses these words everywhere, you
+have married that system.
+
+Put a small translation layer at the border, called an **anti-corruption layer**. Inside your system there is only `customerId` and
+`partly_shipped`. If the provider changes something, you change one place.
+
+The same helps with rented software. Its interface changes when the provider wants it to, and its [limits on the number of
+calls](../system-design/rate-limiting.mdx) apply to you. Keep both in the layer.
+
+### One owner for each fact
+
+If five systems hold the address of a customer, which one is right? Decide **for each field**, not for each system: customer service
+owns the address, accounting owns the tax number. The owner announces changes, and the others only copy.
+
+If two systems may change the same field, you need a rule for conflicts. “The last one wins” loses changes without a word. [Write
+conflicts](../distributed-systems/write-conflicts.mdx) shows better ways. Best of all, avoid it.
+
+### Partners with their own standards
+
+Large retailers and transport companies often exchange orders, invoices and delivery notes as **EDI** (electronic data interchange).
+These are strict formats, such as X12, which has been around for more than 40 years, and EDIFACT. Do not spread them in your system. Let one component translate them
+into your own messages.
+
+## Failures are normal
+
+A connection breaks in the middle: the receiver has saved, but its answer gets lost. Or line 48,213 of a file is broken. For the first
+case, there are proven tools:
+
+| Problem                                       | Tool                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| The same message arrives twice                | [A key that recognizes repeats](../distributed-systems/idempotency-and-delivery.mdx) |
+| Saved, but not announced                      | [Outbox](../distributed-systems/outbox-and-inbox.mdx)                               |
+| A message fails again and again               | [Dead letter queue](../system-design/queues-and-logs.mdx)                           |
+| Step 3 of 4 fails                             | [Saga](../distributed-systems/transactions-and-sagas.mdx)                           |
+| The other side changes its format             | [Rules for schemas](./changing-event-schemas.mdx)                                   |
+
+For files: check the whole file first, set bad lines aside with the reason, and process the rest, **if** the partner agrees. For payments, it is often better to
+reject the whole file.
+
+### What never arrived raises no error
+
+All these tools need a message to work with. But what if the partner never sent it? Its server was down, its program has a bug, or your
+address was wrong for an hour. No queue, no alarm and no log knows about it.
+
+Only **reconciliation** finds this: you regularly compare two independent records of the same facts.
+
+```mermaid title="Two paths that must agree in the morning"
+flowchart TB
+  P["Parcel service"] -->|"message for each scan, in seconds"| Q["Queue"]
+  Q --> D[("Your scans")]
+  P -->|"file with all scans of the day"| R["Comparison at night"]
+  D --> R
+  R -->|"adds what is missing"| D
+  R -->|"too many missing"| A["Alarm to a person"]
+```
+
+**An example.** A parcel service reports 480,000 scans in its file for Monday. You have 479,520. So 480 are missing, which is 0.1%. The program adds them
+and marks them as “added later”, so that your statistics on speed stay honest.
+
+Four details decide whether it works:
+
+- **The second record must come from somewhere else.** If you compare your database with your own queue, you find only your own errors.
+- **Compare numbers, then single items.** 480,000 on both sides can still mean 100 missing and 100 double.
+- **Mind the edge of the day.** A scan at 23:59:58 may have reached you on Tuesday. Compare by the time of the scan, not of the arrival, and run
+  the comparison a few hours after midnight.
+- **Decide what is normal.** 0.1% is added automatically. At 2%, somebody has to call the partner. These limits are examples; yours come from what a
+  mistake costs.
+
+For money, compare the sums too, not only the number of items.
+
+## Keep a list
+
+For every connection, write down: from, to, way, format and version, who is responsible, what breaks if it stops, and where the alarm goes. One
+line each is enough.
+
+This table is worth more than any platform. Without it, the question “may we switch off the old order system?” takes three months.
+
+### Common mistakes
+
+- **Sending and forgetting.** Nobody notices for weeks that a partner is no longer sending anything. An alarm on “no messages for an hour” finds it on
+  the same day.
+- **Synchronizing in both directions without a rule.** Two systems overwrite each other, sometimes in an endless circle.
+- **Trusting the partner.** Check the size, the form and the sender of everything that comes in, before it goes into a queue.
+- **One password for all partners.** If one of them loses it, you have to change it for all. Give each its own.
+
+## Check yourself
+
+<Quiz
+  question="Accounting needs all bookings of the day, about 200,000, for its closing at night. What fits?"
+  options={[
+    {text: 'A direct call for each booking', why: 'Accounting would have to be available all day, and does nothing with the data until night.'},
+    {text: 'Access to the tables of the shop', why: 'Then the shop can no longer change its tables without asking accounting.'},
+    {
+      text: 'A file at night, with a count and a total',
+      correct: true,
+      why: 'Large, regular, and nobody needs it earlier. The count and the total show whether everything has arrived.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A partner’s server did not send any messages for two hours. Your queue, your workers and your dead letter queue are fine. How do you find out?"
+  options={[
+    {
+      text: 'By comparing with a list from the partner',
+      correct: true,
+      why: 'Only an independent record shows what should have arrived. An alarm on unusual silence helps as well.',
+    },
+    {text: 'By processing the messages in the queue again', why: 'The missing messages have never been in the queue.'},
+    {text: 'By looking into the dead letter queue', why: 'It contains messages that arrived and failed. These never arrived.'},
+  ]}
+/>
+
+<Quiz
+  question="The central platform now calculates which customers get free delivery. Why is that a problem?"
+  options={[
+    {text: 'The platform is too slow for it.', why: 'The calculation is probably quick. The problem is where the rule is.'},
+    {
+      text: 'The rule is hidden from the team that owns it.',
+      correct: true,
+      why: 'The shop team can no longer change or test its own rule, and every change waits for the platform team.',
+    },
+    {text: 'It is not a problem, because the rule is in one place.', why: 'One place is good, but it should be in the system that is responsible for prices.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026.
+
+- Gregor Hohpe and Bobby Woolf, [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/patterns/messaging/IntegrationStylesIntro.html):
+  files, a shared database, calls and messages as the basic ways.
+- Microsoft, [Anti-corruption layer](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer): translating at
+  the border.
+- [X12](https://x12.org/): the organization behind one of the two EDI formats, and its age.

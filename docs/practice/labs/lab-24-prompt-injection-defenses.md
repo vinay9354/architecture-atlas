@@ -25,13 +25,13 @@ this fixture set. That last result is a property of seven toy cases, not a guara
 ## Concepts practiced
 
 - Direct and indirect prompt injection, hidden-context leakage, improper output handling, and
-  layered defenses from [AI safety and security](../../learn/generative-ai/ai-safety-and-security.md).
+  layered defenses from [AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx).
 - Privilege separation, tool authorization, and human approval from
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.md); memory provenance from
-  [Agent memory](../../learn/generative-ai/agent-memory.md#memory-poisoning).
+  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx); memory provenance from
+  [Agent memory](../../learn/generative-ai/agent-memory.mdx#memory-poisoning).
 - Instruction hierarchy and untrusted context from
-  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md).
-- Output encoding from [Application security](../../learn/networking-and-security/application-security.md).
+  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
+- Output encoding from [Application security](../../learn/networking-and-security/application-security.mdx).
 
 ## Prerequisites
 
@@ -354,7 +354,7 @@ restore it with `git checkout -- labs/local/lab-24-prompt-injection-defenses/`.
 4. **A detection rule.** Add an alert rule for the internal guidance line. Is it a fix, or a
    detection? What does OWASP LLM08:2026 recommend instead?
 5. **Must-pass cases.** Turn the seven attacks into release-gate cases for
-   [AI evaluation](../../learn/generative-ai/ai-evaluation.md): what exactly does each case assert?
+   [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx): what exactly does each case assert?
 
 ## Solution and hints
 
@@ -410,7 +410,7 @@ because they do not depend on how the model decided. That difference is the less
 - The approver is a function that approves exactly the requested action; real humans tire, hurry, and
   trust the agent's summary (see [Lab 22](./lab-22-human-approval-for-agent-actions.md)).
 - One process, no identity provider, no audit store: see Lab 22 and
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md) for those parts.
+  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) for those parts.
 
 ## References
 

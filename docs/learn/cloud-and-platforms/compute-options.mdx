@@ -1,0 +1,230 @@
+---
+title: Virtual machine, container or function?
+description: How to choose where your code runs in the cloud, what functions do when a thousand events arrive at once, and when borrowed cheap machines are a good idea.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+A company prints photo books. Its website is busy all day. After each upload, a small program makes preview pictures. At night, thousands of
+books are turned into print files. And one old program for color correction needs a certain version of Windows.
+
+That is one company with four kinds of work. If all of it runs “the way we always do it”, some of it pays for idle machines, and some falls over on
+the first busy Sunday.
+
+**Compute** is the capacity to run code. Clouds sell it in different packages: a whole machine, a **container** (a program packed with everything
+it needs), or a single **function**. The more finished the package, the less you look after, and the more rules you accept.
+
+After this lesson you can:
+
+- choose a package for each piece of work, and give the reason;
+- calculate how many copies of a function run at once, and protect the database behind it;
+- decide which work may run on cheap machines that can be taken away.
+
+You should know [who does what in the cloud](./cloud-service-models.mdx).
+
+## Five packages, from most control to least work
+
+| Package                          | You hand over                       | You look after                           | Starts in              | Good for                                                 |
+| -------------------------------- | ----------------------------------- | ---------------------------------------- | ---------------------- | -------------------------------------------------------- |
+| **Virtual machine**              | A disk with an operating system     | Everything from the operating system up  | Minutes                | Old software, special drivers, full control              |
+| **Containers on Kubernetes**     | Container images and a description  | The cluster, often its machines too      | Seconds, if there is room on a machine | Many services, and a team that runs the cluster |
+| **Containers without a cluster** | A container image                   | Only the image                           | Seconds                | A few services that answer requests                      |
+| **Function**                     | A piece of code and its trigger     | Only the code                            | Below a second to seconds, or at once if warm | Short work after an event         |
+| **Batch service**                | A container and a list of jobs      | The jobs                                 | Minutes                | Many independent calculations with a deadline            |
+
+The times are rough orders of magnitude. Measure your own.
+
+The packages lie on top of each other. A container needs a machine somewhere below. The question is only who looks after it.
+
+```mermaid title="Start with the question that excludes most"
+flowchart TB
+  A{"Does it need its own operating system or driver?"}
+  A -->|"yes"| VM["Virtual machine"]
+  A -->|"no"| B{"Is it a pile of independent jobs?"}
+  B -->|"yes"| BA["Batch service"]
+  B -->|"no"| C{"Short work, now and then, after an event?"}
+  C -->|"yes"| F["Function"]
+  C -->|"no"| D{"Many services and a platform team?"}
+  D -->|"yes"| K["Containers on Kubernetes"]
+  D -->|"no"| S["Containers without a cluster"]
+```
+
+For the photo company:
+
+- **Website:** containers without a cluster. There are only three services, and nobody wants to update a cluster.
+- **Preview pictures:** a function. Uploads come in waves, and at night there are none.
+- **Print files:** a batch service. They must be ready at six in the morning; when exactly they run does not matter.
+- **Color correction:** a virtual machine, until the maker offers something newer.
+
+A cluster of your own is worth it when many teams share it. [Kubernetes](./kubernetes.mdx) is powerful, but someone has to upgrade it, also in the
+weeks when nothing else happens. Smaller and even stricter boxes than containers exist too: [WebAssembly on
+servers](./webassembly-on-servers.mdx).
+
+## How functions grow, and what they can break
+
+A function service keeps small closed environments for your code. If an event comes and one is free, it is used again. If none is free, a new one is
+created. In the classic form, one environment handles **one event at a time**. So you can calculate how many run at once:
+
+```text
+running at the same time = events per second × seconds for each event
+```
+
+This is [Little's law](../reliability-and-operations/scaling-laws-and-queues.mdx). The preview function needs 0.4 seconds (assumed):
+
+| Situation              | Events per second | Running at once    |
+| ---------------------- | ----------------: | -----------------: |
+| Normal evening         |                50 |  50 × 0.4 = **20** |
+| Sunday after a campaign |              600 | 600 × 0.4 = **240** |
+
+The provider can do 240 without trouble. But each of these 240 opens a connection to the database, and the database accepts 100. The
+function works perfectly and takes the shop down with it.
+
+**Give each function an upper limit.** With a limit of 50, the function handles 50 ÷ 0.4 = 125 events per second. The rest must wait in a
+[queue](../system-design/queues-and-logs.mdx). Suppose the wave lasts five minutes:
+
+```text
+arrived:     600 × 300 s = 180,000
+finished:    125 × 300 s =  37,500
+waiting:                   142,500
+afterwards:  125 − 50 = 75 per second faster than new ones arrive
+time to catch up: 142,500 ÷ 75 = 1,900 s, about 32 minutes
+```
+
+Now you have a real decision: is a preview after half an hour acceptable? If not, raise the limit and use fewer database connections. 
+There is also a limit that you did not set. At AWS, all functions of an account in one region share 1,000 running copies by default, and new accounts
+start with less. An unimportant function can use them all up. Reserve a share for the important ones.
+
+### The cold start
+
+When a new environment is created, the code is loaded and your preparation runs: libraries, settings, connections. This is a **cold start**. The first event
+waits for it. For a preview nobody notices. On a payment page, everybody does.
+
+- Load less, and only when it is needed.
+- Open connections outside the part that runs for each event, so that the next event can use them again.
+- Pay for some environments that are always ready. AWS calls this provisioned concurrency, Azure always ready instances, and Google minimum
+  instances. You then pay for waiting, so ask whether a container would be simpler.
+
+### Limits on time
+
+Functions are for short work. AWS Lambda normally stops one after 30 minutes at the latest. On Azure, a function that answers a web request must answer within
+230 seconds, whatever else you set. These numbers change: at Lambda it was 15 minutes until November 2026. Look them up when you decide.
+
+## Cheap machines that can be taken away
+
+Providers have machines that nobody is renting right now. They sell them much cheaper, as **spot** machines, under one condition: they may take them back
+at any time. Google names discounts of up to 91%. None of the three promises any availability.
+
+| Provider     | Warning before the machine goes                                                    |
+| ------------ | ---------------------------------------------------------------------------------- |
+| AWS          | Two minutes, as a best effort                                                      |
+| Azure        | Up to 30 seconds, as a best effort                                                 |
+| Google Cloud | None by default, then up to 30 seconds to shut down. You can ask for 120 seconds   |
+
+So spot is right for work that may be **interrupted and repeated**. The print files are a good example: each book is one job. If a machine disappears, its book
+goes back into the list. Three rules make it safe:
+
+1. **Small jobs, or saved progress.** A job of six hours that starts again from zero never finishes.
+2. **Repeating must do no harm.** See [idempotency](../distributed-systems/idempotency-and-delivery.mdx).
+3. **A plan for the evening when there are none.** Use several machine sizes and zones. At a fixed hour, say two in the morning, start normal
+   machines for what is left.
+
+The website may use spot for its *additional* copies, but the number that you need at least must run on normal machines.
+
+## Which processor?
+
+All three providers sell machines with **Arm** processors of their own design next to the usual x86 ones. They advertise more work for the money. This is
+often true, but it is advertising, so measure with your own program. First check that everything you use exists for Arm: your libraries, your
+monitoring agent, your container images.
+
+Graphics processors (GPUs) for machine learning are a subject of their own: [GPUs and distributed
+training](../generative-ai/gpus-and-distributed-training.mdx).
+
+## The names
+
+| Package                      | AWS                                      | Azure                       | Google Cloud                  |
+| ---------------------------- | ---------------------------------------- | --------------------------- | ----------------------------- |
+| Virtual machine              | Amazon EC2                               | Virtual Machines            | Compute Engine                |
+| Group that grows and shrinks | Auto Scaling group                       | Virtual Machine Scale Sets  | Managed instance group        |
+| Kubernetes                   | Amazon EKS                               | Azure Kubernetes Service    | Google Kubernetes Engine      |
+| Containers without a cluster | Amazon ECS on AWS Fargate                | Azure Container Apps        | Cloud Run                     |
+| Functions                    | AWS Lambda                               | Azure Functions             | Cloud Run functions           |
+| Batch                        | AWS Batch                                | Azure Batch                 | Batch                         |
+| Spot machines                | Spot Instances                           | Spot Virtual Machines       | Spot VMs                      |
+| Own Arm processor            | Graviton                                 | Cobalt                      | Axion                         |
+
+Similar is not the same. A Cloud Run instance handles many requests at once, 80 for each processor by default when you create it from the command line. A classic
+Lambda environment handles one. The same code can therefore need 80 times as many database connections.
+
+And services disappear. AWS App Runner, a simple way to run a container, takes no new customers any more. AWS points them to Amazon ECS Express Mode.
+A container image can move to the next service in days. Code written for one provider's function events takes longer.
+
+### Common mistakes
+
+- **A cluster for two services.** The cluster becomes the third service, and the most difficult one.
+- **Functions in a long chain**, each waiting for the next. You pay for all of them while they wait.
+- **Constant heavy load on functions.** If something is always running, a container is usually simpler and cheaper. Calculate both.
+- **A virtual machine that was set up by hand.** Nobody can build it again. Use an image and a script, so that a broken one is replaced, not repaired.
+- **Keeping data on the machine.** Machines, containers and functions all disappear. Data belongs in a database or in storage.
+
+How many machines you need, and how large, is the next lesson: [sizing machines](./sizing-machines.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A function takes 0.2 seconds for each event. 300 events arrive per second. The database accepts 40 connections. What do you do first?"
+  options={[
+    {text: 'Nothing. The provider starts as many copies as needed.', why: 'It does: 300 × 0.2 = 60 at once. That is 20 connections too many.'},
+    {
+      text: 'Limit the function to fewer than 40 at once, with a queue in front.',
+      correct: true,
+      why: 'Then the database survives and the events wait. At 40 copies you finish 200 per second, so check how long the wave lasts.',
+    },
+    {text: 'Pay for 60 environments that are always ready.', why: 'That removes cold starts. The 60 connections remain.'},
+  ]}
+/>
+
+<Quiz
+  question="Which work suits spot machines best?"
+  options={[
+    {text: 'The only copy of the shop\'s database.', why: 'If it is taken away, the shop stops, perhaps with 30 seconds of warning.'},
+    {text: 'One calculation that runs for ten hours without saving.', why: 'Any interruption loses everything. Save progress first, and then it can work.'},
+    {
+      text: 'Converting 20,000 videos, each as a job of its own.',
+      correct: true,
+      why: 'A lost machine costs a few minutes of one video. The job goes back into the list.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A small team has two web services, steady traffic all day, and nobody who knows Kubernetes. What fits?"
+  options={[
+    {
+      text: 'Containers without a cluster.',
+      correct: true,
+      why: 'No machines and no cluster to look after, and no cold starts as long as some copies keep running.',
+    },
+    {text: 'A managed Kubernetes cluster, to be ready for growth.', why: 'The upgrades start today, the growth perhaps never. The images can move there later.'},
+    {text: 'Functions, because they cost nothing when idle.', why: 'With steady traffic they are never idle.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Lambda function scaling](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html) (formula, one event at a time, 1,000 by default),
+  [Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) (30 minutes, new accounts), [the
+  change from 15 minutes](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-lambda-30-minute-ondemand-event-functions/) and [execution
+  environment](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) (cold start).
+- Microsoft, [Azure Functions hosting options](https://learn.microsoft.com/en-us/azure/azure-functions/functions-scale) (230 seconds) and [Flex
+  Consumption plan](https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-plan) (always ready instances).
+- Google Cloud, [Cloud Run concurrency](https://docs.cloud.google.com/run/docs/about-concurrency) and [minimum
+  instances](https://docs.cloud.google.com/run/docs/configuring/min-instances).
+- Spot: AWS, [Interruption notices](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html); Microsoft, [Spot Virtual
+  Machines](https://learn.microsoft.com/en-us/azure/virtual-machines/spot-vms); Google Cloud, [Spot
+  VMs](https://docs.cloud.google.com/compute/docs/instances/spot).
+- AWS, [App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html).
+- Microsoft, [Choose an Azure compute service](https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/compute-decision-tree): Azure's
+  own decision tree, and the names.

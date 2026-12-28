@@ -13,14 +13,14 @@ checked: 2026-12-12
 > saga with idempotency keys at every boundary, an explicit state for "we do not know yet", and a
 > daily reconciliation that proves no customer was charged twice and no seller paid for nothing.
 
-**Applies:** [transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx), [resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx), [message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md), [event-driven architecture](../learn/software-and-apis/event-driven-architecture.md), [API design](../learn/software-and-apis/api-design.md), [relational databases](../learn/data/relational-databases.md)
+**Applies:** [transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx), [resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx), [message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx), [event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx), [API design](../learn/software-and-apis/api-design.mdx), [relational databases](../learn/data/relational-databases.mdx)
 
 The saga mechanics (compensation, pivot, outbox, inbox) are taught on the
 [transactions page](../learn/distributed-systems/transactions-and-sagas.mdx), whose
 AtlasMart checkout is a four-step, single-merchant saga. This case adds what real marketplaces need:
 several sellers per order, a final amount that differs from the authorized one, refunds, unknown
 payment outcomes, and settlement reconciliation. Double-entry ledgers are taught on
-[Banking and finance](../learn/enterprise-and-industry/banking-and-finance.md) and only used here. Every
+[Banking and finance](../learn/enterprise-and-industry/banking-and-finance.mdx) and only used here. Every
 number is a labelled **Vellacourt assumption** (V-n) or arithmetic from one.
 
 ## Business context and outcome
@@ -438,7 +438,7 @@ flowchart TB
 payout never depends on a capture the PSP did not settle.*
 
 Matched lines become double-entry postings in the finance ledger (PSP receivable, fee expense,
-seller payables, commission income), designed as on [Banking and finance](../learn/enterprise-and-industry/banking-and-finance.md).
+seller payables, commission income), designed as on [Banking and finance](../learn/enterprise-and-industry/banking-and-finance.mdx).
 Chargebacks arrive in the same file and open a case; a lost chargeback debits the seller's payable
 or Vellacourt's loss account by policy.
 
@@ -446,7 +446,7 @@ or Vellacourt's loss account by policy.
 
 - **Card data:** card entry in PSP-hosted fields; Vellacourt stores only PSP tokens and references.
   The checkout pages can still affect payment security, so the PCI DSS assessor confirms scope
-  ([Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md)).
+  ([Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx)).
 - **Webhooks:** signature verified with the PSP's current key, timestamp within 5 minutes
   (assumption), then stored in the inbox before processing; unsigned calls are dropped and counted.
 - **Only the payment service holds PSP credentials,** in the secrets manager, rotated; the refund
@@ -491,7 +491,7 @@ detects any PSP operation whose result was lost in flight (see
   in an hour.
 - **Tracing:** the order id and the operation key are trace attributes on every command, reply, PSP
   call, and webhook, so one search shows an order's whole saga
-  ([Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md)).
+  ([Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx)).
 - **Runbooks** map each stuck state to an action; staff can **resume** or **compensate** a saga from
   an admin tool, never edit its row.
 
@@ -607,16 +607,16 @@ builds. **Option A: capture at checkout** wins when prices are fixed and fulfilm
 ## Related topics
 
 - **Before:** [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md);
+  [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx);
   [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [API design](../learn/software-and-apis/api-design.md)
+  [API design](../learn/software-and-apis/api-design.mdx)
 - **Alongside:** [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md);
   [Lab 16: event-driven workflow](../practice/labs/lab-16-event-driven-workflow.md);
-  [Banking and finance](../learn/enterprise-and-industry/banking-and-finance.md);
-  [E-commerce](../learn/enterprise-and-industry/e-commerce.md);
+  [Banking and finance](../learn/enterprise-and-industry/banking-and-finance.mdx);
+  [E-commerce](../learn/enterprise-and-industry/e-commerce.mdx);
   [Case study 04](./e-commerce-with-flash-sale-traffic.md); [Case study 13](./real-time-fraud-detection-pipeline.md);
-  [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md)
-- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md).
+  [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx)
+- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx).
 
 ## References
 

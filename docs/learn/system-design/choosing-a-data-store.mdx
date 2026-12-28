@@ -89,7 +89,7 @@ within reach of one relational server. A unique constraint on concert and seat m
 the **source of truth**: if two stores disagree, this one is right.
 
 **The concert page** is read 5,000 times a second and may be a minute old. That calls for a copy in front of the
-database, not for a new database. See [caching](../data/caching.md).
+database, not for a new database. See [caching](../data/caching.mdx).
 
 **Sessions** are looked up by one exact key, 8,000 times a second, and losing them only means signing in again. An
 in-memory key-value store fits. Check how it saves to disk: with the common Redis setting that saves once per second, a

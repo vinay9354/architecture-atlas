@@ -1,0 +1,237 @@
+---
+title: Banking and payments
+description: How a bank keeps its books in balance with a double-entry ledger, how a payment moves between banks, and how daily reconciliation finds what went wrong.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+Ana sends 80 euros to a friend. The money must leave her account, cross a payment network and arrive at another bank, all
+within seconds. Halfway through, the connection drops. Did the 80 euros arrive? Until somebody knows, two banks may each
+have a different idea of who owns the money.
+
+One rule shapes everything in a bank's systems: **money may move, but it must never appear or disappear, and every
+movement must be explainable years later.**
+
+After this lesson you can:
+
+- design a ledger that proves itself right;
+- follow a payment from promise to settlement, and handle an answer that never comes;
+- say what reconciliation finds, and why a bank does it every day.
+
+You should know [idempotency](../distributed-systems/idempotency-and-delivery.mdx) and what a database transaction is.
+
+## The ledger: every movement has two sides
+
+The obvious design is a table with one balance for each account. To pay, you subtract from one row and add to another. When
+a customer asks why the balance is 20 euros too low, the table has no answer.
+
+A **double-entry ledger** stores every movement. Each event is one **entry** with two or more lines, and the lines of an entry
+always add up to zero. This lesson writes money coming into an account of the bank as plus, and money the bank owes as minus.
+
+| What happens                                     | Lines of the entry                                                   | Sum |
+| ------------------------------------------------ | -------------------------------------------------------------------- | --: |
+| Ana receives 250.00 from another bank            | Settlement account +250.00, Ana -250.00                              |   0 |
+| Ana sends 80.00 and pays a fee of 0.50           | Ana +80.50, settlement account -80.00, fee income -0.50              |   0 |
+| The fee was a mistake and is given back          | Fee income +0.50, Ana -0.50                                          |   0 |
+
+Ana's account is negative because her money is a debt of the bank: it must pay her when she asks. After the three
+entries it stands at -170.00, so her app shows 170 euros.
+
+The **settlement account** holds the bank's own money at the payment system.
+
+If each entry adds up to zero, so does the whole ledger. A total that is not zero proves that there is a bug.
+
+Five rules keep it that way:
+
+- **Never change or delete an entry.** Correct a mistake with a new entry that points to the old one, as in the third row.
+- **The balance is a result.** Store it for speed, update it in the same transaction as the entry, and compare it every
+  night with the sum of the lines.
+- **Count in whole cents.** Computers cannot store 0.10 exactly as a floating-point number, so sums drift. How many
+  digits a currency has comes from the standard ISO 4217: two for the euro, none for the yen.
+- **Lose no cent when dividing.** 100.00 split in three is 33.34, 33.33 and 33.33.
+- **Give each entry a unique key** from the business event, so that a repeated request posts only once.
+
+## A hold is a promise, not a movement
+
+You pay at a petrol station before you fill up. The station does not know the amount yet, so your bank **holds** a sum:
+the money is still yours, but you cannot spend it twice. Later the final amount arrives, the bank posts an entry and
+removes the hold.
+
+So an account has two balances. The **ledger balance** is the sum of the entries. The **available balance** is what is left
+after the holds. Checking the available balance and placing the hold must be one step. Otherwise two payments at the same
+moment both see enough money.
+
+A payment goes through three stages:
+
+| Stage             | What it means                                          | With a card               | With an instant transfer |
+| ----------------- | ------------------------------------------------------ | ------------------------- | ------------------------ |
+| **Authorization** | “This customer can pay”                                | At once                   | Within the same seconds  |
+| **Clearing**      | The banks agree who owes how much                      | Hours or days later       | Within the same seconds  |
+| **Settlement**    | The banks really pay each other                        | Later still, as one total | Within the same seconds  |
+
+## When no answer comes
+
+This is the path of Ana's 80 euros. The messages between the banks have names from **ISO 20022**, an international standard
+for financial messages: `pacs.008` carries a payment, `pacs.002` its result.
+
+```mermaid title="An instant payment, seen from Ana's bank"
+sequenceDiagram
+  participant H as Payment service
+  participant L as Ledger
+  participant S as Payment system
+  H->>L: hold 80.50 for payment P
+  H->>H: check fraud and sanctions lists
+  H->>S: pacs.008, payment P
+  alt accepted
+    S-->>H: pacs.002, accepted
+    H->>L: post the entry, remove the hold
+  else rejected
+    S-->>H: pacs.002, rejected
+    H->>L: remove the hold
+  else no answer
+    H->>S: pacs.028, what happened to P?
+  end
+```
+
+The third case is the hard one. **A timeout is not a “no”.** If the bank treats it as one and sends the payment again under a
+new number, the friend may receive 160 euros. So the payment becomes “unknown”, and the bank asks about the same number
+until it has a definite answer.
+
+What does Ana see in the meantime? For euro payments, the law decides. If her bank has no confirmation 10 seconds after
+it received the order, it must put her account back at once to where it would have been without the payment. If the payment
+went through after all, the risk is the bank's, not Ana's. In the ledger, a sensible way to show this is an account of
+its own for open cases, with an owner who must bring it back to zero.
+
+The same EU regulation explains why old bank systems are being rebuilt. Since October 2025, banks in the euro area that
+offer transfers must offer instant ones at every hour of every day, and check the name of the receiver first. A system that
+books everything in one run at night cannot do that.
+
+## Reconciliation: compare your books with the others
+
+Your ledger can add up to zero and still be wrong. Perhaps the payment system moved money that you never booked.
+**Reconciliation** compares two records that should agree, and makes every difference somebody's job. A difference is
+called a **break**.
+
+Each day the bank matches its entries on the settlement account with the report of the payment system, by payment number:
+
+| Payment | Our ledger | Their report | Result                                                                     |
+| ------- | ---------: | -----------: | -------------------------------------------------------------------------- |
+| P-001   |    +250.00 |      +250.00 | Matches                                                                    |
+| P-002   |     -80.00 |       -80.50 | Amount differs: probably a fee booked in the wrong place                   |
+| P-004   |    missing |      +120.00 | Money arrived that we never booked: find the owner                         |
+| P-005   |     -20.00 |      missing | Often just timing. It should be in tomorrow's report. If not, investigate  |
+
+Watch the **age of the oldest open break**, not the share that matches. Of a million payments a day, 99.99%
+still leaves 100 cases. One of them, three weeks old, may be a fraud.
+
+## Worked example: a batch bank goes instant
+
+Hollin Mutual Bank is invented, and so are its numbers. Its central system posts everything at night. Now it needs instant
+payments around the clock. An ordinary day brings 400,000 instant payments, 600,000 card payments and 300,000 other entries.
+
+**How much is that?** Together 1.3 million entries a day, or 15 a second on average. On payday there are 2.5 times as many,
+and the busiest hour gets 10% of them: 1,300,000 × 2.5 × 10% ÷ 3,600 = 90 a second. Hollin plans for twice that, 180 a second. One
+well-run relational database can do this.
+
+**What is hard, then?**
+
+- **One account is in every payment.** Each instant payment also changes the settlement account: 400,000 × 2.5 × 10% ÷ 3,600 =
+  28 times a second, and each change waits for the one before. Hollin splits this balance into 16 rows and adds them up when
+  it needs the total. A customer's balance stays one row, because the check for enough money needs it.
+- **The settlement account can run dry.** Suppose 45,000 payments of 120 euros on average leave in the busiest hour. That is 5.4 million euros. If
+  the account is empty on a Sunday, payments fail although every customer has money.
+- **The old system cannot be replaced in time.** Hollin puts a new ledger **in front of it**. The new one owns holds and
+  balances during the day, and hands its entries to the old one at night. The price is a second reconciliation, between the
+  two. Later, products move over one at a time ([Legacy modernization](./legacy-modernization.mdx)).
+
+```mermaid title="Hollin after the change"
+flowchart TB
+  C["App and branches"] -->|"payment order"| P["Payment service"]
+  P -->|"ask in parallel"| F["Fraud and sanctions checks"]
+  P -->|"hold and post"| L[("New ledger")]
+  P -->|"ISO 20022 messages"| G["Payment system"]
+  L -->|"entries, every night"| O[("Old core system")]
+  L --> R["Reconciliation"]
+  G -->|"daily report"| R
+  O --> R
+```
+
+## Where the ledger runs
+
+One place must decide about each account. If two regions can both change the same balance, both may say yes to the last 100
+euros. Most banks can use one database with an up-to-date copy in another zone. If the whole region fails, the last seconds may be
+missing, and reconciliation repairs them. If that is not acceptable, a database can spread over regions by
+[consensus](../distributed-systems/consensus-with-raft.mdx). Then every write waits for a majority.
+
+### Who may touch the money
+
+Nobody changes the ledger database by hand. A manual entry needs a second person's approval. Card numbers stay in a small, separate area, because the card industry's rules (PCI DSS)
+apply wherever they are stored. More rules, such as the EU's DORA, are in
+[Compliance for architects](../networking-and-security/compliance.mdx). How a bank scores a payment for fraud in milliseconds is worked out in a [case
+study](../../case-studies/real-time-fraud-detection-pipeline.md).
+
+### Common mistakes
+
+- **Storing money as a floating-point number.** Breaks of 0.01 appear, and nobody finds the reason.
+- **Fixing a balance with an update.** The number is right again, and the explanation is gone.
+- **Treating a timeout as a failure.** You pay twice, or give money back that has already left.
+
+## Check yourself
+
+<Quiz
+  question="A customer was charged a fee of 0.50 by mistake. How do you correct it?"
+  options={[
+    {text: 'Add 0.50 to the balance.', why: 'Then the balance no longer matches the entries, and nobody can explain the difference.'},
+    {text: 'Delete the wrong entry, so that the history is clean.', why: 'The fee was really charged, perhaps already printed on a statement. History must show that.'},
+    {
+      text: 'Post a new entry that reverses the fee.',
+      correct: true,
+      why: 'Both events stay visible, the lines still add up to zero, and the new entry points to the one it corrects.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The sum of all lines in your ledger is exactly zero. What does that prove?"
+  options={[
+    {
+      text: 'No entry is one-sided. Whole payments can still be missing.',
+      correct: true,
+      why: 'An entry that was never posted leaves the sum at zero. Only a comparison with the other side’s records finds it.',
+    },
+    {text: 'The books are right, so reconciliation can be skipped.', why: 'The test looks only inside your ledger. It knows nothing about the money that really moved.'},
+    {text: 'All customers together have a balance of zero.', why: 'Customers have money. The accounts of the bank balance it.'},
+  ]}
+/>
+
+<Quiz
+  question="An instant euro payment gets no answer within 10 seconds. What should the sending bank do?"
+  options={[
+    {text: 'Send it again under a new number, to be quick.', why: 'If the first one arrived, the receiver is paid twice.'},
+    {
+      text: 'Restore the customer’s account and ask what happened to the same payment.',
+      correct: true,
+      why: 'The regulation protects the customer after 10 seconds. The bank still has to find out where the money is.',
+    },
+    {text: 'Mark it as failed and close the case.', why: 'The timeout says nothing about the result. The money may already be at the other bank.'},
+  ]}
+/>
+
+**Go on with** [trading and matching engines](./trading-and-matching-engines.mdx), or the [lab on race
+conditions](../../practice/labs/lab-05-race-condition.md), where two payments spend the same money.
+
+## Sources
+
+Checked on 29 December 2026:
+
+- European Union, [Regulation 2024/886 on instant credit transfers in euro](https://eur-lex.europa.eu/eli/reg/2024/886/oj): Article 5a on
+  the 10 seconds, a missing confirmation and the dates; Article 5c on checking the receiver.
+- European Payments Council, [Implementation guidelines for instant transfers between
+  banks](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2025-10/EPC122-16%20SCT%20Inst%20Inter-PSP%20IG%202025%20V1.0.pdf),
+  2025: the messages `pacs.008`, `pacs.002` and `pacs.028`.
+
+Checked on 12 December 2026:
+
+- ISO, [ISO 4217 currency codes](https://www.iso.org/iso-4217-currency-codes.html): the digits of each currency.
+- PCI Security Standards Council, [Document library](https://www.pcisecuritystandards.org/document_library/): PCI DSS.

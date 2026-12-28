@@ -1,0 +1,189 @@
+---
+title: Learning from incidents
+description: How to review an incident without blame, why looking for a single root cause misleads, and how to write follow-up work that really gets done.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+Late one evening in January 2017, an engineer at GitLab, a service that stores code, was trying to repair a broken copy of the
+database. The plan was to empty a folder on the second server, but the command ran on the first. The engineer
+noticed within seconds. By then, about 300 GB of the live database were gone.
+
+What was the cause? “A command on the wrong server” is true. If you stop there, the fix is “be more careful”, and the same thing
+will happen to the next tired person. GitLab did not stop there, and published what it found.
+
+An **incident review**, often called a **postmortem**, is a written account of what happened, why it could happen, and what
+will change. It is **blameless** if it assumes that people acted sensibly with what they knew at that moment, and looks for the
+faults in the system around them.
+
+After this lesson you can:
+
+- decide which incidents deserve a review;
+- find several contributing factors instead of one “root cause”;
+- write follow-up actions that somebody can finish.
+
+You should know how an incident runs ([Running an incident](./incidents-and-sre.mdx)).
+
+## Why blame makes you blind
+
+Blamelessness is not about being nice. It is about getting information. The person who made the change knows best what the
+screen showed and why the action seemed right. If the answer can cost a bonus, you will hear a shorter story.
+
+It also asks a more useful question. Compare:
+
+| Blaming                                   | Blameless                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------ |
+| Why did you delete the wrong folder?      | How could you have seen which server you were on?                        |
+| Why did nobody notice the failed backups? | Where did the failure message go, and who would have read it?           |
+
+One trap remains even with good will. Once you know how a story ends, the warning signs look obvious. This is **hindsight
+bias**. Write the timeline with what people could see **at that moment**, not with what you know today.
+
+## One cause is a story, several factors are the truth
+
+Large systems have many protections, so a single fault rarely does great harm. Serious incidents need several faults together.
+Richard Cook, a doctor who studied accidents, put it strongly: looking for the one root cause is wrong, because each
+fault alone would not have been enough.
+
+So keep two things apart. The **trigger** is the event that started it. The **contributing factors** are the conditions that
+turned it into an incident. This is GitLab's evening, sorted this way:
+
+```mermaid title="Several faults together caused the loss"
+flowchart TB
+  T["Trigger: a folder is deleted on the wrong server"]
+  F1["Both servers looked alike in the terminal"]
+  F2["The second copy was already broken"]
+  F3["Backups had failed, and the warnings were never delivered"]
+  F4["Nobody tested whether a restore works"]
+  L["About six hours of data lost, about 18 hours offline"]
+  F1 -->|"made it easy"| T
+  T -->|"removed the first copy"| L
+  F2 -->|"no copy to switch to"| L
+  F3 -->|"no recent backup"| L
+  F4 -->|"hid the problem"| F3
+```
+
+The details are worth knowing, because every one is ordinary:
+
+- The regular backup used a program of version 9.2 while the database had version 9.6. So each backup failed.
+- The failure was reported by email. The receiving mail server rejected those emails, because their sender could not be verified.
+- Snapshots of the disks were switched on for the file servers, but not for the database servers.
+- What saved them was a snapshot that somebody had made by hand about six hours earlier, for a test.
+- Copying it back took about 18 hours, because the test system had slow disks.
+
+Now look at what follows. “Be more careful” protects against the trigger, on a good day. A tested backup protects against
+**every** trigger: the wrong server, a broken disk, an angry employee. The trigger is often the factor you control least.
+
+**The “five whys” method** asks “why?” five times in a row. It is a good way to start thinking. But it draws one
+straight line, and ends wherever the person asking stops. If you use it, let each answer have more than one “why”.
+
+## What to write down
+
+A review is written for people who were not there. Two pages are often enough.
+
+1. **Summary**, in three sentences that a manager understands.
+2. **Harm, in numbers**: how many users, how long, what was lost, how much of the [error
+   budget](../architecture-practice/service-levels-and-recovery-objectives.mdx) is gone.
+3. **Timeline**: when it began, when somebody noticed, when the harm stopped. The gaps between these show where you lose time.
+4. **Trigger and contributing factors.**
+5. **What went well**, and **where we were lucky**. Luck is a protection that will be missing next time.
+6. **Actions.**
+
+Roles are enough: “the engineer on call”, not a name. Write it within a few days, while people remember. Then have it
+**read**: by somebody senior who was not involved, and by other teams.
+Google's SRE book says that a review nobody has reviewed might as well not exist.
+
+### Which incidents need one?
+
+Agree on this before you need it. Otherwise only the embarrassing ones are skipped. Usual triggers are:
+
+- users noticed it, for longer than a limit you set;
+- any data was lost;
+- somebody had to step in by hand, for example to undo a release;
+- it took longer than a limit you set;
+- your monitoring missed it, and a person found it.
+
+Anyone involved may also ask for one.
+
+## Actions that somebody finishes
+
+A review changes nothing. Finished actions do. Each needs four things: **an owner, a priority, a date, and an end that can be
+checked.**
+
+| Weak                       | Strong                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------- |
+| Improve the backups        | Restore last night's backup automatically each day, and page if it fails. Data team, 15 March |
+| Be careful with production | Show the server name and “production” in red in every terminal. Platform team, this week    |
+| Better alerts              | Alert when the newest backup is older than 26 hours. Data team, this week                  |
+
+Choose actions of different kinds. One should make the incident less likely (**prevent**), one should show it sooner
+(**detect**), one should make it hurt less (**mitigate**). If all of your actions are of one kind, a protection is missing.
+
+Three finished actions beat twenty open ones. Put them in the same list as the team's other work, and look
+once a month at which are overdue. If the error budget is used up, they come before new features.
+
+### Pass the lesson on
+
+Other teams have the same weak spot and have not been hit yet. So turn each lesson into a question, and ask it before the
+next service goes live. [Is it ready for production?](./production-readiness.mdx) shows how such a list works.
+
+## What it costs, and when to do less
+
+| Situation                                      | A good size                                          |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| Data lost, or many users affected              | Full review, read by other teams                     |
+| A small incident of a known kind               | Half a page, linked to the earlier ones              |
+| The same small incident for the fifth time     | One review of all five: why do the actions not work? |
+| A near miss                                    | Ten minutes in the weekly meeting                    |
+
+### Common mistakes
+
+- **“Human error” as the result.** It is where the review starts. Ask what made the error easy, and its effect so large.
+- **Blame with good manners.** “The engineer should have known” is still blame, and it is hindsight.
+- **Fixing only the trigger.** The next incident will start differently and use the same weak backup.
+- **No numbers.** “Some users had problems” does not tell anyone whether two days of work are justified.
+
+## Check yourself
+
+<Quiz
+  question="A new configuration file with a typing error stopped the shop for 40 minutes. Which result of the review helps most?"
+  options={[
+    {text: 'The author will check files twice from now on.', why: 'This works until the next tired evening, and only for this author.'},
+    {
+      text: 'Files are checked automatically and released to one server first.',
+      correct: true,
+      why: 'The check catches this kind of mistake from anybody. The single server limits the harm of mistakes that the check cannot see.',
+    },
+    {text: 'Only two senior engineers may change configuration.', why: 'Seniors make typing errors too, and now everybody waits for them.'},
+  ]}
+/>
+
+<Quiz
+  question="GitLab's backups had been failing for some time. Why did nobody know?"
+  options={[
+    {text: 'Nobody had set up a warning.', why: 'There was one: an email for each failure. That is what makes the case so instructive.'},
+    {text: 'The engineers ignored the warnings.', why: 'They never saw them. This is the kind of guess that a blameless review protects you from.'},
+    {
+      text: 'The warning emails were rejected, and nobody tested a restore.',
+      correct: true,
+      why: 'A silent warning looks like good news. Alert when a success is missing, and test by restoring.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- GitLab, [Postmortem of database outage of January
+  31](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/), 2017: every detail of the example. The
+  sorting into trigger and factors, and the sample actions, are ours.
+- Google, Site Reliability Engineering, [Postmortem culture](https://sre.google/sre-book/postmortem-culture/): when to write a
+  review, blamelessness, and reviewing the review.
+- Google, The Site Reliability Workbook, [Postmortem culture](https://sre.google/workbook/postmortem-culture/): weak and strong
+  actions, numbers, and publishing within days.
+- Richard Cook, [How complex systems fail](https://how.complexsystems.fail/): several faults together, root cause, and
+  hindsight.
+- John Allspaw, [Each necessary, but only jointly
+  sufficient](https://www.kitchensoap.com/2012/02/10/each-necessary-but-only-jointly-sufficient/): the limits of the five whys.

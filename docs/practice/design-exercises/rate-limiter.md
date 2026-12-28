@@ -14,7 +14,7 @@ checked: 2026-11-20
 ## Problem statement
 
 The fictional retailer AtlasMart exposes its order Tracking API to customers (through the Tracking
-Web UI) and to support agents. The [API design page](../../learn/software-and-apis/api-design.md)
+Web UI) and to support agents. The [API design page](../../learn/software-and-apis/api-design.mdx)
 set the limits: **10 requests per second per customer with a burst of 20, and 50 requests per
 second per support agent**, enforced at the API gateway. At 400,000 daily active users the whole
 system's design peak is 210 tracking reads per second, so a single client approaching that rate is a
@@ -512,7 +512,7 @@ overshoot for a few seconds is harmless, and regions stay independent.
 ## Related topics
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [API design](../../learn/software-and-apis/api-design.md)
+- [API design](../../learn/software-and-apis/api-design.mdx)
   — where the AtlasMart limits were set, and the problem details format.
 - [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
   — clock skew and why one clock decides.
@@ -522,8 +522,8 @@ overshoot for a few seconds is harmless, and regions stay independent.
   update of Figure 2 in runnable form.
 - [URL shortener exercise](./url-shortener.md) — uses this limiter for creation and `404` responses.
 - **Next:** [infrastructure component exercises collection](./infrastructure-component-exercises.md);
-  [API gateway and service mesh patterns](../../learn/software-and-apis/software-architecture.md);
-  [security architecture](../../learn/networking-and-security/security.md).
+  [API gateway and service mesh patterns](../../learn/software-and-apis/index.md);
+  [security architecture](../../learn/networking-and-security/index.md).
 
 ## References
 

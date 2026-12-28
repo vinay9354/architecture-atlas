@@ -1,0 +1,145 @@
+---
+title: Feature flags
+description: How a switch in the code separates putting a program on a server from showing it to users, and why every switch needs an owner and an end date.
+level: intermediate
+minutes: 13
+checked: 2026-12-28
+---
+
+Your new search is on every server. Ten minutes after customers see it, support reports empty result pages. Taking back the whole
+release would need twenty minutes, and it would also take back a security repair. You would like to turn off only the search, now.
+
+A **feature flag** is a condition in the code whose value comes from outside the program. Change the value, and the program behaves
+differently, without a new release.
+
+This separates two things that seem to be one. **Deployment** puts a program on servers. **Release** lets users see a feature. With
+a flag, the first can happen on Tuesday and the second a week later, for 5% of the users.
+
+After this lesson you can:
+
+- use a flag to bring unfinished work into the shared code, and to turn a feature off quickly;
+- tell four kinds of flags apart, because each needs different care;
+- keep old flags from becoming a danger.
+
+It helps to know why [changes should be small](./devops-lifecycle-and-source-control.mdx).
+
+## How it looks in code
+
+```python
+if flags.is_on("new-search", user=user, default=False):
+    results = new_search(query)
+else:
+    results = old_search(query)
+```
+
+Three details carry the weight:
+
+- **The default is the old behavior.** If the flag service cannot be reached, the program still knows what to do.
+- **The decision is made in one place.** If ten places ask for the flag, one gets forgotten, and a user sees half of the new feature.
+- **The same user gets the same answer.** Choose the 5% by a hash of the user number, not by chance at each request. Otherwise the
+  page changes back and forth.
+
+## Four kinds of flags
+
+Pete Hodgson sorted flags by two questions: how long does it live, and how often does the answer change?
+
+| Kind           | Purpose                                           | Life                                | Who switches it     |
+| -------------- | ------------------------------------------------- | ----------------------------------- | ------------------- |
+| **Release**    | Hide unfinished work                              | Days or weeks                       | The team            |
+| **Experiment** | Show two variants and measure which works better  | Until the result is clear           | Product people      |
+| **Operations** | Turn off something expensive or risky under load  | Mostly short; a few emergency switches stay | Whoever is on call |
+| **Permission** | Give a feature to certain customers               | Often years                         | Sales or support, with a record |
+
+Do not mix them. A release flag that quietly becomes “only for customers who pay more” has turned into a permission, and needs
+tests and access control like any other rule of the business.
+
+## The life of a release flag
+
+```mermaid title="A release flag must end"
+stateDiagram-v2
+  direction TB
+  [*] --> Off: code arrives, hidden
+  Off --> Staff: colleagues try it
+  Staff --> Some: 5% of users
+  Some --> Off: problem found
+  Some --> All: numbers are good
+  All --> Removed: delete flag and old code
+  Removed --> [*]
+```
+
+Teams like to skip the last step. This has a price that you can calculate. Each flag has two positions, so five independent flags allow
+2 × 2 × 2 × 2 × 2 = 32 combinations. Ten allow 1,024. Your tests cover a few of them.
+
+## What an old flag can do: Knight Capital, 2012
+
+Knight Capital was a large stock trader in the United States. Its order program contained a function that had not been used for
+years. Nobody had removed it.
+
+For a new feature, developers used an old flag again, the one that had once switched on that unused function. The new version was
+meant to replace the old code completely. But a technician forgot one of eight servers. No second person checked.
+
+On 1 August 2012 the first orders with this flag arrived. Seven servers did the right thing. The eighth woke up the old function, which
+sent orders without noticing that they had been filled. While looking for the cause, the team removed the new code from the seven good
+servers. The orders still carried the flag, so now those ran the old function too. In 45 minutes, the program sent more than 4 million
+orders for 212 customer orders. The company lost over 460 million dollars.
+
+Four habits would have prevented this, or made it smaller:
+
+- Delete code that is no longer used.
+- Never use the name of an old flag again.
+- Let a machine install the program, and compare the version on all servers.
+- Turn the flag off first when something goes wrong, before touching the program.
+
+## Rules for each new flag
+
+1. **An owner and an end date**, written down when the flag is created, together with the task to remove it.
+2. **An alarm for old flags.** For example, a test that fails when the date has passed.
+3. **An upper limit.** Say, five release flags for each service. If you want a sixth, remove one.
+4. **A record of each switch.** Who, when, from what to what.
+5. **Steps, not all at once.** A wrong flag reaches every server within seconds. [Service discovery and
+   configuration](../system-design/service-discovery-and-configuration.mdx) shows how to send out settings with care.
+
+## When a flag is the wrong tool
+
+| You want to                                         | Better                                                                            |
+| --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Find out whether a new version of the program is healthy | A [canary release](./releasing-safely.mdx), which also covers changes without a flag |
+| Change the structure of a database                  | [Small steps that fit both versions](./releasing-safely.mdx#the-database-has-to-fit-both-versions) |
+| Keep a secret feature from curious users            | A check on the server. Flags sent to a browser can be read there                  |
+
+## Check yourself
+
+<Quiz
+  question="A new payment page has been on for all users for two months. Its flag is still in the code. What is the best next step?"
+  options={[
+    {text: 'Keep it, in case the page fails one day.', why: 'The old page has not been tested for two months. Turning it on would be a gamble.'},
+    {
+      text: 'Delete the flag together with the old page.',
+      correct: true,
+      why: 'The flag has done its work. Each one that stays doubles the number of possible combinations.',
+    },
+    {text: 'Use the flag again for the next change to payments.', why: 'If one server still has the old code, the flag would wake it up. This is what happened to Knight Capital.'},
+  ]}
+/>
+
+<Quiz
+  question="The flag service is down for an hour. What should your program do?"
+  options={[
+    {
+      text: 'Continue with the last known values, or with safe defaults.',
+      correct: true,
+      why: 'Flags must not become a reason for the whole program to stop.',
+    },
+    {text: 'Turn all flags on, so that no feature is missing.', why: 'Unfinished work would suddenly be visible to everyone.'},
+    {text: 'Stop and wait, to be sure that it shows the right thing.', why: 'Then a helper service has taken your product down.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Pete Hodgson, [Feature Toggles](https://martinfowler.com/articles/feature-toggles.html): the four kinds, end dates and limits.
+- U.S. Securities and Exchange Commission, [press release 2013-222](https://www.sec.gov/newsroom/press-releases/2013-222) and [order
+  34-70694](https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf): what happened at Knight Capital, with the eight servers and
+  the flag.

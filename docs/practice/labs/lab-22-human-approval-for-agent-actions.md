@@ -30,24 +30,24 @@ deletion, or rewrite.
 ## Concepts practiced
 
 - Tool authorization, approvals, idempotency, and auditing of actions from
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.md), and the approvals and audit-log components
-  from [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md).
+  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx), and the approvals and audit-log components
+  from [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx).
 - Human-in-the-loop as a pattern from
-  [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.md); what an agent is
-  from [Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md).
+  [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx); what an agent is
+  from [Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx).
 - Idempotency keys and retries after a lost response from
   [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
   and [Lab 04](./lab-04-idempotency-and-duplicates.md).
 - Separation of duties, least privilege, and audit from
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md)
-  and [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md).
+  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx)
+  and [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
 - Indirect prompt injection through a tool result from
-  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md).
+  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
 
 ## Prerequisites
 
 - Knowledge: what a tool-calling agent does
-  ([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.md)); what an idempotency key is; reading a
+  ([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx)); what an idempotency key is; reading a
   short Python program.
 - Completed labs: none required. [Lab 21](./lab-21-tool-calling-agent.md) builds a read-only
   tool-calling agent; this lab adds the controls a write needs.
@@ -506,7 +506,7 @@ production runtime executes the **stored** approved arguments rather than asking
 
 - Users and groups come from a JSON file; a real gate reads them from the identity provider at
   decision time and verifies the approver's session (see
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md)).
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx)).
 - The gate, the records, and the audit log share one process. In production the gate is its own
   service, records live in a database, and the audit log goes to write-once storage in another
   account; the agent runtime gets no credentials for any of them.

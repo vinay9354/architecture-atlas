@@ -1,0 +1,219 @@
+---
+title: Many customers, one system
+description: How software sold to many companies keeps their data apart, which parts they can share, and how to stop one customer from slowing down the others.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+You sell planning software to small workshops. The first ten customers each got a server and a database of their own. That was simple,
+and nobody could see the data of another. Now there are 400. Each update has to be done 400 times, most servers have nothing to do,
+and a customer who pays 30 euros a month costs you 45.
+
+So you put all of them into one system. The costs fall. Then a customer searches for a name and finds the address of a person who
+works for somebody else. One forgotten condition in one query was enough.
+
+A **tenant** is a customer whose data must be kept apart from that of the others, usually a company with many users. **Multi-tenant**
+means that several tenants share a system. How much they share is the **tenancy model**, and it decides on cost, safety and work.
+
+After this lesson you can:
+
+- choose what tenants share, separately for each part of the system;
+- carry the tenant from the sign-in to the row in the database, so that one mistake is not enough for a leak;
+- limit how much one tenant can disturb the others.
+
+You should know what a [relational database](../data/relational-databases.mdx) is.
+
+## Share everything, nothing, or something
+
+| Model | What it means | Good | Bad |
+| --- | --- | --- | --- |
+| **Pool** | All share the servers and the tables. Each row has the number of its tenant | Cheap. One update for all. A new tenant is just a new row | A mistake in the code can show foreign data. One can slow down all |
+| **Silo** | Each tenant has its own copy, with servers and a database | Strong separation. Can be in the country the customer wants | Expensive. Hundreds of copies need full automation |
+| **Bridge** | Some parts are shared, others are not | A choice for each part | Two ways to build, test and explain |
+
+The names come from Amazon's guide for this kind of software. A frequent bridge is: shared servers, but a database for each tenant.
+
+```mermaid title="One product, two ways to place a tenant"
+flowchart TB
+  U["User signs in"] --> E["Entrance: reads the tenant from the token"]
+  E -->|"looks up"| K[("List: tenant and place")]
+  E -->|"small tenants"| P["Shared servers"]
+  E -->|"large tenant"| S["Its own servers"]
+  P --> PD[("Shared tables, tenant in each row")]
+  S --> SD[("Its own database")]
+```
+
+Most products end up here: a pool for many small customers, and a silo for the few who need one and pay for it. Two things make this
+possible. There is a **list** that says where each tenant lives. And there is **one** program for all places. Differences are
+settings, never a copy of the code for one customer.
+
+### Even a silo is not alone
+
+If a customer has their own servers, they still use the same sign-in, the same way to get started, and the same updates. That is what
+separates software as a service from running 50 different installations. If each customer decides when to update, you soon maintain 50
+products.
+
+## What it costs, in numbers
+
+Assume that a complete copy costs at least 45 euros a month, even if nobody uses it, because a server and a database are always on. A
+shared system costs 900 euros a month for up to 500 small tenants.
+
+| Tenants | A copy for each | Shared | Per tenant when shared |
+| ---: | ---: | ---: | ---: |
+| 10 | 450 euros | 900 euros | 90.00 euros |
+| 20 | 900 euros | 900 euros | 45.00 euros |
+| 400 | 18,000 euros | 900 euros | 2.25 euros |
+
+With ten customers, separate copies were the right choice. At 20 it is even. At 400, sharing costs a twentieth. The price for a silo
+must cover its basic cost, so offer it only at a level where that is no problem.
+
+## The tenant travels with each request
+
+The most serious mistake is to show one tenant the data of another. Do not depend on each developer thinking of the right condition in
+each query. Build two walls.
+
+**Where the tenant comes from.** After the sign-in, the user's [token](../networking-and-security/identity-and-access-management.mdx)
+says to which tenant they belong. The server takes it from there and only from there. An address such as `/tenants/17/orders` is typed by
+the user. If you trust the 17, anyone can try 18.
+
+**First wall: the program.** Each query contains the tenant. Do it in one shared place through which all queries pass.
+
+**Second wall: the database.** PostgreSQL and others can filter rows themselves. This is called **row-level security**:
+
+```sql
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY own_rows ON orders
+  USING (tenant_id = current_setting('app.tenant_id', true)::uuid);
+```
+
+At the beginning of each transaction, the program says for whom it works:
+
+```sql
+SELECT set_config('app.tenant_id', '6f1c…', true);   -- true: only in this transaction
+```
+
+If a developer now forgets the condition, the database returns only the rows of this tenant. If the program forgets to name a tenant,
+there are no rows or there is an error, but no foreign data.
+
+Three details decide whether it works:
+
+- **Superusers, and roles with the right `BYPASSRLS`, are not filtered.** Nor is the owner of the table, unless `FORCE` is set. Let the
+  program sign in with an ordinary role that owns nothing.
+- **Connections are used again.** With `true`, the setting ends with the transaction. Without it, the next request on this connection
+  might work for the wrong tenant.
+- **Checks for unique values see all rows.** If an order number must be unique across all tenants, “already exists” tells someone
+  that another tenant has it. Make it unique for each tenant.
+
+### The same rule outside the database
+
+Data also leaks where nobody looks. Put the tenant into each of these:
+
+- the **key in the cache**: `tenant:17:orders`, not `orders`;
+- the **path of a stored file**, and a check before each [download link](../system-design/object-storage.mdx);
+- each **message in a queue**, so that the worker knows for whom it works;
+- the **search index**, **exports** and **logs**.
+
+Then test it. Create two tenants, sign in as one, and try to get each kind of data of the other by its number. Do this automatically
+with each release. The right answer is “not found”. “Not allowed” would reveal that it exists.
+
+## The noisy neighbor
+
+On Monday morning, one customer imports 50,000 old orders. For everybody else the program becomes slow. This customer is a **noisy
+neighbor**: one tenant takes so much of the shared machines that the others notice it. Usually nobody intends it.
+
+- **Limits for each tenant.** So many requests per second, so many exports at the same time. Look at [rate
+  limiting](../system-design/rate-limiting.mdx).
+- **Fair queues.** With one line for all, everybody waits behind the 50,000. Give each tenant a line of its own, and take from the
+  lines in turn. Then a small task waits for one task of each other tenant, not for 50,000.
+- **Slow work apart.** Imports and reports get their own workers.
+- **Measure each tenant.** An average hides the problem. You must be able to see who uses what, and for whom it is slow.
+- **Move the large ones.** If one is too big for the shared system, it gets its own. Therefore you should be able to move a tenant
+  from the beginning, even if only by hand.
+
+Limits do not help if many tenants all have their peak at nine o'clock. Then nobody is to blame, and you need more machines or several
+[separate groups of tenants](../system-design/cell-based-architecture.mdx).
+
+## Choosing
+
+| Question | Leads to |
+| --- | --- |
+| Many small customers with a low price? | Pool |
+| Few customers with large contracts? | Silo |
+| Must data stay in a certain country? | One pool in each region. A silo only if the contract demands it |
+| Does the customer want their own key, or a promise that nothing is shared? | Silo, at least for the data |
+| Must you often restore the data of a single customer? | A database for each tenant makes this much easier |
+| Are there only two people for operations? | Pool. You cannot look after many copies |
+
+Two questions often come too late. **Restoring one tenant**: in a pool, you cannot simply load last night's backup, since that would set
+back all others. You need a way to copy out the rows of one tenant. **Leaving**: a customer wants all data and then wants it deleted. If
+the tenant is in every row and in every file path, this is a small program. Otherwise it is a search.
+
+The case study on a [platform with 2,000 tenants](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md) works out all
+three models in detail, with costs and moves between them.
+
+### Common mistakes
+
+- **One customer, one special version.** The first exception is quickly made. The twentieth stops all development. Build a setting that
+  anyone could use.
+- **Support staff see everything.** Give access for one tenant, for a limited time, and write it down.
+- **A tenant is not a user.** People change companies, or work for two. Store membership separately from the person.
+- **Adding the tenant later.** Putting `tenant_id` into 200 tables afterwards takes months. Even with one customer, add it on the first
+  day.
+
+## Check yourself
+
+<Quiz
+  question="An address in the program is `/companies/17/invoices`. How does the server decide whose invoices it shows?"
+  options={[
+    {text: 'It uses the 17 from the address.', why: 'Anyone can type 18 and see the invoices of another company.'},
+    {
+      text: 'It uses the tenant in the token, and refuses if the address says something else.',
+      correct: true,
+      why: 'The token was issued at the sign-in and cannot be changed by the user. The address is only a wish.',
+    },
+    {text: 'It uses the 17, but only if the connection is encrypted.', why: 'Encryption protects the way. It does not check who may see what.'},
+  ]}
+/>
+
+<Quiz
+  question="You have row-level security, but the program still sees the rows of all tenants. What is the most likely reason?"
+  options={[
+    {
+      text: 'The program signs in as the owner of the tables or as a superuser.',
+      correct: true,
+      why: 'Superusers are never filtered, and owners only with FORCE. Use a separate role without special rights.',
+    },
+    {text: 'The policy needs an index.', why: 'An index makes it faster. Rows are filtered without one as well.'},
+    {text: 'Row-level security works only with a database for each tenant.', why: 'It is made for shared tables. With a database for each tenant you hardly need it.'},
+  ]}
+/>
+
+<Quiz
+  question="You have 900 small customers in a pool. A bank wants to buy, with its own database and its own key. What do you do?"
+  options={[
+    {text: 'Move all customers to their own databases, to have only one model.', why: 'Then 900 small customers pay for what one needs.'},
+    {text: 'Copy the program and adapt it for the bank.', why: 'From then on you maintain two products, and each change is made twice.'},
+    {
+      text: 'Give the bank its own place with the same program, at a price that covers it.',
+      correct: true,
+      why: 'The list of tenants says where the bank lives. The program and its updates stay the same for all.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were opened on 28 December 2026. The planning software and its prices are invented.
+
+- Amazon Web Services, SaaS Lens: [Silo, Pool, and Bridge
+  Models](https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/silo-pool-and-bridge-models.html), and what a silo still shares.
+- Microsoft, [Tenancy models](https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/considerations/tenancy-models): who
+  is a tenant, benefits and risks of each model, and hosting for single customers.
+- Microsoft, [Noisy Neighbor antipattern](https://learn.microsoft.com/en-us/azure/architecture/antipatterns/noisy-neighbor/noisy-neighbor):
+  causes and remedies.
+- PostgreSQL 19, [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html): who is not filtered, and unique
+  checks. [System administration functions](https://www.postgresql.org/docs/current/functions-admin.html): `set_config` and
+  `current_setting`.

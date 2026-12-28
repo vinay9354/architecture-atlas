@@ -1,0 +1,181 @@
+---
+title: Networks for images, sequences and text
+description: What sets convolutional, recurrent and attention networks apart, and how to use a network that others have trained instead of starting from zero.
+level: intermediate
+minutes: 15
+checked: 2026-11-29
+---
+
+You want to find torn parcels in photos. A photo of 200 by 200 dots has 40,000 numbers. If you connect each of them to 100
+neurons, the first layer alone needs 4 million weights. Worse, a tear in the top left corner and the same tear in the bottom
+right corner are different inputs. The network would have to learn “torn” again for every place.
+
+The answer is not more weights but better wiring. All neural networks use the same neurons and [the same
+training](./deep-learning.mdx). They differ in how the neurons are connected, and that wiring contains an assumption about
+the data.
+
+After this lesson you can:
+
+- match the main kinds of networks to images, sequences and text;
+- explain why ready-made networks save most of the work;
+- plan what has to happen when such a network gets a new version.
+
+You should have read [How neural networks learn](./deep-learning.mdx).
+
+## Images: one small filter, used everywhere
+
+A **convolutional network** slides a small set of weights over the image, and uses the same weights at every place. Look at one
+row of dots. 9 is light, 2 is dark. There is a dark crack at the fourth dot.
+
+9 9 9 2 9 9
+
+The filter has only two weights, 1 and −1. At each place it takes the left dot minus the right one:
+
+0 0 7 −7 0
+
+Where nothing changes, the result is 0. At the crack, it reacts strongly. Move the crack, and the reaction moves with it. The
+filter does not have to learn anything again.
+
+That is the assumption in the wiring: **near dots belong together, and a pattern means the same everywhere.** A filter of 3 by 3
+dots has 9 weights and one bias, instead of 40,000 for each neuron. The first layer finds edges. The next ones apply filters to
+the results, and find corners, then shapes. Training sets the weights of the filters.
+
+## Sequences: remember, or look at everything
+
+A sentence, the temperatures of a machine or the scans of a parcel have an order, and their length varies.
+
+A **recurrent network** reads one element after another and keeps a short summary of what came before. Two things limit it. The
+summary has a fixed size, so early elements fade. And it cannot start on the tenth word before it has finished the ninth, so
+it cannot use many processors at once. Improved forms, called **LSTM** and **GRU**, learn what to keep and what to forget. They still
+fit where values arrive one by one on a small device.
+
+**Attention** takes another way: every element may look directly at every other. Take the message “The parcel arrived, but it was
+damaged”. To understand “damaged”, the network gives much weight to “parcel” and little to “but”. Distance does not matter, and
+all words are processed at the same time. The price is that every word is compared with every other, so twice the length means
+about four times the comparisons.
+
+```mermaid title="Two ways to read a sentence"
+flowchart TB
+  subgraph R["Recurrent: one after the other"]
+    direction LR
+    A1["parcel"] -->|"summary"| A2["arrived"] -->|"summary"| A3["damaged"]
+  end
+  subgraph T["Attention: directly"]
+    direction LR
+    B1["parcel"] -->|"much"| B3["damaged"]
+    B2["arrived"] -->|"a little"| B3
+  end
+  R ~~~ T
+```
+
+A network built from attention layers is a **transformer**. It was introduced in 2017 and is the basis of today's language
+models. [How a language model
+works](../generative-ai/llm-fundamentals.mdx) shows what it does with text.
+
+## Which kind for which data?
+
+| Data                              | Kind                          | What the wiring assumes                              |
+| --------------------------------- | ----------------------------- | ---------------------------------------------------- |
+| A short, fixed list of numbers    | Plain layers                  | Nothing                                              |
+| Images, sound shown as an image   | Convolutional, or transformer | Neighbors belong together; or enough data to learn it |
+| Values one by one, small device   | LSTM or GRU                   | A short summary of the past is enough                |
+| Text, code, long sequences        | Transformer                   | Anything may matter to anything                      |
+| Normal cases only, find the odd   | Autoencoder                   | What it cannot rebuild well is unusual               |
+
+An **autoencoder** squeezes the input into a few numbers and rebuilds it from them. If it has seen only healthy machines, it
+rebuilds a faulty one badly, and that error is your alarm.
+
+Some networks make new images. Two older families are **GANs**, in which one network makes fakes and another tries to spot them,
+and **variational autoencoders**, which learn a space from which you can draw new examples. [Image generation and
+diffusion](../generative-ai/image-generation-and-diffusion.mdx) covers the way that is common today.
+
+## Do not start from zero
+
+Training a large network from nothing needs huge amounts of data and computing time. Most of what it learns first is general:
+edges, shapes, grammar. So take a network that has learned this already. There are three ways to use it, from cheap to
+expensive.
+
+| Way                   | What you do                                                    | You need                        |
+| --------------------- | -------------------------------------------------------------- | ------------------------------- |
+| **As it is**          | Send your input, use the answer                                | Examples for a test             |
+| **As a translator**   | Turn each input into a list of numbers, then train a small model on that | Hundreds to thousands of labels |
+| **Fine-tuning**       | Go on training it with your examples                           | More labels, computing time     |
+
+The second way is often overlooked. The list of numbers that a network makes from an image or a text is called an **embedding**.
+Similar inputs get similar lists. One embedding serves many uses: finding similar products, sorting messages, or as extra columns
+for boosted trees. [Embeddings and vector indexes](../generative-ai/embeddings-and-vector-indexes.mdx) goes further.
+
+### A practical example
+
+A shop has 50,000 products with photos and wants to show “looks similar”. It needs no training at all:
+
+1. A ready-made network turns every photo into an embedding, once, during the night.
+2. For each product, the ten nearest others are stored.
+3. The website only reads that list.
+
+No visitor waits for a network, and no graphics processor runs during the day. When 200 products change, 200 photos are processed.
+**Do the expensive part early and store the result** is the most useful pattern for deep models in ordinary systems. [Serving
+predictions](./ml-infrastructure.mdx) compares it with calculating on request.
+
+There is a catch. Embeddings from two versions of a network cannot be compared: the same photo gets a different list. When the
+network changes, all 50,000 must be calculated again, and everything that uses them must switch at the same time. Store the version
+next to each embedding.
+
+### Common mistakes
+
+- **Ignoring the license and the origin.** A downloaded network is code and data from someone else. Check what it may be used for,
+  where it comes from, and whether its files can run code.
+- **Trusting it on your own cases.** It was trained on other photos. Test it on yours, also on dark and blurred ones, and on every
+  language that your customers write in.
+- **Mixing versions of embeddings.** The search still returns results. They are just wrong.
+- **Personal data in the training.** A network can give away parts of what it has seen. Remove names and addresses first.
+
+## Check yourself
+
+<Quiz
+  question="Why does a convolutional network need so few weights in its first layer?"
+  options={[
+    {text: 'Because it makes the image smaller first.', why: 'Some layers do that, but it is not the reason. The filter is small even on a large image.'},
+    {
+      text: 'Because one small filter is used at every place.',
+      correct: true,
+      why: 'The network learns a pattern once and finds it anywhere. That works because a tear looks the same in every corner.',
+    },
+    {text: 'Because it looks at only a part of the image.', why: 'The filter passes over all of it.'},
+  ]}
+/>
+
+<Quiz
+  question="You have 800 labeled photos of damaged and undamaged parcels. What is the best start?"
+  options={[
+    {text: 'Train a large convolutional network from zero.', why: 'With 800 photos it will learn them by heart.'},
+    {text: 'Wait until you have a million photos.', why: 'You would wait for years, although a general network already knows edges and shapes.'},
+    {
+      text: 'Use a ready-made network for embeddings and train a small classifier.',
+      correct: true,
+      why: 'The hard part has been learned already. The small classifier has few weights, so 800 examples may be enough. Test it on photos kept apart.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The provider replaces the network that made your 50,000 embeddings. New products get embeddings from the new one. What happens?"
+  options={[
+    {
+      text: 'New and old products can no longer be compared.',
+      correct: true,
+      why: 'Each version has its own way of placing things. Calculate all of them again and switch in one step.',
+    },
+    {text: 'The search improves step by step.', why: 'It gets worse, because distances between two versions have no meaning.'},
+    {text: 'You get an error, because the formats differ.', why: 'Only if the length of the list changes. With the same length, nothing warns you.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, [Deep Learning](https://www.deeplearningbook.org/), 2016, chapters 9, 10 and
+  14: convolutional networks, recurrent networks and autoencoders.
+- A. Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762), 2017: the transformer.
+- J. Devlin and others, [BERT](https://arxiv.org/abs/1810.04805), 2018: train once in general, then adapt.

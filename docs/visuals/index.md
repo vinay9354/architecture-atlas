@@ -54,6 +54,7 @@ These players show one event from start to end, one step at a time.
 
 - [Opening a web page](../learn/networking-and-security/opening-a-web-page.mdx)
 - [Looking up a name](../learn/networking-and-security/how-dns-works.mdx)
+- [Two packets on their way through a network](../learn/networking-and-security/ip-routing-and-dns.mdx)
 - [Connecting with TCP and TLS](../learn/networking-and-security/how-tcp-works.mdx)
 - [Electing a leader, and saving one write](../learn/distributed-systems/consensus-with-raft.mdx)
 - [Finding out that a server is gone](../learn/distributed-systems/failure-detection-and-membership.mdx)
@@ -62,3 +63,11 @@ These players show one event from start to end, one step at a time.
 - [Filling a social feed](../learn/system-design/fan-out-on-write-or-read.mdx)
 - [One write in an LSM tree](../learn/data/storage-engines.mdx)
 - [A Kubernetes controller at work](../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx)
+- [Writing an answer, one token at a time](../learn/generative-ai/model-serving.mdx)
+
+These follow one failure through a complete system, in a case study:
+
+- [A payment whose answer never came](../case-studies/payment-processing-platform.mdx)
+- [A famous person posts](../case-studies/social-media-platform.mdx)
+- [A delivery network slows down in the evening](../case-studies/video-streaming-platform.mdx)
+- [A chat server dies, and 100,000 phones come back](../case-studies/chat-application.mdx)

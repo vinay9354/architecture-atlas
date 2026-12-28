@@ -1,0 +1,213 @@
+---
+title: Blockchain, and when a database is better
+description: What a blockchain adds to an ordinary database, what that costs, and three questions that show whether you need one.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+Nine companies trade through the same port: shippers, banks and the port itself. They exchange delivery papers by email. Again
+and again two of them argue: "That is not the version you sent me." Somebody says: "This is what blockchain is for."
+
+Maybe. But the sentence hides the real question. All nine want one shared record. **Who runs it?**
+
+A **blockchain** is a list of entries that many parties keep together, so that nobody has to run it for the others. Each block of
+entries contains a fingerprint of the block before it. An old entry can therefore not be changed without being noticed.
+
+After this lesson you can:
+
+- say what a blockchain does that a database does not;
+- calculate how many servers a group needs if some members may lie;
+- recognize the many cases in which **a database is the better answer**.
+
+This page is about architecture. It gives no advice about buying or trading anything. You should know what
+[consensus](../distributed-systems/consensus-with-raft.mdx) is.
+
+## Three questions before anything else
+
+```mermaid title="Do you need a blockchain?"
+flowchart TB
+    Q1{"Do several organizations<br/>write into the same record?"} -->|no| A0["Use your own database"]
+    Q1 -->|yes| Q2{"Can they agree on someone<br/>to run it, with contracts<br/>and audits?"}
+    Q2 -->|yes| A1["Use a shared database<br/>with signed entries"]
+    Q2 -->|no| Q3{"Are all writers known?"}
+    Q3 -->|yes| A2["Consider a blockchain<br/>among members"]
+    Q3 -->|no| A3["Consider a public blockchain"]
+```
+
+Many ideas end at the first or the second question. Companies constantly agree on somebody to run things for them: a bank, an
+auditor, a joint company, a software provider. Then a database is faster, cheaper, private, and can correct mistakes.
+
+A blockchain is the **wrong** tool if one of these is true:
+
+- **One company runs all the servers.** Then it can rewrite all copies. You pay for the effort and get none of the trust.
+- **You want protection against secret changes.** That needs [signed, linked entries](./tamper-evident-records.mdx), and an
+  ordinary database can have them.
+- **The data is often wrong when it is entered.** A blockchain keeps a wrong weight as faithfully as a right one.
+- **Data must be deleted,** for example because privacy law gives people that right.
+- **Members must not see each other's data.** Every copy is one more reader.
+
+## What the chain does
+
+Every entry is signed by its author. Entries are collected in blocks. Each block stores the **hash** of the one before, a short
+fingerprint that changes completely if one letter changes.
+
+If somebody edits block 5, its fingerprint no longer matches the one in block 6. To hide that, he must recalculate block 6, then
+7, and so on to the end. And then his copy still differs from the copies of all others.
+
+The links only make a change **visible**. What stops it is that many independent parties hold copies and agree on the next block.
+This agreement is the expensive part.
+
+## How strangers agree
+
+[Raft](../distributed-systems/consensus-with-raft.mdx) handles servers that crash. It trusts every server to be honest. Between
+companies, or strangers, that may not hold.
+
+| Way                      | Who may take part        | What it withstands                      | When is an entry final?                     |
+| ------------------------ | ------------------------ | --------------------------------------- | ------------------------------------------- |
+| **Raft**                 | Known members            | Crashes: f of 2f + 1 servers            | At once                                     |
+| **BFT**                  | Known members            | Lies: f of 3f + 1 servers               | At once                                     |
+| **Proof of stake**       | Anyone with a deposit    | Lies, while two thirds of deposits are honest | Ethereum: after about 15 minutes      |
+| **Proof of work**        | Anyone with computers    | Lies, while most computing power is honest | Never quite; more certain with each block |
+
+**BFT** stands for Byzantine fault tolerant: it survives members who lie. The nine companies want to survive two dishonest ones
+at the same time. That needs 3 × 2 + 1 = **7 servers**, and 2 × 2 + 1 = 5 of them must agree on each entry. For two crashes,
+Raft would need 5 servers.
+
+In **proof of work**, computers search for a number that gives the block a rare fingerprint. Whoever wants to change the past must
+repeat all that work, and overtake everybody else. The energy is not an accident. It **is** the protection. In **proof of
+stake**, participants deposit money, and lose part of it if they sign contradictory blocks. Ethereum changed to it in 2022
+and says that its energy use fell by about 99.95 percent.
+
+## Public or among members
+
+|                    | Public                                    | Among members                                   |
+| ------------------ | ----------------------------------------- | ----------------------------------------------- |
+| Who reads          | Everybody, forever                        | The members, or a part of them                  |
+| Who are you        | A key without a name                      | A company with a certificate                    |
+| Cost               | A changing fee for each entry             | Own servers, staff and meetings in each company |
+| Changing the rules | A worldwide community                     | A contract and a vote                           |
+
+**Web3** is the name for applications built on public blockchains. Their logic is a **smart contract**: a program stored on
+the chain, which every server executes in the same way. Three things surprise developers:
+
+- **Mistakes stay.** A published program cannot simply be repaired, and it often controls something valuable. OWASP keeps a
+  list of the most common errors. Wrong access rights are in first place.
+- **It cannot see the world.** Someone must report that the container has arrived. This reporter is called an **oracle**. If it
+  is wrong or bribed, the contract executes the wrong thing perfectly.
+- **A lost key is lost.** A **wallet** is a program or device that keeps the secret key. There is no "forgot password". Companies
+  should divide a key among several people, or keep it in special hardware.
+
+## Back to the port
+
+The nine companies count their work: 1,200 shipments a day, 8 papers each, 3 entries for each paper. (All are assumptions.)
+
+- 1,200 × 8 × 3 = 28,800 entries a day, or **one every three seconds**.
+- At 2 kilobytes each, that is 58 megabytes a day.
+
+The amount decides nothing. A small database does it without effort. So look at trust. Two banks do not want the port to run the
+record. But all nine accept a company that they own together, with an auditor.
+
+|                             | Shared database, signed entries            | Blockchain among members                            |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------- |
+| To run                      | 3 database servers, and a small checker at each member | 7 servers that agree, and 2 more at each of 9 members: 25 |
+| Secret changes              | Are noticed                                | Are prevented, while at most 2 members cheat        |
+| The operator refuses an entry | Possible, but visible; the contract handles it | One member alone cannot refuse                |
+| Banks hide their conditions | A simple access rule                       | Separate areas for each group                       |
+| A new member                | Receives a key                             | Installs servers, and everybody updates the rules   |
+
+They choose the **database**. Their quarrel was about versions, and signatures settle that. They also write down what would
+change their mind: if members no longer accept the joint company, or if a law demands a record that no single party runs.
+
+### What happened to a big one
+
+TradeLens was such a platform for world trade, built by the shipping company Maersk and IBM on blockchain technology. In
+November 2022 they announced its end. The reason was not the technology. Maersk said that the necessary cooperation of the
+whole industry had not been achieved, and that the platform did not pay for itself.
+
+Remember this before you choose software. **Getting competitors to work together is the project.** A blockchain does not do it
+for you.
+
+### If it really is a blockchain
+
+Then keep it small. Store only fingerprints and status on the chain. Keep documents and personal data outside, where you can
+delete them. Read from an ordinary database that follows the chain. Agree on voting, costs, new members and lost keys **before**
+the first line of code.
+
+## Check yourself
+
+<Quiz
+  question="A retailer wants to store the origin of its food “on a blockchain”. It will run all the servers itself. What do you say?"
+  options={[
+    {
+      text: 'Good, because nobody can change a blockchain.',
+      why: 'Whoever runs all the servers can recalculate all blocks. Nobody else has a copy that would disagree.',
+    },
+    {
+      text: 'Good, if it uses at least seven servers.',
+      why: 'Seven servers help only if they belong to independent parties. Here they all obey one company.',
+    },
+    {
+      text: 'Use a database, and give fingerprints of it to an outsider.',
+      correct: true,
+      why: 'One company has the data, so nothing has to be agreed. An independent copy of the fingerprints shows later changes.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A group of companies wants to go on working even if three members cheat at the same time. How many servers need to agree on the order in a BFT system?"
+  options={[
+    {
+      text: '7 in total, 4 must agree',
+      why: 'That is Raft with 2f + 1. It survives three crashes, but it trusts every server to be honest.',
+    },
+    {
+      text: '10 in total, 7 must agree',
+      correct: true,
+      why: '3 × 3 + 1 = 10 servers, and 2 × 3 + 1 = 7 of them for each entry.',
+    },
+    {
+      text: '9 in total, 6 must agree',
+      why: 'One server is missing. With 9, only two cheating members are safely covered.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A smart contract pays a farmer when it rains less than 10 mm. The weather service reports 5 mm by mistake. What happens?"
+  options={[
+    {
+      text: 'The contract pays, although it should not.',
+      correct: true,
+      why: 'It only knows what it is told. That is why the source needs as much attention as the program.',
+    },
+    {
+      text: 'The other servers notice the mistake.',
+      why: 'They all execute the same program with the same wrong number, and agree on the result.',
+    },
+    {
+      text: 'The entry is corrected later, and the payment disappears.',
+      why: 'Old entries stay. Only a new payment in the other direction could repair it, if someone agrees to it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- NIST, [IR 8202: Blockchain Technology Overview](https://doi.org/10.6028/NIST.IR.8202), 2018: how it works, why "cannot be
+  changed" is not strictly true, and when to consider one.
+- Miguel Castro and Barbara Liskov, [Practical Byzantine Fault
+  Tolerance](https://www.usenix.org/conference/osdi-99/practical-byzantine-fault-tolerance), 1999: 3f + 1 servers. Checked on
+  17 December 2026.
+- Satoshi Nakamoto, [Bitcoin](https://bitcoin.org/bitcoin.pdf), 2008: proof of work. Checked on 17 December 2026.
+- ethereum.org, [Proof of stake](https://ethereum.org/en/developers/docs/consensus-mechanisms/pos/), [time until a block is
+  final](https://ethereum.org/en/roadmap/single-slot-finality/), and [The Merge](https://ethereum.org/en/roadmap/merge/)
+  (energy; checked on 17 December 2026).
+- Hyperledger Fabric, [The ordering
+  service](https://hyperledger-fabric.readthedocs.io/en/latest/orderer/ordering_service.html): Raft and BFT among members.
+- OWASP, [Smart Contract Top 10](https://owasp.org/www-project-smart-contract-top-10/), 2025 edition.
+- Maersk, [Maersk and IBM to discontinue
+  TradeLens](https://www.maersk.com/news/articles/2022/11/29/maersk-and-ibm-to-discontinue-tradelens), 2022.

@@ -1,0 +1,176 @@
+---
+title: Editing together in one document
+description: How several people can type in the same document at once, with operational transformation, CRDTs or a simple rule for each field, and how to show who is there.
+level: advanced
+minutes: 15
+checked: 2026-12-29
+---
+
+Ana and Ben have the same note open. It says `plan`. In the same moment, Ana types an `s` at the end and Ben types a
+`!`. Each sees the own letter at once, because nobody wants to wait for a server while typing. Then the changes cross on
+the network:
+
+- Ana's computer has `plans`. It receives "insert ! at position 4" and shows `plan!s`.
+- Ben's computer has `plan!`. It receives "insert s at position 4" and shows `plans!`.
+
+Two people look at two different documents, and nobody gets an error.
+
+**Collaborative editing** means that everybody can change the same document without waiting, and that all copies are equal
+once all changes have arrived. This lesson is about text and drawings. The general problem is explained in [write
+conflicts](../distributed-systems/write-conflicts.mdx).
+
+After this lesson you can:
+
+- explain why a position is a poor address for a letter;
+- choose between a rule per field, operational transformation and a CRDT;
+- design cursors and "Ben is typing" without flooding your servers.
+
+## Way 1: move the position
+
+"Position 4" was right when Ben typed. It is wrong after Ana's letter. **Operational transformation (OT)** corrects it: before
+a change is applied, it is adjusted to the changes that came before it.
+
+A server decides the order. Say Ana's change arrives first:
+
+```mermaid title="The server orders the changes, and positions are adjusted"
+sequenceDiagram
+    participant A as Ana
+    participant S as Server
+    participant B as Ben
+    A->>S: insert s at 4, based on version 7
+    B->>S: insert ! at 4, based on version 7
+    S->>S: Ana first: version 8 is plans
+    S->>S: Ben next: 4 becomes 5, version 9 is plans!
+    S-->>A: insert ! at 5
+    S-->>B: insert s at 4
+    Note over A,B: both show plans!
+```
+
+Ben's computer already shows `plan!`. It receives Ana's `s` for position 4, puts it before the exclamation mark, and
+arrives at `plans!` too.
+
+Google described this design for Google Docs in 2010. The document is stored as a list of changes, and the server keeps
+the order. A browser sends one package of changes, collects new ones until the server confirms, and then sends the next.
+
+The difficulty is in the pairs. Insert against insert, insert against delete, delete against "make bold": each pair needs a
+correct rule.
+
+## Way 2: give every letter a name
+
+A **CRDT** for text avoids positions. Each letter gets a name that never changes, for example "the 5th letter typed by
+Ben". A change then says "insert `!` after the letter Ana-4", and that stays true whatever happens around it.
+
+If two letters want the same place, a fixed rule decides, such as comparing the names. Every copy applies the same rule, so
+all arrive at the same text. **No server has to decide the order.** Changes may arrive late, or by way of another phone.
+
+The price is extra data. Each letter has a name, and a deleted letter often leaves a mark, because a late change may still
+say "after this one". Libraries such as Yjs store this compactly, but a document with years of history still
+needs care.
+
+Equal does not mean sensible. If Ana rewrites a sentence while Ben deletes half of it, both copies agree on the same
+nonsense. Seeing each other's cursor helps to prevent it.
+
+## Way 3: one winner for each field
+
+Many tools are not text editors. In a drawing, each shape has fields: position, color, width. If Ana moves a rectangle and
+Ben colors it, nothing is in conflict. If both change the color, the last one can win, and both see at once what
+happened.
+
+Figma, a drawing tool, described this design in 2019. The server keeps the last value it received **for each field of each
+object**. The company found OT more complicated than it needed. It accepts a limit: if two people edit the same text label at
+the same time, one version wins.
+
+Look at this way first. It covers boards, forms and plans, and a small team can build it.
+
+## Which way fits?
+
+|                         | One winner per field                  | OT                                  | CRDT                                       |
+| ----------------------- | ------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| Good for                | Shapes, cards, forms                  | Long text, always online            | Text and lists, also after days offline    |
+| Who decides the order   | The server                            | The server                          | Nobody; the names do                       |
+| Two people in one sentence | One loses                          | Both changes stay                   | Both changes stay                          |
+| Extra data              | Hardly any                            | A list of changes                   | Names and marks for letters                |
+| Main difficulty         | Choosing small enough fields          | Correct rules for all pairs         | Size, and cleaning up                      |
+
+## Who is there: presence
+
+Colored cursors, names and "Ben is typing" are called **presence**. Treat them differently from the document. They are
+worthless after a few seconds, so never save them, and never put them in the history.
+
+They can still cause most of your traffic. Assume that 20 people move the mouse, and each sends 60 positions a second:
+
+- **Every position to everybody:** 20 × 60 × 19 = 22,800 messages a second, for one document.
+- **Ten a second, collected by the server into one message per person:** 20 × 10 = 200 messages a second.
+
+People also disappear without saying goodbye. So presence needs an end date. In Yjs, a person counts as gone after 30
+seconds without a sign of life.
+
+## What the server still has to do
+
+- **Check the rights for every change.** An algorithm merges whatever arrives, also from someone who may only read.
+- **Save changes first, then pass them on.** Now and then, save the whole document as well. Otherwise opening an old one
+  means replaying a million changes.
+- **Connect all editors of a document.** They need the same server, or servers that [share a
+  channel](../system-design/real-time-connections.mdx).
+
+### Common mistakes
+
+- **Sending the whole document at each save.** The last one to save then wins everything.
+- **Undoing the last change of anybody.** Ana presses undo, and Ben's sentence disappears. Undo must take back only your
+  own changes.
+- **Writing your own OT or text CRDT.** Rare orders of events break it, months later. Use a library, and test it with random
+  changes in random order.
+
+## Check yourself
+
+<Quiz
+  question="The text is “cat”. Ana inserts “s” at position 3. At the same time, Ben inserts “the ” (four characters) at position 0. The server takes Ben's change first. Where does Ana's letter go?"
+  options={[
+    {
+      text: 'To position 3, as she said.',
+      why: 'Position 3 is now the space after “the”. The result would be “thes cat”.',
+    },
+    {
+      text: 'To position 7.',
+      correct: true,
+      why: 'Four characters were inserted before it, so 3 becomes 7. The result is “the cats”.',
+    },
+    {
+      text: 'Nowhere. Ana must type it again.',
+      why: 'Adjusting the position is exactly what saves her change.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You build a planning board. Cards have a title, a color, a column and a person. Users are online. What do you try first?"
+  options={[
+    {
+      text: 'A text CRDT for the whole board.',
+      why: 'It would work, but you pay for names and marks that short fields do not need.',
+    },
+    {
+      text: 'The last save wins for the whole board.',
+      why: 'Then moving one card can undo what somebody else did to another.',
+    },
+    {
+      text: 'The last value wins for each field of each card.',
+      correct: true,
+      why: 'Changes to different fields never collide, and two values for the same field cannot be combined anyway.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- Google, [Conflict resolution](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs_22.html) and
+  [Making collaboration fast](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html), 2010: OT
+  in Google Docs, the list of changes, and one package at a time.
+- C. A. Ellis and S. J. Gibbs, [Concurrency control in groupware systems](https://doi.org/10.1145/67544.66963), 1989: the
+  origin of OT. Checked on 17 December 2026.
+- Figma, [How Figma's multiplayer technology
+  works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), 2019: one winner per field.
+- Yjs, [Introduction](https://docs.yjs.dev/) and [Awareness](https://docs.yjs.dev/api/about-awareness): merging in any
+  order, and presence.

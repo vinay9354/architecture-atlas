@@ -1,0 +1,205 @@
+---
+title: Ports and adapters
+description: How to keep business rules independent of the database and the web framework, why hexagonal, clean and onion architecture are one idea, and when it is too much.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+Your program decides whether a parcel may still be sent to another address. The rule is short: only before it has left the
+warehouse. To test this one rule, you must start a database, fill six tables and send a web request. The test takes nine
+seconds, so nobody runs it often. When the database is replaced, the file with the rule has to change too, although the
+rule is the same.
+
+The rule depends on things that have nothing to do with it. **Ports and adapters** turns this around. The business rules
+say what they need, and the technology is plugged in from the outside. The rules do not know what is plugged in.
+
+After this lesson you can:
+
+- read which way the dependencies in a program point, and turn a wrong one around;
+- explain why hexagonal, clean and onion architecture are the same idea;
+- say when a plain layered program is the better choice.
+
+You should be able to read a little Python. This lesson is about the code inside one program. How many programs you need is
+a [different question](./architecture-styles.mdx).
+
+## Layers, and where they lead
+
+The most common arrangement is a stack of three **layers**. The top one talks to the user. The middle one has the business
+rules. The bottom one talks to the database. Each layer uses the one below it.
+
+This is easy to learn, and frameworks support it. But look at what it says about the rules: they use the database layer, so
+they depend on it. Two things tend to happen:
+
+- The rules take on the shape of the tables. “A parcel” becomes “a row with 40 columns”.
+- Many requests only pass through. The middle layer calls the bottom layer and adds nothing.
+
+## Turning one arrow around
+
+Let the rules define an interface with exactly what they need: *give me this parcel, save this parcel*. The database code
+then has to fulfil that interface.
+
+```python
+from typing import Protocol
+
+class ParcelStore(Protocol):                 # a port: owned by the rules
+    def load(self, parcel_id: str) -> "Parcel": ...
+    def save(self, parcel: "Parcel") -> None: ...
+
+class ChangeAddress:                         # a business rule: knows no database
+    def __init__(self, store: ParcelStore):
+        self.store = store
+
+    def run(self, parcel_id: str, address: str) -> None:
+        parcel = self.store.load(parcel_id)
+        if parcel.left_warehouse:
+            raise TooLate(parcel_id)
+        parcel.address = address
+        self.store.save(parcel)
+
+class PostgresParcelStore:                   # an adapter: knows SQL
+    def load(self, parcel_id): ...
+    def save(self, parcel): ...
+```
+
+A **port** is an interface that the inside defines, in its own words. An **adapter** connects one technology to a port.
+There is no SQL in `ChangeAddress`, and nothing about web requests.
+
+```mermaid title="All dependencies point to the rules"
+flowchart TB
+  W["Web adapter"] -->|"calls"| P1["Port: change address"]
+  T["Test"] -->|"calls"| P1
+  P1 --> R["Business rules"]
+  R -->|"need"| P2["Port: parcel store"]
+  D["PostgreSQL adapter"] -->|"fulfils"| P2
+  F["Store in memory"] -->|"fulfils"| P2
+```
+
+The arrows show who knows whom in the code. When the program runs, calls still go from the web to the rules and on to the
+database. Only the knowledge has turned around: the database adapter knows the port, and the rules know no adapter.
+
+There are two kinds of adapters. Those at the top **drive** the program: a web page, a command line, a test. Those at the
+bottom **are driven** by it: a database, a mail service, a partner's system.
+
+### What you gain
+
+- **Fast tests.** Plug in a store that keeps parcels in a dictionary. The test of the rule needs no database and takes
+  milliseconds.
+- **Technology can change.** A new database means a new adapter. The rules stay untouched.
+- **Decisions can wait.** You can work out the rules first, and choose the database when you know what you need.
+
+The adapters still need tests with the real database, because a mistake in SQL does not show up in memory. But you need few
+of them.
+
+## Three names, one rule
+
+You will meet this idea under three names.
+
+| Name | Drawn as | Its own words |
+| --- | --- | --- |
+| **Hexagonal**, or ports and adapters (Alistair Cockburn) | A shape with an inside and an outside | Ports, adapters, driving and driven sides |
+| **Onion** (Jeffrey Palermo, 2008) | Rings, with the business model in the center | Domain model, domain services, application services |
+| **Clean** (Robert C. Martin, 2012) | Four circles | Entities, use cases, interface adapters, frameworks |
+
+The number of rings or sides has no meaning. Cockburn chose a hexagon to leave the picture of a stack behind and to have
+room for several ports. Martin says himself that these designs differ in details and are very similar. What they share is
+one rule: **knowledge in the code points inward.** Nothing inside may name anything outside.
+
+If your team argues about hexagonal or clean, you can end the discussion. Check the rule instead.
+
+## Let a test guard the rule
+
+One careless import breaks the design. A short test prevents it:
+
+```python
+import ast, pathlib
+
+FORBIDDEN = ("parcels.adapters", "sqlalchemy", "flask")
+
+def imported_names(path):
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            yield node.module
+
+def test_rules_know_no_technology():
+    for path in pathlib.Path("parcels/domain").rglob("*.py"):
+        for name in imported_names(path):
+            assert not name.startswith(FORBIDDEN), f"{path} imports {name}"
+```
+
+Try it once with a wrong import, to see that it really fails.
+
+## What it costs, and when to leave it
+
+Every port is one more interface to read. A parcel now exists as an object for the rules, as a row for the database and as
+JSON for the web, and code has to translate between them.
+
+| Your program | Better choice | Because |
+| --- | --- | --- |
+| Many rules, long life, several outside systems | Ports and adapters | The rules are the valuable part, so protect them |
+| Reads and writes rows, hardly any rules | Plain layers, or even less | There is nothing to protect. You would only translate |
+| A trial for two weeks | Whatever is quickest | It will be thrown away |
+| One complicated corner in a simple program | Ports for that corner only | The style does not have to be the same everywhere |
+
+### Common mistakes
+
+- **A port that speaks the technology.** `run_query(sql)` is an interface, but it carries SQL into the rules. A port says
+  what the business needs: `load(parcel_id)`.
+- **A port for everything.** You do not need an interface for the standard library, or for a class that will never have a
+  second version and is quick in tests.
+- **Rules in the adapter.** “If the partner sends code 17, cancel the order” hides a decision in a translator. The adapter
+  translates code 17 to “lost”, and the rules decide what follows.
+- **Objects of the database library in the rules.** If they are loaded from the database in the background, your rule makes
+  hidden queries. Translate them at the border.
+
+## Check yourself
+
+<Quiz
+  question="In this design, which part of the code knows the other: the business rules or the PostgreSQL adapter?"
+  options={[
+    {text: 'The rules know the adapter, because they call it.', why: 'They call the port. Which adapter is behind it is decided when the program starts.'},
+    {text: 'Neither knows anything of the other.', why: 'The adapter must know the port and the parcel, which both belong to the inside.'},
+    {
+      text: 'The adapter knows a port that the rules define.',
+      correct: true,
+      why: 'That is why you can test the rules without a database: any other adapter fits the same port.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A small service takes rows from a table and returns them as JSON. A colleague wants four rings and nine interfaces. What do you say?"
+  options={[
+    {
+      text: 'There are no rules to protect, so keep it simple.',
+      correct: true,
+      why: 'You would only write translations between three copies of the same data. If rules appear later, add a port then.',
+    },
+    {text: 'Good, because every service should have the same structure.', why: 'Equal structure is pleasant, but here it costs work and protects nothing.'},
+    {text: 'Good, because it makes the service faster.', why: 'It makes tests of rules faster. The service itself gets a little more work for each request.'},
+  ]}
+/>
+
+**Exercise.** An order program contains `if stripe_response["status"] == "requires_action":` in the middle of its rules.
+What would you change?
+
+<details>
+<summary>One possible answer</summary>
+
+The rules now know the words of one payment company. Define a port in your own words, such as
+`authorize(amount) -> PaymentResult`, where the result is “paid”, “declined” or “customer must confirm”. The Stripe
+adapter translates `requires_action` into “customer must confirm”. A second payment company then needs a second adapter, and
+the rules do not change.
+
+</details>
+
+## Sources
+
+- Alistair Cockburn, [Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/): ports, adapters, the
+  driving and the driven side, and why a hexagon. Opened on 28 December 2026.
+- Robert C. Martin, [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html),
+  2012: the rule about dependencies, the circles, and the similarity to the other designs. Opened on 28 December 2026.
+- Jeffrey Palermo, [The Onion Architecture, part 1](https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/),
+  2008. Checked on 20 November 2026.

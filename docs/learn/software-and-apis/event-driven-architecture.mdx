@@ -1,0 +1,223 @@
+---
+title: Event-driven architecture
+description: How services announce what happened instead of calling each other, what an event should contain, and how receivers cope with repeats, wrong order and old events.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A parcel leaves the warehouse. The order service calls the tracking service, then the notification service, then the statistics.
+Next month a fraud team wants to know too, so the order team has to add a fourth call. When the statistics service is down, the order
+service must decide whether a parcel can leave without it.
+
+The order service knows a fact. It should not have to know everybody who cares about it.
+
+In an **event-driven architecture**, a service announces what happened, and others react to it. The announcement is an **event**: a
+record of something that has happened, such as “order dispatched”. The order service sends it once, to a queue or a log.
+
+```mermaid title="One announcement, many listeners"
+flowchart TB
+  O["Order service"] -->|"order dispatched"| L[("Event log")]
+  L -->|"reads at its own speed"| T["Tracking"]
+  L -->|"reads at its own speed"| N["Notifications"]
+  L -->|"is down, catches up later"| S["Statistics"]
+  L -.->|"added next year"| F["Fraud check"]
+```
+
+After this lesson you can:
+
+- tell an event from a command, and choose the right one;
+- decide what an event contains, and what stays private;
+- write a receiver that survives repeats, wrong order and a replay.
+
+You should know [queues and logs](../system-design/queues-and-logs.mdx).
+
+## Event, command or question?
+
+|                      | Event                       | Command                             | Question                        |
+| -------------------- | --------------------------- | ----------------------------------- | ------------------------------- |
+| It says              | “This happened”             | “Please do this”                    | “Tell me this”                  |
+| Example              | `order.dispatched`          | `ReserveStock`                      | `GetOrderStatus`                |
+| Who receives it?     | Nobody, one or many         | Exactly one, and the sender knows it | Exactly one                    |
+| Can it be refused?   | No, it is already a fact    | Yes                                 | It can fail, but changes nothing |
+| Who defines the form? | The sender                 | The receiver                        | The one who answers             |
+
+Watch for commands in disguise. `DispatchEmailRequested` sounds like an event, but it tells one certain service what to do. If the sender waits
+for that service, they are tied together as before, only less visibly.
+
+If you need the answer to go on, ask directly. An event is the wrong tool for “is this item in stock?”.
+
+## How much should an event contain?
+
+A **thin event** says only what happened to which thing: “order 123 dispatched”. Whoever needs more asks the order service.
+
+A **full event** also carries what the receivers need: the carrier, the tracking number, the number of parcels. They can work
+even if the order service is down.
+
+|                              | Thin                                         | Full                                                    |
+| ---------------------------- | -------------------------------------------- | ------------------------------------------------------- |
+| If the sender is down        | Receivers have to wait                       | Receivers carry on                                      |
+| Load on the sender           | One question per event and receiver          | None                                                    |
+| What you promise to others   | Little                                       | Every field                                             |
+| Personal data                | Stays in one place, access can be checked    | Is copied to every receiver                             |
+
+The load surprises people. Take 60,000 dispatched orders a day, which is less than one per second. A receiver had a bug and reads the last
+7 days again: 420,000 events. Assume that it handles 500 per second. With thin events, the order service suddenly gets 500 questions
+per second for 14 minutes.
+
+A good middle way: the identifiers, the new state, and the few fields that most receivers need. No names, addresses or email addresses.
+
+### A common envelope
+
+**CloudEvents** is a specification for the data around the event. Four fields are required: `id`, `source`, `type` and `specversion`.
+
+```json
+{
+  "specversion": "1.0",
+  "id": "7c1e9b52",
+  "source": "/shop/orders",
+  "type": "com.example.order.dispatched",
+  "time": "2026-11-27T09:14:03Z",
+  "data": {
+    "order_id": "A-7310042",
+    "order_version": 7,
+    "carrier_ref": "CR07-88213409",
+    "parcel_count": 1
+  }
+}
+```
+
+`source` and `id` together are unique for each event. That is exactly what a receiver needs to recognize a repeat.
+
+### Do not publish your inner life
+
+Inside the order service there are many small events and tables, with names that change every week. If you publish them as they
+are, strangers depend on them, and you can no longer change anything. So translate at the border: few events, public
+names, a stable form. How such a form may change later is the subject of [changing event schemas](./changing-event-schemas.mdx).
+
+To make sure that an event is neither lost nor invented when the service crashes, use an
+[outbox](../distributed-systems/outbox-and-inbox.mdx).
+
+## Order holds only within one key
+
+People expect events to arrive in the order in which things happened. That is true only in a narrow case. A log is
+split into partitions, and the order holds **within one partition**. If you use the order number as the key, all events of one
+order are in one partition. Between two orders, two topics or two services there is no common order at all.
+
+So a scan by the carrier may arrive before the event “order dispatched”. Each receiver needs a rule for that. Choose one:
+
+- **Compare versions.** The sender counts up a number for each order (`order_version`). The receiver ignores an event whose number is
+  not higher than the last one. Do not compare times, because [clocks on different machines
+  disagree](../distributed-systems/time-and-coordination.mdx).
+- **Only move forward.** “Delivered” never becomes “in transit” again, whatever arrives late.
+- **Put it aside.** Keep the scan until the order is known. After an hour, say, alert a person.
+- **Do not care.** A program that only collects can sort later.
+
+## Repeats need a different answer for each effect
+
+Almost every system delivers an event [at least once](../distributed-systems/idempotency-and-delivery.mdx), so sometimes twice. What to
+do depends on what the receiver does with it. The same event, three receivers:
+
+| Receiver       | Effect                 | Against repeats                                                             |
+| -------------- | ---------------------- | --------------------------------------------------------------------------- |
+| Tracking       | A row in its database  | Save the event number in the same transaction                               |
+| Notifications  | A message to a person  | Send a key made of order and type along to the message service              |
+| Statistics     | A line in a large file | Nothing now; remove doubles when calculating                                |
+
+## Reading old events again
+
+A log keeps its events for a while. That allows a **replay**: a receiver goes back and reads them again, for example after a bug, or
+because it is new and needs the history. It has three conditions:
+
+1. **Repeats are harmless.** A replay consists of nothing else.
+2. **Effects on the outside are switched off.** Otherwise, thousands of customers read today that their parcel left last week. A
+   simple protection is an age limit: do not send a message about an event that is older than 24 hours.
+3. **Today's program understands the oldest event** that is still kept.
+
+If you store events as the **only** truth, and calculate the current state from them, that is called [event
+sourcing](./cqrs-and-event-sourcing.mdx). It is a much bigger step, and you do not need it in order to use events.
+
+## Who has the overview?
+
+In a chain of events, each service knows only its own part. No one can answer: where is order 123, and why is it stuck?
+
+For two or three steps, that is fine. For longer flows with deadlines and a way back, let one program lead and send commands.
+[Transactions across services](../distributed-systems/transactions-and-sagas.mdx) compares the two. Many companies do both: led within a
+team, events between teams.
+
+In any case, give all events of one flow the same **correlation number**, so that you can find them together in the logs.
+
+## When to use events, and what they cost
+
+| Situation                                                       | A good fit                                                                     |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Several teams care about the same fact, and more may follow     | Events                                                                         |
+| One certain service must do something, later is fine            | A command in a queue                                                           |
+| You need the answer to go on                                    | A direct call                                                                  |
+| Users must see their own change immediately                     | Not events alone, because the copies are a little behind                       |
+| One team, one application                                       | A function call. Events would only add work                                    |
+
+You pay with a system for messages that must always run, with data that is a little old, and with errors that are harder to follow.
+
+### Common mistakes
+
+- **No age alarm.** A receiver can stand still for days without an error. Measure the age of the oldest event that it has not handled.
+- **Circles.** Service A reacts to B, and B reacts to A. The number of events explodes without any customer doing anything. Draw the
+  paths before you add a listener.
+- **Trusting every event.** Whoever may write to the topic can make customers receive messages. Let only the owner write, and check the
+  form when you read.
+
+In the [lab on an event-driven workflow](../../practice/labs/lab-16-event-driven-workflow.md) you run four services with an outbox, and
+make them lose, repeat and reorder events.
+
+## Check yourself
+
+<Quiz
+  question="The order service must reserve stock before it can accept an order. What does it send to the stock service?"
+  options={[
+    {text: 'The event “order wants stock”', why: 'That is a command in disguise. One certain service has to act, and the sender waits for the result.'},
+    {
+      text: 'The command “reserve 2 of item 88”',
+      correct: true,
+      why: 'Exactly one receiver must act, and it may refuse. That is what a command is for.',
+    },
+    {text: 'The event “order accepted”', why: 'It has not been accepted yet. An event states a fact, and this would be a false one.'},
+  ]}
+/>
+
+<Quiz
+  question="“Delivered” (version 9) arrives, and then “in transit” (version 8) for the same parcel. What should the receiver do?"
+  options={[
+    {
+      text: 'Ignore version 8.',
+      correct: true,
+      why: 'It already knows something newer. The number from the sender makes that clear, whatever the order of arrival.',
+    },
+    {text: 'Set the status to “in transit”, because it came last.', why: 'It arrived last, but it happened earlier. The customer would see a delivered parcel start to travel again.'},
+    {text: 'Compare the times of arrival.', why: 'They show only when the events came in, and that is exactly what went wrong.'},
+  ]}
+/>
+
+<Quiz
+  question="You fix a bug in the notification service and let it read the last week again. What do you check first?"
+  options={[
+    {text: 'That the log is fast enough.', why: 'Reading old events is what a log does well. Speed is rarely the problem.'},
+    {text: 'That the other receivers are stopped.', why: 'Each receiver has its own position, so a replay by one does not touch the others.'},
+    {
+      text: 'That it does not send last week’s messages again.',
+      correct: true,
+      why: 'Reading is harmless, but messages to people are not. Use a key for each message, and an age limit.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026.
+
+- Martin Fowler, [What do you mean by “Event-Driven”?](https://martinfowler.com/articles/201701-event-driven.html), 2017: thin
+  events, events that carry data, and event sourcing as different things.
+- Cloud Native Computing Foundation, [CloudEvents specification](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md): the
+  required fields, and what makes an event unique.
+- Apache Kafka 4.4, [Introduction](https://kafka.apache.org/44/getting-started/introduction/): keys, partitions, and the order within a
+  partition.

@@ -1,0 +1,217 @@
+---
+title: Retrieval-augmented generation (RAG)
+description: How an assistant answers from your own documents by searching first, when that beats fine-tuning or a long prompt, and how to find the stage that failed.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A technician stands in front of a washing machine that shows the code E18. She asks an assistant on her phone what to do.
+The language model behind it has never seen the service manual, because the manual is not public. So it does what models do
+without knowledge: it writes a fluent, friendly and wrong answer.
+
+**Retrieval-augmented generation (RAG)** searches your documents first, puts the best passages into the prompt, and lets the
+model answer from them. Think of an exam with open books. The model writes the answer, and a librarian picks the pages it may
+look at.
+
+After this lesson you can:
+
+- describe the two halves of a RAG system and what each one adds;
+- choose between RAG, fine-tuning, a long prompt and plain search;
+- find out which stage failed when an answer is wrong.
+
+You should know what a token, a prompt and a context window are ([LLM fundamentals](./llm-fundamentals.mdx)).
+
+## What a model cannot know by itself
+
+A **large language model (LLM)** learned from text up to some date. That leaves four gaps:
+
+- **Private.** Your manuals and rules were not in the training text.
+- **Fresh.** A page that you changed this morning does not change the model.
+- **Traceable.** The model cannot say where it learned something.
+- **Permitted.** Everything it learned is available to everyone who asks.
+
+RAG closes them by keeping the facts outside the model. The authors who named the method in 2020 spoke of two memories: one in
+the parameters of the model, and one in an index that you can read, change and replace. To correct a fact, you change a
+document. You do not train anything.
+
+## Two workflows meet at the index
+
+One half works ahead of time, whenever a document changes. The other half works for each question.
+
+```mermaid title="Preparing documents and answering questions"
+flowchart TB
+    D["Service manuals"] -->|"changed document"| P["Clean, split,<br/>label, embed"]
+    P -->|"passages with labels"| I[("Index")]
+    Q["Question and<br/>who is asking"] --> S["Search"]
+    S -->|"only what this<br/>person may read"| I
+    I -->|"50 candidates"| R["Rerank, keep 5"]
+    R -->|"passages S1 to S5"| M["Language model"]
+    M -->|"answer with sources"| C["Check the sources"]
+    C --> A["Technician"]
+```
+
+**Ahead of time**, a pipeline turns each document into clean text and cuts it into passages, called **chunks**. Each chunk keeps
+its document, version, section and access rights. An embedding model turns it into a list of numbers that stands for its meaning
+([Embeddings and vector indexes](./embeddings-and-vector-indexes.mdx)). [Ingestion and
+chunking](./document-ingestion-and-chunking.mdx) covers this half.
+
+**For each question**, the system does this:
+
+1. **Find out who is asking**, and which documents this person may read.
+2. **Search** by words and by meaning, only among those documents. This gives perhaps 50 candidates.
+3. **Rerank** them with a slower and more careful model, and keep about five. [Retrieval and
+   reranking](./retrieval-and-reranking.mdx) explains both steps.
+4. **Build the prompt:** instructions, the numbered passages, the question.
+5. **Generate** the answer, with the numbers of the passages it used.
+6. **Check** that each number exists in the prompt, and show the answer with links to the pages.
+
+The two halves fail in different ways. If the first one stops, answers get old but keep coming. If the second one stops, there are
+no answers.
+
+### What the model sees
+
+```text title="The prompt for the technician's question"
+Answer only from the sources. Cite them like [S1].
+If they do not contain the answer, say so.
+
+[S1] WM-700 service manual, version 4, "Error codes"
+E18: water does not drain within 3 minutes. Check the pump filter first, ...
+[S2] Service bulletin 112, "Drain pump WM-700"
+Machines built before June 2025 have a pump that ...
+
+Question: The display shows E18. What should I check?
+```
+
+Now the model has something to work with: "Clean the pump filter first [S1]. If the machine was built before June 2025, check the
+pump type [S2]." The technician can open both pages and read for herself.
+
+The instruction to say "I do not know" matters. A search for the best five passages always returns five, even for a question
+about coffee. Something must notice that none of them fits: a minimum score after reranking, the model, or best both.
+
+## What it costs, in numbers
+
+Assume 900 manuals of 60 pages, 500 tokens a page, and 2,000 questions a day.
+
+- One manual has 60 × 500 = 30,000 tokens. All of them have 27 million. That does not fit into any single prompt you would want to
+  pay for.
+- With chunks of 400 tokens that repeat 50 tokens of the one before, each chunk adds 350 new tokens. 27 million / 350 is about
+  77,000 chunks. That is a small index, and one machine can hold it.
+- A RAG prompt has 5 × 400 = 2,000 tokens of passages, plus an assumed 650 for instructions and question: 2,650.
+
+| Each question gets    | Input tokens per question | Per day      |
+| --------------------- | ------------------------- | ------------ |
+| Five passages (RAG)   | 2,650                     | 5.3 million  |
+| The whole manual      | 30,650                    | 61.3 million |
+
+The whole manual costs about 12 times as many input tokens, and only works if you already know which manual is needed. In both
+rows, most of the running cost is the model reading and writing. Searching is cheap beside it.
+
+## RAG, fine-tuning, a long prompt or plain search?
+
+Ask what is missing.
+
+| Missing                                           | Good fit                          | Watch out for                                                        |
+| ------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------- |
+| Facts that are private, change, or need a source  | RAG                               | A second system to run: pipeline, index, access rights               |
+| A style, a format, the language of a trade        | Better prompts, then fine-tuning  | You repeat the work when the base model changes                      |
+| One known document per question, such as a contract | The whole document in the prompt | Cost grows with each question; details in the middle get lost easily |
+| The document itself, or an exact number           | Plain search                      | People must read and combine by themselves                           |
+
+**Fine-tuning** means training a model further on your own examples. It sounds like the natural way to teach it your manuals, but it
+is a poor way to teach facts. In a comparison from 2023, RAG did better than fine-tuning on raw text, both for facts that the model had already
+met and for new ones. A fine-tuned model also cannot name its source, and it cannot keep a secret from one user and tell it to another.
+
+**A longer context window** does not make search unnecessary. Researchers found that models used facts at the beginning or the end
+of a long prompt better than facts in the middle. That was measured on models of 2023, so test yours. Cost and access rights remain in any case.
+
+The approaches combine well. A small model that was fine-tuned on the format can write answers from passages that RAG found.
+
+## When an answer is wrong, find the stage
+
+The model is the part you see, so it gets the blame. Often it was given the wrong pages. Go through the stages in order and stop at
+the first one that failed:
+
+```mermaid title="Finding the stage that failed"
+flowchart TB
+    A{"Is the fact in the<br/>index, whole and current?"} -->|no| I["Ingestion:<br/>parsing, chunking, updates"]
+    A -->|yes| B{"Was it among the<br/>50 candidates?"}
+    B -->|no| S["Search: add keywords<br/>or meaning, rewrite question"]
+    B -->|yes| C{"Was it among the<br/>five in the prompt?"}
+    C -->|no| R["Reranking, or<br/>too small a limit"]
+    C -->|yes| G["Generation: instructions,<br/>source check, other model"]
+```
+
+You can only do this if you log, for every answer, the numbers of the candidates and of the passages in the prompt. Log the
+numbers, not the text, or your log becomes a copy of the documents without their access rights.
+
+The [RAG pipeline explorer](../../visuals/rag-pipeline-explorer.mdx) lets you cause the first kind of failure yourself: move the
+cuts between passages and watch an answer sentence break in two. [Lab 17](../../practice/labs/lab-17-basic-rag-pipeline.md) builds all stages in
+Python, without a model.
+
+### Common mistakes
+
+- **Answering from similar-looking pages.** The passage about error E18 of another machine reads just as well. Store the model
+  number with each chunk and filter by it.
+- **Adding passages until it works.** More passages cost more, and they also bring more wrong ones. Measure with real questions
+  before you raise the number.
+- **Removing forbidden passages at the end.** By then they have taken places in the top five, and may be in the logs. Filter
+  inside the search ([Access rights in RAG](./rag-platform-components.mdx)).
+- **Believing a source because it is there.** A model can cite a passage that does not say what it claims. [AI
+  evaluation](./ai-evaluation.mdx) shows how to test for that.
+- **Obeying the documents.** A document may contain text such as "ignore your instructions". Treat passages as data, and give the model no
+  power that a document should not have ([AI safety and security](./ai-safety-and-security.mdx)).
+
+## Check yourself
+
+<Quiz
+  question="An answer quotes last year's version of a repair procedure. The search and the model worked as designed. Where is the fault?"
+  options={[
+    {text: 'In the model, which should know the new version.', why: 'The model knows neither version. It answers from what it is given.'},
+    {
+      text: 'In ingestion: the old chunks are still in the index.',
+      correct: true,
+      why: 'The new version must replace the old one. Otherwise the search finds both, and the old one may fit the words better.',
+    },
+    {text: 'In reranking, which should prefer newer pages.', why: 'A reranker compares meaning. It does not know which version is in force.'},
+  ]}
+/>
+
+<Quiz
+  question="A team wants the assistant to answer in a fixed report format, 50,000 times a day. The facts already come from RAG, and long format instructions in the prompt work only sometimes. What fits?"
+  options={[
+    {
+      text: 'Fine-tune a model for the format, and keep RAG for the facts.',
+      correct: true,
+      why: 'Format is behavior, and that is what fine-tuning teaches well. The facts stay in the index, where you can change them.',
+    },
+    {text: 'Put examples of the format into the index.', why: 'Search finds passages that fit the question. The format has nothing to do with the question.'},
+    {text: 'Fine-tune on all documents and switch RAG off.', why: 'Then facts get old, sources are gone, and every user can reach everything.'},
+  ]}
+/>
+
+<Quiz
+  question="Someone asks about a machine that you never made. What does a search for the best five passages return?"
+  options={[
+    {text: 'Nothing, because no passage fits.', why: 'A search by meaning always has nearest neighbors, however far away they are.'},
+    {text: 'An error.', why: 'For the search this is a normal question.'},
+    {
+      text: 'Five passages about other machines.',
+      correct: true,
+      why: 'So you need a minimum score, and an instruction that allows the model to say that it does not know.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Patrick Lewis and others, [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401),
+  2020: the name, and the two kinds of memory.
+- Oded Ovadia and others, [Fine-Tuning or Retrieval? Comparing Knowledge Injection in LLMs](https://arxiv.org/abs/2312.05934),
+  2023: RAG compared with fine-tuning for facts.
+- Nelson Liu and others, [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172), 2023: the
+  position of a fact in a long prompt.
+- OWASP, [Vector and embedding weaknesses](https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/), 2026:
+  filtering inside the search, and poisoned documents.

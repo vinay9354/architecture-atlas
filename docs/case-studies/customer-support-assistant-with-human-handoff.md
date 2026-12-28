@@ -14,13 +14,13 @@ checked: 2026-12-04
 > that a customer who needs a human reaches one without repeating their story.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Agent fundamentals](../learn/generative-ai/agent-fundamentals.md),
-[Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md),
-[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md),
-[Tools and actions](../learn/generative-ai/tools-and-actions.md),
-[Agent memory](../learn/generative-ai/agent-memory.md),
-[RAG fundamentals](../learn/generative-ai/rag-fundamentals.md), and
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md).
+[Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx),
+[Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx),
+[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx),
+[Tools and actions](../learn/generative-ai/tools-and-actions.mdx),
+[Agent memory](../learn/generative-ai/agent-memory.mdx),
+[RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx), and
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
 [Lab 22](../practice/labs/lab-22-human-approval-for-agent-actions.md) runs the core action mechanisms
 (approval records bound to arguments, expiry, two-person approval, idempotent execution, a
 hash-chained audit log) on a toy example. Every number is a labelled **Lumora assumption** or
@@ -243,7 +243,7 @@ an account.
 - **Conversation orchestrator:** a ReAct-style loop (reason, act, observe; see Yao et al.) with hard
   limits (L-10), the handoff trigger rules, and a **conversation state** object: verification level,
   detected intents, failure counters, pending actions. It is the agent runtime of
-  [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md).
+  [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx).
 - **Guard service:** an input classifier for sensitive intents and injection patterns, PII redaction
   before anything is logged, and output checks (no links outside `lumora.example`, no account data
   for an unverified session, no promises of credits the action service has not created).
@@ -282,7 +282,7 @@ flowchart TB
 How to read it: the action service runs with its own workload identity and network policy; it is the
 only workload allowed to reach the billing write APIs. The audit log sits in storage with write-once
 retention in a separate account that the application identities can append to but not modify (see
-[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md)).
+[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx)).
 
 ## Request and data flow walkthrough
 
@@ -447,7 +447,7 @@ customer id on an action record comes from the verified session.
 
 - **Conversation store:** turns with guard labels, the rolling summary, and the conversation state; PII
   is redacted before storage except where the account view needs it. This is the assistant's
-  short-term memory (see [Agent memory](../learn/generative-ai/agent-memory.md)). There is **no long-term
+  short-term memory (see [Agent memory](../learn/generative-ai/agent-memory.mdx)). There is **no long-term
   memory across conversations** at launch: each conversation starts from the account data, not from
   what the model remembered, which avoids poisoned or stale memories.
 - **Action records:** a relational store with a unique constraint on the idempotency key; states as in
@@ -484,7 +484,7 @@ customer id on an action record comes from the verified session.
 - **Least agency.** Few tools, no "never" tools (ADR-05), deterministic execution, limits per
   conversation (L-10). This is the direct answer to OWASP LLM03 Excessive Agency.
 - **Prompt-injection exposure** (OWASP LLM01; Greshake et al. for the indirect form). Defences, none
-  sufficient alone (deep treatment in [AI evaluation and safety](../learn/generative-ai/ai-evaluation-and-safety.md)):
+  sufficient alone (deep treatment in [AI evaluation and safety](../learn/generative-ai/index.md)):
 
 | Vector | Toy example | What limits it |
 |---|---|---|
@@ -524,7 +524,7 @@ replication across zones, assumption); conversation summaries may lose the last 
 
 ## Observability and operations
 
-- **Traces per conversation** ([observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md)):
+- **Traces per conversation** ([observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx)):
   guard results, model calls with token counts, tool calls, action events, and handoff decisions,
   linked by conversation id; transcript text stays in the conversation store, not in traces.
 - **Dashboards:** containment and 7-day recontact; handoffs by trigger; actions proposed, confirmed,
@@ -551,7 +551,7 @@ evaluation gate, then a canary on 5% of conversations, with kill switches per ca
 | 3. Plan changes | Verified app users | Plan changes with confirmation | NFR-1 holds for 30 days; confirmation abandonment understood |
 | 4. Credits | All verified users | Credits with confirmation and approval | Approval workload within staffing; no policy breaches |
 
-**Evaluation gate** for every prompt, model, tool, or policy change (methods in [AI evaluation](../learn/generative-ai/ai-evaluation.md)):
+**Evaluation gate** for every prompt, model, tool, or policy change (methods in [AI evaluation](../learn/generative-ai/ai-evaluation.mdx)):
 
 - **Golden conversations:** 1,500 scripted conversations (assumption) with expected outcomes: correct
   answer, correct tool, correct handoff trigger, correct refusal.
@@ -689,13 +689,13 @@ in language, where certification of every path matters more than coverage.
 
 ## Related topics
 
-- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Lab 22: Add human approval before an agent performs a simulated write action](../practice/labs/lab-22-human-approval-for-agent-actions.md).
-- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.md); [Agent memory](../learn/generative-ai/agent-memory.md); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.md); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.md); [Application security](../learn/networking-and-security/application-security.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md).
-- **Next:** [AI platform and LLMOps](../learn/generative-ai/ai-platforms.md);
-  [AI evaluation](../learn/generative-ai/ai-evaluation.md);
-  [AI observability](../learn/generative-ai/ai-observability.md);
-  [AI safety and security](../learn/generative-ai/ai-safety-and-security.md);
-  [advanced AI architectures](../learn/enterprise-and-industry/advanced-ai-architectures.md).
+- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx); [Tools and actions](../learn/generative-ai/tools-and-actions.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Lab 22: Add human approval before an agent performs a simulated write action](../practice/labs/lab-22-human-approval-for-agent-actions.md).
+- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx); [Agent memory](../learn/generative-ai/agent-memory.mdx); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md).
+- **Next:** [AI platform and LLMOps](../learn/generative-ai/index.md);
+  [AI evaluation](../learn/generative-ai/ai-evaluation.mdx);
+  [AI observability](../learn/generative-ai/ai-observability.mdx);
+  [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx);
+  [advanced AI architectures](../learn/generative-ai/reasoning-models.mdx).
 
 ## References
 

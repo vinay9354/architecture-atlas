@@ -1,0 +1,251 @@
+---
+title: "Kubernetes: pod, deployment, service"
+description: The three objects that carry almost every application on Kubernetes, and what happens step by step after you apply them, lose a pod or lose a machine.
+level: beginner
+minutes: 25
+checked: 2026-12-28
+---
+
+You have packed your service into a [container](./containers-and-images.mdx). One copy on one machine is easy. Now you want three
+copies on different machines. If one crashes, it should come back. If a machine dies, its copies should start elsewhere. A new
+version should replace the old one without a break. And callers should not have to know any of this.
+
+**Kubernetes** does this for you. You describe what should
+run, and it keeps making that true on a group of machines. The group is called a **cluster**, and each machine is a **node**.
+
+After this lesson you can:
+
+- read a simple Kubernetes file and say what each part promises;
+- follow a change from your keyboard to a running container;
+- predict what happens when a container, a machine or the control plane fails.
+
+## Three objects carry most applications
+
+**A pod** is the smallest thing that Kubernetes runs. It holds one container, or a few that must live side by side. They
+share one network address, so they reach each other as `localhost`. A pod is disposable. It is never repaired or moved.
+It is replaced by a new one with a new address.
+
+**A deployment** says: “I want three pods made from this template.” It replaces pods that are gone, and exchanges them for new
+ones when the template changes. You almost never create pods yourself, because nobody would replace those.
+
+**A service** gives the pods a name and an address that stay the same. The pods behind it come and go. Callers use the name
+`shop`, and the traffic goes to one of the pods that are ready.
+
+```mermaid title="Who creates whom, and who finds whom"
+flowchart TB
+  D["Deployment shop: three copies"] -->|"creates and replaces"| P1["Pod 1"]
+  D -->|"creates and replaces"| P2["Pod 2"]
+  D -->|"creates and replaces"| P3["Pod 3"]
+  C["Caller"] -->|"calls the name shop"| S["Service shop"]
+  S -->|"finds pods by the label app: shop"| P1
+  S --> P2
+  S --> P3
+```
+
+The service and the deployment do not know each other. What connects them is a **label**, a small sticker on each pod such as
+`app: shop`. The deployment puts it on. The service looks for it.
+
+## What you write
+
+You write the objects as text, usually in YAML, and keep the file in version control.
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop
+  template: # the pod
+    metadata:
+      labels:
+        app: shop
+    spec:
+      containers:
+        - name: web
+          image: registry.example/shop:1.4.2
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+          resources:
+            requests: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector:
+    app: shop
+  ports:
+    - port: 80
+      targetPort: 8080
+```
+
+Read it from the inside. One container runs the image and listens on port 8080. The **readiness probe** is a question that
+Kubernetes asks again and again: “can you take requests now?” The **request** reserves half a processor core (`500m` means 500
+thousandths) and 256 MiB of memory. Around it, the deployment asks for three such pods. The service listens on port 80 and
+passes the traffic on to port 8080 of pods with the label `app: shop`.
+
+No machine, no address, no order of steps: you describe only the result.
+
+## What happens after `kubectl apply`
+
+`kubectl` is the command line tool. `kubectl apply -f shop.yaml` sends your wish to the cluster. The brain of the cluster is
+the **control plane**. Its front door is the **API server**, which checks each request and stores the objects in a database
+called etcd. All the other parts watch the API server and react to what they see.
+
+```mermaid title="From your file to a running container"
+sequenceDiagram
+  participant Y as You
+  participant A as API server
+  participant C as Controllers, scheduler
+  participant K as Kubelet on a node
+  Y->>A: apply: three pods, please
+  A-->>Y: stored
+  A-->>C: there is a new deployment
+  C->>A: create three pods
+  C->>A: choose a node for each pod
+  A-->>K: a pod is assigned to you
+  K->>K: download image, start container
+  K->>K: ask the readiness probe
+  K->>A: running and ready
+```
+
+1. The API server checks who you are, whether you may do this, and whether the file is valid. Then it stores your wish and
+   answers. **At this moment nothing is running yet.**
+2. A controller sees a deployment without pods and creates three. They exist only as entries in the database.
+3. The scheduler sees pods without a machine and [chooses a node](./kubernetes-scheduling.mdx) for each.
+4. On each node works an agent, the **kubelet**. It sees a pod that was assigned to it, downloads the image and starts the
+   container.
+5. The probe succeeds, and the pod is marked as ready. Now the service sends it traffic.
+
+No part gives orders to the next. Each one only compares what is wanted with what is there. [Controllers and
+operators](./kubernetes-controllers-and-operators.mdx) explains why that makes the system hard to confuse.
+
+Step 1 has a practical side. “Applied” does not mean “works”. A wrong image name is accepted without complaint. So a release script
+should wait for the result:
+
+```bash
+kubectl apply -f shop.yaml
+kubectl rollout status deployment/shop
+```
+
+## What happens when something breaks
+
+| What fails                | What Kubernetes does                                                     | How long it takes                         |
+| ------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
+| The program crashes       | The kubelet starts the container again on the same node                  | At once, then after 10, 20, 40 seconds, and so on, up to 5 minutes |
+| Somebody deletes a pod    | A new pod is created                                                     | Seconds, plus the start of your program    |
+| A whole node disappears   | Its pods get replacements on other nodes                                 | By default more than 5 minutes            |
+| The control plane is down | Running pods go on and still get traffic, but nothing is repaired or changed | Until it is back                      |
+
+The third row surprises many people. A machine that does not answer may only have a network problem. So Kubernetes stops sending traffic to its pods
+soon, but by default waits 5 minutes before it gives them up.
+
+Do the numbers. Your service gets 300 requests per second, and three pods on three nodes take 100 each. One node dies. Until the replacement
+is ready, two pods must take 150 each. If a pod can manage only 120, the failure of one machine becomes an outage of the
+whole service. **Kubernetes replaces what is lost. The time until then you must survive with what is left.** The same holds for
+zones. If you use three and want to survive the loss of one, the pods may request at most two thirds, 67%, of what all nodes offer.
+
+It also only repairs what it can see. A pod that answers every request with an error is fine in its eyes, unless [a probe says
+otherwise](./kubernetes-health-and-rollouts.mdx).
+
+## The other objects you will meet
+
+| Object                 | Use it for                                                          | Remember                                                     |
+| ---------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| StatefulSet            | Software whose copies are not equal, such as a database cluster     | Each pod keeps its name and its own disk                     |
+| DaemonSet              | One helper on each node, such as a log collector                    | New nodes get one automatically                              |
+| Job, CronJob           | Work that ends, once or by a schedule                               | It may run twice, so make it [safe to repeat](../distributed-systems/idempotency-and-delivery.mdx) |
+| ConfigMap              | Settings                                                            | Values passed as environment variables change only after a restart |
+| Secret                 | Passwords and keys                                                  | By default stored unencrypted. Base64 is a spelling, not a protection |
+| Namespace              | A folder for the objects of one team, with its own rights and quotas | Pods of different namespaces still share nodes and can reach each other |
+
+A warning about secrets: whoever may create a pod in a namespace can read every secret there, by starting a pod that prints
+it. Turn on encryption in etcd, and give out that right with care.
+
+## Do you need it?
+
+| Your situation                                      | A good start                                             |
+| --------------------------------------------------- | -------------------------------------------------------- |
+| One to three services, a small team                 | [Containers without a cluster](./compute-options.mdx)    |
+| Many services, several teams, one common way to run them | Kubernetes, with a control plane run by a cloud provider |
+| Your own data center, with people to run it         | Kubernetes that you run yourself, with etcd [on three or five machines](../distributed-systems/consensus-with-raft.mdx) |
+| Mainly a database                                   | A managed database                                       |
+
+Even with a managed control plane, you still answer for your objects, for who may do what, for add-ons, and often for updating
+the nodes. Each version of Kubernetes gets corrections for about 14 months, so you must also keep upgrading.
+
+### Common mistakes
+
+- **Creating a pod directly.** It is not replaced when its node dies. Use a deployment, also for one copy.
+- **Changing things by hand in the cluster.** The next `apply` overwrites it. Change the file.
+- **A label that does not match.** The service finds no pods, and callers get errors, while everything looks healthy. Check with
+  `kubectl get endpointslices`.
+- **Calling a pod by its address.** It is gone with the pod. Call the service.
+
+[Lab 12](../../practice/labs/lab-12-local-kubernetes-deployment.md) runs a small service on a cluster on your own computer, and lets you
+delete pods and empty nodes.
+
+## Check yourself
+
+<Quiz
+  question="The command kubectl apply returned without an error. What do you know?"
+  options={[
+    {text: 'The new pods are running.', why: 'Creating, placing and starting them comes later, and each step can fail.'},
+    {
+      text: 'The cluster has accepted and stored your wish.',
+      correct: true,
+      why: 'Everything else happens afterwards. Wait with kubectl rollout status before you call it a release.',
+    },
+    {text: 'The image exists and can be downloaded.', why: 'Nobody has looked yet. The kubelet finds out when it tries to download it.'},
+  ]}
+/>
+
+<Quiz
+  question="Your three pods run and are ready, but calls to the service fail at once. kubectl get endpointslices shows no addresses. What is the likely cause?"
+  options={[
+    {
+      text: 'The labels of the pods do not match the selector of the service.',
+      correct: true,
+      why: 'The label is the only link between the two. One typing mistake, and the service finds nothing.',
+    },
+    {text: 'The deployment and the service have different names.', why: 'The names do not have to match. The service looks only at labels.'},
+    {text: 'The pods have received new addresses.', why: 'That happens all the time. The service follows the pods automatically.'},
+  ]}
+/>
+
+<Quiz
+  question="The control plane fails for ten minutes. During that time, one of your nodes also fails. What happens to your service?"
+  options={[
+    {text: 'It stops, because all traffic passes through the control plane.', why: 'Requests between users and pods never touch it.'},
+    {text: 'Nothing changes, because the lost pods are replaced as usual.', why: 'Replacing them is the work of the control plane, and it is down.'},
+    {
+      text: 'The other pods go on, but the lost ones are not replaced yet.',
+      correct: true,
+      why: 'Running pods do not need the control plane. Repair does, so it waits. Some calls may also still be sent to the dead node.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, when the newest Kubernetes version was 1.38.
+
+- Kubernetes, [Components](https://kubernetes.io/docs/concepts/overview/components/): control plane and nodes.
+- Kubernetes, [Pods](https://kubernetes.io/docs/concepts/workloads/pods/) and [Pod
+  lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/): the shared address, restarts and growing
+  waiting times. Pods are replaced, not moved.
+- Kubernetes, [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/) and
+  [Service](https://kubernetes.io/docs/concepts/services-networking/service/).
+- Kubernetes, [Taints and tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/): the
+  5 minutes after a node stops answering.
+- Kubernetes, [Secrets](https://kubernetes.io/docs/concepts/configuration/secret/) and
+  [ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/).
+- Kubernetes, [Patch releases](https://kubernetes.io/releases/patch-releases/): how long a version is supported.
+- Kubernetes, [StatefulSets](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/): stable names and disks.

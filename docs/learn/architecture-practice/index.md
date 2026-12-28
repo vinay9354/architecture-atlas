@@ -1,34 +1,31 @@
 ---
-title: "Architecture fundamentals"
-description: "The foundation of the repository: how to think like an architect, from requirements, stakeholders, and quality attributes to SLOs, trade-offs, ADRs, and diagrams."
+title: Architecture practice
+description: "The work of an architect: finding out what is needed, choosing between options, and explaining and recording decisions."
 ---
 
-This section is the foundation of the whole repository. It teaches how to think like an architect
-before teaching any specific technology: how to turn a business problem into requirements, how to
-reason about quality attributes and trade-offs, how to communicate a design so others can build and
-review it, and how to record decisions so they survive the people who made them.
+An architect decides with incomplete information, and has to bring others along. These lessons cover that work: what to
+ask, how to turn wishes into numbers, how to compare options, and how to write a decision down so that it survives you.
 
-If you are new to architecture, read these pages in order. If you already build systems, use them to
-sharpen the vocabulary you use when you defend a design.
+## Find out what is needed
 
-## What you will learn here
+- [What does a solutions architect do?](./the-solutions-architect-role.mdx): follow one request from “we need an app” to a working solution, and see which decisions an architect makes, which ones the team makes, and why.
+- [Stakeholders and success metrics](./stakeholders-and-success-metrics.mdx): find the people a system touches before they surprise you, and agree on one number that will show whether the work was worth it.
+- [Requirements](./requirements.mdx): say what a system must do and how well it must do it, in sentences that somebody can test, and see how a single number changes the whole design.
+- [Constraints, risks and scope](./constraints-risks-and-scope.mdx): write down what you cannot change, what you only believe, what could go wrong and what you will not build, so that surprises come early and stay cheap.
+- [From the current system to the target](./current-and-target-architecture.mdx): draw what really runs today, describe where you want to be on a certain date, and turn the difference into a list of work without breaking anybody's day.
 
-- Explain what a Solutions Architect does and does not do, and how the role differs from adjacent roles
-- Separate functional requirements from non-functional requirements and write both so they can be tested
-- Name the major quality attributes, see how they conflict, and make trade-offs explicit
-- Draw and read C4 context, container, and component diagrams
-- Write Architecture Decision Records (ADRs) and defend a decision in a review
+## Decide
 
-**Prerequisites:** None. Start here.
+- [Quality attributes and trade-offs](./quality-attributes-and-trade-offs.mdx): name the qualities that a system needs, see where they pull against each other, and choose on purpose which one wins in which part.
+- [Test an architecture with scenarios](./evaluating-an-architecture.mdx): find the weak spots of a design on paper, by walking concrete situations through it and writing down which decision helps, which one hurts and what is missing.
+- [Service levels and recovery objectives](./service-levels-and-recovery-objectives.mdx): six short terms, from SLI to RPO, that turn "it must be reliable" into numbers you can measure, promise and build for.
+- [Working with an error budget](./error-budgets.mdx): define what counts as a good request, check whether your target is possible at all, and agree in advance what happens when too much has gone wrong.
+- [Comparing costs, build or buy, and vendors](./comparing-costs-and-vendors.mdx): estimate what an option really costs over several years, decide whether to build or buy, and choose a supplier with evidence instead of sales talks.
+- [Record and review decisions](./decisions-and-governance.mdx): write a decision on one page so that people understand it years later, agree on a few principles, and let others look at it without slowing everybody down.
+- [Keep decisions true over the years](./fitness-functions-and-technical-debt.mdx): let the computer check the rules that you agreed on, write down shortcuts before they get expensive, and replace old software before its support ends.
 
-## Lessons
+## Draw and explain
 
-- [Functional vs non-functional requirements](./requirements.md): how to separate what a system does from how well it does it, write both so they can be tested, and turn vague asks into measurable quality attribute scenarios.
-- [Stakeholders, business capabilities, and success metrics](./stakeholders-and-success-metrics.md): how to find out who the system is for, which business capabilities it changes, and what number must move, before any requirement is written.
-- [Constraints, assumptions, dependencies, risks, and scope](./constraints-risks-and-scope.md): how to record what the design cannot change, what it is betting on, what it waits for, what could go wrong, and where it stops, so that trade-offs are made knowingly.
-- [As-Is and To-Be architecture, gap analysis, and build vs buy](./current-and-target-architecture.md): how to describe the current state honestly, the target state concretely, the gap between them as work, and whether to build, buy, or subscribe to close it.
-- [Architecture quality attributes and trade-offs](./quality-attributes-and-trade-offs.md): the catalog of quality attributes (availability, performance, security, maintainability, and more), how they are measured, how they conflict, and a method for making trade-offs explicit and defensible.
-- [SLAs, SLOs, SLIs, error budgets, and recovery objectives](./service-levels-and-recovery-objectives.md): how to turn availability, latency, freshness, and durability requirements into measurable indicators, internal objectives, external agreements, an error budget, and recovery targets that drive design.
-- [Trade-offs, principles, ADRs, and architecture governance](./decisions-and-governance.md): how architecture decisions get made, recorded, reviewed, and kept honest: principles, Architecture Decision Records, design reviews, fitness functions, technical debt, risk and threat assessment, technology selection, and lifecycle planning.
-- [C4 model: how to communicate software architecture](./c4-model.md): the C4 model's four zoom levels (System Context, Container, Component, Code), its supplementary diagrams, notation rules, and how to draw them as code with Mermaid.
-- [Diagram tools](./diagram-tools.md): drawing tools, diagrams as code, and model-based tools: Draw.io, Lucidchart, Mermaid, PlantUML, Structurizr, and ArchiMate, with review, drift, accessibility, and choice per audience.
+- [Draw a system with the C4 model](./c4-model.mdx): show a system at the right distance, first with its neighbors, then with its running parts, in diagrams that people understand without you standing next to them.
+- [Diagram tools](./diagram-tools.mdx): choose between drawing, writing and modeling a diagram, by asking who will keep it correct, and see the same picture in two languages.
+- [Presenting architecture to people who decide](./presenting-architecture.mdx): explain one architecture decision to executives, reviewers and engineers, write a proposal that gets an answer, and handle hard questions honestly.

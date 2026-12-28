@@ -12,7 +12,7 @@ Will this request path meet its latency target? A **latency budget** splits an e
 (AtlasMart's NFR-3: p99 of 800 ms at the API gateway) across the stages a request passes through,
 so each team knows its share and you can see what a retry or a fan-out costs before you build it.
 This calculator supports
-[Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.md)
+[Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.mdx)
 (the latency budget and fan-out sections) and
 [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
 (timeouts that fit inside the budget).
@@ -154,13 +154,13 @@ that the normal path leaves.
 
 ## Related pages
 
-- [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.md)
+- [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.mdx)
   — the latency budget worked example, percentiles, and the fan-out table.
 - [Capacity estimation](../learn/system-design/capacity-estimation.mdx) — the design peak and
   utilization targets behind the numbers.
 - [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
   — outside-in timeouts, one retry layer, and retry budgets.
-- [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../learn/architecture-practice/service-levels-and-recovery-objectives.md)
+- [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)
   — SLO-L, the latency objective this budget serves.
 - [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)
   — the scatter-gather agent search used in the fan-out preset.

@@ -12,10 +12,10 @@ checked: 2026-12-12
 > the database row, how one tenant is stopped from starving the rest, and how much each tenant
 > really costs.
 
-**Applies:** [identity and access management](../learn/networking-and-security/identity-and-access-management.md), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.md), [advanced database architecture](../learn/data/advanced-databases.md), [advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md), [cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md)
+**Applies:** [identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx), [advanced database architecture](../learn/data/advanced-databases.mdx), [advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.mdx), [cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx)
 
 The case follows the [design method](../learn/system-design/design-method.mdx).
-[Application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md)
+[Application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx)
 covers the topic in general; this page covers the tenancy decisions only. Tenant isolation for
 **AI workloads** (prompts, vector indexes, model quotas) is the subject of
 [case study 25](./production-ai-platform-with-governance.md) and is not repeated here. Every
@@ -389,11 +389,11 @@ erDiagram
   migration runs 44 times; the orchestrator tracks each database's version.
 - **Residency.** A tenant's database, objects, backups, logs with content, and search indexes stay
   in its home geography; backups replicate to a second region in the same geography (assumption)
-  (see [residency and deletion](../learn/networking-and-security/data-security-and-privacy.md#step-8-privacy-by-design-residency-retention-and-deletion)).
+  (see [residency and deletion](../learn/networking-and-security/data-security-and-privacy.mdx#deleting-and-staying-deleted)).
 
 ### Per-tenant keys for the Enterprise tier
 
-Silo cells use envelope encryption (see the [KMS step](../learn/networking-and-security/data-security-and-privacy.md#step-3-envelope-encryption-with-a-kms)):
+Silo cells use envelope encryption (see the [KMS step](../learn/networking-and-security/encryption-and-keys.mdx#envelope-encryption-a-key-for-the-data-and-a-key-for-the-key)):
 the cell's database storage, backups, and object bucket use data keys wrapped by **the tenant's
 customer-managed key** in the tenant's region. The key policy grants the cell's workload identity
 use of the key and the tenant's administrators control over it. If the tenant disables the key,
@@ -518,7 +518,7 @@ backup is a filtered copy of its rows (the Figure 8 tooling), not a cell restore
 ## Observability and operations
 
 - **Tenant on every signal:** logs and spans carry `tenant_id`, `tier`, and `cell` from the tenant
-  context (see [metrics and cardinality](../learn/reliability-and-operations/logs-metrics-and-traces.md#step-4-metrics-aggregation-and-cardinality)).
+  context (see [metrics and cardinality](../learn/reliability-and-operations/opentelemetry-and-telemetry-cost.mdx#metrics-every-combination-of-labels-costs)).
 - **Cardinality budget.** Per-tenant labels on every endpoint metric would be 2,000 tenants × 30
   endpoints × 12 latency buckets × 3 status classes = 2,160,000 series. Instead, per-tenant metrics
   are limited to requests, errors, and an 8-bucket latency histogram (10 series × 2,000 = 20,000);
@@ -536,7 +536,7 @@ backup is a filtered copy of its rows (the Figure 8 tooling), not a cell restore
   pool cell → remaining pool cells → bridge cells → silo cells inside each customer's maintenance
   window. Each wave waits for SLO and leak-canary results.
 - **Database migrations** are expand-then-contract, so code at version N and N+1 both work during a
-  wave (see [deployment strategies](../learn/cloud-and-platforms/delivery-pipelines.md)).
+  wave (see [deployment strategies](../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 
 ## Cost model
 
@@ -650,10 +650,10 @@ evidence (RLS, tests, audits) in place of dedicated resources; at Tessaline the 
 
 ## Related topics
 
-- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md); [Advanced database architecture](../learn/data/advanced-databases.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
-- **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md#step-2-bound-the-blast-radius-zones-cells-and-shuffle-sharding); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Exercise: rate limiter](../practice/design-exercises/rate-limiter.md); [Case study 25: production AI platform with tenant isolation](./production-ai-platform-with-governance.md); [Case study 14: enterprise API platform](./enterprise-api-platform.md); [Case study 02: monolith to modular monolith and microservices](./monolith-to-modular-monolith-and-microservices.md).
-- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md);
-  [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md).
+- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [Advanced database architecture](../learn/data/advanced-databases.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Alongside:** [Advanced resilience and failure containment](../learn/system-design/cell-based-architecture.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Exercise: rate limiter](../practice/design-exercises/rate-limiter.md); [Case study 25: production AI platform with tenant isolation](./production-ai-platform-with-governance.md); [Case study 14: enterprise API platform](./enterprise-api-platform.md); [Case study 02: monolith to modular monolith and microservices](./monolith-to-modular-monolith-and-microservices.md).
+- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx);
+  [scaling and optimization techniques](../learn/distributed-systems/partitioning-and-replication.mdx).
 
 ## References
 

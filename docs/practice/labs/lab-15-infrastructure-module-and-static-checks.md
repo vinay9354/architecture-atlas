@@ -19,21 +19,21 @@ formatting (`fmt -check`), initialization without a backend (`init -backend=fals
 validation (`validate`), and the built-in test framework (`test`) with plan-only assertions and
 negative tests. A root example feeds the module AtlasMart's production inputs and must reproduce,
 prefix for prefix, the address plan from
-[Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.md#worked-example-atlasmarts-cloud-network).
+[Networking fundamentals](../../learn/networking-and-security/cloud-network-plan.mdx#step-2-divide-by-zone-first-then-by-tier).
 By the end you should be able to say which check catches which class of mistake, and why a
 configuration can be valid and still wrong.
 
 ## Concepts practiced
 
 - CIDR arithmetic and zone-first address plans
-  ([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md)).
+  ([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx)).
 - Infrastructure as code, reusable modules, and the checks a pipeline runs before a plan reaches a
-  human ([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md);
-  the deeper IaC topic is [Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.md)).
+  human ([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  the deeper IaC topic is [Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx)).
 - Input validation at a trust boundary, here the boundary between a module's author and its callers
-  ([Software design principles and clean code](../../learn/foundations/software-design-principles.md)).
+  ([Software design principles and clean code](../../learn/foundations/software-design-principles.mdx)).
 - Positive and negative tests, and testing the guard rails themselves
-  ([Software testing types and strategies](../../learn/foundations/software-testing.md)).
+  ([Software testing types and strategies](../../learn/foundations/software-testing.mdx)).
 
 ## Prerequisites
 

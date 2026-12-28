@@ -35,12 +35,12 @@ number.
 
 - Lexical retrieval, BM25 term-frequency saturation and document-length normalization, vector
   retrieval, hybrid retrieval, RRF, and retrieval metrics from
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md).
+  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
 - Cosine similarity and what an embedding is from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md) and
-  [Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.md).
+  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) and
+  [Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx).
 - Building a labelled evaluation set and reading per-segment results, as in
-  [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md).
+  [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx).
 
 ## Prerequisites
 

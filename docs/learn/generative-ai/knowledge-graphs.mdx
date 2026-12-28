@@ -1,0 +1,211 @@
+---
+title: Knowledge graphs for assistants
+description: How facts stored as named connections answer questions that no single document answers, what it takes to build such a graph, and when a table is enough.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+A supplier calls: the seal in pump P-88 is faulty. You make washing machines and need to know which models are affected, and which service partners have
+these pumps on their shelves. The facts exist. The parts list knows which model contains which pump. A bulletin says that P-91 replaced P-88. The
+contracts name the partners. But no document contains the answer, so a search for passages cannot find it.
+
+A **knowledge graph** stores facts as named connections between things, so that a program can follow them from one to the next.
+
+After this lesson you can:
+
+- write facts as connections, and say what makes them trustworthy;
+- plan where the facts come from, and calculate how errors add up along a path;
+- choose between a graph, a few tables and plain search over documents.
+
+You should know why some questions need several steps ([RAG for harder questions](./advanced-rag-patterns.mdx)).
+
+## Facts as connections
+
+Each fact has three parts: a thing, a relation and another thing or a value. This is called a **triple**.
+
+- WM-700, **contains**, P-88
+- P-91, **replaces**, P-88
+- Partner Lyon, **stocks**, P-88
+- P-88, **weight in grams**, 410
+
+Many triples together form a net:
+
+```mermaid title="From a faulty pump to the people who must be called"
+flowchart TB
+    S["Seal S-12"] -->|"is part of"| P["Pump P-88"]
+    P -->|"is built into"| M1["WM-700"]
+    P -->|"is built into"| M2["WM-750"]
+    N["Pump P-91"] -->|"replaces"| P
+    L["Partner Lyon"] -->|"stocks"| P
+    L -->|"repairs"| M1
+```
+
+Now the question of the supplier is a walk: from the seal to the pump, from the pump to the models and to the partners. You get a complete list, not
+"the five most similar passages". That is the real difference. **Search by similarity finds texts that sound like the question. A graph follows
+connections that somebody has stated.**
+
+### What turns a net into knowledge
+
+- **One number for each thing.** "P-88", "Pump 88" and "drain pump, old type" must lead to the same point. Otherwise the walk ends early, and nobody notices.
+- **Agreed relations.** Write down what "contains" means, which kinds of things it connects, and in which direction.
+- **A source for every fact.** Where does it come from, and since when is it true? Without this you cannot correct or delete it.
+- **Rules that are checked.** For example: every pump has exactly one supplier.
+
+There are two common ways to store this. **RDF** is a web standard. All facts are triples, and things have worldwide unique names, so
+graphs from different sources can be put together. A second standard, SHACL, describes rules and checks a graph against them. In a **property graph**, as used by Neo4j,
+things and connections can both carry details, such as "stocks, 14 pieces, since March". Choose RDF if you exchange data with others. The property graph is often easier for
+one application.
+
+## A real one: Wikidata
+
+Wikidata is a public knowledge graph that anyone can read and edit. Each thing has a number that starts with Q, and each relation one that starts with P. The fact that
+the writer Douglas Adams went to St John's College looks like this:
+
+Q42 (Douglas Adams), P69 (educated at), Q691283 (St John's College)
+
+Look at what this solves. Names differ between languages, but Q42 is the same everywhere. A statement can name its sources. And special relations point to the
+numbers that libraries and archives use for the same person, so other collections can be connected.
+
+You can copy these three ideas on a small scale: your own stable numbers, a source for each fact, and a link to the number in each source system.
+
+## Where the facts come from
+
+**From systems that already have them.** Parts lists, product catalogs, contracts and staff directories already contain connections, checked by people who
+depend on them. Start here. It is a data pipeline, not an AI project.
+
+**From text, with a language model.** Let it read each passage and return triples. This reaches knowledge that exists only in prose, such as "P-91 replaces P-88,
+except in machines built before June 2025". It also brings errors, and it tends to lose just such exceptions. Therefore:
+
+1. Give the model a short, fixed list of relations. If it may invent them, you get "replaces", "is successor of" and "supersedes" side by side.
+2. Store the passage with each fact, so that a person or a program can check it.
+3. Match names to the numbers you already have. Send doubtful cases to a person.
+4. Take a sample of 200 facts and count the wrong ones, **before** you build anything on them.
+
+### Why small errors matter more here
+
+Suppose 90% of the extracted connections are right. A path of three connections is right only if all three are: 0.9 × 0.9 × 0.9 = 0.73. More than a quarter of the
+answers over three steps are wrong. With 99% it is 0.97.
+
+So use checked data for the connections that long paths run through, and extracted facts at the edges. Show the path with each answer: "P-88 is built into
+WM-700 (parts list, 3 March)". A person sees at once which step looks odd.
+
+## Four ways to connect it to a language model
+
+| Way                          | How it works                                                                      | Good for                                 |
+| ---------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
+| Fixed questions              | A function such as `models_with_part(part)` runs a query that you wrote            | Frequent questions, safety               |
+| The model writes the query   | It gets the list of relations and writes a graph query                            | Experts who can check the result         |
+| The graph guides the search  | Find the thing in the question, take its neighbors, then search passages about them | Questions that need text **and** connections |
+| Prepared summaries           | Groups of connected things are summarized ahead of time                           | Questions about the whole collection     |
+
+Start with the first. It needs the least trust in the model. For the second, the same barriers apply as for SQL: only reading, a time limit, and the rights of the
+person who asks.
+
+The third is often the best use beside an existing assistant. Someone asks about problems with the "old pump in the 700". The graph turns this into P-88, its successor P-91 and the
+models WM-700 and WM-750. The search then looks for bulletins with these numbers.
+
+### GraphRAG: summaries of the whole collection
+
+The fourth way is known as **GraphRAG**, from a paper by Microsoft researchers in 2024. It is built for questions such as "What are the main themes in these
+reports?", where no single passage helps.
+
+```mermaid title="GraphRAG prepares answers to broad questions"
+flowchart TB
+    D["Passages"] -->|"a model extracts things<br/>and connections"| G[("Graph")]
+    G -->|"find closely<br/>connected groups"| C["Groups"]
+    C -->|"a model writes<br/>a summary for each"| S[("Summaries")]
+    Q["Broad question"] -->|"ask every summary"| P["Partial answers"]
+    S --> P
+    P -->|"combine"| A["Answer"]
+```
+
+In the paper, with collections of about a million tokens, the answers to such broad questions were more complete and more varied than those of normal RAG. The paper makes no
+such claim for simple questions about one fact, and you should not expect it.
+
+The price is in the preparation. The model reads every passage at least once: with 77,000 chunks, that is 77,000 calls before the first question. The documentation of Microsoft's tool puts the extraction at
+about 75% of the cost of indexing. It offers a faster way that finds names with classical language tools and uses the
+model only for the summaries.
+
+## Keeping it true
+
+A graph gets old like every copy ([Keeping an index fresh](./keeping-an-index-fresh.mdx)), and two problems are special:
+
+- **Deleting.** If a document is withdrawn, remove the facts that came only from it. A fact that three documents support stays. This works only if each fact knows
+  its sources. Summaries that used it must be written again.
+- **Access rights.** Each fact inherits the rights of its source. A path must not lead through a fact that the user may not see, or the answer reveals
+  it. A summary over open and secret documents is itself secret. The simplest safe way is a separate graph for each group of readers.
+
+## Do you need one?
+
+| Situation                                                | Choice                                    | Because                                               |
+| -------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| "What does the manual say about E18?"                    | Search over passages                      | The answer is in one place                            |
+| Fixed connections, one or two steps                      | Tables in the database you have           | A join does the same, and everyone knows how          |
+| Paths of different length: parts in parts, who reports to whom | A knowledge graph                   | The number of steps is not known beforehand           |
+| Many systems with different names for the same things    | A knowledge graph, starting with the numbers | Agreeing on identity is the main benefit           |
+| Themes of a collection that rarely changes               | GraphRAG                                  | Preparation pays off over many broad questions        |
+| Themes, once a month                                     | Summaries in plain steps                  | No graph to maintain                                  |
+
+A good first project is small: 5 kinds of things, 8 relations, and 20 real questions that today take someone an hour.
+
+### Common mistakes
+
+- **Modeling the whole company first.** After a year there is a beautiful diagram and no answered question. Begin with the 20 questions.
+- **Believing that a graph cannot be wrong.** It answers with complete certainty from wrong connections.
+- **Two points for one thing.** The recall misses a partner who is stored under two names. Measure duplicates regularly.
+- **Leaving out time.** "Contains P-88" was true until June 2025. Store from when until when a fact holds.
+
+## Check yourself
+
+<Quiz
+  question="Four of five extracted connections are right. How often is an answer over two connections right?"
+  options={[
+    {text: 'In 80% of cases, as for each connection.', why: 'Both must be right at the same time.'},
+    {
+      text: 'In 64% of cases.',
+      correct: true,
+      why: '0.8 × 0.8 = 0.64. Each further step makes it worse, so long paths need checked connections.',
+    },
+    {text: 'In 40% of cases.', why: 'The shares are multiplied, not divided by the number of steps.'},
+  ]}
+/>
+
+<Quiz
+  question="'Which models contain a part from supplier Kern, at any depth?' Parts can contain parts. What fits best?"
+  options={[
+    {text: 'A search for "supplier Kern" over all manuals.', why: 'It finds texts that name Kern. A manual rarely lists the supplier of a seal inside a pump.'},
+    {text: 'GraphRAG summaries.', why: 'They are for broad themes. Here you need a complete and exact list.'},
+    {
+      text: 'A graph from the parts lists, with a fixed query.',
+      correct: true,
+      why: 'The number of steps varies, the source is reliable, and the question comes again and again.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A bulletin is withdrawn. Which facts must leave the graph?"
+  options={[
+    {
+      text: 'Those that no other source supports.',
+      correct: true,
+      why: 'This is why every fact needs a list of its sources. Facts that the parts list also states remain true.',
+    },
+    {text: 'All facts about the parts it names.', why: 'Then you also lose facts from the parts list.'},
+    {text: 'None, because the graph is not a document.', why: 'The graph would go on stating what has been withdrawn.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- W3C, [RDF 1.1 Primer](https://www.w3.org/TR/rdf11-primer/): triples, unique names, and combining sources.
+- W3C, [Shapes Constraint Language (SHACL)](https://www.w3.org/TR/shacl/), 2017: rules that a graph is checked against.
+- Neo4j, [Graph database concepts](https://neo4j.com/docs/getting-started/graph-database/): the property graph.
+- Wikidata, [Introduction](https://www.wikidata.org/wiki/Wikidata:Introduction): items, properties, statements, and the example of Douglas Adams.
+- Darren Edge and others, [From Local to Global: A Graph RAG Approach to Query-Focused
+  Summarization](https://arxiv.org/abs/2404.16130), 2024: groups, summaries, and the comparison with normal RAG.
+- Microsoft, [GraphRAG indexing methods](https://microsoft.github.io/graphrag/index/methods/): the two methods, and the share of extraction
+  in the cost.

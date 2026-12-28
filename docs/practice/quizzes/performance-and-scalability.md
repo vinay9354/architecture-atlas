@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
-AtlasMart order-tracking numbers from the [performance](../../learn/reliability-and-operations/performance.md) pages:
+AtlasMart order-tracking numbers from the [performance](../../learn/reliability-and-operations/index.md) pages:
 210 reads/s and 70 events/s at the sale-day design peak, NFR-3 (p95 300 ms, p99 800 ms at the gateway), and NFR-4's
 70% CPU target. Half of the Level 2 answers are arithmetic, so keep a calculator nearby.
 
@@ -26,7 +26,7 @@ This is coordinated omission: when the system slows down, the generator slows wi
 fewer requests exactly during the slow period, so the worst latencies are never sampled. Send at
 a fixed rate (an open-loop generator) and account for every intended request, including those
 that would have been sent while waiting.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md))
+([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
 
 </details>
 
@@ -41,7 +41,7 @@ of capacity costs far more latency than the first. Real systems bend earlier and
 model. The more variable the service times (one slow query among many fast ones), the earlier and
 steeper the climb, which is why timeouts on slow paths and separate pools for slow work can help
 more than lowering the average.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md))
+([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
 
 </details>
 
@@ -56,7 +56,7 @@ full. If the shared database is the saturated resource, more instances add more 
 and each instance brings its own connection pool, so concurrency at the database rises while its
 capacity does not. The fix belongs at the bottleneck (less work, shorter holds, or more database
 capacity), not in front of it.
-([Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md))
+([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
 
 </details>
 
@@ -87,7 +87,7 @@ services, and name two mitigations.
 the services' p99 becomes close to the page's median. Mitigations: hedged or tied requests to
 another replica for idempotent reads, per-request deadlines, and avoiding fan-out where it is not
 needed.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md))
+([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
 
 </details>
 
@@ -102,7 +102,7 @@ Multiplier 1 ÷ (1 − 0.8) = 5. API 30 × 5 = 150 ms; database 40 × 5 = 200 ms
 + 10 = 375 ms, which breaches 300 ms by 75 ms. For comparison, the page's 70% case gives 258 ms
 (met). The model uses means for a percentile target and real queues are worse, so the conclusion
 stands: the 70% CPU target in NFR-4 is part of the latency requirement.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md))
+([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
 
 </details>
 
@@ -117,7 +117,7 @@ what index does keyset need?
 + 60,000 = 18,030,000 rows (the N² ÷ 2p approximation gives 18,000,000). Keyset: about 60,000 rows,
 some 300 times fewer, plus one index descent per page. It needs an index on the carrier and sort
 key with a tie-breaker, as on the page: `(carrier_id, received_at, event_id)`.
-([Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md))
+([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
 
 </details>
 
@@ -151,7 +151,7 @@ scans saturating the database and by holds that span the OMS call. Order: keyset
 the feed, hold connections only for SQL, then cache the ownership mapping. A pool of 50 means up to
 500 client connections against roughly 16 useful active connections on an 8-core primary.
 What would change it: measured demand near the pool with a database that has spare cores.
-([Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md))
+([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
 
 </details>
 
@@ -167,7 +167,7 @@ the key, and a cache miss always falls back to the OMS, so a stale "yes" lasts n
 deletion path takes. Benefit: with 4 views per order per day, 3 of 4 hit, and OMS calls fall from
 210/s to about 53/s. What would change it: a mapping that can change in normal operation, or an
 invalidation path that is not reliable.
-([Scaling and optimization techniques](../../learn/reliability-and-operations/scaling-techniques.md))
+([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
 
 </details>
 
@@ -199,7 +199,7 @@ above it (the M/M/1 multiplier rises from about 3.3 to about 6.7 at 85%). The ut
 how NFR-3 is kept. Trade-off accepted: paying for headroom. What would change it: batch or
 background tiers, where high utilization is efficiency, or a load test at the design peak proving
 p95 and p99 still hold at a higher target after service times were reduced.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md))
+([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
 
 </details>
 
@@ -212,5 +212,5 @@ p95 and p99 still hold at a higher target after service times were reduced.
   [Lab 01](../labs/lab-01-latency-and-throughput.md) to watch Little's Law and queueing hold in a
   running system.
 - Under 6: start again from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md),
+  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx),
   then do [Lab 02](../labs/lab-02-cache-hit-and-miss.md) and [Lab 06](../labs/lab-06-indexing-and-query-plans.md).

@@ -26,13 +26,13 @@ property of the loop and its settings, not of the repository.
 ## Concepts practiced
 
 - GitOps reconciliation, drift, pruning, pull versus push
-  ([Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md)).
+  ([Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx)).
 - Controllers and the desired-versus-actual loop
-  ([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.md)).
+  ([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx)).
 - The GitOps app as one step of the platform's "new service" golden path
-  ([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.md)).
+  ([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx)).
 - Rollback, deployment safety, and change failure
-  ([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md)).
+  ([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 
 ## Prerequisites
 

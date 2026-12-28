@@ -1,0 +1,186 @@
+---
+title: Embeddings and vector search
+description: How a model turns text into numbers so that a computer can search by meaning, how much memory and time that takes, and what happens when the model changes.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+A cooking website has 100,000 recipes. A visitor types “something warm for a cold evening”. The word search finds one recipe: “Cold
+cucumber soup”. The onion soup that would be perfect does not contain any of these words.
+
+To find it, the computer must compare **meanings**, not letters. But a computer can only compare numbers. So the first step is to turn each text into
+numbers, in such a way that similar meanings get similar numbers. Such a list of numbers is an **embedding**, also called a **vector**.
+
+After this lesson you can:
+
+- explain why two texts without a common word can be close together;
+- calculate the memory and the time that a search needs;
+- change the embedding model without breaking the search.
+
+You should know what a token is ([How a language model works](./llm-fundamentals.mdx)).
+
+## Meaning as a place on a map
+
+Imagine a map on which every recipe has a place. Hearty dishes are in the east, fresh ones in the north. Onion soup lies far
+east, lemon salad far north. The question “something warm for a cold evening” gets a place on the same map, and the answer is whatever lies nearby.
+
+Two numbers for each text, invented for this example:
+
+| Text                                | Hearty | Fresh |
+| ----------------------------------- | -----: | ----: |
+| “something warm for a cold evening” |    0.9 |   0.2 |
+| Onion soup                          |    0.8 |   0.3 |
+| Lemon salad                         |    0.1 |   0.9 |
+
+An **embedding model** draws this map. It has learned from many pairs of texts that belong together, and moves such pairs close to each other. Real models use
+several hundred to a few thousand numbers instead of two. And no one can say what a single number means: there is no “hearty” column. Only the
+distances have a meaning.
+
+The number of numbers is called the **dimension**. The model fixes it, or offers a few sizes.
+
+### What “near” means
+
+The usual measure is **cosine similarity**: do the two arrows from the center of the map point in the same direction? The value 1 means the same direction, and 0 means that
+they have nothing in common. For the table above:
+
+- question and onion soup: 0.99
+- question and lemon salad: 0.32
+
+Use the measure that the model's documentation names. If you bring all vectors to length 1 first, you can use the **dot product**, which is
+faster to compute and gives the same order. Do this for the recipes **and** for the questions, or for neither. [Math for machine
+learning](../ai-and-machine-learning/math-for-machine-learning.mdx) shows the calculation.
+
+A similarity of 0.8 is not “80 percent right”. The scale differs from model to model. It is good for comparing answers to the same question, and not for more.
+
+## Two paths, one model
+
+```mermaid title="Storing recipes and answering a question"
+flowchart TB
+  R["Recipe"] -->|"when it changes"| E1["Embedding model A"]
+  E1 -->|"vector, recipe number,<br/>model name"| I[("Vector index")]
+  Q["Question"] -->|"each search"| E2["Embedding model A"]
+  E2 -->|"vector"| S["Find the nearest"]
+  I --> S
+  S -->|"recipe numbers"| A["Results"]
+```
+
+Both paths must use the **same model in the same version**. Each model draws its own map. A place on the map of model B means
+nothing on the map of model A, even if both use 1,536 numbers. The nasty part: no error appears. You get ten results, and they are random.
+
+Some models want to know whether a text is a question or a document, because a short question and a long recipe look different even if they fit together. Check the
+documentation for this. Check the maximum length too: longer texts are often cut off without a warning. Long documents are therefore [split into
+chunks](./document-ingestion-and-chunking.mdx) first.
+
+## How much memory, how much time?
+
+A normal number takes 4 bytes. So the memory is **count × dimension × 4**.
+
+| Dimension | One vector | 100,000 recipes | 10 million texts |
+| --------: | ---------: | --------------: | ---------------: |
+|       384 |     1.5 KB |          154 MB |          15.4 GB |
+|     1,536 |     6.1 KB |          614 MB |          61.4 GB |
+|     3,072 |    12.3 KB |         1.23 GB |           123 GB |
+
+For the simplest search, the computer compares the question with **every** vector and keeps the best ten. This is called **exact search**. The time
+is the time to read all the vectors. Assume that one processor core reads 5 GB in a second. Then 614 MB take 0.12 seconds.
+
+This is good news. For 100,000 recipes and a few searches a second you need no special index at all. Exact search never misses anything, and it is easy to
+combine with conditions such as “vegetarian only”.
+
+With 10 million texts, the same search takes 12 seconds on one core. Then you have three options, and you can combine them:
+
+- **Smaller numbers.** Two bytes for each number instead of four halve the memory and the time, often with hardly any loss. One bit for each number is 32 times
+  smaller and coarse, so you check the best few hundred again with the full vectors.
+- **Fewer numbers.** Some models can shorten their vectors, for example from 3,072 numbers to 1,024. Only do this if the model was trained for it.
+- **Do not look at everything.** An approximate index skips most of the vectors and sometimes misses one. That is the [next
+  lesson](./approximate-nearest-neighbor-search.mdx).
+
+Measure the loss of each option with your own questions. [Measuring retrieval](./measuring-retrieval.mdx) shows how.
+
+## Where to keep the vectors
+
+| Option                                                         | Fits                                                              | Think about                                                   |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
+| In the database you have, such as PostgreSQL with pgvector     | Up to some millions of vectors, next to the data they belong to   | A big index competes for memory with your normal work         |
+| In the search engine you have                                  | You search by words **and** by meaning                            | The engine's own limits for vectors                           |
+| In a database made for vectors                                 | Very many vectors, many customers, high load                      | One more system to run, secure and keep up to date            |
+
+Start with what you have. Wherever they are, vectors are a **copy**. The recipes are the original, and you can compute the vectors again at any time. So a backup of
+the vectors matters less than a tested way to rebuild them.
+
+Vectors are not a secret code either. In a study from 2023, researchers rebuilt 92 percent of short texts, of 32 tokens each, word for word from their
+embeddings. Protect them like the text itself: same access rights, same region, and delete them when the text is deleted.
+
+## When the model changes
+
+One day there is a better model, or the old one is switched off. Then **every** text needs a new vector. The computing is often the small
+part: 100,000 recipes of 500 tokens are 50 million tokens. At an assumed price of 0.10 euros for a million tokens, that costs 5 euros. The care is in the switch:
+
+1. Build a second index with the new model, next to the old one. For a while you need memory for both.
+2. Send new and changed recipes to both.
+3. Compare the two with your test questions.
+4. Switch the questions and the index **together**, for example by changing one name that points to the active index.
+5. Keep the old one for a few days, so that you can go back.
+
+Store the name and version of the model with each vector. Then a mix is easy to find.
+
+### Common mistakes
+
+- **Searching for codes by meaning.** “E18” and “E19” look almost the same to an embedding model. Use word search for part numbers and names, and [combine
+  both](./retrieval-and-reranking.mdx).
+- **Believing that a search by meaning can say “nothing found”.** Something is always nearest, even for a question about car tires. You need a lower limit, or a second check.
+- **Buying a special database for 50,000 vectors.** Calculate first.
+
+## Check yourself
+
+<Quiz
+  question="You switch the questions to a new embedding model with the same dimension. The stored recipes keep their old vectors. What happens?"
+  options={[
+    {text: 'The database reports an error.', why: 'The number of values fits, so nothing looks wrong to the database.'},
+    {
+      text: 'The search returns results that have little to do with the question.',
+      correct: true,
+      why: 'Each model has its own map. Places from two maps can be compared by a computer, but the result means nothing.',
+    },
+    {text: 'Results get a bit better, because the new model is better.', why: 'It would be better if all recipes had new vectors as well.'},
+  ]}
+/>
+
+<Quiz
+  question="You have 2 million texts and vectors with 768 numbers of 4 bytes. How much memory do the vectors need?"
+  options={[
+    {text: 'About 1.5 GB', why: 'That is count times dimension. Each number still takes 4 bytes.'},
+    {
+      text: 'About 6 GB',
+      correct: true,
+      why: '2,000,000 × 768 × 4 = 6.1 billion bytes. With 2 bytes for each number it would be half.',
+    },
+    {text: 'About 60 GB', why: 'That is ten times too much. Multiply again: 768 × 4 is about 3 KB for each vector.'},
+  ]}
+/>
+
+<Quiz
+  question="A shop has 40,000 products and 3 searches a second. Which index for the vectors do you suggest?"
+  options={[
+    {
+      text: 'None. Compare with all vectors.',
+      correct: true,
+      why: 'With 1,536 numbers each, that is about 250 MB to read. It takes a fraction of a second and never misses a product.',
+    },
+    {text: 'A database made for vectors, to be ready for growth.', why: 'It costs work every day, for a problem that you do not have yet. The vectors can be moved later.'},
+    {text: 'An approximate index, because it is always faster.', why: 'It may be faster, but it can miss products, and at this size there is nothing to gain.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- pgvector, [README](https://github.com/pgvector/pgvector): exact search by default, smaller number formats, checking again after coarse search.
+- Sentence Transformers, [Semantic
+  search](https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html): short questions and long documents, and vectors of length 1.
+- OpenAI, [Vector embeddings](https://developers.openai.com/api/docs/guides/embeddings): models with 1,536 and 3,072 numbers that can be shortened.
+- Aditya Kusupati and others, [Matryoshka Representation Learning](https://arxiv.org/abs/2205.13147), 2022: training vectors so that they can be shortened.
+- John Morris and others, [Text Embeddings Reveal (Almost) As Much As Text](https://arxiv.org/abs/2310.06816), 2023: getting the text back from
+  a vector.

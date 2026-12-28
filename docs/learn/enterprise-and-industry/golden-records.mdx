@@ -1,0 +1,160 @@
+---
+title: One customer, many records
+description: How to find out that three records are the same person, which address wins, and how to keep several programs in step without losing changes silently.
+level: intermediate
+minutes: 14
+checked: 2026-12-12
+---
+
+Ana Ruiz has moved. She changes her address in the online shop. The next day she calls support about something else, and the agent sees her old address and helpfully “corrects” it. The parcel goes to the old
+flat.
+
+Ana exists four times: once in the shop, twice in the customer service program and once in accounting. For Ana, she is one person. For the company, she is four.
+
+**Master data** is the data that many programs share: customers, products, suppliers, staff. A **golden record** is the best known version of one real person or thing, put together from all its copies.
+
+After this lesson you can:
+
+- write rules that recognize the same person, and know when a human must decide;
+- decide for each field which program is right;
+- choose how strict the center should be.
+
+You should know why [each field needs one owner](./enterprise-applications.mdx).
+
+## Step 1: Who is the same?
+
+Here are six records from three programs. All are invented.
+
+| No. | From       | Mail                    | Name     | Telephone | Address       | Changed |
+| --- | ---------- | ----------------------- | -------- | --------- | ------------- | ------- |
+| 1   | Shop       | `ana.ruiz@example.com`  | Ana Ruiz | 555-0101  | Calle Sol 9   | 21 Nov. |
+| 2   | Service    | `Ana.Ruiz@Example.com`  | A. Ruiz  | 5550101   | Calle Mayor 1 | 15 Oct. |
+| 3   | Service    | `ana.ruiz@example.com`  | Ana Ruiz |           | Calle Luna 5  | 20 Nov. |
+| 4   | Accounting | `ana.ruiz@example.com`  | ANA RUIZ |           | Calle Mayor 1 | 1 Sept. |
+| 5   | Shop       | `li.chen@example.com`   | Li Chen  | 555-0102  | Rue Haute 3   | 10 Nov. |
+| 6   | Service    | `lchen@example.com`     | Li Chen  | 555 0102  | Rue Haute 3   | 11 Nov. |
+
+First, **clean**: small letters in the mail address, only digits in the telephone number. Otherwise, a computer sees differences where there are none.
+
+Then two kinds of rules:
+
+- **Certain: merge.** Records 1 to 4 have the same mail address. The computer merges them.
+- **Probable: ask.** Records 5 and 6 have the same name, telephone and address, but different mail addresses. One person with two addresses? Or a father and a daughter with the same name? A person decides.
+
+Why not merge the second case as well? Because the two mistakes do not cost the same. If you **miss** a match, somebody gets two letters. If you merge **two people** by mistake, one sees the orders of the other. That is a data protection
+incident, and it is hard to take apart again.
+
+So be strict with automatic merging, and keep the original records. The golden record only points to them. This list of numbers, “golden record 1 is shop 1001, service 77 and 78, accounting 3301”, is the most valuable part of the whole thing. With it, you can undo a mistake. And when
+Ana asks you to delete her data, you know where to look.
+
+## Step 2: Which value wins?
+
+Ana now has one record, but three addresses. You need a rule **for each field**:
+
+| Field     | Rule                                       | Result           | Why this rule                                            |
+| --------- | ------------------------------------------ | ---------------- | -------------------------------------------------------- |
+| Name      | Shop before accounting before service      | Ana Ruiz         | She typed it herself                                     |
+| Telephone | The newest one that is not empty           | 5550101          | Numbers change, and no program is responsible            |
+| Address   | The newest                                 | Calle Sol 9?     | Look again                                               |
+
+The address was changed in the shop on 21 November and in the service program on 20 November. Suppose that the programs were last compared on 15 November. So **both** changed it since then. The rule “the newest wins” takes Calle Sol and says nothing. If the customer had
+been right on the telephone, nobody would ever know.
+
+```mermaid title="Two changes since the last comparison"
+flowchart TB
+  A["Address is different in two programs"] --> Q{"Changed in how many since the last comparison?"}
+  Q -->|"in one"| N["Take the new value"]
+  Q -->|"in both"| K["Conflict: a person decides"]
+  N --> P["Send it to all programs"]
+  K --> P
+```
+
+A conflict that somebody sees is annoying. A conflict that nobody sees is a wrong parcel.
+
+### Better: no conflict at all
+
+The best rule makes the question superfluous. **Only one program may change the address.** The service agent still has a field for it, but this field sends the change to the shop. The shop checks and saves it, and announces it to
+everybody. Now there is one writer, and nothing to settle.
+
+This costs some work at the beginning and saves it every day afterwards. Rules for conflicts are for the time until then, and for fields where it really does not work.
+
+## Step 3: How strict is the center?
+
+There are four common ways to organize it. They differ in who may change what.
+
+| Way                   | The center                                                   | Fits when                                                    |
+| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| **Only a list**       | Knows which records belong together, and stores nothing else | You want to see everything about a customer, and change nothing in the programs |
+| **For reports**       | Collects and cleans copies. The programs do not notice       | Only the statistics must be right                            |
+| **Together**          | Makes golden records and sends them back. Programs may still create new ones | Several programs meet new customers                 |
+| **Only in the center** | Everything is created and changed here                      | One team can really look after it, for example the list of products |
+
+For customers, the third way often fits. An agent on the telephone must be able to create somebody who has never been in the shop. For products, the fourth is often better: one team describes the rake, and everybody uses
+the description.
+
+Do not begin with the fourth way for everything. Each new record then has to pass through one team, and people invent ways around it.
+
+## How much work is it?
+
+Our fictional shop AtlasMart has 1.2 million contacts in its service program. A test with a part of them shows that about 6 in 100 are duplicates (both numbers are assumptions):
+
+```text
+1,200,000 × 0.06                 = 72,000 duplicates
+of these, certain (assume 95%)   = 68,400 merged by the computer
+left for people                  =  3,600
+at 2 minutes each                =    120 hours, or 15 working days
+```
+
+Fifteen days is bearable. If the rules could decide only half of the cases, 36,000 would remain, or 150 days, and nobody would do it. So the quality of the rules decides whether the project succeeds. Try them on 1,000 records
+before you promise anything, and look at the results yourself.
+
+It is never finished. New duplicates arrive every day. Search for a match **when somebody creates a customer** (“Is it this Ana Ruiz?”). That is the cheapest moment of all. And compare all programs each night, because a lost message [raises no
+error](../software-and-apis/integration.mdx#what-never-arrived-raises-no-error).
+
+## Is it worth it?
+
+| Situation                                                    | What is enough                                      |
+| ------------------------------------------------------------ | --------------------------------------------------- |
+| Two programs, a few thousand customers                       | One is the owner, the other copies. No golden record |
+| Many programs, each with its own customers                   | A list of numbers first, then golden records        |
+| Two companies become one                                     | Match once, then use one program                    |
+| Only the monthly report is wrong                             | Clean up in the [data platform](../data/data-modeling-and-governance.mdx) |
+
+### Common mistakes
+
+- **Buying the tool first.** It can apply rules. It does not know whether accounting or the shop is right. People must agree on that.
+- **Throwing away the originals.** Then a wrong merge can never be undone.
+- **Merging by name.** There are many Li Chens.
+- **Cleaning up once.** Without a check when a record is created, everything is as before after two years.
+
+## Check yourself
+
+<Quiz
+  question="Two records have the same name and the same telephone number, but different mail addresses. What should the computer do?"
+  options={[
+    {
+      text: 'Show them to a person, side by side.',
+      correct: true,
+      why: 'Families share telephones and sometimes names. Merging two people by mistake is much worse than having one twice.',
+    },
+    {text: 'Merge them. Two of three fields agree.', why: 'If it is a father and a daughter, one of them now sees the orders of the other.'},
+    {text: 'Nothing, because the mail address is different.', why: 'Then the most likely duplicates are never found. A hint costs little.'},
+  ]}
+/>
+
+<Quiz
+  question="The rule for addresses is “the newest wins”. What is its weakness?"
+  options={[
+    {text: 'It is too slow for many records.', why: 'Comparing two dates is one of the quickest things a computer does.'},
+    {
+      text: 'If two programs changed it, one change disappears silently.',
+      correct: true,
+      why: 'The newest is not always the right one, and nobody hears about the other. Look for a change on both sides, or allow only one writer.',
+    },
+    {text: 'It never chooses the address from the shop.', why: 'It does, whenever the shop has the latest date. In the example, that is so.'},
+  ]}
+/>
+
+## Sources
+
+- Gregor Hohpe and Bobby Woolf, [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/): ways to exchange data between programs. Checked on 12 December 2026.

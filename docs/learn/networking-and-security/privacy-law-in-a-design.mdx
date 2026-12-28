@@ -1,0 +1,187 @@
+---
+title: What privacy law changes in a design
+description: How the European data protection law and similar laws turn into tables, jobs and interfaces, from the purpose of each field to a request for deletion.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A customer writes: “Which data do you have about me? Please send me all of it.” The law gives you a month. The team begins to
+search: the shop, the newsletter tool, support tickets, a folder with exports. After three weeks they have found eleven places,
+and nobody dares to say that these are all.
+
+This is no legal problem any more. It is a problem of the architecture: **nobody can find one person in the system.**
+
+Many countries have laws about personal data. The best known is the **General Data Protection Regulation** (GDPR) of the European
+Union. It has applied since 2018, and also to companies elsewhere, if they offer goods or services to people in the EU or observe their
+behavior there. This lesson shows what it asks of a design.
+
+After this lesson you can:
+
+- give each piece of personal data a purpose, a period and an owner;
+- build a way to answer requests from customers;
+- recognize when data leaves the country without anyone having decided it.
+
+You should have read [Data security and privacy](./data-security-and-privacy.mdx). It explains pseudonyms, deletion and backups.
+
+:::warning[Not legal advice]
+
+This lesson translates legal ideas into architecture. What applies to your company is decided by a lawyer.
+
+:::
+
+## Personal data is more than a name
+
+Personal data is any information about a person who is identified or can be identified. An order number belongs to it, if a table in another
+system connects it with a customer. So do network addresses in a log, in many cases. If you look only for the columns “name” and “e-mail”, you miss
+half.
+
+## Five ideas that become architecture
+
+| The law says                                              | In your design it becomes                                            |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| You need a **reason and a purpose** for each use          | A purpose for each field, and no use for others without a check      |
+| Take only what is **necessary**                           | Fewer fields in forms, events and logs                               |
+| Keep it only as long as **necessary**                     | A period and a deletion job for each store                           |
+| People have **rights** over their data                    | A way to find, give out, correct and delete one person's data        |
+| You must be able to **show** all this                     | A list that is made from the system, not from memory                 |
+
+### The purpose belongs to the data
+
+The most common conflict in a company sounds like this: “We already have the telephone numbers for the delivery. Then we can use them for
+advertising.” That is a new purpose. It needs its own reason, and for advertising that is often the person's consent.
+
+So a consent is not a tick in the customer table. Store **what for**, **when**, and **which text** the customer saw. Withdrawing must be as
+easy as agreeing, and then it must reach every system that sends something. Let the sending system ask shortly before sending. A list exported on
+Monday does not know what the customer said on Tuesday.
+
+### Build the search for one person from the beginning
+
+Customers may ask what you have about them, have mistakes corrected, take their data with them, and often have it deleted. You have one
+month to answer, and in difficult cases up to two more.
+
+This is easy if two things are true: every store uses the same **customer number**, and there is a list of stores.
+
+```mermaid title="One request reaches all stores"
+flowchart TB
+  R["Request: delete my data"] --> I["Check that it is<br/>really this person"]
+  I --> W["Process with a list<br/>of all stores"]
+  W -->|"customer number"| A["Shop"]
+  W -->|"customer number"| B["Support tool"]
+  W -->|"customer number"| C["Analysis"]
+  W -->|"request by contract"| D["Outside service"]
+  A & B & C & D -->|"done, or why not"| P["Proof without<br/>the deleted data"]
+```
+
+Do not skip the check at the beginning. Otherwise the request for data is the simplest way to steal it: somebody writes in a stranger's name and
+gets everything, neatly put together.
+
+### Keep and delete can contradict each other
+
+The customer wants to be forgotten, but the tax law wants the invoice for years. Both are right. The solution is not “all or nothing”. Take the
+data apart:
+
+| Data                    | Delete at once?                       | Why                                             |
+| ----------------------- | ------------------------------------- | ----------------------------------------------- |
+| Profile, wish list      | Yes                                   | No reason left                                  |
+| Invoice                 | No, but lock it away from daily use   | Tax law, for a period your lawyer names        |
+| Copies in backups       | Not at once                           | They expire. Until then, never bring them back  |
+
+The rule also differs between countries. India's new rules require companies to keep certain data and logs for **at least** one year, even if the customer
+deletes the account. So the period must be a setting for each country and kind of data, not a number in the code.
+
+## When data leaves the country
+
+The GDPR does not say that data must stay in Europe. It says that a transfer to other countries needs a legal basis. Which one is possible is a
+question for the lawyer. Your task is to notice that there is a transfer at all. Typical hidden ones:
+
+- The support team of a supplier looks at customer data from another continent. The data did not move, but it can be seen there.
+- An error tracker sends the complete request, with name and address, to its own servers.
+- A cloud service copies settings or logs to another region.
+
+Draw every outside service as a box, with the country beside it. Allow only certain regions for the whole organization, so that nobody can create a store
+elsewhere by accident. And before you plan a second region for emergencies, ask whether data may go there.
+
+Every company that handles personal data for you, from the e-mail service to the cloud, needs a contract about it. Technically it needs something too:
+only the fields it must have, and a way to delete them again.
+
+## Before you build something risky
+
+If a new use may be a high risk for people, the law requires a written assessment **before** you begin. Typical cases are observing people
+systematically, or health data on a large scale. Lawyers lead it, but they need your drawing: which data, from where, to whom, how long, how protected?
+If you have it from the [threat model](./threat-modeling.mdx), half the work is done.
+
+## In practice: one shop, one afternoon
+
+[AtlasMart](../../case-studies/atlasmart.md), a fictional shop, tracks parcels for customers in the EU. The team goes through the design with
+three questions for each field: What for? How long? Who sees it?
+
+| Found                                                          | Decision                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Tracking would store the delivery address                      | It is not needed. Only the order number is stored                         |
+| Notifications contained the telephone number                   | They contain the customer number. The number is looked up when sending    |
+| Nobody had set a period for tracking events                    | 180 days after delivery, with a deletion job                              |
+| The service that sends messages may work outside the EU        | Question for the lawyer, before the contract is signed                    |
+| Support staff can open every order                             | Allowed, but each access is logged for 13 months                          |
+
+The first two decisions cost an hour. One year after the start, they would have been a project, with a migration and cleaned backups.
+
+## What changes, and what stays
+
+Laws change more quickly than systems. As of December 2026:
+
+- **European Union:** changes to the GDPR are being negotiated as part of a package called the Digital Omnibus. Nothing has been decided finally. Until then, the
+  text of 2016 applies.
+- **India:** the rules for the Digital Personal Data Protection Act were published on 13 November 2025. Most duties begin 18 months later, in May
+  2027.
+
+You cannot build for a law that does not exist yet. But whoever knows the purpose, the place and the period of each piece of data can adapt to
+nearly any of them.
+
+## Common mistakes
+
+- **Consent for everything.** For delivering a parcel you need the address anyway. Asking for consent there is wrong, because the customer could
+  withdraw it halfway.
+- **Personal data in event streams.** Events are copied by many systems and often kept forever. Put a number in, not a name.
+
+## Check yourself
+
+<Quiz
+  question="Marketing wants to use telephone numbers that were collected for deliveries. What is the right first answer?"
+  options={[
+    {text: 'Yes, we already have the data legally.', why: 'It was collected for one purpose. That does not allow every other one.'},
+    {
+      text: 'That is a new purpose, and it needs its own reason.',
+      correct: true,
+      why: 'For advertising that is often a consent, which must be stored with its purpose, time and text.',
+    },
+    {text: 'Yes, if the numbers are encrypted.', why: 'Encryption protects against strangers. The question here is what you yourself may do.'},
+  ]}
+/>
+
+<Quiz
+  question="Your database is in Frankfurt. A supplier's support team in another continent can view it remotely. Is there a question to ask?"
+  options={[
+    {text: 'No, the data does not leave Frankfurt.', why: 'It can be seen elsewhere. Such access can count as a transfer.'},
+    {text: 'No, as long as the connection is encrypted.', why: 'Encryption protects the way. At its end somebody still reads the data in another country.'},
+    {
+      text: 'Yes, the lawyer should judge whether this is a transfer.',
+      correct: true,
+      why: 'Bring the facts: who, from where, which data. Perhaps the access can be limited or avoided.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- European Union, [General Data Protection Regulation](https://eur-lex.europa.eu/eli/reg/2016/679/oj): where it applies (Article 3),
+  principles (5), reasons (6), consent (7), one month (12), rights (15 to 22), contracts (28), assessment (35), transfers (44 to
+  49).
+- IAPP, [EU member states finalize digital omnibus negotiating
+  stance](https://iapp.org/news/a/eu-member-states-finalize-digital-omnibus-negotiating-stance), October 2026: the state of the
+  negotiations.
+- Government of India, [Digital Personal Data Protection Rules,
+  2025](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf): when they begin (rule 1), and keeping data for
+  at least a year (rule 8).

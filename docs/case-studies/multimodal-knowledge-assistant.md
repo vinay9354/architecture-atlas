@@ -14,10 +14,10 @@ checked: 2026-12-05
 > work where there is no signal, and partners may only see the product lines they are certified for.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and builds on
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md),
-[Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.md),
-[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md),
-[Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.md), and
+[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx),
+[Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx),
+[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
+[Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.mdx), and
 [case study 16](./enterprise-document-rag-with-access-control.md), whose access-control design
 it reuses. Every number is a labelled **Fenwright assumption** or arithmetic from one. Image token
 counts are a symbolic assumption because providers compute them differently by model version.
@@ -225,7 +225,7 @@ validators read the same metadata, so a citation and its checks always refer to 
 ### Ingestion of PDFs with tables and diagrams
 
 The pipeline follows the stages of
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md);
+[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx);
 the multimodal parts are what this case adds.
 
 **Figure 3 — Ingestion pipeline.** Each page becomes text blocks, tables, and figures, each with
@@ -283,7 +283,7 @@ photo's part and the work order's asset disagree, the orchestrator asks before a
 2. **Search three ways:** hybrid text search (keyword plus dense) over text and table rows; caption
    search over figures; image-vector search with the photo, if any.
 3. **Fuse and rerank** with reciprocal rank fusion and a cross-encoder over text and captions (see
-   [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md)).
+   [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx)).
 4. **Compose:** text and table rows go into the prompt as text with their region ids; at most two
    figure crops go in as images when the question is about a diagram; the answer must cite region
    ids, which the app renders as highlighted boxes on page images.
@@ -555,7 +555,7 @@ Index rebuilds write a new index version and swap an alias, so a half-built inde
 
 - **Answer path:** per stage latency, mode (normal, verbatim, refused, escalated), validator blocks
   by reason, citations per answer, image tokens per answer (see
-  [AI observability](../learn/generative-ai/ai-observability.md)).
+  [AI observability](../learn/generative-ai/ai-observability.mdx)).
 - **Ingestion:** pages per hour, OCR confidence distribution, `ocr_unverified` backlog and its
   demand ranking, table structure confidence, captioning failures.
 - **Field signals:** escalation rate per product line, thumbs-down, wrong-part confirmations,
@@ -566,7 +566,7 @@ Index rebuilds write a new index version and swap an alias, so a half-built inde
 ### Evaluation of multimodal answers
 
 A versioned golden set (assumption) drives every release, scored as in
-[AI evaluation](../learn/generative-ai/ai-evaluation.md):
+[AI evaluation](../learn/generative-ai/ai-evaluation.mdx):
 
 | Slice | Size | Main metrics |
 |---|---|---|
@@ -689,9 +689,9 @@ quote checkable values; Fenwright uses it only as a fallback for unverified page
 
 ## Related topics
 
-- **Before:** [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.md); [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.md); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md).
-- **Alongside:** [Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.md); [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.md); [RAG platform components](../learn/generative-ai/rag-platform-components.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI safety and security](../learn/generative-ai/ai-safety-and-security.md); [Case study 22: model-serving platform on Kubernetes](./model-serving-platform-on-kubernetes.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Exercise: enterprise RAG](../practice/design-exercises/enterprise-rag.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
-- **Next:** [Advanced AI architectures](../learn/enterprise-and-industry/advanced-ai-architectures.md):
+- **Before:** [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx); [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
+- **Alongside:** [Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.mdx); [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx); [RAG platform components](../learn/generative-ai/rag-platform-components.mdx); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Case study 22: model-serving platform on Kubernetes](./model-serving-platform-on-kubernetes.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Exercise: enterprise RAG](../practice/design-exercises/enterprise-rag.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Next:** [Advanced AI architectures](../learn/generative-ai/reasoning-models.mdx):
   on-device and small models for offline use.
 
 ## References

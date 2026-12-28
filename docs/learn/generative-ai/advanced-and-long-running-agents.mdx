@@ -1,0 +1,255 @@
+---
+title: Agents that work for days
+description: How an agent survives restarts and long waits, why a workflow should lead and the model only decide, and whose rights it uses when nobody is signed in.
+level: advanced
+minutes: 25
+checked: 2026-12-29
+---
+
+A parcel arrives broken, and your shop opens a claim with the carrier. Now somebody has to follow it for two weeks: ask
+the carrier every day, understand the answer, send a photo if they want one, and close the case in the end. An agent
+could do that. But on day three you install a new release, and every program restarts. On day five the carrier's system
+is down for an afternoon. The person who opened the claim went home long ago.
+
+A normal agent loop is made for a minute or two. Kept alive for two weeks, it would lose its state, pay for waiting, and
+do some things twice.
+
+**Durable execution** is a way to run a program so that every step is saved, and the program continues after a crash
+where it stopped. Products that offer it are called workflow engines. The best design for a long-running agent is a
+**durable workflow that asks a model now and then**.
+
+After this lesson you can:
+
+- divide a long task between ordinary code and a model;
+- predict what happens after a crash between any two steps;
+- give an agent rights for two weeks without storing anybody's login.
+
+You should know [the agent loop](./agent-fundamentals.mdx) and
+[idempotency](../distributed-systems/idempotency-and-delivery.mdx).
+
+## The workflow leads, the model decides
+
+Look at the claim again. Which steps need a language model? Only one: to understand what the carrier wrote. Everything
+else is ordinary code.
+
+```mermaid title="Following one claim"
+flowchart TB
+  W["Wait one day"] --> C["Ask the carrier's system"]
+  C -->|"nothing new"| W
+  C -->|"new message"| M["Model reads it and<br/>picks one of three"]
+  M -->|"close"| D["Done"]
+  M -->|"send proof"| A["Person approves"]
+  A -->|"yes"| S["Send the photo"]
+  S --> W
+  M -->|"unclear"| H["Person takes over"]
+  C -->|"day 14 reached"| H
+```
+
+The model gets the message and must return one of three words, with a draft if needed. Code checks the answer. The model
+does not decide how long to wait, how often to ask or when to give up. So it cannot run in circles, because there is no
+circle that it controls.
+
+This changes the cost completely. Take one claim that is open for 6 days:
+
+|                                 |  Model calls | Tokens read (3,000 each) |
+| ------------------------------- | -----------: | -----------------------: |
+| An agent that checks every hour | 6 × 24 = 144 |                  432,000 |
+| The workflow, two new messages  |            2 |                    6,000 |
+
+Waiting is free when a timer does it. (The 3,000 tokens and the two messages are assumptions.)
+
+Some long tasks cannot be written down like this, for example research over a whole day. Then let the agent plan, but
+save after each step, and give the whole task one budget.
+
+## How a program survives a crash
+
+A workflow engine keeps a **history** for each running workflow: a list to which entries are only added. Two kinds of
+code work with it:
+
+- The **workflow code** decides what comes next. It does nothing else.
+- **Activities** do the real work: call the carrier, ask the model, send the photo. Their results go into the history.
+
+If the machine stops, another one starts the workflow code **from the beginning**. This is called **replay**. Whenever
+the code asks for a step that is already in the history, it gets the saved result at once. So within moments it is back
+where it stopped, with the same values in its variables. Then it goes on.
+
+```mermaid title="A crash at the worst moment"
+sequenceDiagram
+  participant A as Worker A
+  participant H as History
+  participant C as Carrier
+  participant B as Worker B
+  A->>H: saved: carrier wants a photo
+  A->>H: saved: model says “send proof”
+  A->>H: saved: person approved
+  A->>C: send photo, key claim-1042-proof
+  C-->>A: received
+  Note over A: stops before saving
+  B->>H: read all entries
+  Note over B: replay: three saved results, no model call
+  B->>C: send photo, same key
+  C-->>B: already have it
+  B->>H: saved: photo sent
+```
+
+Two lessons are in this picture.
+
+**An activity can run twice.** Between “the carrier has it” and “it is saved” there is always a gap. So each activity
+that changes something carries a key, made from the claim number and the step. A random key would be a new one after the
+crash, and the carrier would get two photos.
+
+**The model is not asked again.** Its answer was saved like any other result. That matters, because on a second try it
+might say something else, after a person has already approved the first answer.
+
+### The rule that follows
+
+Replay works only if the workflow code asks for the same steps in the same order each time. So the code must be
+**deterministic**: the same history always leads to the same next step. These things may not stand in workflow code:
+
+| Not allowed in workflow code      | Do this                                               |
+| --------------------------------- | ----------------------------------------------------- |
+| Asking a model                    | Make it an activity                                   |
+| Reading the clock, random numbers | Use the functions of the engine, which save the value |
+| Calling another system            | Make it an activity                                   |
+| Sleeping in the program           | Use a timer of the engine                             |
+
+The model is the clearest case, because the same question may bring a different answer. Temporal, a widely used engine,
+names model calls in its documentation as work for activities. It compares each replay with the history and stops with
+an error if they do not match.
+
+**Check the model's answer before it is saved.** Once an unusable answer is in the history, each replay brings it back.
+
+**A new release is a danger too.** If you change the order of the steps while 600 claims are open, their histories no
+longer fit the code. Let open workflows finish on the old version and start new ones on the new version. Engines have
+functions for this.
+
+## Waiting for time and for people
+
+A timer in the engine is an entry in the history. It rings even if all machines were restarted in the meantime. In
+Temporal, it can last from a second to several years.
+
+Waiting for a person works the same way: the workflow waits for a message from outside or for a timer, whichever comes
+first. For our claim, say: ask the person who opened it, and after a day without an answer ask the whole team. After
+three tries, put the case on the list for the team leader. **Every way must end somewhere a person looks.** A claim that
+silently stops is worse than one that fails.
+
+If the carrier's system is down, the activity is repeated with growing pauses, for example up to 12 hours. No tokens are
+spent. A separate queue for each carrier keeps one failure from holding up the claims with all others.
+
+## Whose rights on day nine?
+
+In a conversation, the agent uses the rights of the person who is signed in
+([Identity and approvals](./agent-identity-and-approvals.mdx)). On day nine nobody is signed in. Two easy answers are
+bad ones: keep Ana's login for two weeks, or give the agent an account that may do everything.
+
+A better answer is a **written permission**, stored like any other rule. It is no key that somebody could steal:
+
+- who gave it, and for which claim;
+- what is allowed: read the status, and send proof after an approval;
+- until when: 14 days at most.
+
+The workflow has an identity of its own. For each step it shows the permission and gets a pass that is valid for a few
+minutes. Changes run in the name of the person who approved **that** change. The permission ends when the claim is
+closed, when the time is over, or when Ana leaves the company. Then the claim goes to her team.
+
+## Limits that survive a restart
+
+- **Count in the history, not in memory.** Otherwise each restart sets the counters back to zero. Example: at most 6
+  model calls and 24,000 tokens over the life of one claim.
+- **One workflow for each claim.** Use the claim number as the name of the workflow. The engine then refuses a second
+  one, and two agents never write to the carrier about the same case.
+- **No progress is a reason to stop.** The same decision on the same message twice, and a person takes over.
+- **A switch for all of them.** You must be able to pause all claims of one carrier without a new release.
+- **An end for the data.** A history holds customer data for weeks. Decide when it is deleted.
+
+### How much is running?
+
+Assume 100 new claims a day, each open for 6 days on average. Then about 600 are open at any time. They ask the carriers
+600 times a day and the model 200 times, twice for each claim. The machines have almost nothing to do. What has to be
+reliable is the store with the histories: back it up, and test the way back.
+
+Histories cannot grow forever. Temporal sets the limit at 51,200 entries or 50 megabytes for one workflow. For work
+without an end, the workflow starts itself again from time to time with a fresh history.
+
+## Do you need an engine?
+
+| Your task                                     | Enough is                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------- |
+| Seconds to minutes, a person is waiting       | The normal [agent runtime](./agent-components-and-runtime.mdx) with saved state |
+| One wait for an approval                      | The same. Save the task and continue later                                      |
+| Several steps with waits, repeats and undoing | A workflow engine                                                               |
+| Once a night, always the same                 | [A scheduled job](../system-design/job-scheduling.mdx)                          |
+
+An engine is one more system to run or to pay for, and its rules for code take time to learn. Do not start with it for a
+task that takes 20 seconds.
+
+You can practice the part with approvals and expiry in
+[lab 22](../../practice/labs/lab-22-human-approval-for-agent-actions.md).
+
+## Check yourself
+
+<Quiz
+  question="A worker stops right after the model answered, but before the answer was saved. What happens next?"
+  options={[
+    {
+      text: 'The model is asked again, and that does no harm.',
+      correct: true,
+      why: 'Nothing was done with the first answer. It costs a few tokens. From the moment an answer is saved, replay uses that one.',
+    },
+    {
+      text: 'The workflow takes the lost answer from the history.',
+      why: 'It is not in the history. That is exactly what the crash prevented.',
+    },
+    {
+      text: 'The claim must start again from day one.',
+      why: 'All earlier steps are saved. Only the last one is repeated.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A colleague writes in the workflow code: if the time is after 18:00, wait until tomorrow. Why does this break?"
+  options={[
+    {text: 'Workflow code cannot compare times.', why: 'It can. The question is where the time comes from.'},
+    {
+      text: 'The wait would block the machine overnight.',
+      why: 'With a timer of the engine, it would not. The trouble starts before the wait.',
+    },
+    {
+      text: 'At replay the clock shows another time, so the code may take another way.',
+      correct: true,
+      why: 'The history then no longer fits the code. The engine offers a clock whose value is saved.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your agent follows claims for two weeks. What should it hold to be allowed to do so?"
+  options={[
+    {
+      text: 'The login of the person who started it.',
+      why: 'It would have to be stored for two weeks, and it opens far more than one claim.',
+    },
+    {
+      text: 'A stored permission for this claim, with an end date.',
+      correct: true,
+      why: 'It names the actions, can be withdrawn at any time, and is worth nothing to a thief.',
+    },
+    {text: 'An account that may edit all claims.', why: 'One tricked decision could then touch every customer.'},
+  ]}
+/>
+
+## Sources
+
+- Temporal, [Workflow definition](https://docs.temporal.io/workflow-definition): code that always takes the same steps,
+  model calls as activities, and changes of code. [Event history](https://docs.temporal.io/encyclopedia/event-history),
+  [Timers](https://docs.temporal.io/workflow-execution/timers-delays),
+  [Activities](https://docs.temporal.io/activity-definition) and
+  [limits](https://docs.temporal.io/workflow-execution/limits). Checked on 28 and 29 December 2026.
+- Microsoft,
+  [Orchestrator code constraints](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints):
+  the same rules in another engine. Checked on 28 December 2026.
+- IETF, [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693): short-lived passes for a program
+  that acts for somebody. Checked on 4 December 2026.
+- OWASP, [LLM06:2026 Unbounded Consumption](https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/): limits on
+  use. Checked on 4 December 2026.

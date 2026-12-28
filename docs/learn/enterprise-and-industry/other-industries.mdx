@@ -1,0 +1,209 @@
+---
+title: Finding your way in a new industry
+description: Three questions that show what is special about any industry, a map of twelve industries, and one booking problem worked out for travel, tickets and medical appointments.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+You have built online shops for years. Now you sit in a meeting at an insurance company. Somebody asks: “Which price did this
+policy have on the 3rd of March, as we knew it in April?” You think that this is a strange question. For an insurer it is the
+most ordinary one there is, and your usual design cannot answer it.
+
+Most parts are the same everywhere: queues, caches, databases, logins. What differs is **which demand wins when two demands
+collide**. That comes from a law, from physics, or from somebody outside who owns the truth. If you find it in the first
+week, you save months.
+
+After this lesson you can:
+
+- ask three questions that show what is special about an industry;
+- recognize the typical hard problem in twelve industries;
+- transfer one solution, a hold on something scarce, from one industry to another.
+
+You should know how to collect [requirements](../architecture-practice/requirements.mdx).
+
+## Three questions for the first week
+
+**1. What must never happen here?** Not “what would be bad”, but what ends up in the news or in court. A game may lose a chat
+message. A bank may not lose a cent. A power company may lose data, but never control over the grid.
+
+**2. Who owns the truth?** Often it is not you. A travel site shows seats, but the airline decides whether one is free. A
+hospital app shows results, but the laboratory may correct them. Whatever you store of such facts is a copy, and may be
+wrong.
+
+**3. When does everybody come at once?** Exams start at nine for all. Tax returns are due on one day. Tickets for a concert
+are sold in one minute. The average load says nothing about these moments.
+
+Ask the people who have worked there longest. They will not mention the most important rule by themselves, because to them it
+is obvious.
+
+## A map of twelve industries
+
+The industries at the top have their own lessons, and so do [streaming](./media-and-streaming.mdx),
+[trading](./trading-and-matching-engines.mdx) and [advertising](./ad-auctions.mdx).
+
+| Industry                                                    | What must not happen                             | The hard problem                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------ |
+| [Banking](./banking-and-finance.mdx)                        | Money appears or disappears                      | An answer that never comes                                               |
+| [Healthcare](./healthcare.mdx)                              | The wrong record, or a curious look              | Strict access that opens in an emergency                                 |
+| [E-commerce](./e-commerce.mdx)                              | The last item is sold twice                      | Lookers slow down buyers                                                 |
+| [Logistics](./logistics-and-supply-chain.mdx)               | A parcel is lost and nobody notices              | Unreliable messages from other companies                                 |
+| [Factories](./connecting-a-factory.mdx) and energy grids    | A stranger moves a machine or a switch           | Data out, nothing in                                                     |
+| Telephone networks                                          | Emergency calls fail                             | One order touches dozens of systems and may stop halfway                 |
+| Insurance                                                   | A decision that nobody can explain later         | Rules change, but old contracts keep the old ones                        |
+| Education                                                   | An exam answer is lost                           | Thousands start in the same minute                                       |
+| Games                                                       | Cheating, or a delay you can feel                | The server must decide, but the hand will not wait                       |
+| Social networks                                             | A blocked person can still read along            | One post, millions of readers                                            |
+| Public services                                             | Somebody has no access to what they are owed     | Proving who you are, without excluding people                            |
+| Research                                                    | A result cannot be repeated                      | Data too large to move                                                   |
+
+Four of them are worth a closer look, because their solutions are useful elsewhere.
+
+### Insurance: two kinds of time
+
+A policy began in 2019. In March 2026 there was an accident. In April, somebody notices that the address had been wrong since
+January, and corrects it. Which price applied at the time of the accident?
+
+An ordinary table has only the newest value. Insurers store **two times** with each fact: when it was **true** in the world,
+and when the system **learned** of it. This is called bitemporal data. It answers both questions: what applied on 3 March,
+and what did we believe on 3 March?
+
+| Address  | True from   | Recorded on   |
+| -------- | ----------- | ------------- |
+| Old Road | 2019-06-01  | 2019-05-20    |
+| New Lane | 2026-01-10  | 2026-04-08    |
+
+On 3 March, the customer lived in New Lane. But a decision made that day was right to assume Old Road. You need the same
+wherever somebody must justify a decision later: with taxes, wages, and permits.
+
+### Games: predict and correct
+
+If the player's computer says “I hit him”, it may be lying. So the server decides. But the way to the server and back takes
+50 milliseconds, and nobody wants to wait that long for each step. The solution: your own computer **predicts** the result
+and shows it immediately. The server checks, and corrects if necessary. That is the small jump you sometimes see. Any app
+that feels fast although the server decides uses the same idea.
+
+Rare items are a different matter. They behave like money, and belong in a [ledger](./banking-and-finance.mdx).
+
+### Social networks: check visibility when reading
+
+A post is copied into many lists in advance, so that reading is fast ([how that
+works](../system-design/fan-out-on-write-or-read.mdx)). Then the author blocks someone. The post is already in that person's
+list. So the rule is applied **when reading**, whatever the cache says. For likes, a delay is harmless. For blocking and
+deleting it is not. In the EU, the Digital Services Act adds duties for removing illegal content.
+
+### Public services: more than one way in
+
+A strict check of identity with a passport and a phone camera stops fraud. It also stops people without a smartphone, with an
+expired passport, or with a trembling hand. A shop loses a customer that way. A public office denies somebody their rights.
+So several ways are needed: online, at the counter, by an authorized relative. Websites must also work for people with
+disabilities. The standard for this is **WCAG**, now in version 2.2.
+
+## Worked example: holding something scarce
+
+A seat, a room, a doctor's time: you hold it for a customer who is deciding. The mechanism is the same everywhere.
+
+```mermaid title="Hold, pay, confirm"
+sequenceDiagram
+  participant C as Customer
+  participant B as Booking service
+  participant O as Owner of the seat
+  C->>B: I want seat 12
+  B->>O: hold it, only if it is free
+  O-->>B: hold H, until 10:15
+  C->>B: pay
+  B->>O: confirm, only if hold H still counts
+  alt still valid
+    O-->>B: sold
+  else expired
+    O-->>B: no
+    B-->>C: payment cancelled, choose another
+  end
+```
+
+Both “only if” matter. A simulation with 20 seats and 120 attempts shows why. Two sales channels looked first and booked
+afterwards, one of them with a list up to 30 seconds old. The result: 41 sales for 20 seats. With both conditions, no seat
+was sold twice. 17 people who paid too late got their money back.
+
+What **differs** between industries is who owns the seat, and the clock:
+
+|                       | Concert tickets          | Travel site                                     | Medical appointment                       |
+| --------------------- | ------------------------ | ----------------------------------------------- | ----------------------------------------- |
+| Owner of the truth    | You                      | The airline or the hotel                        | The hospital's calendar                   |
+| Whose clock counts    | Yours                    | **Theirs**                                      | The hospital's                            |
+| Selling more than there is | Never for numbered seats | Sometimes on purpose, as a policy of the airline | Sometimes, because patients do not come |
+| Who comes first       | Whoever is faster        | Whoever is faster                               | Whoever is sicker                         |
+
+The travel site has the trap. If the airline holds the seat for 15 minutes and you promise your customer 15 minutes as well,
+yours ends later, because your message was under way. So promise less, for example 12, and ask the airline **before** you
+take the money.
+
+**How many holds are open at once?** Multiply the new ones per second by how long each lasts ([Little's
+law](../reliability-and-operations/scaling-laws-and-queues.mdx)). With invented numbers:
+
+- Concert: 1,000 a second × 480 seconds = up to 480,000. Clearing away expired holds is a job of its own.
+- Travel site: 20 a second × 900 seconds = 18,000, each also at a supplier.
+- Appointments: 5 a second × 300 seconds = 1,500. One small table.
+
+The same solution, and three very different systems.
+
+### Common mistakes
+
+- **“We did it this way in my last company.”** Perhaps there it was right. Say which demand it was built for, and whether
+  that demand exists here.
+- **Confirming from your own copy.** The search may use old data. The booking must ask the owner.
+- **Calling location data anonymous.** The start and end of a few trips are often enough to find a person. Give away sums
+  over larger groups.
+- **Mixing up latitude and longitude.** The format GeoJSON puts longitude first, people usually say latitude first. The map
+  looks fine, and the point lies in another country.
+
+## Check yourself
+
+<Quiz
+  question="A travel site stores the free seats of 40 airlines and refreshes them every five minutes. What may it use them for?"
+  options={[
+    {text: 'For everything. Five minutes is recent enough.', why: 'In five minutes the last seat may be gone. The airline owns the truth.'},
+    {text: 'For nothing. Every search must ask 40 airlines.', why: 'That would be slow, and most searches never end in a booking.'},
+    {
+      text: 'For the search, but not for the booking.',
+      correct: true,
+      why: 'A search result is a hint. Before the customer pays, the airline must hold the seat.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An insurer corrects a birth date that has been wrong for two years. How should this be stored?"
+  options={[
+    {text: 'Overwrite the old value, since it was wrong.', why: 'Then nobody can explain the prices of the last two years.'},
+    {
+      text: 'As a new row, with when it was true and when it was recorded.',
+      correct: true,
+      why: 'Both questions stay answerable: what was right, and what the insurer knew then.',
+    },
+    {text: 'As a note in the comment field.', why: 'People can read it, but no program can calculate with it.'},
+  ]}
+/>
+
+<Quiz
+  question="You start in an unknown industry. Which question helps most in the first week?"
+  options={[
+    {
+      text: 'What must never happen here, and who says so?',
+      correct: true,
+      why: 'The answer names the demand that wins, and the law or person behind it.',
+    },
+    {text: 'Which cloud provider do you use?', why: 'Useful to know, but it says little about the industry.'},
+    {text: 'How many users do you have on average?', why: 'The peak is what matters, and even that comes after the rules.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 12 December 2026:
+
+- W3C, [Web Content Accessibility Guidelines 2.2](https://www.w3.org/TR/WCAG22/).
+- European Union, [Regulation 2022/2065, the Digital Services Act](https://eur-lex.europa.eu/eli/reg/2022/2065/oj).
+- IETF, [RFC 7946, the GeoJSON format](https://www.rfc-editor.org/rfc/rfc7946): the order of the coordinates.
+
+The result with 20 seats comes from a simulation in Python with a fixed random seed, repeated on 29 December 2026.

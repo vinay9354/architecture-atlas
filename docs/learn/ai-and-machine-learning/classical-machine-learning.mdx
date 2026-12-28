@@ -1,0 +1,208 @@
+---
+title: Learning from tables with lines, trees and groups
+description: How the methods behind most business models work, from a straight line to boosted trees, shown on six flats, and how to choose one.
+level: beginner
+minutes: 20
+checked: 2026-11-29
+---
+
+Six flats were sold in your town. You know the size, whether a station is near, and the price in thousands of euros. The
+numbers are invented.
+
+| Flat | Size (m²) | Station near | Price |
+| ---- | --------: | ------------ | ----: |
+| A    |        40 | yes          |   200 |
+| B    |        60 | yes          |   250 |
+| C    |       100 | yes          |   390 |
+| D    |        50 | no           |   120 |
+| E    |        90 | no           |   170 |
+| F    |       110 | no           |   190 |
+
+What will a seventh flat cost? Look closely and you see a trap. Near the station, 60 more square meters add 190. Away from
+it, 60 more add only 70. The value of a square meter depends on something else in the row.
+
+Most data in a company looks like this: rows, columns, and effects that depend on each other. The methods for it are called
+**classical machine learning**, to set them apart from [neural networks](./deep-learning.mdx). They run on ordinary
+processors, need less data, and are usually the first serious choice for a table.
+
+After this lesson you can:
+
+- explain how a decision tree and boosted trees reach an answer;
+- choose a first method for a table;
+- say what grouping and outlier detection can give you, and what they cannot.
+
+You should know what a feature, a label and a weight are ([When a computer should learn from
+examples](./learning-paradigms.mdx), [The mathematics behind machine learning](./math-for-machine-learning.mdx)).
+
+## Predicting a number or a class
+
+A model that predicts a number, such as a price, does **regression**. One that predicts a category, such as “late” or “on
+time”, does **classification**. Most methods can do both.
+
+The simplest method is a line: multiply each feature by a weight and add. For classes, the sum is squeezed into a
+probability between 0 and 1. That is called **logistic regression**, although it classifies. Both are quick and easy to
+explain. Their weakness is our trap. A line gives a square meter one fixed value, near the station or not, unless you add
+a column that combines the two.
+
+## A tree asks questions
+
+A **decision tree** splits the rows with yes-or-no questions, and answers with the average of the rows that end up
+together. How does it find a good question? It tries them all, and keeps the one that leaves the smallest squared errors.
+
+| First question    | Average if yes | Average if no | Squared errors left |
+| ----------------- | -------------: | ------------: | ------------------: |
+| Station near?     |            280 |           160 |              22,000 |
+| At least 95 m²?   |            290 |           185 |              28,900 |
+| At least 55 m²?   |            250 |           160 |              32,800 |
+
+The station wins. Then each group is split again, by its own best question. Near the station the size may matter a lot,
+and elsewhere little. So a tree handles effects that depend on each other, without any help from you.
+
+```mermaid title="A small tree for the six flats"
+flowchart TB
+  Q1{"Station near?"}
+  Q1 -->|"yes"| Q2{"At least 80 m²?"}
+  Q1 -->|"no"| Q3{"At least 70 m²?"}
+  Q2 -->|"yes"| A["390"]
+  Q2 -->|"no"| B["225"]
+  Q3 -->|"yes"| C["180"]
+  Q3 -->|"no"| D["120"]
+```
+
+The danger is easy to see as well. Go on splitting, and every flat gets its own leaf. The tree then repeats the table by
+heart, and any odd price in it. This is **overfitting**, and [the next lesson](./testing-a-model.mdx) shows how to catch
+it.
+
+## Many small trees beat a big one
+
+There are two ways to combine trees.
+
+A **random forest** grows many trees side by side. Each one sees a random selection of the rows and, at each question, of
+the columns. Their mistakes differ, so the average is better than most single trees.
+
+**Gradient boosting** grows them one after another. Each new tree learns what the trees before it still got wrong. Follow
+it with the six flats:
+
+1. Start with the average price, 220, for every flat. The errors left are −20, 30, 170, −100, −50 and −30.
+2. Grow a tiny tree on those errors. Its best question is the station: +60 if near, −60 if not.
+3. Add only half of that, so that no single tree decides too much. The estimates are now 250 near the station and 190
+   elsewhere.
+4. Take the new errors: −50, 0, 140, −70, −20 and 0. The next tree asks whether the flat has at least 95 m²: +70 or −35.
+   Add half again.
+
+| After        | A     | B     | C     | D     | E     | F     | Average error |
+| ------------ | ----: | ----: | ----: | ----: | ----: | ----: | ------------: |
+| The average  | 220   | 220   | 220   | 220   | 220   | 220   |          66.7 |
+| One tree     | 250   | 250   | 250   | 190   | 190   | 190   |          46.7 |
+| Two trees    | 232.5 | 232.5 | 285   | 172.5 | 172.5 | 225   |          40.8 |
+| Real price   | 200   | 250   | 390   | 120   | 170   | 190   |               |
+
+The average error falls, although flat F got worse in the last step. Real models use hundreds of trees and add a smaller
+part of each, for example a tenth. XGBoost and LightGBM are two well-known libraries for this. Both train on ordinary
+processors, and both have settings that hold back trees that become too complex.
+
+## Which method first?
+
+| Method              | How it answers                         | Good for                                 | Weak at                                    |
+| ------------------- | -------------------------------------- | ---------------------------------------- | ------------------------------------------ |
+| Line                | Multiply and add                       | A first comparison; clear explanations   | Effects that depend on each other          |
+| Single small tree   | A few questions                        | Rules that a person must read            | Accuracy                                   |
+| Random forest       | Average of many trees                  | Good results with little tuning          | Larger and slower than one tree            |
+| Boosted trees       | Sum of many small corrections          | The best result on many tables           | Overfits if you train too long             |
+| Nearest neighbors   | Average of the most similar rows       | Small data; “show me similar cases”      | Millions of rows; needs scaled features    |
+| Neural network      | Layers of weights                      | Images, sound, text                      | Small tables; explanations                 |
+
+A good order of work: the rule that is used today, then a line, then boosted trees. Stop when the next one brings no gain
+that is worth its cost.
+
+A tree also has a limit that a line does not. It answers with averages of what it has seen. Ask our tree about a flat of
+200 m² near the station, and it says 390, the price of flat C.
+
+## Finding groups and odd cases without labels
+
+Sometimes there is no right answer in the data, and you want to see its structure.
+
+**Clustering** puts similar rows together. Take six customers with 1, 2, 3, 20, 22 and 24 orders a year. The method
+**k-means** starts with, say, two centers, puts every customer with the nearer one, moves each center to the average of its
+group, and repeats until nothing changes. Here it ends with centers at 2 and 22. You choose how many groups you want. The
+method always returns that many, even if they mean nothing, so a group is useful only if somebody can name it and do
+something with it.
+
+**Outlier detection** marks what does not fit. A parcel depot usually makes 400 scans an hour, and typically varies by 50.
+An hour with 150 scans is (150 − 400) ÷ 50 = −5, so five typical spreads below normal. That deserves a look. Whether it is
+a fault or a holiday, the number does not say.
+
+## Features matter more than the method
+
+Switching from one good method to another often brings little. A better column can bring a lot. “Hours since the last scan”
+says more about a late parcel than the raw times of ten scans. Good columns come from people who know the work.
+
+- **Turn categories into numbers with care.** Carriers numbered 1 to 12 suggest to a line that carrier 12 is twelve times
+  carrier 1. Give each its own yes-or-no column.
+- **Scale numbers** for lines with a penalty, neighbors and k-means. Trees do not need it.
+- **Use only what you know at that moment.** A column that is filled in after the fact gives the answer away. [The next
+  lesson](./testing-a-model.mdx) has an example.
+
+### “Why does it say 390?”
+
+There are two different questions here. **Which features matter overall?** Shuffle one column and see how much worse the
+model gets. **Why this one answer?** A method called SHAP splits a single prediction into one part for each feature. The
+average flat costs 220; the station may add 90 and the size 80, which gives 390. The parts always add up.
+
+Both explain the model, not the world. That the station adds 90 does not prove that building a station would raise the price
+by 90.
+
+## Check yourself
+
+<Quiz
+  question="Your line model is good near the city center and bad outside. A colleague suggests boosted trees. Why could that help?"
+  options={[
+    {text: 'Trees need no training data.', why: 'They learn from examples like the other methods.'},
+    {
+      text: 'A tree can treat size differently in each area.',
+      correct: true,
+      why: 'After a split by area, each branch finds its own questions about size. A line has one weight for size everywhere, unless you add combined columns.',
+    },
+    {text: 'Trees run on graphics processors, so they are more exact.', why: 'Hardware changes the speed, not what the model can express. Boosted trees usually run well on ordinary processors.'},
+  ]}
+/>
+
+<Quiz
+  question="In gradient boosting, what does the tenth tree learn from?"
+  options={[
+    {
+      text: 'The errors that nine trees together still make.',
+      correct: true,
+      why: 'Each tree corrects the sum so far. That is why too many trees begin to learn noise.',
+    },
+    {text: 'A random part of the rows, independent of the other trees.', why: 'That describes a random forest, where the trees do not know each other.'},
+    {text: 'The average of the first nine trees.', why: 'It needs to know what is still wrong, not what they said on average.'},
+  ]}
+/>
+
+<Quiz
+  question="K-means returns five customer groups. What do you know?"
+  options={[
+    {text: 'That there are five kinds of customers.', why: 'The method returns as many groups as you ask for. With four you would have got four.'},
+    {text: 'That customers in one group will react alike to an offer.', why: 'They are alike in the columns you gave it. How they react has to be tested.'},
+    {
+      text: 'That you asked for five.',
+      correct: true,
+      why: 'Try other numbers, and check whether somebody can name the groups and act on them.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- scikit-learn, [Ensembles](https://scikit-learn.org/stable/modules/ensemble.html) (forests and boosting) and [Permutation
+  feature importance](https://scikit-learn.org/stable/modules/permutation_importance.html) (shuffling a column).
+- XGBoost, [Introduction to Boosted Trees](https://xgboost.readthedocs.io/en/stable/tutorials/model.html), and T. Chen and
+  C. Guestrin, [XGBoost: A Scalable Tree Boosting System](https://arxiv.org/abs/1603.02754), 2016.
+- LightGBM, [Features](https://lightgbm.readthedocs.io/en/stable/Features.html).
+- S. Lundberg and S.-I. Lee, [A Unified Approach to Interpreting Model
+  Predictions](https://papers.nips.cc/paper/2017/hash/8a20a8621978632d76c43dfd28b67767-Abstract.html), 2017: SHAP.
+- L. Grinsztajn and others, [Why do tree-based models still outperform deep learning on tabular
+  data?](https://arxiv.org/abs/2207.08815), 2022.

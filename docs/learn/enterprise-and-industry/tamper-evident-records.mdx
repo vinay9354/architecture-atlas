@@ -1,0 +1,176 @@
+---
+title: Records that show every change
+description: How linked and signed entries make a secret change visible without a blockchain, why someone outside must keep a copy of the fingerprint, and where this is used every day.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+An administrator approves a payment to himself, and then deletes the line from the audit log. He can. He has all rights in
+the database. Weeks later an auditor asks: "Is this log complete?" Nobody can prove it.
+
+A **tamper-evident record** is a list in which any later change is noticed. It does not prevent the change. It takes away the
+secrecy. You need no [blockchain](./blockchain-and-web3.mdx) for it, only three simple ideas.
+
+After this lesson you can:
+
+- build a list that reveals changed, removed and inserted entries;
+- explain why fingerprints alone are not enough;
+- decide who should keep a copy of the last fingerprint.
+
+You should know that a **hash** is a short fingerprint of data, and that a **signature** proves which key signed.
+[Encryption and keys](../networking-and-security/encryption-and-keys.mdx) covers keys.
+
+## Idea 1: link the entries
+
+Each entry contains the fingerprint of the entry before it.
+
+```mermaid title="Each entry holds the fingerprint of the one before"
+flowchart TB
+    E1["Entry 1: Ana opens case 7<br/>fingerprint a1"] -->|"a1 is part of"| E2["Entry 2: Ben approves 900<br/>before: a1, fingerprint b2"]
+    E2 -->|"b2 is part of"| E3["Entry 3: Ana pays 900<br/>before: b2, fingerprint c3"]
+    E3 -->|"c3 is sent to"| W["Witness outside:<br/>entry 3 has c3"]
+```
+
+Somebody changes 900 into 9,000 in entry 2. Its fingerprint is no longer b2, and entry 3 still says b2. A program that
+recalculates the list finds the place at once. Removing or inserting an entry breaks the links as well.
+
+## Idea 2: sign the entries
+
+A clever attacker recalculates everything after his change. The links fit again. Now a second protection is needed: each entry
+is signed with the key of the person or system that wrote it. The attacker can calculate fingerprints, but he cannot sign for
+Ben.
+
+This works only if the keys are not in the same database, or with the same administrator.
+
+## Idea 3: give the last fingerprint away
+
+Two attacks are left. The operator may own the signing keys, or he may simply cut off the end: the last ten entries never
+happened. The shorter list is perfectly correct in itself.
+
+So send the **newest fingerprint** and the number of entries to somebody outside, for example every minute. This **witness** needs
+no data and learns no secrets. When the list is checked, it must contain entry 3 with fingerprint c3. If not, something is
+wrong.
+
+| Attack                                          | Links | Signatures | Witness |
+| ----------------------------------------------- | ----- | ---------- | ------- |
+| Change one entry                                | found | found      | found   |
+| Change one, recalculate the rest                | no    | found      | found   |
+| The same, and the attacker has all signing keys | no    | no         | found   |
+| Cut off the end                                 | no    | no         | found   |
+| Write something false from the start            | no    | no         | no      |
+
+The last row matters. **A perfect list of lies is still a list of lies.** The record proves that nothing changed since it was
+written. It does not prove that it was true.
+
+A change within the last minute, before the witness heard of it, is not covered either. The interval is your choice.
+
+### Who can be the witness?
+
+Anyone who does not answer to the same administrator: the auditor, a partner, another cloud account with separate
+administrators, or storage that refuses to overwrite for a fixed time. If two parties do not trust each other, each keeps the
+fingerprint of the shared list.
+
+## Checking a long list quickly
+
+With a simple chain, you must read the whole list to check one entry. For 100 million entries that is slow. A **Merkle tree**
+solves it. Fingerprints are combined in pairs, the results again in pairs, and so on, until one is left at the top.
+
+To prove that one entry belongs to the list, you need only the neighbor at each level. With 100 million entries, there are 27
+levels, because 2²⁷ is about 134 million. That is 27 fingerprints of 32 bytes: **864 bytes** in place of the whole list. In a
+similar way, one can prove that today's list only **adds** to yesterday's.
+
+## You use this every day
+
+**Certificates for websites.** Any of many companies can issue a certificate for your address. In Certificate Transparency,
+they are entered in public lists built as Merkle trees. The lists do not prevent a false certificate. But the owner of an
+address can watch them and see one that he never ordered.
+
+**Program libraries.** When the Go tools load a library, they compare its fingerprint with a public list at `sum.golang.org`, and
+check that the list has only grown. If the author secretly replaces an old version, it is noticed.
+
+**Databases.** Microsoft SQL Server from 2022 and Azure SQL have "ledger" tables. The database links all changes, and stores the
+newest fingerprint outside, in storage that cannot be overwritten. The documentation is clear: an administrator of the
+machine can still change the files. The check will find it.
+
+## Build it, step by step
+
+1. **Allow only adding.** Give the application no right to change or delete. A correction is a new entry that names the old one.
+2. **Fix the form.** The same entry must always give the same bytes. The order of fields and the form of dates belong in the
+   definition. Otherwise an honest check fails.
+3. **Keep personal data outside.** Store it in another table, and put only a fingerprint in the list. To make guessing
+   impossible, mix a random value into it, and store that with the data. If you delete both, the list remains complete, and the
+   person is gone from it. Ask your lawyers whether this is enough in your case.
+4. **Check automatically,** every night, and treat a mismatch as a security incident. A list that nobody checks protects
+   nothing.
+5. **Practice the bad case.** What do you do if the check fails? You need backups to find out what the entry said before.
+
+## Is it worth it?
+
+| Situation                                            | A sensible choice                              |
+| ---------------------------------------------------- | ---------------------------------------------- |
+| Looking for errors in a program                      | A normal log                                   |
+| Audit log in one company                             | Linked entries, and a witness in another account |
+| Two companies share a record, and argue at times     | Signed by each side, both keep the fingerprint |
+| Nobody accepts any operator                          | [A blockchain, perhaps](./blockchain-and-web3.mdx) |
+
+The price is small: a few dozen bytes for each entry, and some care with keys. The real price is discipline. Mistakes stay
+visible forever, also your own.
+
+### Common mistakes
+
+- **Fingerprints in the same database, without a witness.** The administrator recalculates them all in minutes.
+- **One key for everything.** The signature then proves only that "the system" wrote it.
+- **Believing that a hash hides data.** Whoever knows the possible values, such as phone numbers, tries them all.
+- **Many writers and one chain.** Each entry must wait for the one before. Collect entries, and link them in groups.
+
+## Check yourself
+
+<Quiz
+  question="An audit log links its entries and signs them. Someone removes the last 20 entries. The check program reports no error. What was missing?"
+  options={[
+    {
+      text: 'A stronger hash function.',
+      why: 'The remaining entries are unchanged and fit together. A stronger fingerprint would fit as well.',
+    },
+    {
+      text: 'A witness that knows the latest number and fingerprint.',
+      correct: true,
+      why: 'Only someone outside can say that there were 20 more entries.',
+    },
+    {
+      text: 'A signature on each entry.',
+      why: 'They are signed, and the signatures of the remaining entries are still valid.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A supplier enters “stored at 4 degrees” in a signed, linked, witnessed record. In truth it was 15. What does the record prove?"
+  options={[
+    {
+      text: 'That this supplier claimed 4 degrees, and when.',
+      correct: true,
+      why: 'That can be valuable in a dispute. But it says nothing about the real temperature.',
+    },
+    {
+      text: 'That the goods were cold.',
+      why: 'The record protects what was written, not whether it was true.',
+    },
+    {
+      text: 'Nothing at all.',
+      why: 'The supplier can no longer deny the statement or change it secretly.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IETF, [RFC 9162: Certificate Transparency Version 2.0](https://www.rfc-editor.org/rfc/rfc9162): Merkle trees, proofs, and
+  what the lists do not prevent. (An experimental standard.)
+- Go, [Checksum database](https://go.dev/ref/mod#checksum-database): the public list for libraries.
+- Microsoft, [Ledger
+  overview](https://learn.microsoft.com/en-us/sql/relational-databases/security/ledger/ledger-overview): linked tables,
+  fingerprints outside, and what an administrator can still do.

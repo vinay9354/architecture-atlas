@@ -1,0 +1,220 @@
+---
+title: Warehouse, lake or lakehouse
+description: Where to keep the data for analysis, what each kind of platform promises, and how layers turn raw input into numbers that people can trust.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your company has an order system, a web shop and a support tool. The board asks: do customers who complain come back? The
+answer needs data from all three, over two years. None of the systems keeps two years, and none can see the others.
+
+So you copy everything to one place. But what kind of place? A database with clean tables? Cheap storage, where every team can
+drop its files? Or something in between?
+
+After this lesson you can:
+
+- tell a data warehouse, a data lake and a lakehouse apart by what they promise;
+- divide a platform into layers, and say what each one guarantees;
+- decide when to copy data, and when to query it where it is.
+
+You should know why analysis needs [a different way of storing](./column-storage.mdx). Here, “warehouse” always means a place for
+data, not for goods.
+
+## Three answers to one question
+
+```mermaid title="Three platforms for analysis"
+flowchart TB
+    subgraph A["Data warehouse"]
+        A1["Sources"] -->|"clean first"| A2[("Tables")] --> A3["Reports"]
+    end
+    subgraph B["Data lake and warehouse"]
+        B1["Sources"] -->|"copy as it is"| B2[("Files")]
+        B2 -->|"copy again"| B3[("Tables")]
+        B2 --> B4["Data science"]
+        B3 --> B5["Reports"]
+    end
+    subgraph C["Lakehouse"]
+        C1["Sources"] -->|"copy as it is"| C2[("Files with a<br/>table format")]
+        C2 --> C3["Reports"]
+        C2 --> C4["Data science"]
+    end
+    A ~~~ B
+    B ~~~ C
+```
+
+A **data warehouse** is a database built for analysis. Data is cleaned and fitted into tables **before** it is stored. What is
+inside can be trusted. What does not fit stays outside: images, raw clicks, a new source that nobody has modeled yet.
+
+A **data lake** is cheap file storage that takes everything as it comes. The structure is applied **when somebody reads** it.
+Nothing is refused, so nothing is lost. But a plain folder of files has no safe changes, no checks and no owner. Many
+lakes became swamps in which nobody can find or trust anything.
+
+So many companies built both. Raw data goes into the lake, and a cleaned part is copied to the warehouse. It works, but now
+there are two copies, two sets of permissions and two chains of jobs, and the warehouse is always behind the lake.
+
+A **lakehouse** keeps the files in cheap storage and adds an [open table format](./open-table-formats.mdx). This gives the files
+what the warehouse had: safe changes, checked columns and old versions. Reports and data science read the same copy.
+
+|                                 | Warehouse                              | Plain lake                 | Lakehouse                                        |
+| ------------------------------- | -------------------------------------- | -------------------------- | ------------------------------------------------ |
+| Takes any kind of data          | Mostly tables                          | Yes                        | Yes                                              |
+| Protects against bad writes     | Yes                                    | No                         | Yes, for tables                                  |
+| Programs that can read the data | The warehouse, and what it lets in     | All                        | All that know the table format                   |
+| What you must run yourself      | Little, as a managed service           | Little, until you need order | Upkeep of tables, unless a service does it     |
+| Fits best                       | SQL reports and a small team           | An archive                 | Raw data, reports and machine learning together  |
+
+The borders are blurring. Snowflake and BigQuery, two warehouse services, can also read and write Iceberg tables in your own
+storage. So ask for the promises you need, not for the name on the box.
+
+## Layers turn raw data into trusted numbers
+
+Whatever you choose, do not go from the source to the report in one leap. A common division has three layers. They are often called
+bronze, silver and gold, or the **medallion architecture**.
+
+```mermaid title="Each step adds a promise"
+flowchart TB
+    S["Sources"] -->|"copy, change nothing"| B[("Bronze: as received")]
+    B -->|"check, remove duplicates,<br/>hide identities"| V[("Silver: clean records")]
+    V -->|"apply business rules,<br/>add up"| G[("Gold: answers")]
+    V --> D["Data science"]
+    G --> R["Reports"]
+    B -->|"error found:<br/>calculate again"| V
+```
+
+| Layer      | Promise                                                     | Who reads it                    | Keep it                                   |
+| ---------- | ----------------------------------------------------------- | ------------------------------- | ----------------------------------------- |
+| **Bronze** | Complete, exactly as it came. Not clean                     | Only jobs and a few engineers   | As long as you want to be able to repair  |
+| **Silver** | Every record is checked, once, with agreed names            | Analysts and data scientists    | As long as its purpose allows             |
+| **Gold**   | One definition for each number, ready for a report          | Everybody                       | Long, if it points to no person           |
+
+**The promises are what counts, not the three copies.** If your silver table is bronze under a new name, you pay twice and gain
+nothing. Two layers or four are fine too, if each one adds something you can test.
+
+### How long to keep the raw data
+
+Bronze decides how far back you can repair a mistake. Assume 16 GB of clicks a day. The log that delivers them keeps 7 days. An
+error in counting visits is found after 30 days.
+
+- With the log alone, 23 of the 30 days are lost.
+- With 90 days in bronze, you calculate all 30 days again. That takes 90 × 16 GB = 1.44 TB of cheap storage.
+
+But bronze also holds names and addresses in the clear. So let as few people as possible in, and set an end date.
+
+## Old and new numbers in one report
+
+A nightly job is right but late. A stream is early, but it can miss events. How do you show both? Two patterns have names:
+
+- **Lambda** (Nathan Marz, 2011): a batch job calculates everything up to last night, a stream adds the last hours, and
+  the report joins the two. An error is repaired by the next full calculation. The price is that every rule exists twice, in two
+  programs, and they slowly drift apart.
+- **Kappa** (Jay Kreps, 2014): only the stream exists. To correct an error, you start the new program at the beginning of the
+  stored events, let it write to a new table, and switch over when it has caught up.
+
+Kappa needs all events of the period to be stored. The bronze layer can play that part. Before you build either, ask whether
+anyone needs today's numbers at all. [Incremental processing](./incremental-processing.mdx) covers the details.
+
+## Copy the data, or ask it where it is?
+
+You can also leave data in place. A **federated query** reads from several systems at once. Trino, for example, connects to a
+database and to files, and joins them in one SQL query. It passes filters on to the source where it can. Where it cannot,
+the source sends many rows through the network and Trino does the rest.
+
+|                    | Copy                                   | Query in place                                   |
+| ------------------ | -------------------------------------- | ------------------------------------------------ |
+| How fresh          | As fresh as the last load              | Current                                          |
+| Load on the source | Once per load                          | With every query                                 |
+| History            | As long as you like                    | Only what the source still has                   |
+| Good for           | Reports that run every day             | Trying something out, small reference tables, data that may not be copied |
+
+The usual accident is a dashboard that queries the order database directly and refreshes every minute for forty people. Then
+each morning at nine the shop gets slow.
+
+## Which one should you take?
+
+| Your situation                                                   | Start with                                                      |
+| ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| One source, a few reports                                        | A copy of the database, called a read replica. No platform yet  |
+| Several sources with tables, people who know SQL, a small team   | A managed warehouse                                             |
+| A lot of raw data, and machine learning on the same data         | A lakehouse                                                     |
+| A working warehouse, and raw data comes on top                   | Keep it, and add a lake with a table format beside it          |
+| Data that may not leave its system                               | Federated queries for this part                                 |
+
+### Moving away from an old warehouse
+
+An old warehouse holds twenty years of business rules, in programs that nobody fully understands. That is the hard part, not
+the data. Four steps lower the risk:
+
+1. **Count what is used.** Read the query logs. Do not move reports that nobody has opened for a year.
+2. **Move one subject at a time,** such as sales, from the source to the report.
+3. **Run old and new side by side** for some weeks, and compare the totals per day. Each difference is a forgotten rule or an
+   old error.
+4. **Switch the readers, then turn the old part off.** Until you do, you pay for both.
+
+### Common mistakes
+
+- **A lake without a list.** Without an owner and an entry in the [catalog](./data-modeling-and-governance.mdx), a file is
+  lost on the day it arrives.
+- **Reports that read bronze.** They count duplicates, show personal data, and break with each change of the source.
+- **Choosing for a size you do not have.** 200 GB of tables do not need a cluster and three layers of tools.
+
+The [data lake exercise](../../practice/design-exercises/data-lake.md) and the [lakehouse case
+study](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md) apply all this to a complete design.
+
+## Check yourself
+
+<Quiz
+  question="Reports and machine learning need the same data. Today a job copies it from the lake to the warehouse every night. What does a lakehouse change?"
+  options={[
+    {
+      text: 'It makes the nightly copy faster.',
+      why: 'The point is that there is no second copy to make.',
+    },
+    {
+      text: 'Both read the same tables, so the second copy goes away.',
+      correct: true,
+      why: 'The table format adds safe changes and checked columns to the files. That was the reason for having the warehouse copy.',
+    },
+    {
+      text: 'It makes cleaning the data unnecessary.',
+      why: 'The input is just as messy as before. You still need the step from bronze to silver.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You find an error in a calculation that has been wrong for 60 days. The event log keeps 7 days, bronze 90 days, and silver was calculated with the error. Where do you start again?"
+  options={[
+    {
+      text: 'From the event log, because it holds the original events.',
+      why: 'It does, but only for the last 7 days.',
+    },
+    {
+      text: 'From silver, because it is already clean.',
+      why: 'Silver contains the result of the error. You cannot calculate the right value from it.',
+    },
+    {
+      text: 'From bronze, with the corrected program.',
+      correct: true,
+      why: 'Bronze holds all 60 days as they were received. That is what it is for.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Michael Armbrust and others, [Lakehouse: a new generation of open
+  platforms](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf), 2021: the problems of a lake plus a warehouse, and
+  the idea of a lakehouse.
+- Microsoft, [Medallion architecture](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion): what belongs in
+  each layer, and who reads it.
+- Nathan Marz, [How to beat the CAP theorem](http://nathanmarz.com/blog/how-to-beat-the-cap-theorem.html), 2011: the design later
+  called Lambda.
+- Jay Kreps, [Questioning the Lambda Architecture](https://www.oreilly.com/radar/questioning-the-lambda-architecture/), 2014:
+  one stream program, and repeating from the stored events.
+- Snowflake, [Apache Iceberg tables](https://docs.snowflake.com/en/user-guide/tables-iceberg), and Google Cloud, [Iceberg tables
+  in BigQuery](https://docs.cloud.google.com/bigquery/docs/iceberg-tables): warehouses that use an open table format.
+- Trino, [Concepts](https://trino.io/docs/current/overview/concepts.html) and
+  [Pushdown](https://trino.io/docs/current/optimizer/pushdown.html): one query over several systems, and what the source does.

@@ -1,0 +1,188 @@
+---
+title: Passkeys
+description: How a login without a password works, why a fake page gets nothing from it, what happens when a phone is lost, and how to add passkeys to an application step by step.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+Ben gets a message: “Your parcel is waiting, please log in.” The page looks exactly like the shop. He types his password, then the six digits from his phone. The page is a copy. It sends both to the real shop within seconds, and the attacker is logged in as Ben. The second factor
+worked as designed, and did not help.
+
+A **passkey** is a pair of keys that replaces the password for one website. The private key stays with the user, in the phone, the password manager or a security key. The website has only the public key. There is nothing Ben could type into a wrong page.
+
+After this lesson you can:
+
+- explain why a passkey resists fake pages, and a code from an app does not;
+- describe what your server stores and checks;
+- plan for lost devices, which is where most of the work is.
+
+It helps to know what [authentication](./identity-and-access-management.mdx) is and that a signature made with a private key can be [checked with the public one](./encryption-and-keys.mdx).
+
+## Why the fake page gets nothing
+
+Two things happen without Ben having to pay attention:
+
+1. When the passkey is created, it is tied to a domain, such as `shop.example`. On `shop-example.help` the browser does not offer it at all.
+2. When it signs, the browser adds the address of the page to what is signed. A signature made on another page would name that page, and the real shop would refuse it.
+
+| Way to log in | Stolen from the website | Works on a fake page |
+| --- | --- | --- |
+| Password | The hash, which can often be guessed | Yes |
+| Password and code by SMS or app | The same | Yes, if passed on at once |
+| Password and “approve” on the phone | The same | Yes, if the user taps |
+| Passkey | A public key, useless to a thief | **No** |
+
+NIST, the US standards institute, calls this property _phishing resistance_, and says that it must not depend on how careful the user is. Codes typed by hand do not count.
+
+## Creating one, and logging in
+
+The interface in the browser is called **WebAuthn**. It is a standard of the W3C. Its third version was completed in August 2026.
+
+```mermaid title="Logging in: the server sends a random number, the device signs it"
+sequenceDiagram
+  participant U as Ben
+  participant D as Phone with passkey
+  participant B as Browser
+  participant S as Shop server
+  B->>S: I want to log in
+  S->>B: random number (challenge)
+  B->>D: challenge + address of the page
+  D->>U: fingerprint, face or PIN?
+  U->>D: confirms
+  D->>B: signature
+  B->>S: signature
+  Note over S: check with stored<br/>public key
+  S->>B: session
+```
+
+Creating a passkey works the same way. The device makes a new pair of keys and sends the public one, which the server stores with the account.
+
+The fingerprint **never goes to the server**. It only gives access to the private key on the device. So a passkey is two factors in one step: something Ben has, and something he is or knows.
+
+### What the server stores
+
+One row for each passkey. An account has several.
+
+| Field | Example | For |
+| --- | --- | --- |
+| Credential ID | `pQECAyY...` | Finding the row at login |
+| Public key | (about a hundred bytes) | Checking signatures |
+| Account | `c-83121` | Whose it is |
+| Backed up? | yes | Is there a copy, or does it exist on one device only? |
+| Name, created, last used | “Ben's phone”, May 2026 | The list that Ben sees in his settings |
+
+### What the server checks
+
+Let a proven library do this, but know what it must find:
+
+- the challenge is the one you sent for _this_ login, and has not been used before;
+- the address of the page is one of yours;
+- the signature fits the stored public key;
+- the user was really asked for a fingerprint or PIN, if you rely on that as the second factor.
+
+If one of these is missing, the protection is gone. A server that does not compare the challenge can be fooled with an old signature.
+
+## Synced or bound to one device
+
+| | Synced | Bound to one device |
+| --- | --- | --- |
+| Lives in | A password manager, such as those of Apple or Google | A security key, or one computer |
+| New phone | Passkeys arrive with the account | Must be created again |
+| Depends on | How well that account is protected | Not losing the object |
+| Good for | Customers, most employees | Administrators, emergency accounts |
+
+Synced passkeys gave up a little security for a great deal of practical use. NIST accepts them for its middle level of security, but not for the highest, because there the key must not be able to leave the device.
+
+**On a strange computer,** Ben can use the phone as well. The computer shows a QR code, he scans it, and confirms on the phone. The passkey stays there.
+
+## The real work: lost devices
+
+A login is only as strong as the way around it. If “I have lost my phone” leads to a link by email, then an attacker does not attack the passkey. They attack the mailbox.
+
+So design the way back before you design the button:
+
+1. **Ask for a second passkey early,** for example one on the laptop as well. The W3C standard recommends letting users register several.
+2. **Offer recovery codes** to print, for accounts with something to lose.
+3. **Make the last way slow and visible.** If somebody can only prove access to the mailbox, send a message to every known contact, wait a day, and block payments and changes of address for a while.
+4. **At work,** a colleague at the help desk checks the person, not a story on the telephone. Give out two security keys on the first day.
+
+Then compare with today. A forgotten password is usually reset by email too. Passkeys do not make this worse. But as long as the old way stays open, they do not make it much better either.
+
+## Adding passkeys to an existing application
+
+Take a shop with 100,000 active customers who log in with passwords. The numbers are assumed, the order is what matters.
+
+1. **Settings page.** Users can create, name and delete passkeys. The team learns with few people.
+2. **Offer it at a good moment:** right after a successful login. “Next time without a password?” Suppose 100,000 see it and 30 % accept: 30,000 accounts have one.
+3. **Suggest it in the login field.** Browsers can show passkeys in the same list as saved passwords. So users need not know which kind they have.
+4. **Ask for less.** Whoever comes with a passkey needs no code by SMS. With 4 logins a month, 30,000 users save 120,000 messages a month.
+5. **Close the old door,** first for employees and administrators, then for customers who agree and have two passkeys. Only now can a fake page get nothing from them.
+
+Watch two numbers: how many logins succeed at the first try, for each way, and how many people ask for help.
+
+### Decide the domain first
+
+A passkey belongs to a domain for its whole life. If you create them for `login.shop.example`, they do not work on `shop.example`. If you create them for `shop.example`, they work on both. If you move to a new name one day, all passkeys stay behind.
+
+For companies with several domains, such as `shop.example` and `shop.de.example`, a site can publish a list of related addresses that may use its passkeys. Check whether the browsers of your users support it.
+
+### Common mistakes
+
+- **Counting on passkeys against everything.** They protect the login. A program on Ben's laptop that steals the session cookie needs no login. See [Attacks through browsers and URLs](./attacks-through-browsers-and-urls.mdx).
+- **Allowing only one per account.** The first lost phone becomes a call to your help desk.
+- **Refusing certain devices without need.** You can ask a device to prove its model. That makes sense for employees with keys that you handed out. It locks out customers for no gain.
+- **Deleting only at one end.** If Ben removes a passkey in your settings, his phone may still offer it. Tell him so, with the name of the passkey.
+
+## Check yourself
+
+<Quiz
+  question="Ben opens a perfect copy of the shop at a different address and wants to log in with his passkey. What happens?"
+  options={[
+    {text: 'The copy receives his passkey and uses it at the real shop.', why: 'The private key never leaves the device or the password manager, on any page.'},
+    {
+      text: 'The browser finds no passkey for this address.',
+      correct: true,
+      why: 'The passkey is tied to the domain of the real shop. The browser compares, not Ben.',
+    },
+    {text: 'His phone warns him that the page is a copy.', why: 'The phone does not judge pages. It simply has nothing for this address.'},
+  ]}
+/>
+
+<Quiz
+  question="An attacker copies the whole user table of your shop, with all public keys. What can they do with the passkeys?"
+  options={[
+    {text: 'Log in, once they have calculated the private keys.', why: 'This is not practical. That is the point of such pairs of keys.'},
+    {text: 'Use them at other shops where the customers have accounts.', why: 'Each website has its own pair. Nothing is reused.'},
+    {
+      text: 'Nothing. With a public key you can only check signatures.',
+      correct: true,
+      why: 'That is the difference from password hashes, which can be guessed at leisure.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You have introduced passkeys. The password with a reset by email stays available for everyone. How much safer is an account with a passkey?"
+  options={[
+    {
+      text: 'A little. An attacker takes the weakest way that is still open.',
+      correct: true,
+      why: 'The user is less often asked for the password. But a fake page can still ask for it, until you switch it off.',
+    },
+    {text: 'Fully protected against fake pages.', why: 'Only if the password no longer works for this account.'},
+    {text: 'Not at all, because the passkey was created with the password.', why: 'How it was created does not matter later. What matters is what still works.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- W3C, [Web Authentication, Level 3](https://www.w3.org/TR/webauthn-3/), Recommendation of 25 August 2026: the checks (section 7), lost devices
+  (13.4.6), and fingerprints that stay local (14.3).
+- NIST, [SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html), and its appendix on
+  [syncable authenticators](https://pages.nist.gov/800-63-4/sp800-63b/syncable/): phishing resistance, and synced keys at each level.
+- passkeys.dev, by members of the FIDO Alliance and the W3C, [Terms](https://passkeys.dev/docs/reference/terms/), [Signing
+  in](https://passkeys.dev/docs/use-cases/bootstrapping/) and [Related origins](https://passkeys.dev/docs/advanced/related-origins/).
+- Apple, [About the security of passkeys](https://support.apple.com/en-us/102195): how synced passkeys are protected and recovered.

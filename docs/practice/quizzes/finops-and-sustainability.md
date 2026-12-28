@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
 Order Tracking showback and the nightly analytics batch from the [cost and
-sustainability](../../learn/reliability-and-operations/cost-and-sustainability.md) pages, with the pages' illustrative
+sustainability](../../learn/reliability-and-operations/index.md) pages, with the pages' illustrative
 cost units (CU) and carbon figures.
 
 **Questions:** 12 (4 per level)
@@ -27,7 +27,7 @@ Coverage is the share of eligible usage billed at a committed rate; utilization 
 what was committed that was actually used. Unused commitment is still paid, so utilization below
 100% for weeks is the warning sign of a shrunken or misunderstood baseline. Low coverage only
 means more usage than necessary is paying the on-demand rate.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx))
 
 </details>
 
@@ -43,7 +43,7 @@ and split rules are agreed conventions for shared costs. Allocation answers "who
 for 100% of the bill (unallocated cost is a quality metric that should trend to zero). Attribution
 goes further and links cost to an outcome or driver, such as a product or feature, so it can feed
 unit economics.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx))
 
 </details>
 
@@ -58,7 +58,7 @@ that electricity (O = E × I). Embodied emissions are a share of the hardware's 
 transport, and disposal, allocated by how much of it the software reserves and for how long.
 Energy efficiency shrinks E and carbon awareness picks a lower I, so both act on the operational
 part; hardware efficiency shrinks the reserved hardware share and therefore the embodied part.
-([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.md))
+([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.mdx))
 
 </details>
 
@@ -73,7 +73,7 @@ per job). First, a system that grows can still improve its score, because the sc
 emissions per unit of useful output. Second, market-based measures (offsets, certificates, power
 purchase agreements) are excluded, so the only way to lower the score is to change the system
 through energy efficiency, hardware efficiency, or carbon awareness.
-([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.md))
+([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.mdx))
 
 </details>
 
@@ -90,7 +90,7 @@ It runs 16 × 30 = 480 of 730 hours, a utilization of 65.8%, above the 60% break
 Committed: 730 × 2.4 = 1,752 CU. On demand: 480 × 4 = 1,920 CU. The commitment saves 168 CU per
 month, but only if the 480 hours hold for the whole term; the decision uses expected utilization
 over the term, not this month's.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx))
 
 </details>
 
@@ -106,7 +106,7 @@ bill after the commitment divided by all tenants' requests: 14,496 ÷ 12,800 = 1
 committed and on-demand node-hours, and it carries idle and system overhead spread proportionally
 (tenants request only 72% of the allocatable vCPU-hours). Requests are the driver because they
 reserve capacity; next month the new team's requests also enlarge the denominator.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx))
 
 </details>
 
@@ -122,7 +122,7 @@ gCO2e/kWh (06:00-10:00 averages 232.5). O = 0.64 × 205 = 131.2 g; C = 131.2 + 4
 SCI = 176.86 ÷ 60 ≈ 2.95 gCO2e per 1,000 orders, against 3.75 for the 01:00 default and 2.28
 with the 16:00 deadline. The deadline, a business requirement, sets how much carbon awareness can
 deliver.
-([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.md))
+([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.mdx))
 
 </details>
 
@@ -137,8 +137,8 @@ Hardware efficiency (removing idle; it also cuts energy). The pools run 2 × 2 �
 vCPU-hours, or 11,680 CU at 1 CU per vCPU-hour. The schedule keeps 60 of 168 hours a week, so it
 removes 108 ÷ 168 ≈ 64%: about 7,508.57 vCPU-hours and 7,508.57 CU gross (7,208.57 CU net of
 the 300 CU scheduler). Energy falls roughly in proportion, minus any always-on control-plane
-share. ([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md)
-and [Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.md))
+share. ([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx)
+and [Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.mdx))
 
 </details>
 
@@ -157,7 +157,7 @@ because the node family may change, with nodes 7-12 on demand or spot; **drivers
 about 1,168 CU per month forgone versus committing six; **operation**, a named owner reviewing
 coverage and utilization monthly and staggered purchases; **what would change it**, right-sizing
 cancelled or the new family proving stable for the whole term.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx))
 
 </details>
 
@@ -174,7 +174,7 @@ hub); **idle** either spread proportionally (simple, hides waste) or shown as th
 own line (exposes waste, needs an owner who acts), with the choice stated; **process**, rules
 published in advance, changed only at period boundaries, unallocated cost driven to zero;
 **trade-off and trigger**, showback first, chargeback only once the rules stop being disputed.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx))
 
 </details>
 
@@ -191,7 +191,7 @@ missing; **herding**, jobs spread across acceptable windows, not all in the clea
 **measurement**, window, intensity (average or marginal, recorded), and energy proxy per run;
 **trade-off and trigger**, time shifting first, location shifting only when residency, data
 gravity, and spare non-DR capacity allow it.
-([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.md))
+([Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.mdx))
 
 </details>
 
@@ -208,8 +208,8 @@ used quarterly to confirm the trend because it lags by weeks; **agreement**, idl
 right-sizing, caching, compression, data lifecycle; **tension**, zone headroom for NFR-2, location
 shifting (transfer cost), extending hardware life; **settling**, an ADR weighed against the NFRs,
 so headroom that buys availability is reported as the cost of reliability, not waste.
-([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md) and
-[Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.md))
+([Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) and
+[Sustainable and carbon-aware architecture](../../learn/reliability-and-operations/sustainable-architecture.mdx))
 
 </details>
 
@@ -218,8 +218,8 @@ so headroom that buys availability is reported as the cost of reliability, not w
 - 10-12 explained without opening the answers: move on to the enterprise architecture pages, and
   bring unit costs into your next design review.
 - 6-9: reread the pages linked in the answers you missed, then do the
-  [showback and commitment calculator](../../learn/reliability-and-operations/cloud-cost.md#hands-on-lab-a-showback-and-commitment-calculator)
+  [showback and commitment calculator](../../learn/reliability-and-operations/unit-cost-and-allocation.mdx)
   lab.
-- Under 6: start again from [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md),
+- Under 6: start again from [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx),
   rework its Steps 2 to 5 by hand, and then build the
-  [carbon-aware window picker](../../learn/reliability-and-operations/sustainable-architecture.md#hands-on-lab-a-carbon-aware-window-picker).
+  [carbon-aware window picker](../../learn/reliability-and-operations/sustainable-architecture.mdx#the-nightly-calculation-in-numbers).

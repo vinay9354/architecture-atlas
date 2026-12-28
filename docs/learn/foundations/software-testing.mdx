@@ -1,0 +1,197 @@
+---
+title: What to test, and at which level
+description: How to find the cheapest test for each risk, when to replace a real part with a stand-in, and why a few unreliable tests can ruin a whole suite.
+level: beginner
+minutes: 20
+checked: 2026-12-29
+---
+
+A team has 1,200 tests, and all are green. On Friday it releases, and nobody can order any more. The new version asks the database for a
+column that does not exist there. Each of the 1,200 tests had replaced the database with a stand-in, and the stand-in accepts every
+question.
+
+Another team tests everything through the real web page, with real services behind it. Its tests would have found the mistake. They take
+50 minutes and fail now and then for no reason, so people have stopped looking at them.
+
+Both teams test a lot. Neither has asked: **what can go wrong here, and what is the cheapest test that would notice it?**
+
+After this lesson you can:
+
+- choose the level for a test from the risk it should cover;
+- use stand-ins where they help, and the real thing where they would lie;
+- plan which tests run before each change and which run at night.
+
+You should be able to read a little Python. The lesson on [coupling and cohesion](./software-design-principles.mdx) explains why some code is
+easy to test and some is not.
+
+## Three levels
+
+| Level | What is real | Time for one | Finds | Cannot find |
+| --- | --- | --- | --- | --- |
+| **Unit test** | One function or a few | Milliseconds | Mistakes in rules and calculations | Whether the parts fit together |
+| **Integration test** | Your code and one real neighbor, such as the database | Less than a second to seconds | Wrong SQL, missing columns, settings | What other services do |
+| **End-to-end test** | The whole system, used as a customer would | Many seconds to minutes | A broken path through everything | Where the mistake is |
+
+Going down the table, a test comes closer to reality. It also gets slower, breaks more often without a reason, and says less about the
+cause. A failed unit test points to a function. A failed end-to-end test says “ordering does not work”.
+
+So the rule is: **test each risk at the highest row in this table that can notice it.** “Free delivery from exactly 60 euros” is a rule,
+so use a unit test. “The same order is never stored twice” is guaranteed by the database, so use an integration test. “A customer can pay”
+needs all parts, so use one end-to-end test.
+
+### Pyramid or trophy?
+
+You will hear two pictures. The **test pyramid** by Mike Cohn has many unit tests at the bottom, fewer tests above them, and few through the
+user interface. The **testing trophy** by Kent C. Dodds puts most tests in the middle, because they are closer to real use.
+
+The argument ends when you look at your program. If it is full of rules, such as prices or insurance, you need many unit tests. If it mostly
+moves data between a web page and a database, there are few rules to test, and the integration tests carry the weight. Both pictures agree
+about the top: few end-to-end tests.
+
+## Stand-ins: useful, and dangerous
+
+A **test double** takes the place of a real part, as a stunt double does for an actor. Three kinds are enough to know:
+
+- A **stub** gives a fixed answer. “The payment service says: declined.”
+- A **fake** really works, in a simple way. For example, a store that keeps orders in a dictionary.
+- A **mock** knows which calls to expect, and the test fails if they do not come.
+
+```python
+class DecliningPayments:                    # a stub: always the same answer
+    def charge(self, amount):
+        return "declined"
+
+class OrdersInMemory:                       # a fake: works, but only in memory
+    def __init__(self):
+        self.orders = {}
+    def save(self, order_id, status):
+        self.orders[order_id] = status
+
+def test_a_declined_order_is_not_sent():
+    orders = OrdersInMemory()
+    place_order("A17", 4200, DecliningPayments(), orders)
+    assert orders.orders["A17"] == "payment failed"
+```
+
+This test is quick, and it produces a situation that is hard to get from a real payment service. It works because `place_order` receives its
+helpers from outside. If it created them itself, you could not replace them.
+
+Look at what the test checks: the **result**, a saved status. With a mock you could also check that `charge` was called exactly once, with
+4200. Do this only if the call itself matters, such as an email that must go out. Otherwise you test how the code is written, and every
+improvement breaks the test.
+
+### Where a stand-in lies
+
+A stand-in behaves as **you think** the real part behaves. If you are wrong, the test is wrong in the same way, and it is green. That was the
+problem of the first team.
+
+So use a real database for everything that depends on it: SQL, unique rules, transactions, two requests at the same time. This is no
+longer difficult. Libraries such as Testcontainers start one in a container for the tests and throw it away afterwards. Take the same
+product and the same main version as in production. A smaller database that “understands nearly the same SQL” is one more stand-in.
+
+For services of other teams, there is a better way than starting them all: [contract tests](./contract-tests.mdx).
+
+## Why unreliable tests are worse than none
+
+A test that sometimes fails although nothing is broken is called **flaky**. A little seems harmless. Calculate it.
+
+Suppose you have 40 end-to-end tests, and each fails for no reason in 1 of 100 runs. All 40 are green with a probability of 0.99 multiplied
+by itself 40 times, which is 0.67. **Every third run is red, and nothing is broken.** After two weeks, everybody presses “run again” without
+looking. When a real mistake comes, they press it too.
+
+With 8 such tests, 92% of the runs are clean. This is one more reason to have few of them.
+
+Take a flaky test out of the suite on the day you notice it, and repair or delete it. Typical reasons are fixed waiting times (“wait 2
+seconds, then look”), tests that leave data behind for the next one, the current date, and real [race
+conditions](./programming-paradigms-and-concurrency.mdx) in your program. The last one is a find, not a nuisance.
+
+## An example: tests for an online shop
+
+The team lists what would hurt, and looks for the cheapest test for each.
+
+| What could go wrong | Test | How many | Time |
+| --- | --- | ---: | ---: |
+| Wrong price, tax or discount | Unit tests | 900 | 900 × 5 ms = 4.5 s |
+| Order stored twice, wrong SQL, failed change of a table | Integration tests with a real database | 150 | 150 × 0.2 s = 30 s |
+| Another team changes its service | Contract tests | 25 | 25 × 0.4 s = 10 s |
+| Customers cannot order, pay or return something | End-to-end tests, one for each path | 3 | 3 × 40 s = 2 min |
+
+All numbers are assumptions. In less than three minutes, everything has run once. If the team tested its 900 price rules through the web
+page, at 40 seconds each, it would take ten hours.
+
+```mermaid title="Quick tests first"
+flowchart TB
+  C["A change"] --> A["Unit tests: 5 seconds"]
+  A -->|"green"| B["Integration and contract tests: 40 seconds"]
+  B -->|"green"| D["Test environment: 3 end-to-end tests"]
+  D -->|"green"| E["Release to a few customers first"]
+  N["Every night: load, security scans"] -.->|"a finding stops the next release"| E
+```
+
+The order matters. The quick tests run first, so most mistakes come back within seconds, while you still remember what you did. [Delivery
+pipelines](../cloud-and-platforms/delivery-pipelines.mdx) builds on this.
+
+### Risks that need other tests
+
+- **Is it fast enough when many come?** [Load tests](../reliability-and-operations/load-tests.mdx).
+- **Does it survive when a server fails?** [Chaos experiments](../reliability-and-operations/reliability-engineering.mdx).
+- **May customer A see the orders of customer B?** An ordinary integration test, which logs in as A and asks for B's order. It is often
+  forgotten.
+- **What happens with nonsense as input?** Fuzz tests send thousands of random inputs. Print the start value of the random numbers, so that
+  you can repeat a failure.
+
+## When do you write the test?
+
+**Afterwards** is common, and easily forgotten under time pressure. **Before** is called test-driven development: write a test that
+fails, write just enough code for it, then clean up. You think about the use before the solution, and the code is easy to test from the
+start. It fits clear rules. It fits badly when you are still finding out what you want to build.
+
+One habit is always worth it: **for each mistake that reached a customer, first write a test that shows it.** Then repair it. The test
+proves the repair, and the mistake cannot come back unnoticed.
+
+### Common mistakes
+
+- **A target such as “80% of the lines are tested”.** It counts lines that ran, not results that were checked. A test without any check
+  reaches it as well.
+- **Copying customer data into the test environment.** It is less protected. Create invented customers.
+- **Testing the framework.** That the web server can read JSON is the concern of its makers. Test what you wrote.
+- **Only the good path.** Most trouble comes from the empty list, the second click, the refused card and the answer that never comes.
+
+## Check yourself
+
+<Quiz
+  question="Your code relies on a unique rule in the database, so that no order is stored twice. Which test proves it?"
+  options={[
+    {text: 'A unit test with a store in memory.', why: 'The dictionary does not have the unique rule. You would test your stand-in.'},
+    {
+      text: 'An integration test that stores the same order twice in a real database.',
+      correct: true,
+      why: 'Only the real database has the rule. The test must also show how your code handles the refusal.',
+    },
+    {text: 'An end-to-end test that clicks twice on “Order”.', why: 'It may notice it, but slowly, and the page may block the second click, so the rule is never reached.'},
+  ]}
+/>
+
+<Quiz
+  question="You have 100 end-to-end tests, and each fails without reason in 1 of 100 runs. How often is a run red although all is well?"
+  options={[
+    {text: 'In about 1% of the runs.', why: 'That is the chance for one test. All 100 must be green at once.'},
+    {text: 'In about 10% of the runs.', why: 'It is far more: 0.99 multiplied by itself 100 times is only 0.37.'},
+    {
+      text: 'In about 63% of the runs.',
+      correct: true,
+      why: '0.99 multiplied by itself 100 times is 0.37, so only 37% of the runs are clean.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026.
+
+- Martin Fowler, [Test Pyramid](https://martinfowler.com/bliki/TestPyramid.html): where the picture comes from, and why few tests go
+  through the user interface. [Test Double](https://martinfowler.com/bliki/TestDouble.html): stub, fake and mock.
+- Kent C. Dodds, [The Testing Trophy and Testing
+  Classifications](https://kentcdodds.com/blog/the-testing-trophy-and-testing-classifications): the case for integration tests.
+- Ham Vocke, [The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html): examples for each level.
+- [Testcontainers](https://testcontainers.com/): real databases for tests, in containers.

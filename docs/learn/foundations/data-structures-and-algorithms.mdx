@@ -1,0 +1,195 @@
+---
+title: How cost grows with your data
+description: Why a program that is fine with 1,000 records can take hours with a million, how to see it coming, and how a hash table turns minutes into milliseconds.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+A nightly job receives 480,000 messages and must drop those that came twice. For each message, it looks through the list of
+messages it has already seen. In the test, with 5,000 messages, it was done in 0.16 seconds. With the real 480,000 it needs
+about 25 minutes.
+
+Now change a single word, so that the program keeps the seen messages in a **set** instead of a **list**. The same job takes 0.1
+seconds.
+
+A **data structure** is a way of arranging data so that certain questions are cheap. The list and the set hold the same messages.
+But for the question “have I seen this one?” the list must look at every message, and the set goes straight to it.
+
+After this lesson you can:
+
+- predict what happens to a program when the data grows tenfold;
+- explain how a hash table finds one entry among millions in one step, and what it cannot do;
+- find the slow pattern in a design before it is built.
+
+You should be able to read a few lines of Python. It helps to know [how far away memory and disk
+are](./computers-and-operating-systems.mdx).
+
+## The same job, twice
+
+```python
+# with a list                        # with a set
+seen = []                            seen = set()
+for message in messages:             for message in messages:
+    if message.id not in seen:           if message.id not in seen:
+        seen.append(message.id)              seen.add(message.id)
+        handle(message)                      handle(message)
+```
+
+Measured on a laptop, without the handling:
+
+| Messages | With a list | With a set |
+| ---: | ---: | ---: |
+| 5,000 | 0.16 s | less than 0.01 s |
+| 10,000 | 0.65 s | less than 0.01 s |
+| 20,000 | 2.6 s | less than 0.01 s |
+| 480,000 | about 25 minutes (calculated) | 0.10 s |
+
+Look at the second column. **Twice the messages take four times as long.** Each message is compared with all those before it, so
+there are twice as many messages, and each has twice as much to look through. From 20,000 to 480,000 is a factor of 24, so the
+time grows by 24 × 24 = 576. And 576 × 2.6 seconds is 25 minutes.
+
+This is why the test looked good. Nothing was wrong with 5,000.
+
+## Five ways to grow
+
+How fast a program is today depends on the computer. How its cost **grows** depends on the method, and no faster computer changes
+that. People write the growth in **Big O** notation, where *n* is the amount of data.
+
+The last column assumes that one step takes 10 ns.
+
+| Growth | Said in words | Steps for n = 1,000 | Steps for n = 1,000,000 | Time for a million |
+| --- | --- | ---: | ---: | ---: |
+| O(1) | Always the same | 1 | 1 | 10 ns |
+| O(log n) | Halve what is left at each step | 10 | 20 | 0.2 µs |
+| O(n) | Look at everything once | 1,000 | 1,000,000 | 10 ms |
+| O(n log n) | Sort it | 10,000 | 20,000,000 | 0.2 s |
+| O(n²) | Compare each with each | 1,000,000 | 1,000,000,000,000 | 2.8 hours |
+
+Three things are worth remembering:
+
+- **The second row is nearly free.** A million entries need 20 steps, a billion need 30. This is why
+  [trees](./trees-heaps-and-graphs.mdx) and database indexes work so well.
+- **The last row is the one that hurts.** It looks innocent: a loop inside a loop, or a search inside a loop.
+- **Big O leaves out the size of a step.** A step in memory takes nanoseconds, and a question to another server takes half a
+  millisecond. A thousand steps of the second kind are half a second.
+
+For small amounts all of this hardly matters. A list with 50 entries is fine, whatever you do with it.
+
+## How a hash table finds an entry in one step
+
+A Python set or dictionary is a **hash table**. You will also hear hash map, or simply map. It is the most useful data structure to
+know.
+
+Imagine a cloakroom with 1,000 hooks. Without a system, you search all of them for your coat. So use a rule: the hook is given by
+the last three digits of your phone number. Now you calculate the hook and walk straight to it.
+
+A hash table does the same. A **hash function** turns the key into a number, and the number names the place, called a **bucket**.
+
+```mermaid title="Looking up order 512009 in a hash table"
+flowchart TB
+  K["Key: order 512009"] -->|"hash function"| H["Bucket 1"]
+  H -->|"holds"| E1["512001: sent"]
+  E1 -->|"not the key, next one"| E2["512009: delivered"]
+  X["Buckets 0 and 2 to 7"] ~~~ E1
+```
+
+Two keys can land in the same bucket. This is a **collision**, and then the table compares the few entries that are there. When the
+table gets too full, it takes a larger space and spreads the entries again, so the groups stay small.
+
+On the laptop, looking for one number among 300,000 took 4 ms in the list, if it was near the end, and 0.00006 ms in the set. That is
+more than 60,000 times faster.
+
+### What it cannot do
+
+- **No order.** The hash function scatters neighbors on purpose. “All orders between 8 and 9 o'clock” would mean looking at every
+  entry. For that you need a [tree](./trees-heaps-and-graphs.mdx).
+- **It needs memory.** Do the calculation before you decide: 10 million entries of 200 bytes are 2 GB, in each process that keeps
+  its own table.
+- **It can be attacked.** Someone who can choose keys so that all fall into one bucket turns the table into a list. Python uses a
+  secret random value for text keys to prevent this. Still, limit how many keys one request may send.
+- **It is gone after a restart**, as long as it lives in the memory of your program.
+
+You have met hash tables under other names: a [cache](../data/caching.mdx) is one, and so is a key-value store. If one machine is
+too small, the same idea spreads keys over many, which is the subject of [consistent
+hashing](../system-design/consistent-hashing.mdx). If even the keys need too much memory, a [Bloom
+filter](../system-design/approximate-counting.mdx) gives an answer that is nearly always right.
+
+## Find the pattern in a design
+
+You do not need to read code to spot the expensive pattern. Ask two questions of each arrow in a diagram: **how often does this happen,
+and how much does it look at each time?** Multiply.
+
+A shop wants to show, for each of its 2,000 products, how often it was sold this month. There are 3 million sales (all numbers are
+assumptions).
+
+| Design | Work | Result |
+| --- | --- | --- |
+| For each product, look through all sales | 2,000 × 3,000,000 = 6 billion steps | One minute at 10 ns per step |
+| For each product, ask the database once, with an index | 2,000 questions × 1 ms | 2 seconds |
+| Go through the sales once, and count in a hash table | 3,000,000 steps | 0.03 seconds |
+
+The third design turns the loops around: it starts from the sales, not from the products. A database does the same for you if you
+ask one question with `GROUP BY`. The second one is a well-known trap, called **N+1 queries**: one question for the list, and then one
+more for each entry.
+
+### Common mistakes
+
+- **Testing with little data.** Test with the amount you expect in two years. If you cannot, run it with 10,000 and with 20,000
+  entries. Twice the time is fine. Four times is a warning.
+- **`if x in list` inside a loop.** This is the opening example. It is the most common case, and a set repairs it.
+- **Improving what is small.** If a check runs over 40 services once a day, any method will do. Put your effort where the numbers are
+  large.
+- **A table that only grows.** The set of seen messages needs an end: a time after which entries go, or a maximum.
+
+## Check yourself
+
+<Quiz
+  question="A report takes 3 seconds for 10,000 customers and 12 seconds for 20,000. How long will it take for 100,000?"
+  options={[
+    {text: 'About 30 seconds.', why: 'That would be right if twice the customers took twice the time. Here they take four times as long.'},
+    {text: 'About 1 minute.', why: 'This adds up steps of 12 seconds. The time grows with the square of the number.'},
+    {
+      text: 'About 5 minutes.',
+      correct: true,
+      why: 'Double the data, four times the time: it grows with the square. Ten times the customers take 100 × 3 = 300 seconds.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Which question can a hash table with the order number as key not answer quickly?"
+  options={[
+    {text: 'What is the status of order 512009?', why: 'This is exactly what it is good at: one key, one entry.'},
+    {
+      text: 'Which orders have numbers from 512000 to 512100?',
+      correct: true,
+      why: 'Neighboring numbers are scattered over the buckets. A structure that keeps the order is better.',
+    },
+    {text: 'Does order 999 exist?', why: 'It looks into one bucket. If the key is not there, it does not exist.'},
+  ]}
+/>
+
+<Quiz
+  question="A job compares each of 1,000,000 records with each other one. The team orders a server that is twice as fast. What changes?"
+  options={[
+    {
+      text: 'Little. 1.4 times as many records use up the gain.',
+      correct: true,
+      why: 'With 1.41 times the records, the work doubles. A better method, such as a hash table, removes the problem.',
+    },
+    {text: 'It can handle twice as many records in the same time.', why: 'Twice the records are four times the work.'},
+    {text: 'The growth is no longer a square.', why: 'The hardware changes the time for a step, not the number of steps.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026. The times were measured with Python 3.9 on an Apple M1. The 25 minutes are calculated from the
+measurement with 20,000 messages.
+
+- Python Wiki, [Time complexity](https://wiki.python.org/moin/TimeComplexity): the cost of operations on lists, sets and
+  dictionaries.
+- Robert Sedgewick and Kevin Wayne, [Algorithms, 4th edition](https://algs4.cs.princeton.edu/home/), companion site: hash tables and
+  growth, if you want to read more.
+- Python, [object.\_\_hash\_\_](https://docs.python.org/3/reference/datamodel.html#object.__hash__): the random value for text keys.

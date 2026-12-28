@@ -1,0 +1,167 @@
+---
+title: GPUs for language models
+description: Why graphics processors run neural networks, how to tell whether a model fits, how several teams share one GPU, and why 100 percent use can mean very little.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+A monitoring page shows “GPU use: 100 %”. The team asks for a second GPU, a five-digit sum. Then a colleague looks closer: the calculating units are busy for a fifth of the time. The GPU is
+waiting for its own memory, and one setting in the serving program would make it five times as useful.
+
+To see such things, you need to know a little about what is inside. A **GPU** (graphics processing unit) is a processor with thousands of small calculating units that do the same step on different numbers at the same
+time. It was made for pictures, where millions of points need the same calculation. Neural networks multiply large tables of numbers, and that is the same kind of work.
+
+After this lesson you can:
+
+- say whether a job waits for calculating or for memory;
+- estimate whether a model fits on a GPU, for use and for training;
+- choose how several teams share a GPU, and read its load correctly.
+
+You should know that a model consists of weights ([Deep learning](../ai-and-machine-learning/deep-learning.mdx)).
+
+## A huge kitchen with one door
+
+Think of a kitchen with thousands of cooks. They are fast, but all ingredients come through one door. If a dish needs a lot of cooking for each ingredient, the cooks are the limit. If they only
+unpack and pass on, the door is the limit.
+
+A GPU has the same two limits: how much it **calculates** in a second, and how much it **reads** from its memory in a second. Take a real one, the NVIDIA H200, with values from the maker's page of December 2026:
+
+- memory: 141 GB,
+- reading: 4.8 terabytes a second,
+- calculating: up to 1,979 trillion steps a second, with numbers of 2 bytes.
+
+Divide the last two: 1,979 / 4.8 = **412 calculations for each byte** that comes through the door. A job that does less with each byte leaves the cooks waiting.
+
+| Job                                      | Calculations for each byte    | Limit       | What helps                                   |
+| ---------------------------------------- | ----------------------------- | ----------- | -------------------------------------------- |
+| Write one token for one user             | About 1                       | Memory      | More users in one pass, smaller weights      |
+| Write one token for each of 64 users     | About 64                      | Memory      | Still room for more                          |
+| Read a prompt of 2,000 tokens            | Up to 2,000                   | Calculating | Shorter prompts, a faster GPU                |
+| Train with many examples at once         | High                          | Calculating | More GPUs                                    |
+
+The first two lines count only the weights. If you write for one user with an 8-billion model (16 GB), the H200 cannot do more than 4,800 / 16 = 300 tokens a second, however fast it calculates. [Model
+serving](./model-serving.mdx) builds on this.
+
+### The way to the GPU is much narrower
+
+The fast memory sits right next to the calculating units. Everything else comes over slower paths: from another GPU in the same machine, from the main memory, over the network, from a disk. So the rule is: what is needed
+again and again must be **in the memory of the GPU**. If a model does not fit, it is not a little slower. It is unusable, or it must be spread over several GPUs.
+
+## Does it fit?
+
+### For using a model
+
+**Weights = parameters × bytes for each.** Then add room for the caches of all users, and about 10 percent for the program itself.
+
+| Model                  | 2 bytes each | 1 byte  | Half a byte |
+| ---------------------- | -----------: | ------: | ----------: |
+| 8 billion parameters   |        16 GB |    8 GB |        4 GB |
+| 70 billion parameters  |       140 GB |   70 GB |       35 GB |
+
+70 billion parameters with 2 bytes “fit” into 141 GB. But then there is 1 GB left, and nobody can use the model. With 1 byte each, about 57 GB remain for caches after the reserve.
+
+### For training a model
+
+Training needs far more, because each parameter brings company. With the usual method (Adam, with numbers of 2 and 4 bytes mixed):
+
+- 2 bytes for the parameter and 2 for its slope,
+- 12 bytes for an exact copy and two running averages.
+
+Together **16 bytes for each parameter**, plus the intermediate results. For 8 billion parameters that is 128 GB, and 1,120 GB for 70 billion. The second needs at least eight H200, and in practice more.
+
+There is a cheaper way if you only want to adapt a model. **LoRA** leaves all weights as they are and trains small extra tables. With 20 million extra parameters, for example, you need 16 GB for the
+fixed model and 20 million × 16 bytes = 0.3 GB for the new part, plus the intermediate results. That is possible on one GPU. Whether adapting is a good idea at all is a question for [Choosing a language model](./llm-architecture-decisions.mdx).
+
+## Share a GPU between teams
+
+A whole GPU for a small model is a waste. There are two common ways to divide one:
+
+| Way | How | Separate memory? | One crash affects others? | Good for |
+| --- | --- | --- | --- | --- |
+| **Whole GPU** | One job, one GPU | Yes | No | Language models, training |
+| **Multi-Instance GPU (MIG)** | The hardware is cut into up to seven parts, each with its own units and memory | Yes | No | Several small models with promises about speed |
+| **Time slicing** | Jobs take turns on the whole GPU | **No** | It can | Trying things out, notebooks |
+
+With an H200, each of seven parts has about 18 GB. The cuts are fixed: an idle neighbor cannot lend you anything.
+
+With time slicing, nothing stops a job from using up the memory, and then the job next to it fails. So never put different customers together in this way.
+
+### In Kubernetes
+
+Kubernetes does not know GPUs by itself. A small program of the maker, the **device plugin**, reports “this machine has 8”. Then a job can ask for a whole number:
+
+```yaml title="Part of a pod: one whole GPU"
+resources:
+  limits:
+    nvidia.com/gpu: 1
+```
+
+That says “one”, but not which kind. The newer way is **dynamic resource allocation (DRA)**, stable since version 1.35. A job describes what it needs, for example “a GPU with at least 80 GB”, and Kubernetes looks for it.
+
+Keep ordinary jobs away from the expensive machines. Kubernetes has a mark for this, called a taint. Only jobs that tolerate it are placed there.
+
+## What “100 percent” means
+
+The best-known number tells you how much of the time **anything at all** was running. One of thousands of units is enough. Look at these instead, which NVIDIA's monitoring tool DCGM offers:
+
+| Number                         | Question it answers                                      |
+| ------------------------------ | -------------------------------------------------------- |
+| Activity of the units (SM)     | How many of the calculating units have work?             |
+| Activity of the memory (DRAM)  | How busy is the door?                                    |
+| Activity of the tensor units   | Is the special part for multiplying tables in use?       |
+| Memory in use                  | How much is reserved? (Serving programs often take it all at the start.) |
+
+NVIDIA's guide says that a unit activity below 0.5 probably means poor use, and that good use needs 0.8 or more, although that alone proves nothing.
+
+Read two together. Units low and memory high: the door is the limit, so serve more users in one pass. Both low: the GPU waits for something outside, such as a slow disk.
+
+And one number beats them all: **useful results for each hour that you pay for**, such as tokens or pictures. At an assumed 3 euros an hour, a GPU that writes 2,400 tokens a second makes 8.6 million tokens an hour, at 0.35 euros
+for a million. If it is only used for a tenth of the time, the same million costs 3.50.
+
+### Common mistakes
+
+- **Buying for calculating speed when memory is the limit.** Compare the memory size and reading speed first.
+- **Forgetting the caches.** “The model fits” is only half of the calculation.
+- **Leaving notebooks open.** A forgotten session holds a whole GPU over the weekend. End idle sessions automatically.
+
+## Check yourself
+
+<Quiz
+  question="You serve one user at a time, and the text is too slow. You can buy a GPU that calculates twice as fast with the same memory speed. Does it help?"
+  options={[
+    {text: 'Yes, the text comes twice as fast.', why: 'Only if calculating were the limit. With one user, the units are waiting for data.'},
+    {
+      text: 'Hardly, because reading the weights is the limit.',
+      correct: true,
+      why: 'Each token needs all the weights. Faster memory or smaller weights help.',
+    },
+    {text: 'Only with long prompts and long answers.', why: 'It helps with reading long prompts. The answer itself is not faster.'},
+  ]}
+/>
+
+<Quiz
+  question="How much memory does full training of a model with 3 billion parameters need at least, with 16 bytes for each?"
+  options={[
+    {text: '6 GB', why: 'That is the size of the weights with 2 bytes each. Slopes and averages are missing.'},
+    {
+      text: '48 GB, plus the intermediate results.',
+      correct: true,
+      why: '3 billion × 16 bytes = 48 GB. The intermediate results depend on the length of the texts and how many are processed at once.',
+    },
+    {text: '480 GB', why: 'Ten times too much: 3 × 16 = 48.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- NVIDIA, [H200](https://www.nvidia.com/en-us/data-center/h200/): memory, speed and number of parts.
+- NVIDIA, [Multi-Instance GPU](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/introduction.html) and [time
+  slicing](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html): what is separate and what is not.
+- NVIDIA, [DCGM feature overview](https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html): what the load values mean.
+- Kubernetes, [Schedule GPUs](https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/) and [Dynamic resource
+  allocation](https://kubernetes.io/docs/concepts/resource-management/dynamic-resource-allocation/).
+- Samyam Rajbhandari and others, [ZeRO](https://arxiv.org/abs/1910.02054), 2019: the 16 bytes for each parameter.
+- Edward Hu and others, [LoRA](https://arxiv.org/abs/2106.09685), 2021: training small extra tables.

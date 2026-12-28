@@ -26,9 +26,9 @@ policy edit re-embeds one heading-aware chunk but almost every fixed-size chunk.
 
 - Chunking strategies, chunk-count arithmetic, metadata and access labels, incremental indexing,
   and versioned replacement from
-  [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md).
+  [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
 - Vectors and cosine similarity from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md) (the
+  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) (the
   stand-in here only imitates the interface of an embedding model).
 - Filtering by access label before ranking, as in
   [Lab 20](./lab-20-citations-and-access-filters.md).
@@ -36,7 +36,7 @@ policy edit re-embeds one heading-aware chunk but almost every fixed-size chunk.
 ## Prerequisites
 
 - Knowledge: reading a short Python program; what a vector and a dot product are
-  ([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md)).
+  ([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)).
 - Completed labs: none required. [Lab 17](./lab-17-basic-rag-pipeline.md) builds a whole RAG pipeline
   and [Lab 18](./lab-18-keyword-vector-and-hybrid-retrieval.md) compares retrieval methods; this lab
   zooms in on the chunking step they both depend on.

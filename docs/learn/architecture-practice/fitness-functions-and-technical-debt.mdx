@@ -1,0 +1,187 @@
+---
+title: Keep decisions true over the years
+description: Let the computer check the rules that you agreed on, write down shortcuts before they get expensive, and replace old software before its support ends.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+In January, a team decides: “The parcel system stores no addresses. It asks the order system.” Everybody agrees. In April, somebody needs the city for a report,
+and it has to be quick. In June, there is a phone number, “only for tests”. In September, a customer asks for all her data to be deleted. The
+team deletes it in the order system, and forgets the parcel system. Nobody remembers that anything is there.
+
+Nobody broke the rule on purpose. It wore away, one small change at a time.
+
+Decisions decay in three ways: rules are forgotten, shortcuts stay, and software gets old. This lesson has one simple tool for each: an automatic check, a list and a
+calendar.
+
+After this lesson you can:
+
+- turn a rule into a check that runs with each change;
+- decide which shortcuts to repair and which to leave;
+- see the end of support coming one year ahead.
+
+You should know what a [decision record](./decisions-and-governance.mdx) is. The examples are invented.
+
+## A rule that checks itself
+
+A **fitness function** is an automatic check that shows whether an architecture still has a property that you want. It is a test, but not for a function of the program. It is for a
+decision.
+
+The rule about the addresses takes a few lines:
+
+```python title="test_decisions.py"
+import pathlib
+import re
+
+FORBIDDEN = re.compile(r"\w*(?:street|address|postcode|phone|email)\w*", re.IGNORECASE)
+
+def test_no_contact_data_in_parcel_tables():
+    schema = pathlib.Path("parcel/schema.sql").read_text()
+    found = FORBIDDEN.findall(schema)
+    assert not found, f"Decision 7: contact data stays in the order system. Found: {found}"
+```
+
+If somebody adds a column `customer_phone` in June, the build stops with this message:
+
+```text
+Decision 7: contact data stays in the order system. Found: ['customer_phone']
+```
+
+Look at the text. It does not only say that something is wrong. It names the decision, so the developer can read the reason. Then there are two good
+endings: find another way, or propose that the decision should change. Both happen in the open.
+
+The check is not perfect. A column called `note` could contain an address too. But it catches the honest mistake on a busy day, and that is the usual case.
+
+### What you can check
+
+| Rule                                                | Check                                                       | When                |
+| --------------------------------------------------- | ----------------------------------------------------------- | ------------------- |
+| The core does not know the database                 | A [test on the imports](../software-and-apis/ports-and-adapters.mdx) | At each change |
+| 95 of 100 answers within 300 ms, at the peak        | A [load test](../reliability-and-operations/load-tests.mdx) | Before each release |
+| Every program runs in at least two zones            | Read the settings, count the copies                         | At each release     |
+| No program with a known serious security hole       | Scan the finished package                                   | At each release, and every night |
+| Real settings are the same as the written ones      | Compare both                                                | Every night         |
+
+The last two run at night as well, because the world changes even if you change nothing. A hole can be discovered in a program that has not been touched for months.
+
+Some rules cannot be checked by a program: “The texts are friendly.” Such a rule belongs on the list of questions for the review. And if nobody can say how to notice a violation,
+it is a wish and not a rule.
+
+Begin with the one rule whose violation would hurt most. Break it once on purpose, to see whether the check really rings. Then add the next one.
+
+## Shortcuts: a debt with interest
+
+Sometimes a shortcut is right. The sale begins on Friday, and the clean solution takes two weeks. **Technical debt** is the name for such a shortcut: you get something
+earlier, and pay for it later, a little with each change. The little is the interest.
+
+Martin Fowler sorts debt with two questions: did you know it, and was it careful?
+
+|                    | Careful                                                       | Careless                                          |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------------- |
+| **On purpose**     | “We ship now, and know what it will cost.”                    | “We have no time for design.”                     |
+| **Without knowing** | “Now that it works, we see how it should have been built.”   | “What is a layer?”                                |
+
+The careful shortcut on purpose is a tool. The careful one without knowing happens to good teams too, because they learn while they work. The two on the
+right need better habits, not a list.
+
+### Is it worth paying back?
+
+Not always. Compare the interest with the price of the repair. An example: prices are kept in two places, and each change has to be made twice. That costs
+**1.5 days a month**. The repair would take **12 days**.
+
+```text
+12 days ÷ 1.5 days a month = 8 months
+```
+
+If the system lives for three more years, repair it now. If it is going to be replaced in six months, leave it: you pay 9 days instead of 12. And if nobody ever touches this part, there is no
+interest at all. Ugly code that nobody changes is cheap.
+
+So write four things down when you take the shortcut. It takes two minutes:
+
+| What                                | Example                                                          |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| What is it, and why?                | Prices in two places, because of the sale on Friday              |
+| What does it cost while it is open? | 1.5 days a month, and wrong prices if somebody forgets one       |
+| **When is it due?**                 | When there is a third place, or after the first wrong price      |
+| Who watches it?                     | A person from the shop team                                      |
+
+The third line is the important one. “Later” never comes. “When there is a third place” does. Keep the list where the other work is, not in a document of its own. Then the
+repair competes with new features, and somebody has to decide.
+
+## Software with an end date
+
+Every product that you use gets old. At some point, its makers stop repairing security holes. This is called the **end of support**. It is usually known years ahead, and
+still it surprises teams again and again.
+
+The database PostgreSQL is a good example, because its rule is simple: each major version is supported for five years. Version 14 appeared in September 2021, and its last
+repair came on 12 November 2026. Version 15 follows on 11 November 2027. If you still run version 14 today, a new hole stays open.
+
+Make a table of everything you depend on: product, version, end of support, who takes care of it. Then look at it four times a year:
+
+```mermaid title="From trying something to saying goodbye"
+flowchart TB
+  T["Try: one team, a small case"] -->|"it keeps its promise"| U["Use: for everything new"]
+  T -->|"it does not"| N["No, with a written reason"]
+  U -->|"support ends in 12 months, or something better is chosen"| H["Hold: nothing new with it"]
+  H -->|"everything has moved"| O["Off: switched off and deleted"]
+```
+
+The state **hold** does the work. Nothing new begins with the old version, so the pile stops growing. And there is a year left to move, not a weekend.
+
+This is not only about databases. Also look at programming languages, operating systems, AI models and the interfaces of your providers.
+
+Generate the table if you can, from what really runs. A list that people maintain by hand forgets the server under the desk.
+
+## How much of this do you need?
+
+| Situation                              | A sensible start                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| One team, one system                   | Two or three checks, a list of shortcuts, one look at the dates a year |
+| Several teams with shared rules        | The same checks for all, delivered as a ready-made part of the build   |
+| Strict laws, such as in a bank         | In addition, keep the results as proof                                 |
+
+### Common mistakes
+
+- **Forty checks on the first day.** Half of them ring for no reason, and soon people switch them all off.
+- **A check without a reason.** If the message says only “rule 12 violated”, people look for a way around it. Name the decision.
+- **Everything is debt.** If the list contains 300 entries, nobody reads it. Delete what costs nothing.
+- **A “repair month” once a year.** It is the first thing to be canceled. A fixed small share of each week survives longer.
+
+## Check yourself
+
+<Quiz
+  question="A shortcut costs half a day a month. The repair would take 10 days. The system will be switched off in one year. What do you do?"
+  options={[
+    {text: 'Repair it, because debt must always be paid back.', why: 'The repair would pay off after 20 months. By then, the system is gone.'},
+    {
+      text: 'Leave it, and note why.',
+      correct: true,
+      why: 'Until the end you pay 6 days instead of 10. If the end is postponed, calculate again.',
+    },
+    {text: 'Leave it, and do not tell anyone.', why: 'If the end is postponed, nobody knows about the shortcut, and the next person falls into the trap.'},
+  ]}
+/>
+
+<Quiz
+  question="The check “no addresses in the parcel system” stops a release. The business really does need the city now. What is right?"
+  options={[
+    {text: 'Switch off the check for this release.', why: 'Then it stays off, and the phone number follows without anyone noticing.'},
+    {text: 'Rename the column so that the check does not find it.', why: 'The data is there all the same, but now nobody finds it, not even when it has to be deleted.'},
+    {
+      text: 'Look at the decision again, together with the people it protects.',
+      correct: true,
+      why: 'Perhaps the order system can answer the question. If not, a new decision record allows the city, and the check is changed to fit.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Paula Paul and Rosemary Wang, [Fitness function-driven
+  development](https://www.thoughtworks.com/insights/articles/fitness-function-driven-development), Thoughtworks, 2019: what a fitness function is, with examples for
+  speed, security and operation.
+- Martin Fowler, [Technical Debt Quadrant](https://martinfowler.com/bliki/TechnicalDebtQuadrant.html), 2009: the four kinds, and debt that is not worth paying back.
+- PostgreSQL, [Versioning Policy](https://www.postgresql.org/support/versioning/): five years of support, and the dates of versions 14 and 15.

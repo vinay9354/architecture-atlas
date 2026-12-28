@@ -16,11 +16,11 @@ checked: 2026-12-05
 **Kubernetes:** v1.37 documentation (checked 2026-12-05)
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[ML infrastructure](../learn/ai-and-machine-learning/ml-infrastructure.md),
-[MLOps](../learn/ai-and-machine-learning/mlops.md),
-[Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.md),
-[Model serving and inference](../learn/generative-ai/model-serving.md), and
-[GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.md).
+[ML infrastructure](../learn/ai-and-machine-learning/ml-infrastructure.mdx),
+[MLOps](../learn/ai-and-machine-learning/mlops.mdx),
+[Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.mdx),
+[Model serving and inference](../learn/generative-ai/model-serving.mdx), and
+[GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.mdx).
 Every number is a labelled **Orbitell assumption** or arithmetic from one. Hardware figures are
 symbols with illustrative values, never specifications of a real product. Cost units (CU) are
 illustrative, not prices.
@@ -129,7 +129,7 @@ KV budget, two GPUs  = 0.9 × 160 − 48 = 96 GB             → 96 ÷ 0.393 ≈
 The fraction u covers activations and workspace; paged KV-cache allocation (Kwon et al.,
 PagedAttention) keeps fragmentation low. Splitting the model across two GPUs (**tensor
 parallelism**, TP = 2) quadruples the KV budget, which long newsroom documents need (see
-[GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.md)).
+[GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.mdx)).
 
 ### Replicas and GPU-hours
 
@@ -246,7 +246,7 @@ picker **where** (shortest queue, free KV cache), the release controller **which
 
 The table maps generic roles to projects whose owners' documentation (checked 2026-12-05)
 describes them: a recognition aid, not a ranking (see
-[Serving technologies compared](../learn/generative-ai/serving-technologies.md)).
+[Serving technologies compared](../learn/generative-ai/serving-technologies.mdx)).
 
 | Role | Projects whose documentation describes it (checked 2026-12-05) |
 |---|---|
@@ -459,7 +459,7 @@ stateDiagram-v2
 
 How to read it: **offline gates** use golden sets (500 newsroom prompts, 300 support
 conversations, 40 must-pass safety cases, assumption) scored as in
-[AI evaluation](../learn/generative-ai/ai-evaluation.md), plus TTFT and throughput within
+[AI evaluation](../learn/generative-ai/ai-evaluation.mdx), plus TTFT and throughput within
 10% of v6. **Shadow** scores v7 on a 1% copy of live requests and discards its answers. **Online
 gates:** error rate, TTFT, length drift, refusal and guardrail rates, thumbs-down rate. A
 quantized v7 build once passed offline gates but raised refusals on embargo-related prompts at 5%
@@ -534,7 +534,7 @@ driver-engine mismatch crash-loops every replica at once. The green node runs at
   only from the gateway; prompts are logged only in the embargo-excluding 1% sample.
 - **Model supply chain (OWASP LLM04 Supply Chain).** Catalog-approved, signed weights by digest,
   in formats that cannot execute code when loaded; signed images admitted by policy (see
-  [Infrastructure and supply-chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.md)).
+  [Infrastructure and supply-chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx)).
 - **Adapters (OWASP LLM05 Data and Model Poisoning).** Team adapters are trained on team data;
   each passes the same safety must-pass cases before it can load into a shared replica.
 - **Unbounded consumption (OWASP LLM06).** Per-team token budgets and concurrency limits, output
@@ -558,14 +558,14 @@ driver-engine mismatch crash-loops every replica at once. The green node runs at
 - **Bottleneck: GPUs.** At 10× interactive traffic: ceil(15,000 ÷ 1,400) + 1 = 12 replicas, 24
   GPUs, a capacity-reservation conversation months ahead.
 - **Levers first:** prefix caching; a smaller model for simple support intents (see
-  [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md));
+  [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx));
   quantized weights that free KV memory, admitted only through Figure 6. The endpoint picker
   avoids replicas above 85% KV usage (assumption), which long newsroom prompts reach first.
 
 ## Observability and operations
 
 - **Signals:** per alias and version, TTFT and ITL histograms, queue depth, KV usage, prefix-cache
-  hits, tokens, errors, refusals (see [AI observability](../learn/generative-ai/ai-observability.md));
+  hits, tokens, errors, refusals (see [AI observability](../learn/generative-ai/ai-observability.mdx));
   per GPU, utilization, memory, and device errors from the GPU Operator's exporter; per team,
   tokens against budget, `429` counts, GPU-hours.
 - **Alerts and runbooks:** TTFT burn rate against NFR-1, GPU pods pending over 10 minutes, batch
@@ -575,7 +575,7 @@ driver-engine mismatch crash-loops every replica at once. The green node runs at
 ## Deployment and release strategy
 
 Platform components use the GitOps pipeline of
-[CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md);
+[CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx);
 models follow Figure 6 with the model quality group's approval; drivers and operators follow
 Figure 8, quarterly or for security fixes.
 
@@ -611,7 +611,7 @@ but the two rates are not calibrated against each other: the formula transfers, 
 not. Orbitell self-hosts because of C-1. The driver is **output tokens per GPU-hour**, raised by
 batch on the floor, adapters on one base model, and a smaller night floor; the standby node (20 of
 190 GPU-hours) is the price of NFR-3. See
-[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
+[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx).
 
 ## Risks and mitigations
 
@@ -690,9 +690,9 @@ support answers on public topics; Orbitell keeps it as a later routing option.
 
 ## Related topics
 
-- **Before:** [ML infrastructure](../learn/ai-and-machine-learning/ml-infrastructure.md); [MLOps](../learn/ai-and-machine-learning/mlops.md); [Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.md); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.md); [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.md).
-- **Alongside:** [Model serving and inference](../learn/generative-ai/model-serving.md); [Serving technologies compared](../learn/generative-ai/serving-technologies.md); [GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.md); [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [Exercise: GPU inference cluster](../practice/design-exercises/gpu-inference-cluster.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
-- **Next:** [Advanced AI architectures](../learn/enterprise-and-industry/advanced-ai-architectures.md):
+- **Before:** [ML infrastructure](../learn/ai-and-machine-learning/ml-infrastructure.mdx); [MLOps](../learn/ai-and-machine-learning/mlops.mdx); [Kubernetes architecture and workloads](../learn/cloud-and-platforms/kubernetes.mdx); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx); [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx).
+- **Alongside:** [Model serving and inference](../learn/generative-ai/model-serving.mdx); [Serving technologies compared](../learn/generative-ai/serving-technologies.mdx); [GPU infrastructure and distributed training](../learn/generative-ai/gpus-and-distributed-training.mdx); [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [Exercise: GPU inference cluster](../practice/design-exercises/gpu-inference-cluster.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Next:** [Advanced AI architectures](../learn/generative-ai/reasoning-models.mdx):
   mixture-of-experts and long-context serving.
 
 ## References

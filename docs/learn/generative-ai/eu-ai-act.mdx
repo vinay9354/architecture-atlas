@@ -1,0 +1,212 @@
+---
+title: The EU AI Act for architects
+description: Which AI systems the law of the European Union forbids, controls or leaves alone, who has which duty, what applies from which date, and what that means for a design.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your company sells software that sorts job applications. A new version uses a language model to put the best candidates on top. The
+feature took two weeks to build. Under the law of the European Union, it may need a risk management system, technical documentation, logs, human
+oversight and an assessment before it can be sold there.
+
+The **EU AI Act**, Regulation (EU) 2024/1689, sets rules for AI systems by the **risk of their use**. The same model can be free of special duties in
+one product and strictly controlled in another.
+
+After this lesson you can:
+
+- sort an AI feature into the right group of the law, as a first estimate;
+- find out whether you are the provider or the deployer, because the duties differ;
+- plan with the dates that apply since the change of July 2026.
+
+You should know how laws and standards affect a design ([Compliance](../networking-and-security/compliance.mdx)).
+
+:::warning[Not legal advice]
+
+This lesson helps you to ask the right questions early. Which group a system belongs to is a legal question. Ask a lawyer, and read the
+current text.
+
+:::
+
+## The purpose decides, not the technology
+
+```mermaid title="A first estimate for a feature"
+flowchart TB
+  A["What is the system used for?"] --> B{"Is this use forbidden?"}
+  B -->|"yes"| X["Do not build it"]
+  B -->|"no"| C{"Safety part of a regulated product, or an area on the list?"}
+  C -->|"yes"| H["Probably high risk: strict duties"]
+  C -->|"no"| T{"Does it talk to people or create content?"}
+  H -->|"check this as well"| T
+  T -->|"yes"| L["Tell people, mark the content"]
+  T -->|"no"| M["No special duties for the system"]
+```
+
+**Forbidden uses.** The law bans some practices completely. One example is scoring people by their social behavior, with unfair
+disadvantages as a result.
+
+**High risk.** There are two ways into this group. One is a safety part of a product that already needs an outside check, such as
+a lift. The other is a list of eight areas, Annex III of the law:
+
+- biometrics, such as recognizing people or their emotions (recognizing emotions at work or at school is forbidden, with few exceptions);
+- critical infrastructure, such as electricity, water and road traffic;
+- education, such as admission and grading;
+- **work**, such as choosing applicants, promotion and rating performance;
+- important services, such as credit scores, public benefits, and prices of life and health insurance;
+- law enforcement;
+- migration and border control;
+- courts and elections.
+
+A system in one of these areas can still be outside the group if it only does a narrow, preparatory task and does not influence the
+decision. The provider must write down the reasons before selling it. If the system builds profiles of people, this exception does
+not apply.
+
+**Everything else** has no special duties under this law. That covers most systems, according to the European Commission. Other laws,
+such as data protection, still apply.
+
+**Large models** that serve many purposes have their own rules, mainly for the companies that create them.
+
+## Provider or deployer?
+
+The law gives most duties to the **provider**, who develops a system, or has it developed, and offers it under its own name. The
+**deployer** uses a system in its work. Someone who uses AI in private life is not covered by the deployer's duties.
+
+For a high-risk system the difference is large:
+
+| Provider                                                            | Deployer                                                        |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Manage risks over the whole life of the system                      | Use it as the instructions say                                  |
+| Check the quality of the data                                       | Give it suitable input data                                     |
+| Write technical documentation, keep it, and have a quality system   | Appoint trained people who can overrule it                      |
+| Build in logs, human oversight, accuracy and security               | Keep the logs for at least six months                           |
+| Have the system assessed, mark it with CE and register it           | Tell employees and affected people that it is used              |
+| Correct problems and inform the authorities                         | Watch it, and report risks and serious incidents                |
+
+**You can become a provider without noticing.** It happens if you put your name on somebody else's high-risk system, change it
+substantially, or use a general system for a purpose that makes it high-risk. The last case matters for language models: a general
+model behind your own program for choosing applicants makes **you** the provider of a high-risk system.
+
+Your address does not decide. The law also applies to a company outside the Union if it sells there or if the **results** of the system
+are used there.
+
+## What applies from when?
+
+The law came into force on 1 August 2024 and applies step by step. A second law, Regulation (EU) 2026/1744, called the Digital Omnibus on AI, moved
+the dates for high-risk systems. Older articles still name earlier dates.
+
+| Date               | What applies                                                                                             |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| 2 February 2025    | Forbidden practices. Measures so that staff understand the AI they use                                   |
+| 2 August 2025      | Rules for general-purpose models                                                                         |
+| 2 August 2026      | Most other rules, including transparency                                                                  |
+| 2 December 2026    | Ban on systems that create sexual images of people without consent, or of child abuse. Last date to mark generated content, for systems sold before 2 August 2026 |
+| **2 December 2027** | High risk: the eight areas of Annex III                                                                 |
+| **2 August 2028**  | High risk: safety parts of regulated products                                                             |
+
+So at the end of 2026, the duties for the sorting of applicants do not apply yet. That is not a reason to wait. Logs, documentation and
+human oversight are hard to add later, and customers will ask for them in contracts before the date.
+
+## What transparency asks for
+
+These duties apply now, and they concern many ordinary products:
+
+- **A machine that talks to people** must be built so that they know it is one, unless that is obvious. This is the
+  provider's job.
+- **Generated images, sound, video and text** must carry a mark that machines can read. That is also the job of the provider of the system. Help with
+  normal editing is excepted.
+- **Deepfakes** must be recognizable as artificial. Whoever publishes them must say so.
+- **Generated texts on matters of public interest** must be labeled, unless a person has checked them and somebody takes
+  editorial responsibility.
+
+## What this means for a design
+
+Take the software for job applications. The company offers it under its own name, and choosing applicants is on the list. So it plans as the
+provider of a high-risk system.
+
+| Duty                 | What the architect builds                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Logs                 | Each ranking is stored with the version of model and prompt, the input used and the result ([AI observability](./ai-observability.mdx)) |
+| Human oversight      | A person sees the reasons, can change the order, and is not pushed to click “accept”                          |
+| Accuracy             | Tests before each release, also for different groups of applicants ([AI evaluation](./ai-evaluation.mdx))    |
+| Data quality         | Known origin of the examples, and a check for old, unfair decisions in them                                   |
+| Security             | A sentence hidden in a résumé does not change the ranking ([AI safety and security](./ai-safety-and-security.mdx)) |
+| Documentation        | Created from the build, so that it always matches the released version                                       |
+
+First ask: **does the feature need to rank people at all?** A tool that only arranges the documents in a
+uniform way may be a narrow, preparatory task. That is another product, with other duties. Decide it before you
+build, and with the lawyers.
+
+### Does a standard help?
+
+For high-risk systems, European standards are being written. Whoever follows a standard that the Union has recognized for this law is presumed to
+fulfill the duties it covers. The first one is about quality management. ISO/IEC 42001 is useful for
+[order in your organization](./ai-risk-frameworks.mdx), but a certificate for it does not replace the assessment of a system.
+
+### Common mistakes
+
+- **“We only use the interface of a large provider.”** What you build with it, and for what purpose, decides your duties.
+- **Asking once.** A new purpose can change the group.
+- **“The new dates give us time.”** Transparency and the bans apply already.
+- **A person who only confirms.** Oversight needs time, knowledge and the power to say no.
+
+## Check yourself
+
+<Quiz
+  question="A bank in Canada uses its own AI system to decide on credit for people in Spain. Does the EU AI Act matter?"
+  options={[
+    {text: 'No, the bank is outside the European Union.', why: 'The address does not decide. Results that are used in the Union bring the system under the law.'},
+    {
+      text: 'Yes, because the results are used in the Union, and credit scoring is on the list.',
+      correct: true,
+      why: 'The bank should expect the duties of a high-risk system from 2 December 2027.',
+    },
+    {text: 'Only if the servers are in the Union.', why: 'The place of the servers matters for other questions, not for this one.'},
+  ]}
+/>
+
+<Quiz
+  question="Your shop puts a chatbot on its page in January 2027. It answers questions about deliveries. Which duty comes first to mind?"
+  options={[
+    {
+      text: 'People must know that they are talking to a machine.',
+      correct: true,
+      why: 'This duty has applied since 2 August 2026. Questions about deliveries are not on the high-risk list.',
+    },
+    {text: 'An assessment before the start, with a CE mark.', why: 'That belongs to high-risk systems.'},
+    {text: 'None before December 2027.', why: 'That date is for high-risk systems. Transparency applies already.'},
+  ]}
+/>
+
+<Quiz
+  question="You use a general language model through a provider and build a program with it that grades exams. Who is the provider of the high-risk system?"
+  options={[
+    {text: 'The company that made the language model.', why: 'It has duties for the model. It did not choose this purpose.'},
+    {text: 'Nobody, because the model is general.', why: 'The purpose decides, and grading is on the list.'},
+    {
+      text: 'You.',
+      correct: true,
+      why: 'You gave the general model a purpose that is high-risk, and offer the result as your product.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- European Commission, [AI Act](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai): risk groups, dates and the change of
+  July 2026.
+- AI Act Service Desk of the European Commission, [timeline](https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act)
+  and the current text of [Article 2](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-2) (who is covered),
+  [Article 3](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-3) (provider and deployer),
+  [Article 4](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-4) (staff),
+  [Article 5](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-5) (forbidden uses),
+  [Article 6](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-6) and [Annex
+  III](https://ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3) (high risk),
+  [Article 16](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-16) (providers),
+  [Article 25](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-25) (becoming a provider),
+  [Article 26](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-26) (deployers),
+  [Article 50](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50) (transparency),
+  [Article 111](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-111) and [Article
+  113](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-113) (dates).
+- European Commission, [Standardisation of the AI Act](https://digital-strategy.ec.europa.eu/en/policies/ai-act-standardisation).

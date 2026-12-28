@@ -1,0 +1,202 @@
+---
+title: Coupling and cohesion
+description: Why a small change sometimes touches nine files, how to divide software so that it stays in one place, and which of the famous design rules help with that.
+level: beginner
+minutes: 20
+checked: 2026-12-29
+---
+
+“Delivery is free from 50 euros.” The shop wants to change the 50 to 60. A developer finds the number in the basket page, in the
+checkout, in the text of an email and in the mobile app. She changes all four. Two days later a customer complains: the invoice still
+says 50.
+
+The change was one number. The work was five places, and one was forgotten. This is not a problem of diligence. The software was
+divided in such a way that one decision lives in five places.
+
+Two words describe this. **Cohesion** says how well the things inside one part belong together. **Coupling** says how much a change in
+one part forces changes in others. You want high cohesion and low coupling: **what changes together lives together, and the rest knows
+little about it.**
+
+After this lesson you can:
+
+- judge a division of software by real changes, not by taste;
+- recognize strong coupling, in code and between services;
+- use the well-known rules such as SOLID and DRY, and know where they do harm.
+
+It helps to be able to read a little Python. A **module** here means any part with a border: a file, a class, a package or a whole service.
+
+## Hide the decisions that will change
+
+In 1972 David Parnas compared two ways to divide the same program. The obvious way follows the steps of the work: read, sort, print. His
+suggestion was a different one. Make a list of the decisions that are difficult or likely to change, and let **each module hide one of
+them** from the others.
+
+Here is the delivery rule, hidden in one place:
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)              # cannot be changed after it was created
+class DeliveryOffer:
+    fee: int                         # in cents
+    missing_for_free: int            # in cents, 0 if delivery is free
+
+FREE_FROM = 6000
+STANDARD_FEE = 490
+
+def delivery_offer(basket_total: int) -> DeliveryOffer:
+    if basket_total >= FREE_FROM:
+        return DeliveryOffer(fee=0, missing_for_free=0)
+    return DeliveryOffer(STANDARD_FEE, FREE_FROM - basket_total)
+```
+
+The basket page, the email and the invoice call `delivery_offer`. None of them knows the number 60, or that there is such a limit at
+all. If delivery later becomes free for members, only the inside and perhaps one parameter change.
+
+Look also at what is **not** there: no database, no web page, no email. The function gets values and returns a value. You can test the rule
+in milliseconds. How to keep databases and frameworks out of such rules in a larger program is the subject of [Ports and
+adapters](../software-and-apis/ports-and-adapters.mdx).
+
+## Test a division with real changes
+
+Which division is better, by kind of code or by topic? Do not discuss it. Take changes that people really asked for, and count the parts
+that each would touch.
+
+| Requested change | Divided by kind: pages, logic, database, emails | Divided by topic: basket, delivery, invoices |
+| --- | --- | --- |
+| Free delivery from 60 euros | 3: pages, logic, emails | 1: delivery |
+| A second delivery company | 3: pages, logic, database | 1: delivery |
+| Tax number on the invoice | 3: pages, logic, database | 1: invoices |
+| New colors everywhere | 1: pages | 3: all |
+| **Together** | **10** | **6** |
+
+No division wins every time. The colors are easier on the left, and a shared style file would repair the right. But three of four changes
+are about a topic, and that is typical for business software.
+
+If your software already exists, its version history knows the answer. List the last 30 changes with the files they touched. **Files that
+are always changed together belong together.** If they are in different modules, the border is in the wrong place.
+
+## How tightly are two parts coupled?
+
+Some coupling is necessary, otherwise the parts could not work together. What matters is how much one must know about the other. The
+table begins with the worst kind. Each exists inside a program and between services.
+
+| One part … | In a program | Between services |
+| --- | --- | --- |
+| reaches into the other | Changes its internal variables | Writes into its tables |
+| shares data that both change | A global variable | One database for two services |
+| tells it how to work | `create_report(True, False, 3)` | A field `mode` that switches the behavior |
+| needs it at the same time | A call that waits | A chain of calls: if one is down, all are down |
+| gets more than it needs | The whole customer, to print a name | An event with 80 fields |
+| gets exactly what it needs | `delivery_offer(4200)` | A small, documented interface |
+
+When you review a design, look for the first two rows. Two services that share tables look like two boxes in the diagram. In truth they are
+one, because neither can change its tables alone.
+
+```mermaid title="Two boxes, but one part"
+flowchart TB
+  A["Order service"] -->|"writes"| T[("Order table")]
+  B["Invoice service"] -->|"reads and writes"| T
+  A -.->|"a new column breaks"| B
+```
+
+[Finding service boundaries](../software-and-apis/finding-service-boundaries.mdx) uses the same thoughts for whole systems.
+
+## SOLID, as far as it helps
+
+SOLID is a collection of five principles by Robert C. Martin. You will meet it in many job interviews. Read each one as a question to your
+design:
+
+| Letter | Question | Example |
+| --- | --- | --- |
+| **S**, single responsibility | Would two different people ask for changes here, for different reasons? | Tax rules and page layout in one class: divide them |
+| **O**, open and closed | Can I add another case without touching the ones that work? | A new payment method is [a new class](../software-and-apis/application-design-patterns.mdx), not another `if` in ten places |
+| **L**, Liskov substitution | Does the replacement keep every promise of the original? | See below |
+| **I**, interface segregation | Must users know things that they never use? | A small interface for reading, and one for writing |
+| **D**, dependency inversion | Does the business rule know the technology? | [Ports and adapters](../software-and-apis/ports-and-adapters.mdx) |
+
+The third needs an example. A function `stock_of(product)` promises a number that is at most one minute old. Somebody replaces it with a
+faster version that keeps its answers for an hour. Name, parameters and type are the same, and no tool complains. But the checkout relied
+on the minute, and now sells what is gone.
+
+So **a contract is more than the types.** Write down what the caller must guarantee, and what it can rely on: how old, how fast, in which
+order, what happens on an error. The same is true for a new version of a [web interface](../software-and-apis/api-design.mdx).
+
+## Three rules that pull in different directions
+
+- **DRY, “don't repeat yourself”:** each piece of knowledge has one place. The 60 euros are knowledge.
+- **YAGNI, “you aren't gonna need it”:** do not build for wishes that nobody has yet.
+- **KISS, “keep it simple”:** of two solutions that work, take the one that is easier to understand.
+
+DRY is the one that is misunderstood most often. It is about knowledge, not about lines that look alike. Suppose the limit for free delivery
+and the limit for paying by invoice are both 60 euros. If you merge them into one constant, the next change to one also changes the other.
+They were equal by accident.
+
+Between services, DRY can do real harm. Two teams share a library with a class `Customer`. Now each change to it makes both teams test
+and release. Copying ten lines is often cheaper than such a tie.
+
+And if you are not sure whether two things are the same, wait. When the third case arrives, you see what they have in common. A wrong
+common solution is harder to remove than a copy.
+
+## Improve in small steps
+
+You rarely start from zero. Changing the structure of code without changing what it does is called **refactoring**. For the delivery rule,
+it could go like this:
+
+1. Write tests that record what the program does today, even if it is strange.
+2. Create `delivery_offer` and use it in one place. Run the tests.
+3. Go on with the next place, and run the tests again.
+4. Change 50 to 60 only when all places use it. It is now a change of one line.
+
+Never mix the third and the fourth step in one change. If something breaks, you want to know which of them it was.
+[What to test](./software-testing.mdx) shows which tests you need.
+
+### Common mistakes
+
+- **A module called `utils` or `common`.** It has no topic, so everything ends up there, and everybody depends on it.
+- **An interface for everything.** An interface with one implementation, which not even a test replaces, is only one more file to open.
+- **Many tiny parts.** If you must read twelve files to understand one rule, cohesion is low, although each file is neat.
+- **Checking everything everywhere.** Check data where it comes in from outside. Inside, rely on it. Otherwise the real rules vanish between
+  the checks.
+
+## Check yourself
+
+<Quiz
+  question="Nearly every change to the module “Prices” also needs a change in the module “Discounts”. What does this suggest?"
+  options={[
+    {text: 'The developers should coordinate better.', why: 'That makes the extra work smoother. The reason for it remains.'},
+    {
+      text: 'They hide one decision together, so the border is wrong.',
+      correct: true,
+      why: 'What changes together should live together. Merge them, or move the shared rule to one side.',
+    },
+    {text: 'An interface is missing between them.', why: 'If each change goes through the border, an interface has to change each time as well.'},
+  ]}
+/>
+
+<Quiz
+  question="Two services contain the same eight lines that format an address. Should they share a library?"
+  options={[
+    {text: 'Yes, code must never be repeated.', why: 'DRY is about knowledge with one owner. Formatting an address may differ between the two tomorrow.'},
+    {text: 'Yes, but only if both use the same language.', why: 'The language decides whether it is possible, not whether it is good.'},
+    {
+      text: 'Probably not. The copy is cheaper than the tie.',
+      correct: true,
+      why: 'With a shared library, a change for one team becomes work for the other. Eight simple lines do not justify that.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026.
+
+- David L. Parnas, [On the Criteria To Be Used in Decomposing Systems into
+  Modules](https://www.win.tue.nl/~wstomv/edu/2ip30/references/criteria_for_modularization.pdf), 1972: hiding decisions that are likely to
+  change.
+- Robert C. Martin, [Solid Relevance](https://blog.cleancoder.com/uncle-bob/2020/10/18/Solid-Relevance.html), 2020: the five principles in
+  the words of their author.
+- Barbara Liskov and Jeannette Wing, [A Behavioral Notion of Subtyping](https://www.cs.cmu.edu/~wing/publications/LiskovWing94.pdf), 1994:
+  why a replacement must also keep the behavior.
+- Martin Fowler, [Yagni](https://martinfowler.com/bliki/Yagni.html): the costs of building too early.
+  [Refactoring](https://refactoring.com/): a catalog of small, safe steps.

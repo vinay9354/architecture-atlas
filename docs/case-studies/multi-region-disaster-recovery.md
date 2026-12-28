@@ -13,9 +13,9 @@ checked: 2026-11-27
 > and cost of each.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md),
-[High availability design](../learn/reliability-and-operations/high-availability.md), and
-[Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md)
+[Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx),
+[High availability design](../learn/reliability-and-operations/high-availability.mdx), and
+[Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.mdx)
 without repeating them. Every number is a labelled **Marlowe assumption** or arithmetic from one;
 for prices, quotas, limits, and failover times, check the provider's current documentation.
 
@@ -359,7 +359,7 @@ their pass. The ledger is promoted only after the witness majority (B and C) mov
 promotion detaches B from A's stream, so a half-alive region A can never again confirm anything.
 
 **Fencing in four layers.** Split brain needs two writers *and* a resource that accepts both
-(see [Advanced resilience](../learn/reliability-and-operations/failure-containment.md#step-5-prevent-split-brain-fencing-quorum-witness)).
+(see [Advanced resilience](../learn/reliability-and-operations/failover.mdx#two-in-charge-are-worse-than-none)).
 Marlowe removes both, four ways:
 
 1. **Lease.** Services write only while their region holds the writer lease from the three-region
@@ -454,7 +454,7 @@ ON ticket (event_id, seat_id) WHERE status = 'valid';
   after it was held, and the hold call is the authority.
 - **Backups and PITR** stay in both regions with immutable copies, because replication copies a bad
   migration to region B in milliseconds (see
-  [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md#step-5-point-in-time-recovery)).
+  [Disaster recovery strategies](../learn/reliability-and-operations/backups.mdx#back-to-the-minute-before-the-mistake)).
 - **Promoter reporting** is rebuilt from the ledger after a failover rather than replicated: tier 3
   data, tier 3 strategy.
 
@@ -473,7 +473,7 @@ ON ticket (event_id, seat_id) WHERE status = 'valid';
 
 Signing keys for passes and barcodes are per region (key id in each token), and both regions hold
 all public verification keys, so a region can verify what it did not issue (see
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md)).
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx)).
 
 ## Security and trust boundaries
 
@@ -545,7 +545,7 @@ nothing (writes pause about a minute until lag is zero), so it is rehearsed ever
 - **Hard safety alerts** (page immediately): invariant audit > 0; lease holder changed; lag > 5 s
   during an on-sale; confirmations `pending` > 1% for 2 minutes.
 - **SLO burn alerts** for browse, queue, and checkout, multiwindow as in the
-  [monitoring page](../learn/reliability-and-operations/monitoring-and-alerting.md); runbooks are kept
+  [monitoring page](../learn/reliability-and-operations/monitoring-and-alerting.mdx); runbooks are kept
   outside both regions too, and the IC's checklist is printed in the war room.
 
 ### Game days
@@ -689,10 +689,10 @@ work for reserved seats, where each seat is unique.
 
 ## Related topics
 
-- **Before:** [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md); [High availability design](../learn/reliability-and-operations/high-availability.md); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Case study 01](./highly-available-three-tier-web-application.md) (the single-region baseline).
-- **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.md); [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Reliability engineering](../learn/reliability-and-operations/reliability-engineering.md) (game days); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md); [Exercise: multi-region disaster recovery](../practice/design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
-- **Next:** [NoSQL and multi-region data stores](../learn/data/nosql-databases.md);
-  [event-driven architecture](../learn/software-and-apis/event-driven-architecture.md).
+- **Before:** [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx); [High availability design](../learn/reliability-and-operations/high-availability.mdx); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Case study 01](./highly-available-three-tier-web-application.md) (the single-region baseline).
+- **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.mdx); [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Reliability engineering](../learn/reliability-and-operations/reliability-engineering.mdx) (game days); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Exercise: multi-region disaster recovery](../practice/design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
+- **Next:** [NoSQL and multi-region data stores](../learn/data/nosql-databases.mdx);
+  [event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx).
 
 ## References
 

@@ -1,289 +1,313 @@
 ---
-title: "Learning paths"
-description: "Where to start: a beginner path, a faster path for cloud/DevOps engineers, and an AI-architecture path, each in recommended order."
+title: Learning paths
+description: Five routes through the lessons, for beginners, software engineers, cloud engineers, future AI architects and people with an interview soon.
 ---
 
-Three paths, each a recommended order through the same material. Every step links its page. Each
-path ends with design exercises because architecture is learned by deciding, not by reading.
+A path is a selection in a sensible order. You do not have to read everything: skip a lesson if you can already do what its first lines promise.
 
-## Where should I start? (beginner path)
+| If you are … | Take |
+| --- | --- |
+| new to all of this | [Beginner to solutions architect](#beginner-to-solutions-architect) |
+| a software engineer | [Software engineer to system designer](#software-engineer-to-system-designer) |
+| a cloud or DevOps engineer | [Cloud or DevOps engineer to architect](#cloud-or-devops-engineer-to-architect) |
+| going to build AI systems | [AI architect](#ai-architect) |
+| preparing for an interview | [System design interview](#system-design-interview) |
 
-You are new to architecture, possibly new to parts of software engineering, and want a solid base.
+Do the labs and quizzes where they stand in the list. They show you what you only think you understood.
 
-**Stage 1 — Think like an architect**
+## Beginner to solutions architect
 
-1. [What does a Solutions Architect do?](./learn/architecture-practice/the-solutions-architect-role.md)
-2. [Functional vs non-functional requirements](./learn/architecture-practice/requirements.md)
-3. [Architecture quality attributes and trade-offs](./learn/architecture-practice/quality-attributes-and-trade-offs.md)
-4. [The C4 model: how to communicate software architecture](./learn/architecture-practice/c4-model.md),
-   then [diagram tools](./learn/architecture-practice/diagram-tools.md)
-5. [How to estimate load, throughput, storage, and capacity](./learn/system-design/capacity-estimation.mdx)
+You have used computers and perhaps written some code, but you have never designed a system. Start here, and take the stages in order.
 
-**Stage 1b — From business problem to scope**
+**1. How a computer and a network work.** You can follow a request from the browser to a disk and back.
 
-6. [Stakeholders, business capabilities, and success metrics](./learn/architecture-practice/stakeholders-and-success-metrics.md)
-7. [Constraints, assumptions, dependencies, risks, and scope](./learn/architecture-practice/constraints-risks-and-scope.md)
-8. [As-Is and To-Be architecture, gap analysis, and build vs buy](./learn/architecture-practice/current-and-target-architecture.md)
-9. [SLAs, SLOs, SLIs, error budgets, and recovery objectives](./learn/architecture-practice/service-levels-and-recovery-objectives.md)
-10. [Trade-offs, principles, ADRs, and architecture governance](./learn/architecture-practice/decisions-and-governance.md)
-11. [Quiz: Architecture fundamentals](./practice/quizzes/architecture-fundamentals.md)
+- [How a computer runs your program](./learn/foundations/computers-and-operating-systems.mdx)
+- [Processes, threads and waiting](./learn/foundations/processes-and-threads.mdx)
+- [How cost grows with your data](./learn/foundations/data-structures-and-algorithms.mdx)
+- [What happens when you open a web page](./learn/networking-and-security/opening-a-web-page.mdx)
+- [IP addresses, subnets and routes](./learn/networking-and-security/ip-routing-and-dns.mdx)
+- [How TCP works](./learn/networking-and-security/how-tcp-works.mdx)
+- [Choosing a protocol](./learn/networking-and-security/protocols.mdx)
+- [Relational databases: tables, keys and joins](./learn/data/relational-databases.mdx)
+- [Lab 01: Measure latency and throughput for a simple HTTP service](./practice/labs/lab-01-latency-and-throughput.md)
+- [Quiz: Computer science and software engineering foundations](./practice/quizzes/foundations.md)
 
-**Stage 2 — Foundations** (see [Foundations](./learn/foundations/index.md))
+**2. Think like an architect.** You turn a vague wish into requirements, and you can explain a decision.
 
-12. [Computers, operating systems, and Linux for architects](./learn/foundations/computers-and-operating-systems.md)
-13. [Programming fundamentals, data structures, and algorithms](./learn/foundations/data-structures-and-algorithms.md)
-14. [Programming paradigms and concurrency](./learn/foundations/programming-paradigms-and-concurrency.md)
-    with [Lab 05: race condition](./practice/labs/lab-05-race-condition.md); then
-    [design principles and clean code](./learn/foundations/software-design-principles.md) and
-    [testing types and strategies](./learn/foundations/software-testing.md)
-15. [Networking fundamentals: IP, CIDR, routing, and DNS](./learn/networking-and-security/ip-routing-and-dns.md)
-16. [Transport and application protocols](./learn/networking-and-security/protocols.md)
-17. [Relational databases and SQL internals](./learn/data/relational-databases.md)
-18. [Performance fundamentals and Little's Law](./learn/reliability-and-operations/performance-fundamentals.md)
-    with [Lab 01: latency and throughput](./practice/labs/lab-01-latency-and-throughput.md)
+- [What does a solutions architect do?](./learn/architecture-practice/the-solutions-architect-role.mdx)
+- [Stakeholders and success metrics](./learn/architecture-practice/stakeholders-and-success-metrics.mdx)
+- [Requirements](./learn/architecture-practice/requirements.mdx)
+- [Quality attributes and trade-offs](./learn/architecture-practice/quality-attributes-and-trade-offs.mdx)
+- [Constraints, risks and scope](./learn/architecture-practice/constraints-risks-and-scope.mdx)
+- [Draw a system with the C4 model](./learn/architecture-practice/c4-model.mdx)
+- [Record and review decisions](./learn/architecture-practice/decisions-and-governance.mdx)
+- [Quiz: Architecture thinking, requirements, and design fundamentals](./practice/quizzes/architecture-fundamentals.md)
 
-**Stage 3 — Core application architecture**
+**3. Build one application well.** You know the parts of a normal web application and when to split it.
 
-19. [Architecture styles](./learn/software-and-apis/architecture-styles.md), then
-    [microservices architecture](./learn/software-and-apis/microservices.md) and
-    [application design patterns](./learn/software-and-apis/application-design-patterns.md)
-20. [Application architecture for web, mobile, and SaaS](./learn/software-and-apis/web-mobile-and-saas-applications.md),
-    then [API design: REST, GraphQL, gRPC, and async APIs](./learn/software-and-apis/api-design.md)
-21. [Integration architecture](./learn/software-and-apis/integration.md)
-22. [Caching architecture](./learn/data/caching.md)
-23. [Message queues and brokers](./learn/software-and-apis/message-queues-and-brokers.md)
-24. [Distributed systems fundamentals, time, and coordination](./learn/distributed-systems/time-and-coordination.mdx)
-25. [Consistency models, CAP, and PACELC](./learn/distributed-systems/consistency-models.mdx)
-    with [Lab 09: replication lag](./practice/labs/lab-09-replication-lag.md)
-26. [High availability design](./learn/reliability-and-operations/high-availability.md)
-27. [Security principles and threat modeling](./learn/networking-and-security/threat-modeling.md),
-    then [identity and access management](./learn/networking-and-security/identity-and-access-management.md)
-    with [Lab 10: REST API authentication and validation](./practice/labs/lab-10-rest-api-auth-and-validation.md)
-28. [Cloud service and deployment models](./learn/cloud-and-platforms/cloud-service-models.md)
-    and [containers and images](./learn/cloud-and-platforms/containers-and-images.md)
+- [Architecture styles](./learn/software-and-apis/architecture-styles.mdx)
+- [API design](./learn/software-and-apis/api-design.mdx)
+- [What to test, and at which level](./learn/foundations/software-testing.mdx)
+- [Indexes and query plans](./learn/data/indexes-and-query-plans.mdx)
+- [Caching](./learn/data/caching.mdx)
+- [What a message broker does](./learn/software-and-apis/message-queues-and-brokers.mdx)
+- [Microservices](./learn/software-and-apis/microservices.mdx)
+- [Lab 02: Add a cache and compare hit/miss behavior](./practice/labs/lab-02-cache-hit-and-miss.md)
+- [Lab 03: Simulate a queue with multiple consumers, retries, and a dead-letter queue](./practice/labs/lab-03-queue-retries-and-dead-letter.md)
+- [Quiz: Application, API, and integration architecture](./practice/quizzes/application-and-api-architecture.md)
 
-**Stage 4 — Practice**
+**4. Run it safely.** You can say what happens when a part fails, and who can get in.
 
-29. Read [the architecture design method](./learn/system-design/design-method.mdx), then attempt the
-    [URL shortener](./practice/design-exercises/url-shortener.md) and
-    [rate limiter](./practice/design-exercises/rate-limiter.md) exercises
-30. [Case study 01: Highly available three-tier web application](./case-studies/highly-available-three-tier-web-application.md)
+- [Who does what in the cloud](./learn/cloud-and-platforms/cloud-service-models.mdx)
+- [What a container really is](./learn/cloud-and-platforms/containers-and-images.mdx)
+- [Delivery pipelines](./learn/cloud-and-platforms/delivery-pipelines.mdx)
+- [Service levels and recovery objectives](./learn/architecture-practice/service-levels-and-recovery-objectives.mdx)
+- [High availability in numbers](./learn/reliability-and-operations/high-availability.mdx)
+- [Backups that can be restored](./learn/reliability-and-operations/backups.mdx)
+- [Monitoring and alerting](./learn/reliability-and-operations/monitoring-and-alerting.mdx)
+- [Principles of secure design](./learn/networking-and-security/secure-design-principles.mdx)
+- [Identity and access management](./learn/networking-and-security/identity-and-access-management.mdx)
+- [Threat modeling](./learn/networking-and-security/threat-modeling.mdx)
+- [Lab 10: Build a small REST API with authentication and request validation](./practice/labs/lab-10-rest-api-auth-and-validation.md)
+- [Quiz: Cloud and infrastructure architecture](./practice/quizzes/cloud-architecture.md)
 
-## I already know cloud and DevOps (accelerated path)
+**5. Design whole systems.** You design a system from an empty page and defend the result.
 
-You run AWS (or another cloud), Terraform, CI/CD, Docker, and Kubernetes. You want application,
-distributed-systems, data, enterprise, and AI architecture depth, and the vocabulary to defend designs.
+- [The design method](./learn/system-design/design-method.mdx)
+- [Capacity estimation](./learn/system-design/capacity-estimation.mdx)
+- [Growing a design from 1,000 to 100 million users](./learn/system-design/growing-a-design.mdx)
+- [Choosing a data store](./learn/system-design/choosing-a-data-store.mdx)
+- [Load balancing](./learn/system-design/load-balancing.mdx)
+- [Timeouts and retries](./learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
+- [Walk a design through its failures](./learn/system-design/failure-analysis.mdx)
+- [What drives a cloud bill](./learn/reliability-and-operations/cloud-cost.mdx)
+- [Compare options and explain your design](./learn/system-design/presenting-a-design.mdx)
 
-**Stage 1 — Sharpen the architect's toolkit** (3-4 hours)
+**6. Show it.** Three designs of your own are a portfolio.
 
-Read the same five pages as the beginner path, but focus on the Level 3 sections, the trade-off
-tables, and the discussion questions. Do the capacity-estimation lab with a system you operate. Then
-read the governance pair:
-[SLAs, SLOs, SLIs, and error budgets](./learn/architecture-practice/service-levels-and-recovery-objectives.md)
-and [ADRs and architecture governance](./learn/architecture-practice/decisions-and-governance.md).
+- Exercise: [Exercise: design a URL shortener](./practice/design-exercises/url-shortener.md)
+- Exercise: [Exercise: design a rate limiter](./practice/design-exercises/rate-limiter.md)
+- Case study: [Case study 01: Highly available three-tier web application](./case-studies/highly-available-three-tier-web-application.md)
+- Case study: [Payment processing platform](./case-studies/payment-processing-platform.mdx)
 
-**Stage 2 — Distributed systems and data**
+## Software engineer to system designer
 
-- [Distributed systems fundamentals, time, and coordination](./learn/distributed-systems/time-and-coordination.mdx)
-  → [Consistency models, CAP, and PACELC](./learn/distributed-systems/consistency-models.mdx) →
-  [Transactions, sagas, and delivery guarantees](./learn/distributed-systems/transactions-and-sagas.mdx) →
-  [Resilience mechanics](./learn/distributed-systems/timeouts-retries-and-backpressure.mdx) →
-  [Scaling, partitioning, and replication](./learn/distributed-systems/partitioning-and-replication.mdx),
-  with Labs [03](./practice/labs/lab-03-queue-retries-and-dead-letter.md), [04](./practice/labs/lab-04-idempotency-and-duplicates.md),
-  [08](./practice/labs/lab-08-sharding-and-consistent-hashing.md), and [09](./practice/labs/lab-09-replication-lag.md)
-- [Relational internals](./learn/data/relational-databases.md)
-  (with [Lab 06](./practice/labs/lab-06-indexing-and-query-plans.md)) →
-  [NoSQL databases](./learn/data/nosql-databases.md)
-  (with [Lab 07](./practice/labs/lab-07-sql-vs-nosql-access-patterns.md)) →
-  [Advanced database architecture](./learn/data/advanced-databases.md) →
-  [Storage architecture](./learn/data/storage.md) →
-  [Caching](./learn/data/caching.md) (with [Lab 02](./practice/labs/lab-02-cache-hit-and-miss.md))
-- [Message queues and brokers](./learn/software-and-apis/message-queues-and-brokers.md) →
-  [Event-driven architecture](./learn/software-and-apis/event-driven-architecture.md)
-  (with [Lab 16](./practice/labs/lab-16-event-driven-workflow.md)) →
-  [Event streaming](./learn/software-and-apis/event-streaming.md) →
-  [Messaging technologies compared](./learn/software-and-apis/messaging-technologies-compared.md)
-- [Data modeling and governance](./learn/data/data-modeling-and-governance.md) →
-  [Pipelines](./learn/data/data-pipelines.md) →
-  [Warehouses, lakes, lakehouses, and data mesh](./learn/data/warehouses-lakes-and-lakehouses.md) →
-  [Processing engines and table formats](./learn/data/processing-engines-and-table-formats.md) →
-  [OLTP vs OLAP and BI](./learn/data/analytics-and-dimensional-modeling.md)
+You write software for a living and want to design systems that many people use at once.
 
-**Stage 3 — Application and enterprise**
+**1. What changes with several machines.** You know which guarantees disappear, and how to get back the ones you need.
 
-- [Architecture styles](./learn/software-and-apis/architecture-styles.md) →
-  [Microservices (and when not)](./learn/software-and-apis/microservices.md) →
-  [Distributed system patterns](./learn/software-and-apis/distributed-system-patterns.md)
-- [Application architecture for web, mobile, and SaaS](./learn/software-and-apis/web-mobile-and-saas-applications.md) →
-  [API design](./learn/software-and-apis/api-design.md) →
-  [Integration architecture](./learn/software-and-apis/integration.md)
-- [Networking fundamentals](./learn/networking-and-security/ip-routing-and-dns.md) and
-  [transport and application protocols](./learn/networking-and-security/protocols.md) as a
-  refresher before hybrid connectivity
-- [Enterprise architecture practice](./learn/enterprise-and-industry/enterprise-architecture-practice.md) →
-  [Enterprise architecture frameworks](./learn/enterprise-and-industry/enterprise-architecture-frameworks.md) →
-  [Legacy modernization and migration](./learn/enterprise-and-industry/legacy-modernization.md) →
-  [Hybrid and multi-cloud architecture](./learn/enterprise-and-industry/hybrid-and-multi-cloud.md)
+- [What makes a distributed system different](./learn/distributed-systems/time-and-coordination.mdx)
+- [Choosing how to scale](./learn/distributed-systems/partitioning-and-replication.mdx)
+- [Consistency models](./learn/distributed-systems/consistency-models.mdx)
+- [Network partitions and CAP](./learn/distributed-systems/network-partitions-and-cap.mdx)
+- [Idempotency and delivery guarantees](./learn/distributed-systems/idempotency-and-delivery.mdx)
+- [Outbox and inbox](./learn/distributed-systems/outbox-and-inbox.mdx)
+- [Transactions across services](./learn/distributed-systems/transactions-and-sagas.mdx)
+- [Consensus with Raft](./learn/distributed-systems/consensus-with-raft.mdx)
+- [Lab 04: Demonstrate idempotency and duplicate message handling](./practice/labs/lab-04-idempotency-and-duplicates.md)
+- [Lab 09: Eventual consistency and replication lag](./practice/labs/lab-09-replication-lag.md)
+- [Quiz: Distributed systems](./practice/quizzes/distributed-systems.md)
 
-**Stage 3b — Cloud, platform, and security**
+**2. Data under load.** You choose a store by its access patterns, not by its name.
 
-- [Cloud building blocks and landing zones](./learn/cloud-and-platforms/cloud-building-blocks.md) →
-  [Multi-account strategy and infrastructure automation](./learn/cloud-and-platforms/multi-account-strategy.md)
-  (with [Lab 15](./practice/labs/lab-15-infrastructure-module-and-static-checks.md)) →
-  [Network security, load balancing, and traffic flow](./learn/networking-and-security/load-balancing-and-traffic-flow.md)
-  (with [Lab 14](./practice/labs/lab-14-network-segmentation.md)) →
-  [Hybrid connectivity and VPNs](./learn/networking-and-security/hybrid-connectivity.md)
-- [Kubernetes architecture and workloads](./learn/cloud-and-platforms/kubernetes.md) →
-  [Kubernetes networking, storage, and service mesh](./learn/cloud-and-platforms/kubernetes-networking-and-storage.md)
-  (with [Lab 12](./practice/labs/lab-12-local-kubernetes-deployment.md)) →
-  [Cloud-native ecosystem tools](./learn/cloud-and-platforms/cloud-native-ecosystem-tools.md)
-- The [security architecture](./learn/networking-and-security/security.md) section in order: principles and threat
-  modeling, IAM, network, application, data, supply chain, operations, compliance
+- [How databases store data on disk](./learn/data/storage-engines.mdx)
+- [Transaction isolation and row versions](./learn/data/isolation-and-mvcc.mdx)
+- [Modeling by access pattern](./learn/data/modeling-by-access-pattern.mdx)
+- [Choosing a data store](./learn/system-design/choosing-a-data-store.mdx)
+- [Partitioning and hot partitions](./learn/system-design/partitioning-and-hot-partitions.mdx)
+- [Consistent hashing](./learn/system-design/consistent-hashing.mdx)
+- [Cache tiers and hot keys](./learn/system-design/cache-tiers-and-hot-keys.mdx)
+- [Lab 08: Sharding and consistent hashing](./practice/labs/lab-08-sharding-and-consistent-hashing.md)
+- [Quiz: Database, storage, and caching architecture](./practice/quizzes/databases-and-storage.md)
 
-**Stage 4 — Operate at scale**
+**3. The building blocks.** You know what each block does, and what it costs you.
 
-- [Performance fundamentals](./learn/reliability-and-operations/performance-fundamentals.md)
-  (with [Lab 01](./practice/labs/lab-01-latency-and-throughput.md)) →
-  [Scaling and optimization techniques](./learn/reliability-and-operations/scaling-techniques.md) →
-  [High availability design](./learn/reliability-and-operations/high-availability.md) →
-  [Reliability engineering](./learn/reliability-and-operations/reliability-engineering.md) →
-  [Disaster recovery strategies](./learn/reliability-and-operations/disaster-recovery.md) →
-  [Advanced resilience and failure containment](./learn/reliability-and-operations/failure-containment.md)
-- [Observability fundamentals](./learn/reliability-and-operations/logs-metrics-and-traces.md)
-  (with [Lab 11](./practice/labs/lab-11-tracing-and-structured-logging.md)) →
-  [Monitoring, alerting, and on-call](./learn/reliability-and-operations/monitoring-and-alerting.md) →
-  [Incident management and SRE practices](./learn/reliability-and-operations/incidents-and-sre.md)
-- [DevOps lifecycle](./learn/cloud-and-platforms/devops-lifecycle-and-source-control.md) →
-  [CI/CD and deployment strategies](./learn/cloud-and-platforms/delivery-pipelines.md) →
-  [Infrastructure as Code](./learn/cloud-and-platforms/infrastructure-as-code.md) →
-  [DevSecOps](./learn/cloud-and-platforms/secure-delivery.md) →
-  [Platform engineering](./learn/cloud-and-platforms/platform-engineering.md)
-  (with [Lab 13](./practice/labs/lab-13-gitops-reconciliation.md))
-- [Cloud cost models and FinOps](./learn/reliability-and-operations/cloud-cost.md) and
-  [sustainable architecture](./learn/reliability-and-operations/sustainable-architecture.md);
-  then review a system with the [Well-Architected frameworks](./learn/cloud-and-platforms/well-architected-frameworks.md)
+- [The design method](./learn/system-design/design-method.mdx)
+- [Load balancing](./learn/system-design/load-balancing.mdx)
+- [The front door, reverse proxy and API gateway](./learn/system-design/reverse-proxy-and-api-gateway.mdx)
+- [Content delivery network](./learn/system-design/content-delivery-network.mdx)
+- [Queues and logs](./learn/system-design/queues-and-logs.mdx)
+- [Rate limiting](./learn/system-design/rate-limiting.mdx)
+- [Unique IDs](./learn/system-design/unique-ids.mdx)
+- [Real-time connections](./learn/system-design/real-time-connections.mdx)
+- [How a search index works](./learn/system-design/search-index.mdx)
+- [Locks and leases](./learn/system-design/locks-and-leases.mdx)
 
-**Stage 5 — Practice**
+**4. Growth and failure.** Your design survives a bad day.
 
-- [Distributed cache](./practice/design-exercises/distributed-cache.md) and
-  [job scheduler](./practice/design-exercises/job-scheduler.md) exercises, using the
-  [design method](./learn/system-design/design-method.mdx)
-- [Multi-account landing zone](./practice/design-exercises/multi-account-landing-zone.md) and
-  [zero-trust enterprise](./practice/design-exercises/zero-trust-enterprise.md) exercises; the other
-  [cloud and enterprise platform exercises](./practice/design-exercises/cloud-and-enterprise-platform-exercises.md)
-  are guided exercises with worked numbers and a grading rubric
-- Case studies [08](./case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md),
-  [09](./case-studies/hybrid-migration-with-private-connectivity.md),
-  [10](./case-studies/multi-region-disaster-recovery.md),
-  [11](./case-studies/enterprise-kubernetes-platform-with-gitops.md), and
-  [15](./case-studies/zero-trust-application-architecture.md), and the
-  [multi-region disaster recovery](./practice/design-exercises/multi-region-disaster-recovery.md) exercise
-- Application platforms: case studies
-  [02](./case-studies/monolith-to-modular-monolith-and-microservices.md) (modernizing a
-  monolith), [03](./case-studies/multi-tenant-saas-platform-with-tenant-isolation.md)
-  (multi-tenant SaaS), [04](./case-studies/e-commerce-with-flash-sale-traffic.md)
-  (flash sales), [05](./case-studies/payment-and-order-saga-with-idempotency.md)
-  (payment saga), [06](./case-studies/real-time-notification-and-event-platform.md)
-  (notifications), [07](./case-studies/centralized-logging-and-security-monitoring.md)
-  (logging and security monitoring), and [14](./case-studies/enterprise-api-platform.md)
-  (API platform)
-- Industry context: the [industry architectures](./learn/enterprise-and-industry/industries.md) pages show how
-  the same building blocks change under e-commerce, banking, healthcare, media, IoT, logistics, and
-  enterprise constraints
-- Emerging and cross-cutting: [edge and distributed cloud](./learn/enterprise-and-industry/edge-and-distributed-cloud.md),
-  [real-time systems](./learn/enterprise-and-industry/real-time-systems.md),
-  [search architecture](./learn/enterprise-and-industry/search-architecture.md),
-  [privacy-preserving computing](./learn/enterprise-and-industry/privacy-preserving-computing.md),
-  [cyber resilience](./learn/enterprise-and-industry/cyber-resilience.md), and
-  [blockchain and Web3](./learn/enterprise-and-industry/blockchain-and-web3.md), with
-  [scaling and optimization techniques](./learn/reliability-and-operations/scaling-techniques.md)
-  for the performance work every design ends with
-- Data: case studies [12](./case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md)
-  and [13](./case-studies/real-time-fraud-detection-pipeline.md), and the
-  [data lake](./practice/design-exercises/data-lake.md), [CDC pipeline](./practice/design-exercises/cdc-pipeline.md),
-  and [real-time analytics](./practice/design-exercises/real-time-analytics.md) exercises
+- [Scaling laws and queues](./learn/reliability-and-operations/scaling-laws-and-queues.mdx)
+- [Tail latency](./learn/reliability-and-operations/tail-latency.mdx)
+- [Load shedding and backpressure](./learn/system-design/load-shedding-and-backpressure.mdx)
+- [Circuit breakers and bulkheads](./learn/distributed-systems/circuit-breakers-and-bulkheads.mdx)
+- [Cell-based architecture](./learn/system-design/cell-based-architecture.mdx)
+- [Reads and writes in several regions](./learn/system-design/multi-region-reads-and-writes.mdx)
+- [Walk a design through its failures](./learn/system-design/failure-analysis.mdx)
+- [Quiz: Performance engineering and scalability](./practice/quizzes/performance-and-scalability.md)
 
-## AI architecture path
+**5. Full designs.** Design each one yourself before you read the solution.
 
-For engineers who need to design AI systems responsibly. Assumes the accelerated path's Stage 1.
+- Exercise: [Exercise: design a URL shortener](./practice/design-exercises/url-shortener.md)
+- Exercise: [Exercise: design a distributed cache](./practice/design-exercises/distributed-cache.md)
+- Case study: [Chat application](./case-studies/chat-application.mdx)
+- Case study: [Social media platform](./case-studies/social-media-platform.mdx)
+- Case study: [Video streaming platform](./case-studies/video-streaming-platform.mdx)
 
-1. [AI, ML, and learning paradigms](./learn/ai-and-machine-learning/learning-paradigms.md) →
-   [Math for machine learning](./learn/ai-and-machine-learning/math-for-machine-learning.md) →
-   [Classical machine learning](./learn/ai-and-machine-learning/classical-machine-learning.md) (including evaluation) →
-   [Neural networks and deep learning](./learn/ai-and-machine-learning/deep-learning.md)
-2. [ML lifecycle](./learn/ai-and-machine-learning/ml-lifecycle.md) → [MLOps](./learn/ai-and-machine-learning/mlops.md) →
-   [ML infrastructure](./learn/ai-and-machine-learning/ml-infrastructure.md), then the
-   [recommendation engine](./practice/design-exercises/recommendation-engine.md) exercise
-3. [LLM fundamentals](./learn/generative-ai/llm-fundamentals.md) →
-   [LLM architecture decisions](./learn/generative-ai/llm-architecture-decisions.md) →
-   [Prompt and context engineering](./learn/generative-ai/prompt-and-context-engineering.md)
-4. [RAG fundamentals](./learn/generative-ai/rag-fundamentals.md) (with [Lab 17](./practice/labs/lab-17-basic-rag-pipeline.md)) →
-   [Ingestion and chunking](./learn/generative-ai/document-ingestion-and-chunking.md) (with [Lab 19](./practice/labs/lab-19-chunking-and-similarity.md)) →
-   [Embeddings and vector indexes](./learn/generative-ai/embeddings-and-vector-indexes.md) →
-   [Retrieval and reranking](./learn/generative-ai/retrieval-and-reranking.md) (with [Lab 18](./practice/labs/lab-18-keyword-vector-and-hybrid-retrieval.md)) →
-   [Advanced RAG](./learn/generative-ai/advanced-rag-patterns.md) →
-   [RAG platform components](./learn/generative-ai/rag-platform-components.md) (with [Lab 20](./practice/labs/lab-20-citations-and-access-filters.md))
-5. [Agent fundamentals](./learn/generative-ai/agent-fundamentals.md) →
-   [Components and runtime](./learn/generative-ai/agent-components-and-runtime.md) →
-   [Patterns](./learn/generative-ai/agent-and-multi-agent-patterns.md) →
-   [Memory](./learn/generative-ai/agent-memory.md) (with [Lab 23](./practice/labs/lab-23-agent-traces-tokens-and-cost.md)) →
-   [Tools and actions](./learn/generative-ai/tools-and-actions.md) (with [Lab 21](./practice/labs/lab-21-tool-calling-agent.md) and [Lab 22](./practice/labs/lab-22-human-approval-for-agent-actions.md)) →
-   [MCP and A2A](./learn/generative-ai/mcp-and-a2a-protocols.md) →
-   [Long-running agents](./learn/generative-ai/advanced-and-long-running-agents.md)
-6. [GPU infrastructure and distributed training](./learn/generative-ai/gpus-and-distributed-training.md) →
-   [Model serving and inference](./learn/generative-ai/model-serving.md) →
-   [Serving technologies compared](./learn/generative-ai/serving-technologies.md) →
-   [AI platform and LLMOps](./learn/generative-ai/ai-platform-and-llmops.md)
-7. [AI evaluation](./learn/generative-ai/ai-evaluation.md) (with [Lab 25](./practice/labs/lab-25-versioned-evaluation-dataset.md)) →
-   [AI observability](./learn/generative-ai/ai-observability.md) →
-   [AI safety and security](./learn/generative-ai/ai-safety-and-security.md) (with [Lab 24](./practice/labs/lab-24-prompt-injection-defenses.md)) →
-   [NIST AI RMF and OWASP GenAI guidance](./learn/generative-ai/ai-risk-frameworks.md) →
-   [Advanced AI architectures](./learn/enterprise-and-industry/advanced-ai-architectures.md)
-8. Design exercises: [enterprise RAG](./practice/design-exercises/enterprise-rag.md) and
-   [MCP server platform](./practice/design-exercises/mcp-server-platform.md),
-   [AI gateway](./practice/design-exercises/ai-gateway.md), and
-   [GPU inference cluster](./practice/design-exercises/gpu-inference-cluster.md), with the
-   [AI platform exercises](./practice/design-exercises/ai-platform-exercises.md) collection; case studies
-   [16](./case-studies/enterprise-document-rag-with-access-control.md),
-   [17](./case-studies/customer-support-assistant-with-human-handoff.md),
-   [18](./case-studies/multi-model-ai-gateway.md),
-   [19](./case-studies/secure-mcp-server-for-enterprise-tools.md),
-   [20](./case-studies/cloud-operations-agent-with-least-privilege.md),
-   [21](./case-studies/multi-agent-research-workflow.md),
-   [22](./case-studies/model-serving-platform-on-kubernetes.md),
-   [23](./case-studies/llm-evaluation-and-observability-platform.md),
-   [24](./case-studies/multimodal-knowledge-assistant.md), and
-   [25](./case-studies/production-ai-platform-with-governance.md)
+## Cloud or DevOps engineer to architect
 
-The
-sections, with their topic lists:
-[AI and ML foundations](./learn/ai-and-machine-learning/index.md),
-[Generative AI and LLMs](./learn/generative-ai/llms.md),
-[RAG and vector search](./learn/generative-ai/rag.md),
-[Agentic AI](./learn/generative-ai/agents.md),
-[AI infrastructure and LLMOps](./learn/generative-ai/ai-platforms.md),
-[AI evaluation, security, and governance](./learn/generative-ai/ai-evaluation-and-safety.md).
+You run systems already. This path adds the reasons behind them: requirements, structure, money and trade-offs.
 
-## How the paths map to the design method
+**1. From tasks to decisions.** You start from the business problem and write decisions down.
 
-Every path ends in the twelve-step [design method](./learn/system-design/design-method.mdx). The
-Stage 1 pages cover steps 1-3 (understand the problem, gather requirements, estimate load) and the
-communication skill (C4) you need for every later step.
+- [What does a solutions architect do?](./learn/architecture-practice/the-solutions-architect-role.mdx)
+- [Requirements](./learn/architecture-practice/requirements.mdx)
+- [Quality attributes and trade-offs](./learn/architecture-practice/quality-attributes-and-trade-offs.mdx)
+- [Record and review decisions](./learn/architecture-practice/decisions-and-governance.mdx)
+- [Test an architecture with scenarios](./learn/architecture-practice/evaluating-an-architecture.mdx)
+- [Architecture styles](./learn/software-and-apis/architecture-styles.mdx)
+- [Finding boundaries with event storming](./learn/software-and-apis/finding-service-boundaries.mdx)
 
-## Visual overview
+**2. The ground everything stands on.** You plan accounts, networks and access for a whole company.
 
-**Figure 1 — The three paths share a common first stage and converge on practice.**
+- [Reading another cloud: AWS, Azure and Google Cloud side by side](./learn/cloud-and-platforms/choosing-cloud-services.mdx)
+- [Landing zones: a new account that is safe from the first day](./learn/cloud-and-platforms/landing-zones.mdx)
+- [One cloud account is not enough](./learn/cloud-and-platforms/multi-account-strategy.mdx)
+- [Planning a cloud network](./learn/networking-and-security/cloud-network-plan.mdx)
+- [Connecting many networks](./learn/networking-and-security/connecting-many-networks.mdx)
+- [Connecting an office to the cloud](./learn/networking-and-security/hybrid-connectivity.mdx)
+- [Zero trust networks](./learn/networking-and-security/zero-trust-networks.mdx)
+- [Infrastructure as code](./learn/cloud-and-platforms/infrastructure-as-code.mdx)
+- [Lab 14: Network segmentation with security groups and network ACLs](./practice/labs/lab-14-network-segmentation.md)
+- [Quiz: Networking and hybrid connectivity](./practice/quizzes/networking.md)
 
-```mermaid title="The three paths share a common first stage and converge on practice"
-flowchart TB
-    S1[Stage 1: Think like an architect<br/>10 pages and a quiz, available now]
-    S1 --> B[Beginner path<br/>Foundations → Core architecture]
-    S1 --> A[Accelerated path<br/>Distributed systems → Data → Enterprise → Operations]
-    S1 --> AI[AI path<br/>ML → LLMs → RAG → Agents → Serving → Governance]
-    B --> P[Practice: design exercises and case studies]
-    A --> P
-    AI --> P
-```
+**3. Platforms and delivery.** You make the safe way the easy way for other teams.
 
-Read it top to bottom: everyone starts with the same first stage, branches by background, and ends by
-designing systems and defending the decisions.
+- [Kubernetes: pod, deployment, service](./learn/cloud-and-platforms/kubernetes.mdx)
+- [How Kubernetes chooses a node](./learn/cloud-and-platforms/kubernetes-scheduling.mdx)
+- [Autoscaling, and why it is always late](./learn/cloud-and-platforms/autoscaling.mdx)
+- [GitOps](./learn/cloud-and-platforms/gitops.mdx)
+- [Rolling, blue-green and canary releases](./learn/cloud-and-platforms/releasing-safely.mdx)
+- [Secure delivery](./learn/cloud-and-platforms/secure-delivery.mdx)
+- [Platform engineering](./learn/cloud-and-platforms/platform-engineering.mdx)
+- [Sharing one Kubernetes cluster](./learn/cloud-and-platforms/sharing-a-cluster.mdx)
+- [Lab 13: GitOps reconciliation with a local Git repository](./practice/labs/lab-13-gitops-reconciliation.md)
+- [Quiz: DevOps, DevSecOps, CI/CD, IaC, and platform engineering](./practice/quizzes/devops-and-platform-engineering.md)
+
+**4. Reliability and money.** You can put a number on both.
+
+- [Working with an error budget](./learn/architecture-practice/error-budgets.mdx)
+- [Chaos experiments and game days](./learn/reliability-and-operations/reliability-engineering.mdx)
+- [Failover](./learn/reliability-and-operations/failover.mdx)
+- [Disaster recovery](./learn/reliability-and-operations/disaster-recovery.mdx)
+- [Telemetry that you can afford](./learn/reliability-and-operations/opentelemetry-and-telemetry-cost.mdx)
+- [Learning from incidents](./learn/reliability-and-operations/incident-reviews.mdx)
+- [What drives a cloud bill](./learn/reliability-and-operations/cloud-cost.mdx)
+- [Who spends what, and is it worth it?](./learn/reliability-and-operations/unit-cost-and-allocation.mdx)
+- [Quiz: High availability, reliability, resilience, and DR](./practice/quizzes/reliability-and-disaster-recovery.md)
+
+**5. Full designs.** Two designs in which the platform is the product.
+
+- Exercise: [Exercise: design a multi-account landing zone](./practice/design-exercises/multi-account-landing-zone.md)
+- Exercise: [Exercise: multi-region disaster recovery for a retail platform](./practice/design-exercises/multi-region-disaster-recovery.md)
+- Case study: [Case study 08: Multi-account landing zone and hub-and-spoke network](./case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md)
+- Case study: [Case study 11: Enterprise Kubernetes platform with GitOps](./case-studies/enterprise-kubernetes-platform-with-gitops.md)
+
+## AI architect
+
+You want to build systems around models. You need some experience with software. The mathematics is explained on the way.
+
+**1. How models learn.** You can tell whether a model is good, and when it stops being good.
+
+- [When a computer should learn from examples](./learn/ai-and-machine-learning/learning-paradigms.mdx)
+- [The mathematics behind machine learning](./learn/ai-and-machine-learning/math-for-machine-learning.mdx)
+- [Testing a model honestly](./learn/ai-and-machine-learning/testing-a-model.mdx)
+- [Precision, recall and the threshold](./learn/ai-and-machine-learning/precision-and-recall.mdx)
+- [How neural networks learn](./learn/ai-and-machine-learning/deep-learning.mdx)
+- [From a business question to a model in use](./learn/ai-and-machine-learning/ml-lifecycle.mdx)
+- [When a model gets worse](./learn/ai-and-machine-learning/model-drift.mdx)
+- [Quiz: AI and machine learning foundations](./practice/quizzes/ai-ml-foundations.md)
+
+**2. Language models.** You know what a model does with your text, and what that costs.
+
+- [How a language model works](./learn/generative-ai/llm-fundamentals.mdx)
+- [Attention and transformers](./learn/generative-ai/attention-and-transformers.mdx)
+- [Prompt and context engineering](./learn/generative-ai/prompt-and-context-engineering.mdx)
+- [Choosing a language model and where it runs](./learn/generative-ai/llm-architecture-decisions.mdx)
+- [Model serving](./learn/generative-ai/model-serving.mdx)
+- [The model gateway](./learn/generative-ai/model-gateway.mdx)
+- [Quiz: Generative AI, LLMs, prompt engineering, and context engineering](./practice/quizzes/generative-ai-and-llms.md)
+
+**3. Answers from your own documents.** You build retrieval and measure it apart from the answers.
+
+- [Retrieval-augmented generation (RAG)](./learn/generative-ai/rag-fundamentals.mdx)
+- [Ingestion and chunking](./learn/generative-ai/document-ingestion-and-chunking.mdx)
+- [Embeddings and vector search](./learn/generative-ai/embeddings-and-vector-indexes.mdx)
+- [Retrieval and reranking](./learn/generative-ai/retrieval-and-reranking.mdx)
+- [Measuring retrieval](./learn/generative-ai/measuring-retrieval.mdx)
+- [Access rights and cost in a RAG system](./learn/generative-ai/rag-platform-components.mdx)
+- [Lab 17: Implement a basic RAG pipeline using local documents](./practice/labs/lab-17-basic-rag-pipeline.md)
+- [Lab 20: Add source citations and access filters to a RAG demo](./practice/labs/lab-20-citations-and-access-filters.md)
+- [Quiz: Retrieval-Augmented Generation and vector search](./practice/quizzes/rag-and-vector-search.md)
+
+**4. Agents.** You decide how much a program may do alone.
+
+- [What an AI agent is](./learn/generative-ai/agent-fundamentals.mdx)
+- [Designing tools for an agent](./learn/generative-ai/tools-and-actions.mdx)
+- [Identity and approvals for agents](./learn/generative-ai/agent-identity-and-approvals.mdx)
+- [The agent runtime](./learn/generative-ai/agent-components-and-runtime.mdx)
+- [MCP and A2A](./learn/generative-ai/mcp-and-a2a-protocols.mdx)
+- [Securing MCP servers](./learn/generative-ai/mcp-security.mdx)
+- [Lab 21: Create a tool-calling agent with read-only, simulated tools](./practice/labs/lab-21-tool-calling-agent.md)
+- [Lab 22: Add human approval before an agent performs a simulated write action](./practice/labs/lab-22-human-approval-for-agent-actions.md)
+- [Quiz: Agentic AI, multi-agent systems, MCP, and A2A](./practice/quizzes/agentic-ai.md)
+
+**5. Quality, safety and law.** You can show that the system is good enough, and prove it later.
+
+- [AI evaluation](./learn/generative-ai/ai-evaluation.mdx)
+- [Evaluating agents](./learn/generative-ai/evaluating-agents.mdx)
+- [AI observability](./learn/generative-ai/ai-observability.mdx)
+- [AI safety and security](./learn/generative-ai/ai-safety-and-security.mdx)
+- [Managing AI risk](./learn/generative-ai/ai-risk-frameworks.mdx)
+- [The EU AI Act for architects](./learn/generative-ai/eu-ai-act.mdx)
+- [Lab 25: Compare model outputs using a small, versioned evaluation dataset](./practice/labs/lab-25-versioned-evaluation-dataset.md)
+- [Quiz: AI evaluation, observability, security, safety, and governance](./practice/quizzes/ai-security-and-governance.md)
+
+**6. Full designs.** One system for people who ask, one for the models behind it.
+
+- Exercise: [Exercise: design an enterprise RAG knowledge assistant](./practice/design-exercises/enterprise-rag.md)
+- Exercise: [Exercise: design a GPU inference cluster](./practice/design-exercises/gpu-inference-cluster.md)
+- Case study: [Case study 16: Enterprise document RAG with access control](./case-studies/enterprise-document-rag-with-access-control.md)
+- Case study: [Case study 22: Model-serving platform on Kubernetes with GPU scheduling and autoscaling](./case-studies/model-serving-platform-on-kubernetes.md)
+
+## System design interview
+
+You have an interview soon. Practice speaking while you design: reading alone does not help here.
+
+**1. The method.** You always know what to do next.
+
+- [The design method](./learn/system-design/design-method.mdx)
+- [Capacity estimation](./learn/system-design/capacity-estimation.mdx)
+- [Growing a design from 1,000 to 100 million users](./learn/system-design/growing-a-design.mdx)
+- [Walk a design through its failures](./learn/system-design/failure-analysis.mdx)
+- [Compare options and explain your design](./learn/system-design/presenting-a-design.mdx)
+
+**2. The blocks that come up again and again.** You can explain each one in two minutes, with its weakness.
+
+- [Load balancing](./learn/system-design/load-balancing.mdx)
+- [Choosing a data store](./learn/system-design/choosing-a-data-store.mdx)
+- [Choosing how to replicate data](./learn/system-design/choosing-replication.mdx)
+- [Consistent hashing](./learn/system-design/consistent-hashing.mdx)
+- [Cache tiers and hot keys](./learn/system-design/cache-tiers-and-hot-keys.mdx)
+- [Queues and logs](./learn/system-design/queues-and-logs.mdx)
+- [Rate limiting](./learn/system-design/rate-limiting.mdx)
+- [Unique IDs](./learn/system-design/unique-ids.mdx)
+- [Fan-out on write or on read](./learn/system-design/fan-out-on-write-or-read.mdx)
+- [Real-time connections](./learn/system-design/real-time-connections.mdx)
+
+**3. Timed designs.** Take 45 minutes, an empty page and a clock. Then compare.
+
+- Exercise: [Exercise: design a URL shortener](./practice/design-exercises/url-shortener.md)
+- Exercise: [Exercise: design a rate limiter](./practice/design-exercises/rate-limiter.md)
+- Exercise: [Exercise: design a distributed job scheduler](./practice/design-exercises/job-scheduler.md)
+- Case study: [Chat application](./case-studies/chat-application.mdx)
+- Case study: [Social media platform](./case-studies/social-media-platform.mdx)
+- Case study: [Payment processing platform](./case-studies/payment-processing-platform.mdx)

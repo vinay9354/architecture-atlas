@@ -1,0 +1,164 @@
+---
+title: Do you need a second cloud provider?
+description: Which reasons for a second provider hold up, what it really costs, how to write a plan for leaving, and what residency and sovereignty mean.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+After a large outage at a cloud provider, a member of the board asks, “Why don't we simply use two? Then nothing can happen to us.” It sounds reasonable. With two engines, an aircraft flies on if one of them fails.
+
+But the two engines hang on the same aircraft, with the same pilot and the same fuel. If your login service, your domain names and your delivery pipeline exist only once, both clouds stand still when one of these fails.
+
+After this lesson you can:
+
+- tell good reasons for a second provider from bad ones;
+- say what is easy to move and what is not;
+- write a plan for leaving that fits on one page.
+
+You should know what [lock-in](../cloud-and-platforms/cloud-service-models.mdx#portability-and-lock-in) means.
+
+## Two very different things
+
+- **Divided:** each program runs at **one** provider, but not all at the same one. The shop runs here, the data analysis there. Most companies with two clouds do this.
+- **Doubled:** the **same** program runs at two providers, so that one can take over from the other. This is rare, because all data must be in both places at all times.
+
+If the board member says “two”, the doubled kind is meant. What the company would probably get is the divided kind. Then each failure of **either** provider hurts something. There are more failures than before, not fewer.
+
+## What moves easily, and what does not
+
+“We use Kubernetes and Terraform, so we can move at any time.” Look at it layer by layer:
+
+| Layer                                        | How much can you take along?                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| Program in a container                       | Almost everything                                                                 |
+| Kubernetes settings                          | Most, except storage, load balancer and access rights                             |
+| Infrastructure as code                       | The language and the habits. You rewrite each description, because the parts have other names and properties |
+| Standard database                            | The data and the queries, with a test                                             |
+| Queues, functions, access rights             | The idea. You build the rest again                                                |
+| Large amounts of data                        | Everything, but it takes time and may cost money                                  |
+| What your people know                        | Little. Which alarm is harmless at 3 a.m.?                                         |
+
+The top is easy, and the bottom is expensive. Containers help only at the top.
+
+## Which reasons hold up?
+
+```mermaid title="Does a second provider make sense here?"
+flowchart TB
+  A{"Does a law, a customer or a bought company demand it?"} -->|"yes"| K{"Is the benefit greater than the full cost?"}
+  A -->|"no"| B{"Does only the other one have something you really need?"}
+  B -->|"yes"| K
+  B -->|"no"| C{"Are two regions at one provider still not safe enough?"}
+  C -->|"yes"| K
+  C -->|"no"| N["Stay, and write a plan for leaving"]
+  K -->|"no"| N
+  K -->|"yes"| J["Yes, but divided: each program in one place"]
+```
+
+| You hear                               | True if                                                          | Not enough if                                               |
+| -------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------- |
+| “We bought a company that is there”    | Moving it would cost more than running both                      | New programs go there as well, only out of habit            |
+| “A customer demands it”                | It is in the contract, and the contract pays for it              | Somebody might ask one day                                  |
+| “The supervisor wants a way out”       | A rule demands it for this service                               | A tested plan for leaving would be enough                   |
+| “It is safer”                          | You have two regions, and the remaining risk is still too great  | You have only one region so far                             |
+| “We do not want to depend on anybody”  | There is a real event that would make you leave, with a number    | This is the only reason                                     |
+
+### The full cost
+
+Suppose that a shop wants to double its most important service. The rented computers are the smaller part. In addition:
+
+- a second foundation: accounts, network, access rights, logs, rules for security;
+- all data, copied continuously, and paid for each time it leaves a provider;
+- people who know both. Each team on call must be able to repair both at night;
+- the slowest common way. You use only what both have, so you do yourself what each of them would do for you.
+
+And then the test: if you never switch over, you do not know whether it works. A second region at the **same** provider gives you most of the protection for far less. The rest is a risk that you can accept in writing.
+
+## The plan for leaving
+
+A second provider is an expensive way not to be helpless. A cheap one is an **exit plan**. It answers seven questions on one page:
+
+1. **When would we leave?** Price doubled, service ended, contract broken, new law.
+2. **Where to?**
+3. **In which order?** What goes first, what last?
+4. **How do we get our data out, in which format?** An open one that others can read.
+5. **How long does it take?** Calculate it, and add the time for tests.
+6. **What does it cost?** In money and working days.
+7. **When did we last try it?** Once a year, take one database out, load it somewhere else and run a query.
+
+The seventh question makes it a plan. Without it, it is an essay.
+
+**The law helps you in the European Union.** The Data Act gives customers of cloud services a right to switch. The contract may demand at most two months' notice. After that, the move should be possible within 30 days, or up to seven months if the provider shows that 30 days cannot be done. You can also extend the time
+yourself once. From **12 January 2027**, providers may no longer charge for the switching itself, not even for taking the data out. Until then, they may charge at most what it costs them. For using two
+providers at the same time, they may still pass on their cost of data transfer. What applies to your contract is a question for a lawyer.
+
+## Residency and sovereignty
+
+These two words are often mixed up:
+
+- **Residency:** where are the data? In Frankfurt, for example.
+- **Sovereignty:** whose laws apply, and who can demand access? A data center in Frankfurt may belong to a company from another country, whose courts may have something to say as well.
+
+If your rule only speaks of the place, a normal region in that country is usually enough. If it speaks of control, look at the **sovereign clouds**. All three large providers have some:
+
+| Provider  | Examples                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| Amazon    | AWS European Sovereign Cloud: a separate cloud for Europe                                         |
+| Microsoft | Sovereign Public Cloud, Sovereign Private Cloud on your own machines, and clouds run by national partners |
+| Google    | Data Boundary in the public cloud, Dedicated run by a local partner, Distributed Cloud without any connection |
+
+Treat such an offer like a **new provider**, not like one more region. It may be separate from the rest, with its own accounts and fewer services. So everything about the full cost applies here as well. And think of the copies: logs, backups and
+the help desk are part of the question too.
+
+## When it has already happened
+
+Your company buys another one, which runs 40 programs at a different provider. Now the question is no longer “shall we add one?” It is “move 40 programs, or live with both?” For the first two years, living with both is often cheaper. Then do this:
+
+- one login for all people, in both clouds;
+- the same rules in both for security, names and logs, even if they are written differently;
+- all security logs in one place;
+- each program in only **one** cloud, and no conversation between the clouds a hundred times for each click;
+- a date on which you ask the question again.
+
+### Common mistakes
+
+- **Never using anything special.** For fear of depending on somebody, a team runs its own databases and queues. It pays each day for a move that never comes.
+- **Copying everything across.** Send results to the other cloud, not the raw data.
+- **Forgetting what is shared.** Login, domain names and the delivery pipeline belong in every calculation about safety.
+
+## Check yourself
+
+<Quiz
+  question="A company runs the shop at provider A and payments at provider B. A customer needs both to buy something. How safe is that, compared with one provider?"
+  options={[
+    {text: 'Safer, because the risk is spread.', why: 'It would be spread if one could do the work of the other. Here, both are needed.'},
+    {text: 'The same, if both providers are equally good.', why: 'Two equally good providers do not usually fail on the same day. So there are more bad days for the shop.'},
+    {
+      text: 'Less safe, because a failure of either one stops the sale.',
+      correct: true,
+      why: 'Parts that are all needed add up their failures. Only doubling helps, and that is much more expensive.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A rule says that patient data must be stored in your country. Your provider has a region there. What do you do first?"
+  options={[
+    {
+      text: 'Read whether it speaks only of the place, or also of control.',
+      correct: true,
+      why: 'For the place, the region may be enough. If the rule also names who may operate the system or get access, you need more.',
+    },
+    {text: 'Move to a sovereign cloud at once.', why: 'That is like changing the provider. Do it if the rule demands it, and not out of caution.'},
+    {text: 'Nothing, because the region is in the country.', why: 'Backups, logs and the help desk may be elsewhere. Check those as well.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- European Union, [Data Act, Regulation (EU) 2023/2854](https://eur-lex.europa.eu/eli/reg/2023/2854/oj/eng): Article 25 on notice and time limits, Article 29 on charges, Article 34 on using several services at the same time.
+- Amazon Web Services, [European Sovereign Cloud](https://docs.aws.amazon.com/whitepapers/latest/overview-aws-european-sovereign-cloud/introduction.html): an independent cloud for Europe.
+- Microsoft, [Sovereign Cloud](https://learn.microsoft.com/en-us/azure/azure-sovereign-clouds/): the public, private and partner offers.
+- Google Cloud, [Sovereign Cloud](https://cloud.google.com/sovereign-cloud): the three offers.

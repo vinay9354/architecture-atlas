@@ -1,0 +1,194 @@
+---
+title: A site that works without the cloud
+description: How a warehouse, shop or ship keeps working when its line fails, which decisions it may take alone, and how its work gets back into the central system.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+AtlasMart runs its [warehouse software in the cloud](../../case-studies/hybrid-migration-with-private-connectivity.md).
+One morning an excavator cuts both lines. In the hall stand 300 people with scanners. They know which parcels to pack. But
+the labels come from the cloud, so nothing leaves the building.
+
+Meanwhile, customers cancel orders on the website, which works perfectly. The hall does not hear of it.
+
+A **site that works offline** has its own copy of the data it needs, may take a small set of decisions alone, and hands in its
+work later. The hard part is not the server in the hall. It is to decide **who may change what** while the two sides cannot
+talk.
+
+After this lesson you can:
+
+- divide decisions between a site and the central system, so that few conflicts are possible;
+- calculate how long it takes to catch up after an outage;
+- list what must never be done offline.
+
+You should know why [edge computing](./edge-and-distributed-cloud.mdx) exists, and what a [write
+conflict](../distributed-systems/write-conflicts.mdx) is. Phones have a similar problem: see [offline-first mobile
+apps](../software-and-apis/offline-first-mobile-apps.mdx).
+
+## What the site needs
+
+```mermaid title="The site server is always on the way"
+flowchart TB
+    SC["Scanners and<br/>label printers"] -->|"every scan"| E["Site server:<br/>checks and records"]
+    CO[("Copy: tasks for the<br/>next 8 hours, products,<br/>label numbers")] -->|"read"| E
+    E -->|"line works:<br/>pass on"| W["Warehouse software<br/>in the cloud"]
+    E -->|"line is down:<br/>write down"| L[("Local log")]
+    L -->|"later: hand in"| W
+    W -->|"refresh every minute"| CO
+```
+
+**A copy with a clear border.** A cache holds what someone happened to ask for. A copy holds **everything** in a defined area:
+here, all tasks for the next 8 hours. If it is incomplete, an alarm must ring while the line still works.
+
+**A log on disk.** Each action gets a unique number and is written down before it takes effect. When it is handed in twice,
+the cloud [recognizes the repeat](../distributed-systems/idempotency-and-delivery.mdx).
+
+**Numbers in advance.** A parcel needs a label number that no other parcel has. So the carrier gives the hall a block of
+numbers for one day. No two sides can use the same one.
+
+**Daily use.** The scanners always talk to the site server, also on good days. A way that is used only twice a year does
+not work when you need it. If the site server itself fails, the scanners talk to the cloud directly.
+
+### When is the line really down?
+
+One lost packet is not an outage. A bad line that comes and goes would make the hall switch back and forth. So wait in both
+directions:
+
+```mermaid title="Switching slowly, in both directions"
+stateDiagram-v2
+    [*] --> Connected
+    Connected --> Alone: no answer for 60 seconds
+    Alone --> CatchingUp: line stable for 5 minutes
+    CatchingUp --> Connected: log is handed in
+    CatchingUp --> Alone: line lost again
+```
+
+## Who may change what
+
+This table is the real design. Each piece of data gets **one owner** for the time of the outage. Then most changes can simply
+be copied afterwards.
+
+| Data                                    | Who may change it offline | After the outage                                       |
+| --------------------------------------- | ------------------------- | ------------------------------------------------------ |
+| Progress of a task: open, packed, sent  | Only the hall             | The hall's value counts. It only moves forward         |
+| The order: active, cancelled            | Only the cloud            | The cloud's value counts                               |
+| Number of pieces on a shelf             | Both, as "minus 2"        | Add up all changes. Below zero means: go and count     |
+| Reports such as "damaged"               | Only the hall             | Keep them all                                          |
+| Users and their rights                  | Nobody                    | No change was possible                                 |
+
+One owner per field does not solve everything. An order was **cancelled in the cloud and packed in the hall**. Both changes
+are correct, and together they make no sense. No program can merge that. It needs a business rule:
+
+- Packed, but still in the hall: put the goods back, and cancel the label.
+- Already on the truck: ask the carrier to return the parcel.
+
+How often does this happen? The hall ships 60,000 orders a day, so about 20,000 in 8 hours. If 0.5 percent of them are
+cancelled after they were given to the hall (an assumption), that is 100 orders. A hundred parcels to put back are
+cheaper than a hall that stands still. **Calculate the damage before you build something clever to avoid it.**
+
+Do not use the clock to decide. If the clock in the hall runs 90 seconds fast, "the last change wins" keeps "packed" and
+silently loses the cancellation.
+
+## Catching up takes longer than you think
+
+In its busiest hour, AtlasMart scans 19.4 times a second. Assume an outage of 8 hours at that rate:
+
+- **Log:** 19.4 × 3,600 × 8 = 558,720 scans. At 2 kilobytes each, that is 1.1 gigabytes. A small server is enough.
+
+After the outage, new scans keep coming, on average 8.1 a second. Only what is left over reduces the pile:
+
+> time to catch up = pile ÷ (speed of handing in − new work)
+
+| The cloud accepts | Left for the pile   | Time to catch up |
+| ----------------: | ------------------: | ---------------: |
+|      30 a second  |  30 − 8.1 = 21.9    |        7.1 hours |
+|      60 a second  |  60 − 8.1 = 51.9    |        3.0 hours |
+
+The disk and the line are not the limit. The **receiver** is. During these hours, the cloud still shows old numbers, and staff
+must know it. Also limit the speed for each site. After a failure of the whole region, all sites come back in the same minute.
+
+You can shrink the pile too. Hand in "task finished" once, and not every single scan. Hand in important things first, such as
+parcels that have left the building.
+
+## What must not happen offline
+
+Write this list together with the people in the hall, and let the software enforce it:
+
+1. **Work outside the copy.** Tasks that arrived after the cut do not exist here.
+2. **Decisions that need the whole picture,** such as giving the last piece to another order.
+3. **Labels after the block of numbers is used up.** Put the parcels aside.
+4. **New users and new rights.** People log in with what was stored at their last check, for 12 hours at most.
+
+**The cloud has duties too.** It must know that the hall works alone. Then it refuses changes that the hall cannot see, such as a
+new address for an order that is being packed. It also tells the customer that a cancellation may come too late.
+
+## Is it worth it?
+
+| Situation                                      | A sensible choice                                           |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| Outages of minutes, a few times a year         | A second line; scanners store their scans and send them later |
+| Outages of hours stop the whole business       | A site that works offline                                   |
+| Nearly always offline, such as a ship          | The site is the main system, and the center gets reports    |
+| Every action needs the whole picture           | Wait, and invest in better lines                            |
+
+The price is a second system that must know the rules, an agreement with the business about each row of the table, and regular
+practice.
+
+### Common mistakes
+
+- **Rebuilding the whole warehouse software on site.** The site carries out tasks. Planning stays in the cloud.
+- **Storing results, not changes.** "The shelf has 1 piece" overwrites the other side. "Minus 2" can be added.
+- **Asking the business last.** Whether a cancelled parcel may leave is not a technical question.
+- **Never practicing.** Pull the plug on a quiet shift, for hours, and measure how long catching up takes.
+
+## Check yourself
+
+<Quiz
+  question="After 4 hours offline, a site has 216,000 actions in its log. The center accepts 40 a second, and 10 new ones arrive each second. How long does catching up take?"
+  options={[
+    {
+      text: '1.5 hours',
+      why: '216,000 ÷ 40 = 5,400 seconds forgets that new work keeps coming.',
+    },
+    {
+      text: '2 hours',
+      correct: true,
+      why: 'Only 40 − 10 = 30 a second are left for the pile. 216,000 ÷ 30 = 7,200 seconds.',
+    },
+    {
+      text: '4 hours, as long as the outage',
+      why: 'The length of the outage does not decide it. The size of the pile and the free speed of the receiver do.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="During the outage, the hall packs an order that the customer cancelled on the website. What should happen afterwards?"
+  options={[
+    {
+      text: 'The later change wins.',
+      why: 'Either the cancellation is lost, or nobody knows that a packed parcel stands in the hall.',
+    },
+    {
+      text: 'The site server should have refused to pack it.',
+      why: 'It could not know. The cancellation happened on the other side of the broken line.',
+    },
+    {
+      text: 'Both facts are kept, and a task “put the goods back” is created.',
+      correct: true,
+      why: 'Both changes are true. A business rule must turn the combination into work for somebody.',
+    },
+  ]}
+/>
+
+## Sources
+
+- The example extends the case study [moving the warehouse software to the
+  cloud](../../case-studies/hybrid-migration-with-private-connectivity.md). The rates of scans and orders come from there. The
+  times, the 0.5 percent and the sizes are assumptions.
+- Marc Shapiro and others, [A comprehensive study of Convergent and Commutative Replicated Data
+  Types](https://inria.hal.science/inria-00609399), 2011: changes that can be added in any order. Checked on 17 December
+  2026.
+- Martin Kleppmann and others, [Local-first software](https://www.inkandswitch.com/local-first/), 2019: programs that work on
+  their own copy. Checked on 17 December 2026.

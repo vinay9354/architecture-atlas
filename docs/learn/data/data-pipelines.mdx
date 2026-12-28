@@ -1,0 +1,210 @@
+---
+title: Data pipelines
+description: How data gets from the systems that run a business to the reports about it, so that a failed night means a late number and not a wrong one.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Every night a script copies yesterday's orders from the shop database to a reporting database. One night it stops halfway,
+because the network fails. Somebody starts it again in the morning. At nine the sales manager celebrates a record day. In
+fact, half of the orders are in the report twice.
+
+A **data pipeline** is a series of steps that takes data from where it is created, changes it, and delivers it to where it
+is used. Copying is the easy part. The skill lies in what happens when a step fails, arrives late or runs twice.
+
+After this lesson you can:
+
+- choose how to get data out of a source, and know what each way misses;
+- arrange the steps so that readers never see a half-finished result;
+- prove that nothing was lost on the way.
+
+You should know what a [database transaction](./relational-databases.mdx) is.
+
+## First ask how fresh it must be
+
+“Real time” means something different to everybody. Ask what somebody will **do** with the number, and how soon.
+
+| Somebody will…                               | Needed age         | Way of working                                      |
+| -------------------------------------------- | ------------------ | --------------------------------------------------- |
+| Read a report in the morning                 | One day            | **Batch**: one run a night over a finished day      |
+| Adjust a sale during the day                 | Some minutes       | Small batches every few minutes                     |
+| Stop a payment that looks like fraud         | Under a second     | **Streaming**: handle each event when it arrives    |
+
+A streaming job runs all the time, and so does the duty to watch it. Start with batch unless somebody can name the decision that needs fresher data.
+
+## Four ways to get data out
+
+| Way                                                | Sees deletes?        | Load on the source           | Watch out for                                    |
+| -------------------------------------------------- | -------------------- | ---------------------------- | ------------------------------------------------ |
+| **Copy the whole table**                           | Yes, they are missing | High, and grows with the table | Only for small tables                          |
+| **Ask for changes**: `updated_at` after the last run | No                 | Medium, needs an index       | Rows that forget to set the time stay invisible  |
+| **Read the database's log**                        | Yes                  | Low                          | One more system, connected to the source's disk  |
+| **Receive [events](../software-and-apis/event-streaming.mdx)** that the source publishes | If it publishes them | Low                          | Needs work by the source team                    |
+
+The third way is called **change data capture**. A database already writes every change into a log for its own safety. A
+connector reads that log and sends each insert, update and delete onward.
+
+```mermaid title="Change data capture: a snapshot, then the changes"
+sequenceDiagram
+  participant D as Source database
+  participant C as Connector
+  participant T as Target table
+  C->>D: note log position 100
+  C->>D: read all existing rows
+  C->>T: write the rows
+  loop every change after position 100
+    D-->>C: order 7 paid, position 101
+    C->>T: change order 7, if 101 is newer
+  end
+```
+
+Because the position is noted before the copy, no change falls between the copy and the stream. Three rules make it work in
+practice:
+
+- **Expect repeats.** After a crash, the connector may send the last changes again. Store the log position with each row and
+  ignore anything that is not newer.
+- **Keep the order per row.** Use the primary key as the message key, so that all changes to one order stay [in one
+  partition](../system-design/queues-and-logs.mdx).
+- **Watch the source's disk.** PostgreSQL keeps its log until the connector has read it. The size is unlimited by default. If
+  your connector stops on Friday, the shop's database can run out of disk on Sunday. Set a limit, and raise an alarm long
+  before it.
+
+An application should not write to both places itself. One of the two writes will fail some day. [Outbox and
+inbox](../distributed-systems/outbox-and-inbox.mdx) shows the safe way.
+
+## Keep the raw copy
+
+Older pipelines cleaned the data first and loaded only the result: extract, transform, load, or **ETL**. Most new ones load
+the raw data first and transform it afterwards, inside the target system: **ELT**.
+
+The reason is repair. Someday you will find an error in your calculation. With the raw copy you correct the code and
+calculate again. Without it you must ask the source for data that it may have deleted.
+
+Transform first when raw data must not arrive at all, for example names that may not leave a country. In any case, raw data
+is your most sensitive copy. Limit who can read it, and how long it lives.
+
+## Steps with clear edges
+
+Draw the pipeline as a graph: each box is a task, each arrow means “must succeed first”. A program called an
+**orchestrator** starts the tasks in order, repeats failed ones and shows what is late. Apache Airflow, Dagster and Prefect
+are examples.
+
+```mermaid title="One night, for one business day"
+flowchart TB
+    W1["Wait until all orders<br/>of the day are here"] -->|complete| O["Clean orders"]
+    W2["Wait until all clicks<br/>of the day are here"] -->|complete| K["Clean clicks"]
+    O -->|rows| R["Compare with<br/>the source"]
+    R -->|"counts match"| S["Daily sales"]
+    K -->|rows| F["Visits that<br/>became orders"]
+    O -->|rows| F
+    S -->|checked| P["Publish all"]
+    F -->|checked| P
+```
+
+Three habits separate a pipeline that can be repaired from the script in the opening:
+
+**Start when the data is complete, not when the clock says so.** At 01:00 the last orders may still be on their way. Wait
+for a sign, such as a log position later than midnight.
+
+**Replace, do not add.** A task for Tuesday writes all of Tuesday, and overwrites what was there. Running it twice then gives
+the same result. [Incremental processing](./incremental-processing.mdx) shows how, also for late data and for repeating
+whole months.
+
+**Publish in one step.** Write the new result where nobody sees it, check it, and then switch. If a check fails, readers keep
+yesterday's result with a note about its age. This order is called **write, audit, publish**.
+
+### How much time do you have?
+
+Add up the longest path through the graph, not all tasks. Assume that the click branch takes 20 + 140 + 60 minutes, the
+order branch 10 + 40 + 10 + 20, and publishing 10. The branches run side by side, so the night takes 220 + 10 = 230 minutes.
+Making the order branch faster would gain nothing.
+
+If the run starts at 01:00, it ends at about 05:00. If the results are due at 16:00, there are 11 hours left. That is
+enough to repeat the whole run twice, and it is your real safety margin.
+
+## Two kinds of checks
+
+**Validation** asks whether the rows look right. Is the order number there? Is the quantity between 1 and 99? Is each
+order there only once? Put bad rows aside and count them.
+
+**Reconciliation** asks whether the rows are all there. For this you need a number from **outside** the pipeline: the source
+team's own count and total for the day.
+
+You need both. Suppose the source has 60,000 orders and your table has 59,100. Every one of the 59,100 rows is perfect, so
+validation reports no problem. Only the comparison shows that 900 are missing. Exactly twice the expected number points to a
+repeated run. A few too many often point to a time zone, where orders at 23:30 land on the wrong day.
+
+What should these checks promise to others? That belongs in a [data contract](./data-contracts.mdx).
+
+## Which way fits?
+
+| Choice                   | Good when                                                  | Poor when                                       |
+| ------------------------ | ---------------------------------------------------------- | ----------------------------------------------- |
+| Batch                    | Results are read on a schedule                             | Somebody must act within minutes                |
+| Streaming                | A named decision needs it                                  | The only reader is a daily report               |
+| Asking for changes       | A quick start; the source never deletes                    | Every change counts                             |
+| Change data capture      | You need all changes, with little load on the source       | The source team cannot allow access to its log  |
+
+### Common mistakes
+
+- **Only checking whether the job ran.** A green job with zero rows is still green. Check the number of rows.
+- **Repeating a month on the machines of the nightly run.** The nightly run is then late too. Use separate capacity.
+- **Forgetting deletes.** A customer's data that was erased in the shop must also go from the raw copy and all results.
+- **Copying all columns.** A connector sends whatever you let it see. Publish only the columns you need, and leave addresses
+  at the source.
+
+The [change data capture exercise](../../practice/design-exercises/cdc-pipeline.md) lets you design one yourself.
+
+## Check yourself
+
+<Quiz
+  question="All validation rules pass, but the report shows 5% fewer orders than the shop. Why did validation not notice?"
+  options={[
+    {
+      text: 'The rules were too loose and should be made stricter.',
+      why: 'Stricter rules look harder at the rows that arrived. They still say nothing about rows that did not.',
+    },
+    {
+      text: 'It only looks at rows that are there.',
+      correct: true,
+      why: 'Missing rows break no rule. Compare the count and the total with a number from the source.',
+    },
+    {
+      text: 'It ran too early, before the report was finished.',
+      why: 'Running it later would give the same answer: every row that is present is fine.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You get changes with “updated_at after the last run”. Support deletes a test order in the shop. What does your report show?"
+  options={[
+    {
+      text: 'The order disappears with the next run.',
+      why: 'A deleted row has no updated_at any more. The query cannot return a row that does not exist.',
+    },
+    {
+      text: 'The order stays in the report.',
+      correct: true,
+      why: 'Your query never hears of the delete. Read the log, compare with a full copy now and then, or let the source mark rows as deleted.',
+    },
+    {
+      text: 'The next run fails with an error.',
+      why: 'It would be better if it did. The run succeeds, and the difference grows quietly.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Debezium, [Connector for PostgreSQL](https://debezium.io/documentation/reference/stable/connectors/postgresql.html): the
+  snapshot and the stream, repeats after a crash, message keys, deletes, and log files that pile up.
+- PostgreSQL, [Logical decoding concepts](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html): why the
+  log is kept when nobody reads it, and why changes can come twice.
+- PostgreSQL, [Replication settings](https://www.postgresql.org/docs/current/runtime-config-replication.html):
+  `max_slot_wal_keep_size` and its default without a limit.
+- Apache Airflow, [Best practices](https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html): tasks that can
+  be repeated and leave no partial results.

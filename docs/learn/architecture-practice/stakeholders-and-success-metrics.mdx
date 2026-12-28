@@ -1,0 +1,194 @@
+---
+title: Stakeholders and success metrics
+description: Find the people a system touches before they surprise you, and agree on one number that will show whether the work was worth it.
+level: beginner
+minutes: 14
+checked: 2026-12-28
+---
+
+A shop builds a page on which customers can follow their parcels. The page works, it is fast, and it is finished on time. On the first
+day, two people call the team. The support staff ask why customers see something else than they do. The security team asks who
+approved it. Three months later the director asks whether it was worth the money, and nobody can say.
+
+The code was fine. Two questions had not been asked at the start: **who is affected**, and **how will we know that it worked?**
+
+A **stakeholder** is anybody who can influence the system or is affected by it. A **success metric** is the number that will show whether the
+work reached its goal.
+
+After this lesson you can:
+
+- find the people whom a project usually forgets;
+- decide whom to involve closely and whom to keep informed;
+- turn a wish into a number with a starting point, a target and a date.
+
+It helps to know the story from [What does a solutions architect do?](./the-solutions-architect-role.mdx) The shop is fictional, and its
+numbers are assumptions.
+
+## Who is affected?
+
+Most people think of the users and the person who pays. Six questions find the others:
+
+| Ask                                         | In the parcel project                                                 |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| Who pays, and who can say no?               | The head of customer support, who wants fewer calls                   |
+| Who uses it?                                | Customers, and the support staff who answer their questions           |
+| Who keeps it running?                       | The team that is called at night when it fails                        |
+| Who answers for the risks?                  | Security, legal, finance                                              |
+| Who owns the systems it talks to?           | The team of the order system; the supplier that sends the parcel news |
+| Who feels it without ever using it?         | The warehouse, if its daily list comes from the same data             |
+
+The last three are forgotten most often. They are also the ones who can stop a project a week before the launch, because
+they learn about it a week before the launch.
+
+Then talk to each of them, briefly. Two questions are enough to begin: **“What should be better afterwards?”** and **“What worries
+you?”** The second one is the more useful. Here is what came out:
+
+- **Support staff:** “We are worried about one more screen to look at.” So they get the same page as the customers.
+- **Order system team:** “We are worried that your page slows us down.” So the page may ask them for very little.
+- **Security:** “We are worried about addresses in one more place.” So the new system stores no addresses at all.
+
+Three short talks changed the design three times, and no code had to be rewritten.
+
+## Whom to involve, and how much
+
+You cannot invite everybody to every meeting. Two questions help to sort: how much **power** does somebody have over the project, and
+how much **interest** in its daily details?
+
+|                    | Little interest                                                                           | Much interest                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Much power**     | **Keep satisfied.** Short news, and questions about their own rules. *Security, finance*  | **Decide together.** Goal, limits and big choices. *Head of support*          |
+| **Little power**   | **Keep an eye on.** A short note now and then. *Marketing*                                | **Keep informed and ask often.** Show them early versions. *Support staff, customers* |
+
+The places are a judgment, and they change. If the project starts to store payment data, the security team moves to the right at once.
+
+Do not read “little power” as “unimportant”. A single customer has no power over the project, but the whole project exists for customers. They
+rarely sit in your meetings, so bring their voice in: listen to recorded calls, and watch five people use an early version.
+
+## From a wish to a number
+
+“Customers should trust our delivery” is a good wish. But you can never say that it has been reached. Go down step by step until you
+arrive at something that you can count.
+
+```mermaid title="From a wish to numbers"
+flowchart TB
+  G["Wish: customers trust our delivery"]
+  M["Success metric: calls about parcels"]
+  E["Early sign: status visible within 60 seconds"]
+  U["Early sign: customers open the page"]
+  G -->|"how would we notice?"| M
+  M -->|"what must happen first?"| E
+  M -->|"what must happen first?"| U
+```
+
+A success metric is complete when it has five parts:
+
+| Part           | Example                                                              |
+| -------------- | -------------------------------------------------------------------- |
+| What we count  | Calls to support with the reason “Where is my parcel?”               |
+| Today          | 9,000 a week, the average of the last six months                     |
+| Target         | At most 5,400 a week, which is 40% fewer                             |
+| Until when     | Six months after the launch                                          |
+| Who reports it | The head of customer support                                         |
+
+“Today” is the part that is missing most often. Without it, “40% fewer” means nothing: 40% fewer than what? Measure it **before** you
+change anything. Afterwards it is too late.
+
+### Is it the right number?
+
+The shop delivers 60,000 orders a day. That is 420,000 a week, so 9,000 calls are 2.1 for every 100 orders. The target of 5,400 calls
+is 1.3 for every 100.
+
+Now suppose that the shop grows by 30%. It sends 546,000 orders a week. If customers call just as rarely as planned, 1.3 times for every
+100 orders, there are about 7,000 calls. The page did exactly what it should, and the target of 5,400 is missed.
+
+So when the business grows or shrinks, count **per order**, per customer or per visit. Write the target like this: “from 2.1 to 1.3
+calls for every 100 orders”.
+
+### Early signs
+
+The calls will fall slowly, and other things move them too. In a week with heavy snow, everybody calls. You do not want to wait six months to
+learn that something is wrong. So add one or two **early signs** that the system can measure from the first day:
+
+- Do 99 of 100 parcel messages appear on the page within 60 seconds?
+- Of the customers who wait for a parcel, how many open the page?
+
+If nobody opens the page, the calls will not fall. You know that after a week, not after half a year. But an early sign is not the goal. A page that
+is opened a million times while the phones keep ringing has failed.
+
+## Name what the business does
+
+When you talk to many departments, everybody uses the names of programs: “that is in the old system”, “ask the people from the
+warehouse tool”. Programs change. What the company must be able to do changes much more slowly.
+
+A **business capability** is something the business is able to do, named without any program or department: “take orders”, “follow
+parcels”, “inform customers”. It helps in two ways:
+
+- **It makes the size of a project clear.** “We improve *follow parcels* and *inform customers*. *Take orders* stays as it is.”
+- **It shows what exists twice.** If four programs all “inform customers”, somebody should ask why.
+
+Large companies keep a map of all their capabilities. [Enterprise architecture
+practice](../enterprise-and-industry/enterprise-architecture-practice.mdx) shows how it is used. For one project, a list of five to ten is
+enough.
+
+### Common mistakes
+
+- **The loudest person writes the plan.** Check each wish against the success metric. Does it reduce the calls?
+- **Nobody asks the people who run it.** Then the first failure at night is also the first time they see the system.
+- **Five most important numbers.** If they disagree, nobody knows what to do. Choose one, and call the others early signs.
+- **A number that can only look good.** Page views and downloads grow with every advertisement. Ask: could this number improve while the
+  problem stays?
+- **A list that is written once.** New people appear when the plan changes. Look at the list again whenever the system starts to
+  touch something new.
+
+The next step is to say what the system must do, and how well: [Requirements](./requirements.mdx).
+
+## Check yourself
+
+<Quiz
+  question="Which of these is a complete success metric?"
+  options={[
+    {text: '“Parents should find it much easier to book a doctor for their child.”', why: 'This is a good wish. But nobody can say on a certain day whether it has been reached.'},
+    {text: '“40% fewer missed appointments.”', why: 'Fewer than what, and until when? Without the number of today and a date, nobody can check it.'},
+    {
+      text: '“Missed appointments fall from 10 to 6 in 100 by June; the practice manager reports them.”',
+      correct: true,
+      why: 'It says what is counted, where it stands today, the target, the date and who reports it. It also counts per 100 appointments, so growth does not hide the result.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The security team can stop your project, but has no interest in its daily details. What is a good way to work with them?"
+  options={[
+    {text: 'Invite them to every weekly meeting.', why: 'They will soon stop coming, and may miss the one meeting that matters.'},
+    {
+      text: 'Ask early about their rules, then send short news.',
+      correct: true,
+      why: 'You learn the limits while changes are still cheap, and you take little of their time.',
+    },
+    {text: 'Show them the finished system and ask for approval.', why: 'If they find a problem now, it is expensive for everybody. This is how projects stop in the last week.'},
+  ]}
+/>
+
+<Quiz
+  question="One month after the launch, many customers open the new page, but the number of calls has not changed. What do you do?"
+  options={[
+    {
+      text: 'Listen to some calls and find out why people still ring.',
+      correct: true,
+      why: 'The early sign is good and the goal does not move. So something between them is not as you thought. Perhaps the page does not answer the question that people have.',
+    },
+    {text: 'Report the page views as the success.', why: 'The page was built to reduce calls. Many visits with the same number of calls may even mean that people do not find their answer.'},
+    {text: 'Nothing. Six months are not over yet.', why: 'The target date is no reason to wait. Early signs exist so that you can act sooner.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- UK Government, [How the discovery phase
+  works](https://www.gov.uk/service-manual/agile-delivery/how-the-discovery-phase-works): learning about users first, measuring what the
+  problem costs today, and planning how to measure success.
+- A. L. Mendelow, [Environmental Scanning: The Impact of the Stakeholder Concept](https://aisel.aisnet.org/icis1981/20/), 1981: the power
+  of stakeholders as a way to decide how closely to follow them. Only the abstract was checked.

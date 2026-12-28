@@ -1,0 +1,225 @@
+---
+title: High availability in numbers
+description: How to calculate what availability a design can reach, why more copies often do not help, and which change brings the most minutes.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+“We have three servers in three data centers. So we are highly available.” A week later the service is down for an hour, because
+the sign-in service of another team has a problem. The three servers were running all the time.
+
+Copies help only against the failure of the thing that was copied. A little arithmetic shows you, before you build, which parts
+use up your allowed downtime.
+
+**Availability** is the share of time in which a system does its job. **High availability** means designing it so that it goes on
+working when single parts fail.
+
+After this lesson you can:
+
+- turn a target such as 99.9% into minutes, and share them out;
+- calculate parts that depend on each other, and parts that replace each other;
+- recognize when another copy brings nothing.
+
+You need multiplication and percentages, and an idea of what a load balancer and a database do.
+
+## A target is a budget of minutes
+
+| Availability | May be down in 30 days | May be down in a year |
+| -----------: | ---------------------: | --------------------: |
+|          99% |              7.2 hours |             3.65 days |
+|        99.9% |           43.2 minutes |            8.76 hours |
+|       99.95% |           21.6 minutes |            4.38 hours |
+|       99.99% |            4.3 minutes |          52.6 minutes |
+|      99.999% |             26 seconds |           5.3 minutes |
+
+Look at 99.99%. In four minutes, a person is hardly awake, let alone finished with a repair. From here on, everything has to
+switch automatically. That is why each further nine costs much more than the last.
+
+Which number you need is a business decision. See [service levels and recovery
+objectives](../architecture-practice/service-levels-and-recovery-objectives.mdx).
+
+## Parts you need all of
+
+If a request needs part A **and** part B, both must work. Their availabilities are multiplied:
+
+```text
+0.999 × 0.999 = 0.998
+```
+
+Two parts with 99.9% each give 99.8%. The chain is always worse than its weakest part.
+
+For small numbers there is a shortcut: **simply add the minutes.** Two parts that are down for 43 minutes each make about 86
+minutes together. The exact value is a tiny bit lower, because they are sometimes down at the same time.
+
+The parts you do not own count too: the name lookup, the sign-in service, a payment provider. Amazon's advice is to have few
+such dependencies, and to choose ones that aim at least as high as you do.
+
+## Parts that replace each other
+
+If a request needs part A **or** part B, it fails only when both are down. So multiply the times in which they are **down**:
+
+```text
+one server is down 0.5% of the time
+both at once: 0.005 × 0.005 = 0.000025, so 99.9975% available
+```
+
+Two mediocre servers beat one excellent one. But the formula has two conditions, and they are often forgotten.
+
+### Condition 1: the rest can carry the load
+
+Take three servers, each available 99.5% of the time.
+
+| How many are needed at the peak | Available | Down in 30 days |
+| ------------------------------: | --------: | --------------: |
+|                       1 of 3    | 99.99999% |     0.3 seconds |
+|                       2 of 3    |  99.9925% |     3.2 minutes |
+|                       3 of 3    |   98.507% |      10.7 hours |
+
+The last row is no mistake. If you need all three, each one is a new way to fail, and three servers are **worse** than one. This is
+how a safe design quietly becomes a fragile one: traffic grows, and nobody notices that the spare server is no longer spare.
+
+### Condition 2: they do not fail for the same reason
+
+Multiplying is only allowed if the failures have nothing to do with each other. But three servers often run the same release,
+read the same settings and use the same certificate.
+
+One server is down for 216 minutes a month (0.5%). Suppose that a tenth of that, 21.6 minutes, comes from causes that hit all copies
+at once. Then all copies together are down for at least 21.6 minutes, **however many you have**. The formula promised 0.3 seconds.
+
+So the third copy is almost never what you need. Better ways to fight shared causes:
+
+- **Release in steps**, to one server or one zone first, with an automatic way back.
+- **Change settings in steps** as well. A wrong setting is as bad as a wrong release.
+- **Separate** what must not fail together: other power, other network, other expiry dates.
+
+## Where copies have to stand
+
+A **failure domain** is everything that one cause can take down together. Domains are nested:
+
+```mermaid title="Failure domains lie inside each other"
+flowchart TB
+  P["Process: crashes"] -->|"is part of"| H["Host: hardware fails"]
+  H -->|"stands in"| Z["Zone: power or network fails"]
+  Z -->|"belongs to"| R["Region: a disaster, a provider's outage"]
+  D["Release or setting"] -.->|"cuts across all of them"| R
+```
+
+A **zone** is a group of data centers with its own power, cooling and network. A **region** is a group of zones in one area. Zones are close enough
+that a database can wait for a copy in another zone at every write. Regions are not, or only at a high price ([why distance
+costs](../system-design/multi-region-reads-and-writes.mdx)).
+
+- Several **hosts**: nearly always.
+- Several **zones**: from about 99.9% on. This is the normal case in the cloud, and it is quite cheap.
+- Several **regions**: only if the business cannot survive the loss of a region for hours. It costs about twice as much and brings new
+  problems with data. For many, a prepared [recovery](./disaster-recovery.mdx) is enough.
+
+A part that exists only once, and without which nothing works, is a **single point of failure**. Some are not on the diagram: the one
+certificate, the one release pipeline, the one person who knows how the switch works.
+
+## A full example
+
+A parcel tracking page may be down for 43.2 minutes in 30 days (99.9%). The availabilities below are assumptions. In your own calculation, use
+measured values.
+
+| Part                                             | Available | Minutes down in 30 days |
+| ------------------------------------------------ | --------: | ----------------------: |
+| Name lookup                                      |    99.99% |                     4.3 |
+| Content delivery network                         |    99.99% |                     4.3 |
+| Load balancer                                    |    99.99% |                     4.3 |
+| Three servers, one is enough                     | 99.99999% |                     0.0 |
+| Database with a standby                          |    99.95% |                    21.6 |
+| Sign-in service of another team                  |    99.95% |                    21.6 |
+| **Together**                                     | **99.87%** |                **56** |
+
+The target is missed. And the table shows where the time goes: two parts use up the whole budget. More servers would bring nothing at all.
+
+**Change 1: make a dependency unnecessary.** The page asks the sign-in service at every request. Instead, the servers can check the
+signature of the visitor's token themselves, with a stored key. If the sign-in service fails, only new sign-ins fail. Saved: 21.6 minutes.
+
+**Change 2: turn “and” into “or”.** The status of a parcel changes a few times a day. If the database does not answer, the page can show the
+last known status from a cache, with its time. Now the page fails only if the database **and** the cache are down. With two cache servers of 99.9%
+each, that is practically never. Saved: 21.6 minutes.
+
+What remains is 3 × 4.3 = **13 minutes**, or 99.97%. No server was added for the application. One dependency was removed, and one got a
+replacement.
+
+Note what the second change does not do. New updates cannot be saved while the database is down. Reading and writing have different
+availabilities. Calculate them separately.
+
+### What the calculation does not know
+
+It is a tool for comparing designs, not a promise. It contains no bad releases, no expired certificates and no human mistakes. AWS
+calls the result a rough order of magnitude. So use it to see **what limits you**, and leave clear room below the target. Then measure the real
+value, from the outside, as a user sees it.
+
+## Which change brings how much?
+
+| Change                                     | Good when                                             | Price                                             |
+| ------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------- |
+| Remove a dependency from the path          | You only ask it out of habit                          | Usually just work                                 |
+| A replacement answer from a cache          | An older answer is useful                             | Old data must be marked; the path must be tested  |
+| A second copy in another zone              | The part exists once                                  | About double for this part                        |
+| A third copy                               | You need two to carry the load                        | More cost; no help against shared causes          |
+| Faster [failover](./failover.mdx)          | A standby exists, but the switch takes minutes        | Tuning, and the risk of switching without need    |
+| Releases in small steps                    | Always                                                | Slower releases                                   |
+
+### Common mistakes
+
+- **Multiplying the numbers of a provider's contract.** Such a promise often only means that you get some money back.
+- **Counting a standby as a full copy.** Each switch takes time. That time belongs into the availability of the pair.
+- **Leaving out parts because another team runs them.** Users do not care whose fault it is.
+- **Copies in one zone.** Three servers in the same rack are one server with extra steps.
+
+## Check yourself
+
+<Quiz
+  question="A request needs four services, one after the other. Each is available 99.9% of the time. About how long is the request impossible in 30 days?"
+  options={[
+    {text: '43 minutes, because all have 99.9%.', why: 'That would be right if they always failed at the same moment. Usually, they fail at different times.'},
+    {
+      text: 'Nearly 3 hours.',
+      correct: true,
+      why: '4 × 43.2 = 173 minutes. Exactly: 0.999 × 0.999 × 0.999 × 0.999 = 99.6%.',
+    },
+    {text: 'Almost never, because four services are safer than one.', why: 'Four copies of the same service would be. Here all four are needed.'},
+  ]}
+/>
+
+<Quiz
+  question="Two servers share the work. At the peak each is 80% busy. What does the second server do for availability at that time?"
+  options={[
+    {
+      text: 'It makes things worse, because both are needed.',
+      correct: true,
+      why: 'If one fails, the other would have to do 160%. So at the peak, a failure of either one is an outage.',
+    },
+    {text: 'It nearly removes the risk, as in the formula for two copies.', why: 'The formula assumes that one server is enough. At 80% each, it is not.'},
+    {text: 'It helps, but only half as much.', why: 'There is no half. Either one server can carry the load or it cannot.'},
+  ]}
+/>
+
+<Quiz
+  question="All five copies of your service went down after a wrong setting was sent out. What helps best against a repeat?"
+  options={[
+    {text: 'Seven copies instead of five.', why: 'The same setting would reach all seven.'},
+    {text: 'Copies in a second region.', why: 'If the setting goes to all regions at once, all of them fail.'},
+    {
+      text: 'Send settings to one copy first, and watch.',
+      correct: true,
+      why: 'The cause is shared by all copies. Only steps in between keep the damage small.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google, [Availability table](https://sre.google/sre-book/availability-table/), appendix A of _Site Reliability Engineering_: allowed downtime.
+- Amazon Web Services, [Availability with
+  dependencies](https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/availability-with-dependencies.html):
+  multiplying parts, choosing dependencies, and how rough the result is.
+- Amazon Web Services, [Availability with
+  redundancy](https://docs.aws.amazon.com/whitepapers/latest/availability-and-beyond-improving-resilience/availability-with-redundancy.html): copies that
+  replace each other, and why more than a few spares do not pay.

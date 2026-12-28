@@ -1,0 +1,177 @@
+---
+title: Connecting a factory
+description: How to get data out of machines without opening a way in, what OPC UA is, why the control stays on site, and what a digital twin and early warnings are good for.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+A machine presses plastic parts. Its pump will fail next Thursday. The oil has been getting warmer for days, and the machine
+even measures it. But nobody looks at the value, because it stays inside the machine.
+
+The obvious idea is to connect the machine to the network. A year later, an employee opens a bad attachment in the office,
+and the attacker reaches the controllers of the presses through the same network.
+
+So the task in a factory is a one-way street: **get the data out, and let nothing in.** What forces it is physics. A wrong
+command to a server costs data. A wrong command to a press can injure someone.
+
+After this lesson you can:
+
+- explain why the cloud must not control a machine;
+- draw the zones between a machine and the internet;
+- judge whether an early warning system for failures is any good.
+
+You should have read [Connected devices](./iot-and-industrial.mdx), which explains MQTT and buffers.
+
+## Two worlds with different clocks
+
+**Operational technology** (OT) is everything that measures and moves things: controllers, sensors, operating panels.
+**Information technology** (IT) is everything that runs the business.
+
+|                         | IT                          | OT                                                         |
+| ----------------------- | --------------------------- | ---------------------------------------------------------- |
+| What matters most       | Data stays secret and right | People stay safe, and the machine keeps running            |
+| Lifetime                | 3 to 5 years                | 10 to 15 years, sometimes much longer                      |
+| Updates                 | Every week                  | When the plant stands still anyway                         |
+| A good reaction to an attack | Disconnect the computer | Ask the plant first: stopping suddenly can be dangerous |
+
+The controller of a press reads its sensors and sets its valves every few milliseconds, always in the same rhythm. That can
+only be done next to the machine. A connection to the cloud is sometimes slow and sometimes gone. **The cloud may watch and
+advise. It never sits in the control loop.** If the line fails, the plant must continue as if nothing had happened. More on
+such deadlines is in [Real-time systems](./real-time-systems.mdx).
+
+## OPC UA: a machine that explains itself
+
+Old controllers offer numbers without meaning. Register 40012 contains 734. Is that a temperature? In which unit? The answer
+is in a folder, if you are lucky.
+
+**OPC UA** is a standard with which a machine describes its data. It offers a tree of named things: this machine has a
+heating zone, the zone has a temperature, with type and unit. A program can walk through the tree and **subscribe** to
+values, so that it hears of changes instead of asking again and again. Many industries have agreed on common trees, so that
+presses of two makers look alike.
+
+It also has security built in: programs identify themselves with certificates, and messages can be signed and encrypted. That
+can be switched off, and in many plants it is. Check it.
+
+How does it relate to MQTT? They complement each other. OPC UA describes the machine inside the plant. MQTT carries the
+messages over bad connections to the outside. Very old machines that know neither get a small translator beside them.
+
+## Zones: every connection points outwards
+
+A plant is divided into **zones** with equal protection needs. Between two zones there is exactly one guarded passage. The
+standards **IEC 62443** describe this, and the zones often follow the levels of the older **Purdue model**: machines at the
+bottom, the office at the top.
+
+```mermaid title="Data goes up, nothing comes down"
+flowchart TB
+  M["Machines and controllers"] -->|"OPC UA,<br/>reading only"| C["Collector<br/>in the plant network"]
+  C -->|"opens the connection"| D["Buffer zone:<br/>broker with a disk"]
+  D -->|"opens the connection"| W["Cloud"]
+  F["Maintenance firm"] -->|"with approval,<br/>recorded"| J["Jump server<br/>in the buffer zone"]
+  J -->|"for limited time"| M
+```
+
+Look at who **opens** each connection: always the inner side. The firewalls do not need a single rule that lets somebody in.
+Even an attacker who has taken over the cloud finds no open door to the plant.
+
+Between the plant and the office lies a **buffer zone**. Nothing passes through it directly. The collector delivers there,
+and the cloud connection picks up there.
+
+The one exception is remote maintenance. Machine makers like to ask for a direct line of their own. Offer them the jump
+server instead: they log in there, somebody approves it, it is recorded, and it closes again.
+
+## A digital twin is a model, not a picture
+
+A **digital twin** is a description of one real machine in software, kept current by its data. The rotating 3D image is
+decoration. What counts is the **state**: running, idle, in alarm, being converted, unknown.
+
+The last one is the most important. If no data arrives, is the machine standing still, or is only the gateway down? A twin
+that says “idle” in both cases sends a technician to a healthy machine. So write down for every state which event leads to
+it.
+
+## Worked example: warn before the pump fails
+
+Tarnhollow, an invented company, has 120 machines in three plants. Pumps fail without warning, 41 times in three years. Each
+failure costs 16 hours of production. A planned exchange costs 4. The team wants warnings 48 hours ahead. All numbers are
+assumptions.
+
+**The first model is 99.9% correct.** Great? Look at the hours. 120 machines × 24 × 365 × 3 years make 3,153,600 machine
+hours. Only 41 × 48 = 1,968 of them lie before a failure: 0.06%. A program that always says “all is well” would be 99.94%
+correct, and useless.
+
+**Better questions.** How many of the failures did it announce? How many of its warnings were right? ([Precision and
+recall](../ai-and-machine-learning/precision-and-recall.mdx) explains both.) Suppose it finds 60%, and half of the warnings
+are right:
+
+- Failures per year: 41 ÷ 3 = 13.7. Announced: 8.2.
+- Saved: 8.2 × (16 − 4) = 98 hours.
+- False warnings: another 8.2, with 1 hour of inspection each.
+- **Gain: about 90 machine hours a year.**
+
+Is that worth the project? With 120 machines, perhaps only if the connection has other uses. That is an honest result, and it
+is better to know it before the project than after it.
+
+**With 41 examples, start simply.** A rule such as “oil 8 degrees warmer than usual for this machine” needs no training. The
+planner decides whether to open the machine, and writes down what was found. These notes are the examples from which a model
+can learn later.
+
+**Commands:** none. The first version only reads. Whoever wants to change settings from outside later must design a separate
+way for it, with approval, expiry and a limit that the controller itself enforces.
+
+### Common mistakes
+
+- **One network for the office and the plant.** It is convenient until the first attack. The [lab on network
+  segmentation](../../practice/labs/lab-14-network-segmentation.md) lets you try the separation.
+- **Sending everything to the cloud.** Vibration is measured thousands of times a second. Calculate the few interesting
+  values on site, and keep the rest there for a week.
+- **Planning weekly updates for controllers.** The plant will not allow it. Protect old devices by separation, and keep a
+  list and copies of their programs.
+
+## Check yourself
+
+<Quiz
+  question="An attacker controls your cloud account. Which design keeps the presses safe?"
+  options={[
+    {
+      text: 'The plant opens all connections, and nothing listens for commands.',
+      correct: true,
+      why: 'There is no way from the cloud to a controller. The attacker can read or falsify data, but not move a press.',
+    },
+    {text: 'The cloud connects to each machine through an encrypted tunnel.', why: 'The tunnel encrypts the attacker’s commands as well.'},
+    {text: 'Each machine has a strong password.', why: 'The cloud account that knows the passwords is exactly what was stolen.'},
+  ]}
+/>
+
+<Quiz
+  question="A model announces failures and is right in 99.9% of all hours. What do you ask?"
+  options={[
+    {text: 'Whether it can reach 99.99%.', why: 'That number is governed by the many quiet hours, not by the failures.'},
+    {text: 'How many failures it found, and how many warnings were false.', correct: true, why: 'Failures are so rare that a program without a single warning would do just as well.'},
+    {text: 'Nothing. That is enough.', why: 'With 0.06% critical hours, “all is well” is right even more often.'},
+  ]}
+/>
+
+<Quiz
+  question="What does OPC UA add that a plain list of numbers does not have?"
+  options={[
+    {text: 'It lets the cloud control the machine quickly.', why: 'Control stays next to the machine, whatever the protocol.'},
+    {text: 'It replaces the zones in the network.', why: 'It has security built in, but an old or wrongly set device still needs separation.'},
+    {text: 'Meaning: names, types and structure.', correct: true, why: 'A program can find out what a value is, and machines of different makers can look alike.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026:
+
+- OPC Foundation, [OPC UA, Part 1: Overview and Concepts](https://reference.opcfoundation.org/Core/Part1/v105/docs/), version
+  1.05: tree of nodes, subscriptions and security.
+- NIST, [SP 800-82 Revision 3, Guide to Operational Technology Security](https://csrc.nist.gov/pubs/sp/800/82/r3/final),
+  2023: how OT differs, and zones. A draft of Revision 4 was published in September 2026.
+
+Checked on 12 December 2026:
+
+- ISA, [ISA/IEC 62443
+  series](https://www.isa.org/standards-and-publications/isa-standards/isa-iec-62443-series-of-standards): zones and
+  passages.
+- ISA, [ISA-95](https://www.isa.org/standards-and-publications/isa-standards/isa-95-standard): the levels of a plant.

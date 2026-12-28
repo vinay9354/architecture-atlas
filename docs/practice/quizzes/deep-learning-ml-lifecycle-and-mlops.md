@@ -24,7 +24,7 @@ Backpropagation multiplies slopes layer by layer. A sigmoid's slope is at most 0
 sigmoid layers can shrink a gradient by up to 0.25^10, about 0.00000095, and the early layers
 barely learn. ReLU's slope is exactly 1 wherever the neuron is active, so the signal survives
 through deep stacks. Its weakness is dead neurons stuck at 0, which leaky ReLU and GELU avoid.
-([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.md))
+([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx))
 
 </details>
 
@@ -39,7 +39,7 @@ fast ones, because the slow ones are still in transit. Training on them teaches 
 deliveries are faster than they are. A maturity cut-off means nearly every example has had time
 to reach its outcome; lost parcels are excluded and counted, not silently dropped. Detect it by
 comparing the training label distribution with live outcomes.
-([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md))
+([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx))
 
 </details>
 
@@ -54,7 +54,7 @@ to the outcome (the same scan pattern now means a later delivery); degradation i
 measured quality falling. Input and prediction distributions are visible immediately; quality
 is known only once labels arrive. Data drift does not always hurt a model, and concept drift can
 hurt it with no visible input change, so only outcomes prove quality.
-([MLOps](../../learn/ai-and-machine-learning/mlops.md))
+([MLOps](../../learn/ai-and-machine-learning/mlops.mdx))
 
 </details>
 
@@ -68,7 +68,7 @@ batch; gradients are averaged every step so the copies stay identical. In model 
 model itself is split across devices, by groups of layers (pipeline) or within a layer (tensor),
 because it does not fit on one device or one layer is too slow there. For classical and
 mid-sized models, data parallelism or one larger machine is the usual answer.
-([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md))
+([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
@@ -85,7 +85,7 @@ Scores q·k: parcel 0, arrived 2, damaged 0. Divide by √4 = 2: 0, 1, 0. Expone
 1, summing to 4.718. Softmax weights: 0.212, 0.576, 0.212. Output: 0.212 × [4, 0] + 0.576 ×
 [0, 4] + 0.212 × [2, 2] ≈ [1.27, 2.73]. "Arrived" attends mostly to itself here because its
 query matches only its own key; a mask would be applied before softmax in a decoder.
-([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.md))
+([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx))
 
 </details>
 
@@ -100,7 +100,7 @@ Terms (a − e) × ln(a ÷ e): −0.10 × ln(0.75) = 0.029; 0 × ln(1) = 0; 0.05
 0.05 × ln(2) = 0.035. PSI ≈ 0.075, below the 0.1 warn threshold, so no action. The threshold
 values are AtlasMart assumptions to be calibrated against weeks where quality did or did not
 fall, and an alert needs 0.2 for two consecutive weeks because 60 checks a week cross lines by
-chance. ([MLOps](../../learn/ai-and-machine-learning/mlops.md))
+chance. ([MLOps](../../learn/ai-and-machine-learning/mlops.mdx))
 
 </details>
 
@@ -116,7 +116,7 @@ Sale day: 210 × 0.020 = 4.2 vCPU, ceil(4.2 ÷ 0.7) = 6 pods, above the HPA maxi
 maximum must rise and `scan-events` needs at least 6 partitions (a consumer group cannot use more
 consumers than partitions). If the extra 10 ms were waiting rather than CPU, CPU would understate
 load: scale on consumer lag either way.
-([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md))
+([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
@@ -130,7 +130,7 @@ Overall: (600k × 6.9 + 450k × 8.8 + 300k × 11.5 + 90k × 13.0 + 360k × 9.0) 
 1.8M ≈ 8.87 h. Beats champion by 2%: 8.87 ≤ 8.99, pass. Beats baseline by 15%: 8.87 ≤ 12.33,
 pass. No carrier more than 5% worse: C's 11.5 ≤ 11.55, pass (narrowly). It is registered and
 enters a 7-day shadow. Carrier K (13.0 h against its 11.0 h promise) stays on the promise.
-([MLOps](../../learn/ai-and-machine-learning/mlops.md))
+([MLOps](../../learn/ai-and-machine-learning/mlops.mdx))
 
 </details>
 
@@ -148,7 +148,7 @@ decision-maker; **drivers**, explainability and CPU serving for the trees, raw s
 encoder; **trade-offs**, embeddings versioned with their encoder and recomputed on retrain,
 shared preprocessing against skew, possibly GPU training; **what would change it**, no measured
 gain over the trees on the same held-out weeks and per carrier.
-([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.md))
+([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx))
 
 </details>
 
@@ -164,7 +164,7 @@ probability, judged by fewer contacts per 1,000 orders; baseline: "ETA past the 
 **serving**, a nightly batch list is enough, so no online path and no always-on floor;
 **monitoring**, the label is a contact that proactive outreach prevents: a feedback loop, so
 keep a held-out group uncontacted and log who was contacted; **retirement**, a written criterion
-against the baseline. ([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md))
+against the baseline. ([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx))
 
 </details>
 
@@ -179,8 +179,8 @@ A strong answer contains: **the question**, which decisions need seconds of fres
 hourly micro-batch (most cost removed, ETAs up to an hour stale), 0.5 vCPU pods (two still carry
 the 70/s peak at 70%), or the model as a library in the Event Processor (coupled releases);
 **trade-off**, freshness and independence against cost; **what would change it**, measured
-customer or contact impact of hour-old ETAs. ([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md)
-and [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md))
+customer or contact impact of hour-old ETAs. ([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx)
+and [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
@@ -197,7 +197,7 @@ cold start (startup probes); **fallback**, best sellers on timeout; **security**
 workload identities only, no public route, per-caller rate limits and minimal outputs against
 extraction, artifacts signed and loaded by digest, EU-only (C-4); **what would change it**, a GPU
 model, which adds accelerator utilization as a signal.
-([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md))
+([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
@@ -205,8 +205,8 @@ model, which adds accelerator utilization as a signal.
 
 - 10-12 explained without opening the answers: move on to the generative AI and LLM quiz.
 - 6-9: reread the pages linked in the answers you missed, then run the in-page lab
-  [drift check, quality gate, and run fingerprint](../../learn/ai-and-machine-learning/mlops.md#hands-on-lab-drift-check-quality-gate-and-run-fingerprint).
-- Under 6: start again from [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md) and follow its
+  [drift check, quality gate, and run fingerprint](../../learn/ai-and-machine-learning/model-drift.mdx).
+- Under 6: start again from [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and follow its
   worked example end to end, then do the
-  [sizing a scorer](../../learn/ai-and-machine-learning/ml-infrastructure.md#hands-on-lab-sizing-a-scorer-and-choosing-a-scaling-signal)
-  lab before returning to [Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.md).
+  [sizing a scorer](../../learn/ai-and-machine-learning/ml-infrastructure.mdx#how-many-machines)
+  lab before returning to [Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx).

@@ -1,0 +1,193 @@
+---
+title: Who spends what, and is it worth it?
+description: How to divide a cloud bill between teams, share the cost of common systems fairly, and use the cost of one order to see whether growth or waste made the bill rise.
+level: intermediate
+minutes: 16
+checked: 2026-12-28
+---
+
+The cloud bill has risen by 30% in a year. Is that bad? If the shop has 60% more orders, it is excellent. If it has the
+same number, something is wrong. The bill alone cannot tell you, because two facts are missing: **who** caused the cost,
+and **what** the company got for it.
+
+**Allocation** answers the first question: each cost gets an owner. **Unit cost** answers the second: what does **one**
+order, one customer or one request cost?
+
+After this lesson you can:
+
+- give each line of a bill an owner, also for systems that many teams share;
+- calculate a unit cost, and read from it what to improve;
+- notice a sudden rise before the end of the month.
+
+You should know [what drives a cloud bill](./cloud-cost.mdx).
+
+## Every cost gets an owner
+
+```mermaid title="From the bill to the cost of one order"
+flowchart TB
+  B["Bill: millions of lines"]
+  D["Direct costs of one team"]
+  S["Shared systems"]
+  N["No owner: find one"]
+  T["Cost of each team"]
+  U["Cost of one order"]
+  B -->|"by account and label"| D
+  B -->|"used by many teams"| S
+  B -->|"nothing fits"| N
+  S -->|"divided by an agreed rule"| T
+  D --> T
+  T -->|"divided by the number of orders"| U
+```
+
+**Accounts are the most reliable sign.** If each team has its own account with the provider, for test and for
+production, most of the bill is already sorted. Nobody can forget to do it.
+
+**Labels**, also called **tags**, do the finer work: a team, an environment, a product. People forget them and misspell
+them. So let the delivery pipeline refuse resources without the required labels. Three to five labels are enough. Do not
+put anything secret into them.
+
+**Shared systems need a rule**, agreed before the bill arrives. Good rules use something that a team can measure and change:
+
+| Shared system              | Divide by                                         | Why                                                                      |
+| -------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| Container cluster          | The processor time that each team **reserved**    | A reservation blocks the space, even if it is not used                   |
+| Logs and metrics           | The gigabytes that each team sent                 | Whoever writes less pays less                                            |
+| Connecting network         | The data that passed through                      | The same reason                                                          |
+| Something small            | Equal parts, or not at all                        | Measuring would cost more than it is worth                               |
+
+The part of the bill without an owner is a number to watch. It should shrink from month to month.
+
+## Show it, or charge it?
+
+With **showback**, each team sees its costs. With **chargeback**, the money really leaves its budget.
+
+Start with showing. As long as the rules are new, charging leads to arguments about the rules and not to savings. Charge
+only when the numbers have been accepted for some months, and only if your finance department needs it.
+
+In both cases, give teams the numbers together with the means to act. A team that sees “cluster: 5,163” can do nothing
+with it. A team that sees “you reserve four times what you use” can.
+
+## An example: what does it cost to track a parcel?
+
+AtlasMart, a fictional online shop, wants to know what its order tracking costs. Prices are invented, in cost units
+(CU). One CU is the normal price of one processor for one hour.
+
+First, the shared cluster. It costs 14,496 CU per month, and all teams together reserve 12,800 processor hours. So one
+reserved hour costs 14,496 ÷ 12,800 = 1.13 CU. This is more than the bare price, because the empty space and the
+cluster's own programs are included.
+
+The tracking team reserves about 4,560 hours. Together with its own systems, that gives this month:
+
+| Cost                                              | CU per month | Share |
+| ------------------------------------------------- | -----------: | ----: |
+| Its part of the cluster                           |        5,163 |   43% |
+| Database with a standby copy                      |        2,920 |   24% |
+| Messages to customers, sent by an outside company |        1,800 |   15% |
+| Cache                                             |        1,095 |    9% |
+| Its part of logs, network and other shared systems |         900 |    8% |
+| Storage, queue and data traffic                   |          105 |    1% |
+| **Together**                                      |   **11,983** |       |
+
+Then divide by what the company got for it: 1.8 million orders in this month.
+
+> 11,983 ÷ 1,800 = **6.66 CU for each 1,000 orders**
+
+The same works for smaller parts. Looking up a parcel uses 5,243 CU of the total, for 36 million lookups: 0.146 CU for 1,000.
+
+### What the numbers say
+
+- **Lookups are cheap.** There are 36 million of them, and they share systems that run anyway. A clever improvement here
+  would save little.
+- **Messages are the surprise.** They cost 15%, and they are on **no cloud bill**, because another company sends them.
+  If you leave them out, an order seems 15% cheaper than it is. If the program sends a message twice after a failure,
+  you pay twice.
+- **The database costs the same at night.** If orders double, its cost per order halves, as long as it is large enough.
+  So unit cost normally falls when you grow. If it does not, ask why.
+
+### Read both numbers together
+
+| Total cost | Cost per order | What it probably means                                         |
+| ---------- | -------------- | -------------------------------------------------------------- |
+| Rises      | Falls          | Healthy growth                                                 |
+| Rises      | Stays          | Growth without any advantage of size. Look at the largest item |
+| Rises      | Rises          | Waste, or a design that does not grow well                     |
+| Falls      | Rises          | Fewer customers, and systems that are too large for them       |
+
+Choose a unit that the business knows: an order, a customer, a film watched. For a feature with artificial intelligence,
+“one solved question” says more than “one thousand tokens”, because a cheap answer that does not help has to be asked
+for again.
+
+## Notice a rise early
+
+**A budget** compares spending with a plan. Let it warn you at 80%, and also when the **forecast** passes 100%. The
+second warning comes while you can still do something.
+
+**Anomaly detection** compares spending with the usual pattern. It matters **where** you look. Suppose a release
+switches off compression by mistake. Answers grow from 4 to 40 kilobytes. In our example, the data traffic to customers
+rises from 14 to 144 CU. That is ten times as much, and just 1% of the team's total. On the total nobody sees it. On the
+line “traffic to the internet” it is obvious the next day.
+
+So watch each kind of cost separately. The next mistake of this sort may hit a service with a hundred times the traffic.
+
+The providers' own tools take time: with Amazon's detection it can take up to 24 hours until a rise is found. For
+anything that can run away in an hour, such as calls to an expensive interface, count them yourself and set a hard
+limit.
+
+## How much effort is right?
+
+| Size of the company                 | Enough                                                      | Too much                                         |
+| ----------------------------------- | ----------------------------------------------------------- | ------------------------------------------------ |
+| One team, one product               | One budget with a warning, one unit cost                    | Rules for dividing costs                         |
+| Several teams                       | Accounts and labels, a monthly report, two or three rules   | Charging, an exact split of every small item     |
+| Many teams and several providers    | A small central group, one common format for all bills      | A central group that makes all savings itself    |
+
+For the common format there is an open standard, **FOCUS**. In December 2026, about twenty providers offered their
+billing data in it, among them the largest clouds.
+
+### Common mistakes
+
+- **Blaming the team with the largest bill.** Perhaps it carries most of the business. Compare unit costs over time, not
+  teams with each other.
+- **Dividing a cluster by measured use.** Then a team can reserve half of it, use nothing, and pay nothing.
+- **Hiding the empty space.** If it is spread silently over all teams, nobody makes the cluster smaller. Show it as a
+  line of its own.
+
+## Check yourself
+
+<Quiz
+  question="The monthly cost rose from 10,000 to 13,000. Orders rose from 1 million to 1.6 million. What do you conclude?"
+  options={[
+    {
+      text: 'The system became more efficient.',
+      correct: true,
+      why: 'The cost for 1,000 orders fell from 10 to about 8.1.',
+    },
+    {text: 'Costs are out of control: 30% more.', why: 'The company also got 60% more orders for it. The total alone does not show this.'},
+    {text: 'Nothing, without the bill in detail.', why: 'The detail shows where to improve. But the direction is already clear.'},
+  ]}
+/>
+
+<Quiz
+  question="Ten teams share a cluster. Which rule makes a team clean up?"
+  options={[
+    {text: 'Each team pays one tenth.', why: 'Then saving helps the others nine times as much as the team itself.'},
+    {text: 'Each team pays for the processor time that it really used.', why: 'It could still block half of the cluster with reservations, free of charge.'},
+    {
+      text: 'Each team pays for the processor time that it reserved.',
+      correct: true,
+      why: 'Reservations decide how many servers are needed. Whoever reserves less pays less, and the cluster can shrink.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- FinOps Foundation, [Allocation](https://www.finops.org/framework/capabilities/allocation/) and [Unit
+  economics](https://www.finops.org/framework/capabilities/unit-economics/): owners, shared costs, and good units.
+- FinOps Foundation, [FOCUS](https://focus.finops.org/): the common format and the providers that offer it.
+- Amazon Web Services, [Cost allocation
+  tags](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/cost-alloc-tags.html) and [Cost Anomaly
+  Detection](https://docs.aws.amazon.com/cost-management/latest/userguide/manage-ad.html): labels, and how long
+  detection takes.

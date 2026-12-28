@@ -20,7 +20,7 @@ will equal the number of clients: Little's Law, measured rather than quoted.
 ## Concepts practiced
 
 - Latency versus throughput versus concurrency, and why they are linked
-  ([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md)).
+  ([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx)).
 - Percentiles (p50, p95, p99) and why the tail grows faster than the median under load.
 - Saturation and queueing: what a capacity ceiling looks like in measurements.
 - Per-instance capacity as an input to [capacity estimation](../../learn/system-design/capacity-estimation.mdx).

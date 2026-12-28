@@ -13,7 +13,7 @@ checked: 2026-12-05
 > many GPUs?" but "at what throughput, utilization, and volume does this beat the API, and what
 > happens at 10:00 on the busiest day when it does not keep up?".
 
-**Hardware and throughput:** symbols and illustrative values only, as on [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.md).
+**Hardware and throughput:** symbols and illustrative values only, as on [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx).
 
 ## Problem statement
 
@@ -22,7 +22,7 @@ customer data stays in the EU (C-4). It runs two LLM applications for its 400 su
 **support knowledge assistant** (10,000 RAG questions a day) and the **support agent assistant**
 (3,000 agent tasks a day, three model calls each). Every model call goes through the internal
 **model gateway** to a hosted LLM API with an EU-region endpoint
-([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md#the-model-gateway)).
+([The model gateway](../../learn/generative-ai/model-gateway.mdx)).
 Together they send **53.5M input and 4.3M output tokens a day**, about **35.35 CU/day** at the
 course's illustrative rates.
 
@@ -236,7 +236,7 @@ or "GPU utilization". Weights flow from storage to nodes, never from the interne
 ### Serving engine
 
 Choose an engine that provides, at least (feature names verified on the vLLM documentation on
-2026-12-05; other engines are compared on [Serving technologies compared](../../learn/generative-ai/serving-technologies.md)):
+2026-12-05; other engines are compared on [Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx)):
 
 - **Continuous batching:** iteration-level scheduling, introduced by Orca (Yu et al., OSDI 2022),
   lets new requests join and finished ones leave the batch at every decode step instead of waiting
@@ -254,7 +254,7 @@ Choose an engine that provides, at least (feature names verified on the vLLM doc
 
 One model per replica, one GPU per replica: the illustrative model fits one GPU, so no tensor
 parallelism and no cross-GPU traffic. A model too large for one GPU would use tensor parallelism
-across the GPUs of one node, as the [topic page](../../learn/generative-ai/gpus-and-distributed-training.md#data-tensor-and-pipeline-parallelism)
+across the GPUs of one node, as the [topic page](../../learn/generative-ai/training-on-many-gpus.mdx#four-ways-to-split-the-work)
 explains, and change every cost line below.
 
 ### Routing, spill, and fallback through the gateway
@@ -306,7 +306,7 @@ gate and a week of online metrics (assumption).
   KEDA's Prometheus scaler can feed these to the Horizontal Pod Autoscaler; a node autoscaler adds
   the GPU node.
 - **Why not device activity:** a decode-heavy engine reports high engine activity at low and high
-  load alike (see [measuring utilization](../../learn/generative-ai/gpus-and-distributed-training.md#measuring-utilization)).
+  load alike (see [measuring utilization](../../learn/generative-ai/gpus-and-distributed-training.mdx#what-100-percent-means)).
 - **Cold start, in symbols:** `t_ready = t_node + t_image + Ψ · b_w ÷ B_pull + t_warm`. The node
   takes minutes, so NFR-4's 15 minutes is mostly node provisioning; with weights pre-cached on the
   node image or a local volume, the weight term disappears. Illustrative: 16 GB at
@@ -319,7 +319,7 @@ gate and a week of online metrics (assumption).
 ### Model weights and releases
 
 - **Storage:** weights in EU object storage, registered in the model registry with licence, source,
-  checksum, and evaluation results ([MLOps](../../learn/ai-and-machine-learning/mlops.md)); engine images in the
+  checksum, and evaluation results ([MLOps](../../learn/ai-and-machine-learning/mlops.mdx)); engine images in the
   container registry pinned by digest.
 - **Distribution:** a node-level cache (pre-pulled when the node joins) so replicas start from local
   disk; all replicas of a release load the same digest.
@@ -373,7 +373,7 @@ one GPU node loses half the pool, not a zone's traffic. Controls:
 | Gateway | Calls, tokens in and out, route taken (self-hosted, spill, fallback), latency, errors per application | Metering, spill rate, SLOs |
 | Engine | Waiting and running requests, KV-cache usage, time to first token, inter-token latency, preemptions | Autoscaling, NFR-1 and NFR-2 |
 | Device | DCGM engine, tensor, and DRAM activity, memory used, health events | Capacity planning, failing GPUs |
-| Traces | One trace per model call across gateway and engine (OpenTelemetry, as on [AI observability](../../learn/generative-ai/ai-observability.md)) | Debugging slow calls |
+| Traces | One trace per model call across gateway and engine (OpenTelemetry, as on [AI observability](../../learn/generative-ai/ai-observability.mdx)) | Debugging slow calls |
 | Cost | GPU-hours × 40 CU ÷ tokens served; hosted CU for spilled tokens | FR-7 report, break-even tracking |
 
 The measured `T` (tokens served per GPU-second at the SLO) replaces the illustrative 5,000 in
@@ -411,7 +411,7 @@ autoscaling. Break-even needs `T · u` of about 18,200: for example a much small
 with `T` near 36,000 at `u = 0.5`, or a hosted rate several times higher than the illustrative
 one. Staff time (on call for GPUs, about one engineer's share, not priced here) only widens the
 gap. Real prices and a measured `T` can change the answer, so recompute with the
-[FinOps](../../learn/reliability-and-operations/cloud-cost.md) method before deciding.
+[FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) method before deciding.
 
 **Recommendation.** Keep the hosted API as the default (ADR GA-1 stands). Keep this design ready and
 run a two-week, one-GPU shadow pilot only when one trigger fires: measured `T · u` above the
@@ -486,19 +486,19 @@ volume growth that fills GPUs around the clock, for example batch workloads in t
 ## Related topics
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.md)
+- [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx)
   — memory budgets, the memory-bound decode argument, sharing and scheduling GPUs;
-  [Model serving and inference](../../learn/generative-ai/model-serving.md) —
+  [Model serving and inference](../../learn/generative-ai/model-serving.mdx) —
   batching, KV cache, quantization, and GPU autoscaling in depth;
-  [Serving technologies compared](../../learn/generative-ai/serving-technologies.md).
-- [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md) — the hosting
+  [Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx).
+- [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx) — the hosting
   decision, ADR GA-1, and the model gateway; [AI gateway exercise](./ai-gateway.md) — quotas and
   fallback across providers; [AI platform exercises](./ai-platform-exercises.md).
 - [Case study 22: model-serving platform on Kubernetes](../../case-studies/model-serving-platform-on-kubernetes.md)
-  — the same pattern where utilization justifies it; [AI evaluation](../../learn/generative-ai/ai-evaluation.md)
-  — golden set v3 and the release gate; [AI observability](../../learn/generative-ai/ai-observability.md).
-- [Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.md)
-  — taints, tolerations, and autoscaling; [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md).
+  — the same pattern where utilization justifies it; [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx)
+  — golden set v3 and the release gate; [AI observability](../../learn/generative-ai/ai-observability.mdx).
+- [Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx)
+  — taints, tolerations, and autoscaling; [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx).
 
 ## References
 

@@ -1,0 +1,245 @@
+---
+title: Infrastructure as code
+description: How to describe networks, servers and databases in files, how a tool turns that description into changes, and how to avoid deleting a database by renaming it.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+A colleague set up your test environment two years ago, by clicking in the web console of a cloud provider. Now you need a second one, exactly like it.
+Which boxes did he tick? Which network address did he choose, and why? He no longer remembers, and nobody wrote it down.
+
+**Infrastructure as code** means that you describe servers, networks and databases in text files, and a tool creates them from that. The
+files live in version control. You can read them, review a change, and build the same thing again.
+
+After this lesson you can:
+
+- explain how a tool finds out what to change, and what its memory is for;
+- read a plan and recognize the lines that destroy something;
+- cut a large installation into parts, so that one mistake stays small.
+
+You should know roughly what a [cloud](./cloud-building-blocks.mdx) offers, and how a [pull request](./devops-lifecycle-and-source-control.mdx)
+works.
+
+## Describe the goal, not the steps
+
+A script lists steps: create a network, then a server in it. If it stops halfway and you run it again, it may create a second network. This
+style is called **imperative**.
+
+Most tools for infrastructure are **declarative**. You write what should exist:
+
+```hcl
+resource "aws_s3_bucket" "reports" {
+  bucket = "city-library-reports"
+}
+```
+
+The tool compares this with what exists, and does only what is missing. Run it a second time, and nothing happens. In this example from
+Terraform, `reports` is the name inside your code, and `city-library-reports` is the name in the cloud. The difference will matter in a moment.
+
+## Three things are compared
+
+```mermaid title="Where a plan comes from"
+flowchart TB
+  C["Code: what should exist"] --> D{"Compare"}
+  S["State: what the tool has created, with real IDs"] --> D
+  R["Cloud: what really exists"] -->|"read through its interface"| D
+  D --> P["Plan: create, change, destroy"]
+  P -->|"reviewed"| A["Apply"]
+  A -->|"writes new IDs"| S
+```
+
+Why is the code not enough? The cloud knows thousands of objects, but not which of them is your `reports`. The tool must remember this. Its
+memory is called **state**: a list that connects each name in the code with the real object.
+
+Two consequences follow, and both surprise people:
+
+- **What is not in the state is invisible.** A server that somebody created by hand appears in no plan. You can take it into the state later.
+  This is called **import**.
+- **What is in the state but not in the code will be destroyed.** The tool believes that you no longer want it.
+
+Not every tool leaves this memory to you. AWS CloudFormation and Bicep for Azure keep it inside the provider's own service. With Terraform and
+its open fork OpenTofu, you decide where the state lives.
+
+## The plan is where you catch mistakes
+
+Before it changes anything, the tool shows its **plan**. Suppose you want to tidy up, and rename a database in the code from `db` to `orders_db`:
+
+```text
+  # aws_db_instance.db will be destroyed
+  # aws_db_instance.orders_db will be created
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+```
+
+For you, it is the same database with a nicer name. For the tool, `db` has disappeared from the code, and something new called `orders_db` is
+wanted. If you agree without reading, the orders are gone.
+
+Three protections, one behind the other:
+
+1. **Tell the tool about the new name.** In Terraform, a `moved` block says that `db` is now called `orders_db`. The plan then destroys nothing.
+2. **Forbid the destruction.** `prevent_destroy` makes every plan fail that would delete the object. But this rule is part of the same code. If
+   somebody deletes the whole block, the protection is deleted with it.
+3. **Lock it outside the code.** Turn on the protection against deletion in the cloud itself, and keep [backups](../reliability-and-operations/backups.mdx).
+
+Look out for a third word: **replace**. Some properties cannot be changed on a living object. The tool then destroys it and creates a new one. For
+something that serves users, that is an outage. With `create_before_destroy`, the new one comes first, as long as both can exist at the same time.
+
+## The state needs care
+
+- **Keep it in one shared place.** If it lives on a laptop, two people soon have two truths. Use a storage service that keeps old versions, so
+  that you can go back.
+- **Lock it.** Two runs at the same time could overwrite each other. Most storage places for state can hold a lock while a run is
+  writing. You can break such a lock by force. Do so only if you are certain that the other run is dead.
+- **Treat it as a secret.** Terraform stores passwords in the state and in saved plans as readable text. The marking `sensitive` hides them only on
+  the screen. So let very few identities read the state. Better, keep passwords out of it: let the cloud create the password and store it in its
+  secrets manager. Newer versions of Terraform also have ephemeral values, which are never written down. OpenTofu can encrypt the whole
+  state.
+
+## When reality moves away
+
+At night, during an incident, somebody opens a port in the console. The code does not know about it. The difference between code and reality
+is called **drift**.
+
+A plan shows it, even if nobody changed the code. So run one every night for each part, and report differences. With Terraform,
+`plan -detailed-exitcode` ends with 0 if all is equal, and with 2 if something differs. Then decide:
+
+| The change was                                      | Do this                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| A mistake, or not allowed                           | Apply the code again, and find out how it was possible                    |
+| Right, such as the repair at night                  | Put it into the code. The next plan must be empty                         |
+| The work of another system, such as an autoscaler   | Tell the tool to ignore this one property (`ignore_changes`)              |
+
+If you do nothing, the next person's harmless change will also close the port, in the middle of the day. The best cure is prevention: in production,
+people may look, and only the pipeline may change.
+
+## Cut it into parts
+
+It is tempting to put everything into one large description. Calculate what that means. All numbers are assumptions: a company has 4,000 objects, and
+the tool needs 0.05 seconds to check each one.
+
+|                                              | One state         | 80 states of 50 objects |
+| -------------------------------------------- | ----------------- | ----------------------- |
+| What one bad run can reach                   | All 4,000 objects | 50 objects, 1.25%       |
+| Time to check before each plan               | 200 seconds       | 2.5 seconds             |
+| Who waits while a run holds the lock         | Everybody         | One team                |
+| Rights that the run needs                    | For everything    | For one part            |
+
+Where do you cut? Put together what **one team owns and changes at the same rhythm**. The network changes rarely and serves everybody, so it is a part of
+its own. A service with its database and its queue is another. Production and test are always separate, best in [separate
+accounts](./multi-account-strategy.mdx).
+
+The price: parts need facts from each other, such as the number of a network. Publish these few values in one agreed place, and do not let one part read the
+whole state of another.
+
+### Repeat with modules
+
+A **module** is a description with parameters, like a function. A module “database” could take a name and a size, and always switch on encryption and
+backups. Give modules version numbers, and let each part name the exact version. Then a new version goes to the test environment first and to production days
+later.
+
+A module is worth it if it contains decisions. One that only passes on each setting of the cloud adds nothing but a further place to look.
+
+## The way of a change
+
+```mermaid title="From an edit to a changed cloud"
+flowchart TB
+  E["Edit in a pull request"] --> K["Check the text: format, types, known insecure settings"]
+  K -->|"pass"| P["Plan, with rights to read only"]
+  P --> Q{"Rules: does it delete protected things? What does it cost?"}
+  Q -->|"broken rule"| E
+  Q -->|"fine"| H["The owner reads the plan"]
+  H -->|"approved"| A["Apply exactly this plan, with rights to write"]
+```
+
+The rights to write appear only at the end, after a person has read the plan. Save the plan, and apply this saved one. Otherwise something could have changed
+between the reading and the doing.
+
+Rules that a machine can check, called **policy as code**, take work off the reader: every object has an owner, no storage is public, nothing with the
+label “production data” is destroyed. The [lab on infrastructure checks](../../practice/labs/lab-15-infrastructure-module-and-static-checks.md)
+lets you try this without a cloud account.
+
+## Which kind of tool?
+
+| Kind                            | Examples                | Good if                                                | Price                                             |
+| ------------------------------- | ----------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| The provider's own              | CloudFormation, Bicep   | You use one cloud, and want no state to look after     | Bound to this provider                            |
+| Own language, many providers    | Terraform, OpenTofu     | Cloud, DNS and monitoring should be described in one way | You look after the state                        |
+| A general programming language  | Pulumi, AWS CDK         | The team wants loops, types and tests that it knows    | Code can become too clever to see what it creates |
+
+Check the license as well. OpenTofu has an open-source license. Terraform has had the Business Source License since version 1.6. If you want to
+sell a product based on it, ask a lawyer.
+
+Is it worth it for one small server? Often yes, because the file also tells you what you have. For an experiment that you delete tonight, click.
+
+### Common mistakes
+
+- **Repairs in the console that never reach the code.** The next run removes them.
+- **Approving a plan of 300 lines unread.** Make changes smaller, and let a rule stop each deletion of data.
+- **Workspaces to separate test and production.** In Terraform they share one storage place and the same access. For environments with different rights, its
+  documentation advises against them.
+- **Starting with everything.** Import the parts that change often first. The rest can follow.
+- **Repairing servers one by one.** Build a new image, replace the server, and no two will differ.
+
+## Check yourself
+
+<Quiz
+  question="A colleague created a virtual server by hand. What does the next plan say about it?"
+  options={[
+    {text: 'It will be destroyed, because it is not in the code.', why: 'Only things in the state can be destroyed. The tool has never heard of this server.'},
+    {
+      text: 'Nothing, because it is in neither the code nor the state.',
+      correct: true,
+      why: 'The tool sees only what it manages. You would have to import the server, or find it with another tool.',
+    },
+    {text: 'It appears as drift.', why: 'Drift is a change to something the tool manages. This server is unknown to it.'},
+  ]}
+/>
+
+<Quiz
+  question="You move a database into a module. The plan says: 1 to add, 1 to destroy. What do you do?"
+  options={[
+    {
+      text: 'Stop, and tell the tool that the object has a new address.',
+      correct: true,
+      why: 'With a “moved” block, the tool knows that it is the same database. The plan should then destroy nothing.',
+    },
+    {text: 'Apply it. The new database is the same as the old one.', why: 'It has the same settings, but it is empty.'},
+    {text: 'Delete the database from the state, and apply.', why: 'Then the old one stays, unmanaged, and a new empty one is created beside it.'},
+  ]}
+/>
+
+<Quiz
+  question="Why is it dangerous if all developers can read the state?"
+  options={[
+    {text: 'They could change the infrastructure with it.', why: 'Reading the state gives no right to change the cloud. But it can reveal something that does.'},
+    {text: 'It gets slow if many people read it.', why: 'Reading a file costs almost nothing.'},
+    {
+      text: 'It can contain passwords as readable text.',
+      correct: true,
+      why: 'The marking “sensitive” hides values on the screen only. In the file they are readable.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Terraform documentation: [State](https://developer.hashicorp.com/terraform/language/state),
+  [Locking](https://developer.hashicorp.com/terraform/language/state/locking),
+  [Workspaces](https://developer.hashicorp.com/terraform/language/state/workspaces) and [Sensitive
+  data](https://developer.hashicorp.com/terraform/language/manage-sensitive-data).
+- Terraform documentation: [Refactoring](https://developer.hashicorp.com/terraform/language/modules/develop/refactoring) for `moved`,
+  [Lifecycle](https://developer.hashicorp.com/terraform/language/meta-arguments/lifecycle),
+  [Import](https://developer.hashicorp.com/terraform/language/import) and
+  [Plan](https://developer.hashicorp.com/terraform/cli/commands/plan) with its exit codes.
+- Terraform, [License](https://github.com/hashicorp/terraform/blob/main/LICENSE): the Business Source License from version 1.6.
+- OpenTofu, [State and plan encryption](https://opentofu.org/docs/language/state/encryption/).
+- Microsoft, [What is Bicep?](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/overview): no state file to look after.
+
+Checked on 27 November 2026:
+
+- AWS, [What is CloudFormation?](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html) and [What is the AWS
+  CDK?](https://docs.aws.amazon.com/cdk/v2/guide/home.html); Pulumi, [Concepts](https://www.pulumi.com/docs/iac/concepts/).
+- OpenTofu, [License](https://github.com/opentofu/opentofu/blob/main/LICENSE).

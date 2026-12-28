@@ -1,0 +1,191 @@
+---
+title: Principles of secure design
+description: Six old rules that make a system safer before anyone has thought of a particular attack, and what they cost when you apply them.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+A company has a strong front door: a firewall, a virtual private network, long passwords. One day an employee opens an attachment. Now the
+attacker is behind the door, and there he finds no more doors. Every program believes every other one, because “that is internal”. One laptop
+has become the whole company.
+
+You cannot foresee every attack. But you can build so that one mistake stays **one** mistake. In 1975, Jerome Saltzer and Michael
+Schroeder wrote down principles for this. Computers have changed completely since then. The principles have not.
+
+After this lesson you can:
+
+- recognize six principles in a design, and see where one is missing;
+- decide what happens when a security check fails;
+- say what “zero trust” means.
+
+You need no special knowledge. It helps to know what a firewall and an access right are.
+
+## What are we protecting?
+
+Security has three goals, and every measure serves one of them:
+
+- **Confidentiality:** only the right people read it.
+- **Integrity:** only the right people change it, and wrong changes are noticed.
+- **Availability:** it works when it is needed.
+
+They can contradict each other. If you lock an account after three wrong passwords, you protect confidentiality. But now a stranger can lock out
+your customers by typing three wrong passwords. For each kind of data, decide which goal wins. For a bank account it is integrity. For an emergency
+number it is availability.
+
+## Six principles
+
+### 1. As few rights as possible
+
+Every person and every program gets only what the task needs. This is called **least privilege**. It does not prevent the break-in. It decides how much
+the intruder has won.
+
+> A program that shows parcels may read one table. Somebody takes it over: he can read parcels. If the program had administrator rights, he
+> would have everything.
+
+Rights only grow by themselves. Somebody needs more for one night, and keeps it for years. So give special rights with an end time, and
+compare once a quarter: what was granted, and what was used?
+
+### 2. Several layers
+
+Assume that each measure fails at some time, and put another one behind it. This is **defense in depth**. The layers must be independent. Two
+locks with the same key are one lock.
+
+```mermaid title="A false message must pass four independent layers"
+flowchart TB
+  A["Message from the internet"] --> W["Filter at the edge:<br/>size and number"]
+  W -->|"passed"| S["Program checks<br/>the signature"]
+  S -->|"passed"| V["Program checks<br/>every field"]
+  V -->|"passed"| R["Database account may<br/>only add rows"]
+  R -->|"what is left"| D["Very little damage"]
+```
+
+### 3. Closed, unless opened
+
+What nobody has allowed is forbidden. A new storage area is private until somebody opens it. A new network path is closed. If somebody
+makes a mistake, something does not work, and he comes and asks. The other way round, everything works, and nobody notices the hole.
+
+The same rule helps others. If you build a template for ten teams, the safe setting must be the one they get **without doing
+anything**. Hardly anyone changes a default.
+
+### 4. Check every time
+
+Do not check only at the entrance. Check at each access, whether this person may do this now. Somebody who had the right in the morning may
+have lost it at noon.
+
+### 5. Simple enough to understand
+
+You can check a rule with three lines. You cannot check one with 300 exceptions, and an attacker has more time to read it than you do. Use known
+building blocks, and never your own encryption.
+
+To this belongs: **do not count on secrecy of the design.** “Nobody knows this address” is no protection. Only keys and passwords are secret, and
+those you can change.
+
+### 6. Not one person alone
+
+For dangerous steps you need two: one writes the change, another approves it. This protects against malice, and much more often against
+tiredness. It protects the person as well: nobody can force one employee to do what needs two.
+
+## What happens when the check itself fails?
+
+Every measure can break. Then you have two possibilities:
+
+- **Fail closed:** no check, no access. Safe, but the outage of a small service stops the big one.
+- **Fail open:** no check, everybody may pass. It keeps running, and is unprotected.
+
+There is no general answer. There is one for each path, and it should be decided before:
+
+| Path                                    | If the check fails         | Why                                                       |
+| --------------------------------------- | -------------------------- | --------------------------------------------------------- |
+| Paying, changing rights                 | Closed                     | A false payment is worse than a late one                  |
+| Messages from partners                  | Closed, the partner repeats | Nothing is lost, only delayed                            |
+| Public opening hours                    | Open                       | Everybody may read them anyway                            |
+| The filter against too many requests    | Often open                 | Otherwise the protection causes the outage it should prevent |
+
+If you do not decide, the programmer who catches the error has decided for you, usually without knowing it.
+
+## Zero trust: the network is not an identity
+
+The company at the beginning had one idea: outside is dangerous, inside is safe. But employees work at home, programs run at
+several providers, and partners are connected. What is “inside”?
+
+**Zero trust** means that nobody is trusted because of **where** a request comes from. Every access is decided by who asks, with which
+device, and what he wants. It is principles 1 and 4, applied to networks. Firewalls stay useful, as one layer of several. How to build it
+is in [Zero trust networks](./zero-trust-networks.mdx).
+
+In a cloud you share the work with the provider, and the line depends on the service ([Cloud service
+models](../cloud-and-platforms/cloud-service-models.mdx)). Two things are **always** yours: who has access, and which data you put there.
+
+## What the principles cost
+
+They are not free, and it is better to know the price:
+
+| Principle                 | Price                                                      | When less is enough                                       |
+| ------------------------- | ---------------------------------------------------------- | --------------------------------------------------------- |
+| Few rights                | Questions and waiting when a right is missing              | Experiments in an account without real data               |
+| Several layers            | Each layer must be operated, and can break                 | Two good ones are better than five nobody looks after      |
+| Closed, unless opened     | More work at the beginning                                 | Never leave it out: it is the cheapest of all             |
+| Check every time          | A little time for each access                              | Keep a decision for seconds or minutes, not for a day     |
+| Not one person alone      | Slower changes                                             | An emergency path with one person, an alarm, and a check afterwards |
+
+Too much has a price too. If the safe way is annoying, people find another one: the password on a note, the file in a private mailbox.
+Saltzer and Schroeder already knew this. One of their principles says that protection must be easy to use.
+
+## A look at your own system
+
+Take one program that is important, and answer six questions:
+
+1. What could somebody do who takes over exactly this program?
+2. Which of these rights did it use in the last 90 days?
+3. If the outer protection falls away, what is the next one?
+4. Which settings would a new team get if it did nothing?
+5. What does the program do if the service for access rights does not answer?
+6. What can one single person destroy?
+
+Usually question 1 or 5 is unpleasant. Begin there. To examine a design in detail, use [Threat modeling](./threat-modeling.mdx).
+To try closed networks yourself, use [Lab 14](../../practice/labs/lab-14-network-segmentation.md).
+
+## Common mistakes
+
+- **Layers that share something.** If the backup and the database have the same administrator account, one stolen password takes both.
+- **Security only at the end.** Rights that are narrow from the beginning cost minutes. Narrowing them in a running system costs months,
+  because nobody knows what will break.
+
+## Check yourself
+
+<Quiz
+  question="A program needs to read one table. It has administrator rights “to be on the safe side”. Which principle is broken, and what is the result?"
+  options={[
+    {
+      text: 'Few rights: whoever takes over the program has the whole database.',
+      correct: true,
+      why: 'The right does not cause the break-in. It decides how large the damage is.',
+    },
+    {text: 'Several layers: there should be a second program.', why: 'A second program with the same rights would double the problem.'},
+    {text: 'None, as long as the program has no mistakes.', why: 'You cannot know that. The principles are made for the case that something is wrong.'},
+  ]}
+/>
+
+<Quiz
+  question="The service that decides about access rights is down. What should the page for bank transfers do?"
+  options={[
+    {text: 'Let customers continue, so that nobody complains.', why: 'Then everybody may transfer from any account until the service is back.'},
+    {text: 'Let only those continue who are already signed in.', why: 'Signed in says who it is. It does not say from which account he may transfer.'},
+    {
+      text: 'Refuse transfers and say that it will work again later.',
+      correct: true,
+      why: 'A late transfer can be made up for. A wrong one costs money and trust.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Jerome Saltzer and Michael Schroeder, [The Protection of Information in Computer
+  Systems](https://web.mit.edu/Saltzer/www/publications/protection/Basic.html), 1975: the principles, among them few rights, closed by
+  default, and easy use.
+- NIST, [SP 800-207, Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final), 2020: no trust because of the place.
+- Amazon Web Services, [Shared Responsibility Model](https://aws.amazon.com/compliance/shared-responsibility-model/): what the provider
+  does, and what stays with the customer.

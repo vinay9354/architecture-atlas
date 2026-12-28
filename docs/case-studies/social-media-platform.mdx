@@ -1,0 +1,660 @@
+---
+title: Social media platform
+description: One team builds the home feed of a social network for 50 million people a day, from the arithmetic to the running cost, including deletion, blocking and one post that everybody opens.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseSocialMedia} from '@site/src/viz/scenarios/case-social-media';
+
+Wrenly is a fictional social network in Europe. People post short texts and photos, follow each other, and read a home feed:
+one list with the posts of everyone they follow. It grew from 5 to 50 million people a day in two years, and the design from
+the early days no longer copes.
+
+This page follows the team through the new design. The company is invented, and each
+number is an assumption, marked as such, or calculated from one.
+
+| You want to know                         | Go to                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Goals and requirements                   | [What hurts](#what-hurts-and-what-success-means), [targets](#what-the-system-must-do)                |
+| Scale and choice of architecture         | [The arithmetic](#from-50-million-people-to-requests-per-second), [the feed](#two-posts-in-a-thousand-cause-most-of-the-copying) |
+| Components and interfaces                | [The parts](#the-parts-and-the-way-of-a-request), [the calls](#four-calls-carry-the-product)         |
+| Data                                     | [Stores and keys](#questions-decide-the-keys), [likes](#a-like-is-a-row-and-a-count-is-a-summary), [photos](#photos-never-pass-the-servers) |
+| Ranking                                  | [Two steps](#ranking-in-two-steps)                                                                   |
+| Security and privacy                     | [Deletion](#deleting-a-post-everywhere), [who may see what](#who-may-see-a-post), [abuse](#reports-and-abuse) |
+| Infrastructure, scaling, speed           | [Servers](#what-runs-where), [300 milliseconds](#where-300-milliseconds-go), [ten times the load](#what-breaks-first-at-ten-times-the-load) |
+| Failures and recovery                    | [The star's post](#a-failure-step-by-step-the-stars-post-expires), [other failures](#other-failures) |
+| Operations and cost                      | [Signals](#the-first-alert), [releases](#moving-125-million-feeds-without-a-pause), [cost](#what-a-month-costs) |
+| Decisions, and another way               | [Decision table](#the-decisions-in-one-table), [a small team](#an-alternative-one-database-and-a-small-team) |
+
+## What hurts, and what success means
+
+Advertisers pay for Wrenly, and they pay for people who come back. Three things drive people away:
+
+- **The feed is slow in the evening.** Today the server collects the posts of everyone you follow at the moment you open the
+  app.
+- **Deleted posts come back.** A deleted post can stay visible for hours, because copies of it sit in several caches.
+- **Popular people break it for everyone.** When a star posts, strangers who do not follow the star get errors.
+
+The team agrees on three results. 95 of 100 feed pages arrive within 300 milliseconds. A deleted post is gone within 5
+seconds. And technology costs less than 2 US cents per daily user and month.
+
+## What the system must do
+
+People can post a text of up to 500 characters with photos, follow and unfollow, read a ranked feed, like, delete, block and
+report. An account can be **private**: only followers whom the owner has approved see its posts. A reply is an ordinary post
+that names the post it answers.
+
+Left out on purpose: advertising, search, direct messages ([chat](./chat-application.mdx)) and
+[video](./video-streaming-platform.mdx). Each is a system of its own.
+
+| Quality                  | Target                                | Reason                                                            |
+| ------------------------ | ------------------------------------- | ----------------------------------------------------------------- |
+| Speed of a feed page     | 95% within 300 ms, seen from the phone | People scroll. A wait at each page ends the visit                |
+| Good feed pages          | 99.95% complete within 1 second       | Allows 21.6 bad minutes in 30 days. The feed is the product       |
+| Posting works            | 99.9% in 30 days                      | A failed post can be repeated by the app                          |
+| New post in the feeds    | 99% within 5 seconds                  | Conversations feel live                                           |
+| Delete, block, go private | 99.9% within 5 seconds               | A promise about privacy, so it is stricter than freshness         |
+| Number of likes          | May be 15 minutes old for readers     | Nobody is harmed by 12,400 instead of 12,431                      |
+| A confirmed post         | Not lost if one data center fails     | The post exists nowhere else                                      |
+
+The last three rows shape the design: privacy must be exact, and counts need not be.
+
+## From 50 million people to requests per second
+
+These are the assumptions. [Capacity estimation](../learn/system-design/capacity-estimation.mdx) explains the method.
+
+- 50 million people come each day, and 125 million in 30 days. The second group is called **active accounts** here.
+- Each person opens the feed 8 times a day and loads 3 pages of 20 posts each time.
+- They write 10 million posts a day. These carry 6 million photos.
+- They give 500 million likes a day, 10 per person.
+- Wrenly's users live in neighboring time zones, so the evening peak is 3 times the average.
+
+| What               | Calculation                       | A day        | Average per second | Peak per second |
+| ------------------ | --------------------------------- | -----------: | -----------------: | --------------: |
+| Feed opens         | 50 million × 8                    | 400 million  | 4,630              | 13,889          |
+| Feed pages         | opens × 3                         | 1.2 billion  | 13,889             | **41,667**      |
+| Posts shown        | pages × 20                        | 24 billion   | 277,778            | **833,333**     |
+| New posts          | given                             | 10 million   | 116                | 347             |
+| Likes              | 50 million × 10                   | 500 million  | 5,787              | 17,361          |
+| Photo downloads    | assumed, 160 per person           | 8 billion    | 92,593             | 277,778         |
+
+**Storage.** A post takes about 1 KB with its details: 10 GB a day. A photo is stored in four sizes, 1.12 MB together: 6.72
+TB a day, or 2.45 PB (petabytes, a million gigabytes each) a year. Photos are more than 600 times the size of the texts.
+
+**Network.** A photo in the feed has 100 KB. 8 billion of them are 800 TB a day, or 222 gigabits per second at the peak. The
+feed pages themselves, 10 KB each after compression, add only 12 TB.
+
+So Wrenly has two problems: many small reads for the feed, and many bytes for the photos.
+
+## Two posts in a thousand cause most of the copying
+
+A feed can be prepared when somebody posts, or collected when somebody reads. [Fan-out on write or on
+read](../learn/system-design/fan-out-on-write-or-read.mdx) explains both ways. Here are the three candidates with Wrenly's
+numbers.
+
+**Candidate A: collect on read.** This is today's system. An active account follows 160 others on average. At the peak,
+13,889 opens × 160 = 2.2 million lookups per second. The answer waits for the slowest of 160.
+
+**Candidate B: copy every post** into the prepared feed of every active follower. The team splits the posts of one day by the
+size of the author (assumptions):
+
+| Followers of the author | Posts a day | Average followers | Copies a day     |
+| ----------------------- | ----------: | ----------------: | ---------------: |
+| Up to 1,000             | 9,000,000   | 150               | 1.35 billion     |
+| 1,000 to 50,000         | 980,000     | 5,000             | 4.9 billion      |
+| Above 50,000            | 20,000      | 500,000           | **10 billion**   |
+| Together                | 10,000,000  |                   | 16.25 billion    |
+
+The last group writes 0.2% of the posts and causes 62% of the copies.
+
+**Candidate C: copy the first two groups, collect the third.** This leaves 6.25 billion copies a day: 72,338 per second on
+average and 217,014 at the peak. Candidate B
+needs 564,236.
+
+The third group is only about 5,000 accounts. The newest 100 posts of each, at 24 bytes per entry, are 5,000 × 100 × 24 bytes
+= 12 MB. **That fits into the memory of every feed server.** So the posts of large accounts cost no lookup over the network
+at all. C wins.
+
+### Why the line is at 50,000
+
+The copy workers can write 360,000 entries per second (assumption, from 36 workers with 10,000 each). At the peak, 217,014
+are in use, which leaves 142,986. A post to 50,000 followers takes 0.35 second of that rest. The largest account has 8
+million, and would take 56 seconds of it, during which everyone else's posts would be late.
+
+The line is a setting, not a constant in the code. For some minutes after an account crosses it, its posts come from both
+sides, and the feed server drops the doubles.
+
+### What a prepared feed contains
+
+An entry has 24 bytes: the number of the post, the number of the author, and a few marks. The feed keeps the newest 500. An active
+account receives 6.25 billion ÷ 125 million = 50 a day, so this covers 10 days.
+
+125 million × 500 × 24 bytes = 1.5 TB, and 3 TB with a second copy. Accounts that have not come for 30 days have no feed.
+When one of them returns, its first page is collected on read, as in candidate A, and the feed is built behind it.
+
+## The parts and the way of a request
+
+```mermaid title="The main parts of Wrenly"
+flowchart TB
+  P["Phone"] -->|"photos"| E["Content delivery network"]
+  P -->|"feed, posts, likes"| G["Gateway: login, limits"]
+  E -->|"missing photos"| O[("Object storage")]
+  G --> F["Feed servers"]
+  G --> W["Post, like and follow services"]
+  F -->|"read lists"| L[("Feed store, in memory")]
+  F -->|"read posts"| C[("Post cache")]
+  C -.->|"on a miss, through the feed server"| M[("Main store")]
+  W -->|"save"| M
+  M -->|"changes"| J["Event log and workers"]
+  J -->|"copy entries"| L
+```
+
+- The **gateway** checks who is calling and [limits](../learn/system-design/rate-limiting.mdx) how often.
+- **Feed servers** put a page together: collect, rank, check, answer.
+- The **main store** holds posts, follows, likes and blocks. It is the only place that must never lose data.
+- The **event log** is a [log](../learn/system-design/queues-and-logs.mdx) of all changes, kept for 3 days. Workers read it
+  to copy posts, count likes and carry out deletions.
+- The **feed store** and the **post cache** live in memory and can be calculated again.
+- **Object storage** and the **content delivery network** (CDN) carry the photos.
+
+Only the CDN and the gateway have public addresses. All traffic of the app passes the provider's edge network first, which
+shortens the handshakes and absorbs [floods](../learn/networking-and-security/ddos-defense.mdx). The gateway accepts
+connections only from there, and the bucket with the photos accepts only the CDN. Services and stores sit in private networks
+in three data centers of one region, and each service may reach only the stores it needs.
+
+## Four calls carry the product
+
+| Call                            | Repeating it                                             |
+| ------------------------------- | -------------------------------------------------------- |
+| `POST /v1/posts`                | Safe with the same `Idempotency-Key`                     |
+| `GET /v1/feed?cursor=…`         | Safe. The cursor names a place in a list that is kept for 10 minutes |
+| `PUT /v1/likes/{post}`          | Safe. A second like is the same like. `DELETE` takes it back |
+| `DELETE /v1/posts/{post}`       | Safe. The post stays deleted                             |
+
+Every call that changes something can be [repeated without harm](../learn/distributed-systems/idempotency-and-delivery.mdx),
+because phones lose connections all the time. A feed page:
+
+```http
+GET /v1/feed?cursor=s81f.20 HTTP/1.1
+Authorization: Bearer …
+
+HTTP/1.1 200 OK
+Cache-Control: private, no-store
+
+{
+  "posts": [{
+    "id": "731940028114534401",
+    "author": {"id": "52207", "name": "Ana"},
+    "text": "First snow!",
+    "photos": [{"url": "https://img.wrenly.example/9f3c/feed.jpg?exp=…&sig=…"}],
+    "likes": 212, "likedByMe": true
+  }],
+  "next": "s81f.40",
+  "order": "ranked"
+}
+```
+
+Post numbers are [64-bit IDs that contain the time](../learn/system-design/unique-ids.mdx), sent as text because JavaScript
+rounds numbers of that size. If you may not see a post, the answer is 404, the same as for a post that never existed.
+Anything else would tell you that somebody has blocked you. Too many calls get 429 and a time to wait.
+
+## Questions decide the keys
+
+First come the questions, as in [modeling by access pattern](../learn/data/modeling-by-access-pattern.mdx):
+
+| Question                                      | Table and key                                          | Kept                    |
+| --------------------------------------------- | ------------------------------------------------------ | ----------------------- |
+| Show this post; show Ana's newest posts       | `posts`: author, then post number                      | Until deleted           |
+| Whom does Ben follow? Does Ben follow Ana?    | `following`: follower, then followed                   | Until unfollowed        |
+| Who follows Ana?                              | `followers`: followed + bucket, then follower          | Same                    |
+| Which posts did Ben like?                     | `likes_by_person`: person, then post number            | Until taken back        |
+| Who liked this post?                          | `likes_by_post`: post number + bucket, then person     | Same                    |
+| Whom did Ben block, and who blocked Ben?      | `blocks`: person, then other person and direction      | Until lifted            |
+
+No question needs a join. At 17,361 likes per second, spread by person or post, this fits a
+[partitioned key-value or wide-column store](../learn/data/nosql-databases.mdx). It keeps three copies in three data centers,
+and a write counts when two have it. Relational databases, split by the same keys, would also work if the team knows them
+better.
+
+A feed entry contains the author, so `posts` can be sorted by author and still find a single post in one step.
+
+### The follow graph is large but simple
+
+“Who follows whom” is a graph, and it sounds like a case for a graph database. But every question above goes only one step,
+so two sorted lists are enough.
+
+There are 20 billion follows (125 million × 160). A row takes 32 bytes, and every follow is stored in both directions, so
+this is 1.28 TB, or 3.84 TB with three copies.
+
+Facebook described a similar system, TAO, in 2013: lists sorted by time on top of MySQL, with the two directions not written
+in one transaction. A job repairs a missing half. Wrenly saves `following` first, because it decides what you may see. The
+event log then updates `followers`, which only decides where copies go.
+
+Two limits keep the lists in bounds. You can follow at most 5,000 accounts. And `followers` is cut into **buckets** of at
+most 100,000 rows, because the 8 million rows of the largest account, 256 MB, would otherwise sit in one place.
+
+## A like is a row, and a count is a summary
+
+A star's post gets 2,000 likes per second. If each like adds 1 to one number, 2,000 writes per second hit one row. That is
+too many. One partition of Amazon's DynamoDB, for example, takes at most 1,000 writes per second.
+
+So the like and the count are separate:
+
+```mermaid title="From 2,000 likes to 16 writes"
+flowchart TB
+  A["2,000 likes per second"] -->|"one row each, spread by person"| B[("Likes")]
+  B -->|"changes"| C["32 workers add up for 2 seconds"]
+  C -->|"at most 16 writes per second"| D[("Count of the post")]
+```
+
+- The row `(person, post)` is the truth. It can exist only once, so tapping twice counts once.
+- Workers read the changes. Each one adds up the likes per post for 2 seconds and then writes one sum. 32 workers ÷ 2 seconds
+  = 16 writes per second for the hottest post, however popular it is.
+- A worker that crashes may add a sum twice or never. Each night a job counts the rows of every post that got likes that day,
+  and corrects the number.
+
+Readers see the count from the cached post. The author, who looks more closely, gets it straight from the store.
+
+For `likes_by_post`, 16 buckets per post spread the hot key: 2,000 ÷ 16 = 125 writes per second each. See [hot
+partitions](../learn/system-design/partitioning-and-hot-partitions.mdx).
+
+At 40 bytes per row, both tables grow by 14.6 TB a year, or 43.8 TB with three copies. That is four times the space of the
+posts.
+
+## Photos never pass the servers
+
+The phone shrinks a photo to about 600 KB. It asks the post service for permission, gets a link that is valid for 10 minutes,
+and uploads straight to [object storage](../learn/system-design/object-storage.mdx). At the peak, 208 photos arrive per
+second, about 1 gigabit that no server of Wrenly has to carry.
+
+Before anyone else can see the photo, a worker does four things:
+
+1. It checks that the file really is an image, and creates it anew.
+2. It removes the details that a camera adds, such as **the place where the photo was taken**.
+3. It compares the photo with lists of known illegal images.
+4. It makes three smaller sizes: 20, 100 and 400 KB. After 90 days, the uploaded file moves to a cheaper storage class.
+
+Reading goes through the [CDN](../learn/system-design/content-delivery-network.mdx). With 95% of requests answered at the
+edge, object storage still gets 13,889 requests per second at the peak, but only 11 instead of 222 gigabits.
+
+**Every photo link is signed and ends.** The name contains a random part, and the signature says until when the link works.
+Amazon's CDN, for example, checks this at each request, also for a file that it already has. Not every CDN can, so ask before
+you choose one. Links end at a full hour, one to two hours ahead. All people therefore get the same link for the same photo
+during that hour, and the CDN stores the file under its name without the signature. The app does the same with its own
+copies.
+
+The photos of public accounts are signed too. Their owner may delete one, or go private, and then the old links must stop
+working.
+
+## Ranking in two steps
+
+When Ben opens the app, there are up to 500 prepared entries, plus the 100 newest from the large accounts he follows. A good
+model needs about 0.1 ms of one processor core per post (assumption). Scoring 600 posts for 13,889 opens per second would
+keep 833 cores fully busy.
+
+```mermaid title="From 600 candidates to one page"
+flowchart TB
+  A["Prepared feed: up to 500"] --> C["Step 1: simple score<br/>age, closeness, likes"]
+  B["Large accounts: 100"] --> C
+  C -->|"best 100"| D["Step 2: the model"]
+  D --> E["Rules: at most 2 in a row<br/>from one author"]
+  E -->|"60 posts, kept 10 minutes"| F["Check: may Ben see it?"]
+  F --> G["Page of 20"]
+```
+
+Step 1 is a formula over numbers already in memory. It only has to keep the good posts in.
+ Step
+2 scores 100 posts, not 600, which takes 139 cores. Twitter's published code has the same shape: a light ranker, then a heavy
+one, then filters.
+
+Ranking happens once per open. The 60 best are kept as a list for 10 minutes, and pages 2 and 3 read from it. So no post
+appears twice while you scroll.
+
+**If the model does not answer within 100 ms, the page is sorted by time.** The same path serves people who choose “newest
+first”. The European Digital Services Act (DSA) demands such a choice from very large platforms: at least one option that is
+not based on a profile of the person. That starts at 45 million
+monthly users in the European Union, and Wrenly has far more.
+
+## Deleting a post everywhere
+
+A post lives in many places: main store, cache, feeds, edge servers, a second region, backups. Removing all copies before
+confirming would be slow, and would fail whenever one place is down. So Wrenly makes three promises.
+
+```mermaid title="Hidden first, erased later"
+sequenceDiagram
+  participant A as Ana
+  participant M as Main store
+  participant F as All feed servers
+  participant W as Clean-up workers
+  A->>M: Delete post
+  M-->>A: Done
+  M->>F: Event: hide this post
+  Note over F: On the hide list, within 5 seconds
+  M->>W: Event: erase this post
+  W->>W: Cache, photos, edge copies, search for leftovers
+```
+
+**1. Hidden within 5 seconds.** Every feed server keeps a **hide list** in memory: everything that was deleted, taken down or
+made private in the last hour, with the reason. It checks the list just before it sends a page. (A page that is already on a
+screen stays there until it is loaded again.) If 2% of the posts are deleted (assumption), that is 200,000 a day. The busiest
+hour has 25,000, or 400 KB with 16 bytes each.
+
+One hour is enough, because no cached copy of a post lives longer than about 16 minutes. A new server reads
+the last hour of events before it takes traffic. A server whose list is more than 30 seconds behind takes itself out.
+
+**2. Erased from the live systems within 7 days.** Workers remove the text, likes, photo files and edge copies. Entries in
+feeds may stay, since they point to nothing. A photo link that somebody has saved stops after two hours at most.
+
+**3. Gone from the backups after 14 more days,** when they expire. If a backup is ever restored, the log of deletions is
+applied again before people can use it.
+
+Together that is 21 days. European data protection law gives a company one month to answer such a request, so there is
+room for a failed job. A daily check searches every store for a sample of deleted posts. [Data security and
+privacy](../learn/networking-and-security/data-security-and-privacy.mdx) explains why.
+
+## Who may see a post
+
+Prepared feeds contain entries from before a block or a change to private. So **a feed entry is a hint, never a permission**.
+For each page, the server asks three questions about each post:
+
+1. Is the post or its author on the hide list, or marked as deleted, taken down or suspended?
+2. If the author is private, does Ben follow the author, with approval?
+3. Has one of the two blocked the other?
+
+Asking the main store 20 times per page would be too much. Instead, one **viewer card** per person is loaded with each page:
+whom Ben follows, whom he blocked, who blocked him, and his last 200 likes, about 3.3 KB. It is cached for 10 minutes.
+A follow or a like changes the
+card in place, and a block deletes the cards of both people. An event repeats the change in case the first try failed.
+
+The same function runs for the feed, a profile, a single post and a list of replies, because the forgotten path is where
+private posts leak. If the viewer card cannot be loaded, the page is an error. Guessing could show what must stay hidden.
+
+Two gaps remain, and the settings page names them: an approved follower can take a screenshot, and a signed link to a private photo
+works for whoever gets it, until it ends.
+
+### Other threats
+
+| Threat                                     | What stops it                                                                           |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Stolen accounts                            | [Passkeys](../learn/networking-and-security/passkeys.mdx), slow login attempts, a message on a new device |
+| Robots that follow, like and post          | Limits per account, device and network; new accounts have lower limits                  |
+| An employee who reads private posts        | No standing access. Each look needs a case number and is logged                          |
+
+## Reports and abuse
+
+One post in 200 is reported (assumption): 50,000 a day. Automatic checks sort them by how bad it could be and how many people
+see the post. They settle 80%, mostly clear spam. The other 10,000 go to people. At 2 minutes each, that is 333 hours of work
+a day, or 56 people on duty for 6 hours at the screen.
+
+The law shapes the data here. Under the DSA, a report gets a confirmation and a decision. The author of a removed post gets
+the reasons, and has at least six months to complain. A machine alone may not decide the complaint. So a removed post is
+hidden but not erased. It moves to a locked store until the time for complaints is over.
+
+Many reports at once do not hide a post by themselves. They only move it up in the queue, or a crowd could silence anyone.
+
+## What runs where
+
+The sizes follow from the peak. All figures for “one server can do” are assumptions that a [load
+test](../learn/reliability-and-operations/load-tests.mdx) has to confirm. Each server is planned for about half to two thirds
+of what it can do, so that two data centers can carry the load of three.
+
+| Part               | Peak load                       | One server can do | Servers                 | If one data center fails          |
+| ------------------ | ------------------------------- | ----------------- | ----------------------- | --------------------------------- |
+| Feed servers       | 41,667 pages/s                  | 400 pages/s       | 210                     | 298 pages/s each                  |
+| Ranking            | 1.39 million scores/s           | 80,000 (8 cores)  | 36                      | 72% busy                          |
+| Copy workers       | 217,014 entries/s               | 10,000            | 36                      | 240,000 possible, still enough    |
+| Feed store         | 3 TB                            | 64 GB of its 128 GB | 48                    | The second copies answer          |
+| Post cache         | 541,667 reads/s                 | 100,000 reads/s   | 12                      | 67,708 reads/s each               |
+| Main store         | 58.6 TB after a year: likes 43.8, posts 11, follows 3.8 | 2.4 TB of its 4 TB | 27                     | 2 of 3 copies remain              |
+| Event log          | 3 days of changes               | assumed           | 6                       | Every change has copies elsewhere |
+| All other services | assumed                         | assumed           | 90                      | 60 remain                         |
+
+Where do 541,667 reads come from? Feed servers keep very popular posts in their own memory for one second. This answers 40%
+of the 833,333 (assumption). 500,000 are left, plus 41,667 viewer cards. The post cache answers 98% of the posts, so 10,000
+per second reach the main store. New viewer cards add up to 13,889 opens × 3 lists = 41,667.
+
+The main store is therefore planned for 51,667 reads per second, and tested at 150,000. Without the cache it would get more
+than 500,000.
+
+### A second region, half awake
+
+The main store and the uploaded photo files are copied to a second region, a minute behind at most. If the first region is
+lost, Wrenly loses up to one minute of posts, about 20,800 at the peak, and is back within one hour. In [disaster
+recovery](../learn/reliability-and-operations/disaster-recovery.mdx) terms, the recovery point (RPO) is 1 minute and the
+recovery time (RTO) 60.
+
+The prepared feeds are the trap. They can be calculated again, but 125 million feeds × 140 smaller accounts are 17.5 billion
+lookups. With 100,000 lookups per second to spare, this takes 2 days. So the second region runs its own copy workers and feed
+store all the time, and only the feed servers are few until they are needed. [Moving over is started by a
+person](../learn/reliability-and-operations/failover.mdx).
+
+## Where 300 milliseconds go
+
+| Step                                                        | Budget |
+| ----------------------------------------------------------- | -----: |
+| Phone to region and back, on an open connection             | 80 ms  |
+| Gateway: login, limits                                      | 10 ms  |
+| Prepared feed, large accounts and viewer card, side by side | 20 ms  |
+| Step 1 of the ranking                                       | 10 ms  |
+| Step 2, the model                                           | 60 ms  |
+| Posts and counts from the cache, all in one request         | 20 ms  |
+| Checks and answer                                           | 20 ms  |
+| Reserve                                                     | 80 ms  |
+| **Together**                                                | **300 ms** |
+
+Pages 2 and 3 skip the ranking.
+
+
+### What breaks first at ten times the load
+
+With 500 million people a day:
+
+1. **The copy workers**, long before that. They are full at 360,000 ÷ 217,014 = 1.7 times today's peak. More of them solve
+   this, since each feed is separate.
+2. **The one region.** So many people live on several continents. Each person needs a home region, and follows across regions
+   need a [plan](../learn/system-design/multi-region-reads-and-writes.mdx). This is the real redesign.
+
+## A failure, step by step: the star's post expires
+
+It is Saturday evening. A singer with 8 million followers posts a photo from the stage. In the first ten minutes the post is
+read 6 million times: 10,000 reads per second. It appears on about every fourth feed page.
+
+As planned, the post is copied into no feed. It comes from the cache, where a copy lives for 10 minutes. Then they are over.
+
+<FlowPlayer scenario={caseSocialMedia} />
+
+Why does the store not simply catch up? To rebuild the copy, a feed server needs 5 reads from the same part of the main
+store: the post, the author, the count, the photos and the marks. A part can do 3,000 reads per second (assumption), so 600
+rebuilds. Requests give up after 200 ms, so 2,000 of them are open at any time. The store works on all of them at once. In
+200 ms it does the work of 120 rebuilds, spread over 2,000 requests. Each gets 6% of what it needs, and **none is finished**.
+
+Without a finished rebuild there is no new copy, so the rush goes on. It ends only when interest in the post has dropped to
+about 600 reads per second. Repeating the failed requests makes it worse. [Cache tiers and hot
+keys](../learn/system-design/cache-tiers-and-hot-keys.mdx) describes this kind of rush, called a stampede, in general.
+
+In the old code, one missing post failed the whole page. So 24% of all pages failed, 480 times the share that the target
+allows (0.05%). At that speed, the allowance of a month is used up in 90 minutes.
+
+### What the design changed because of it
+
+| Change                                        | Effect in this case                                                           |
+| --------------------------------------------- | ----------------------------------------------------------------------------- |
+| Each feed server keeps popular posts for 1 second | 210 servers ask at most 210 times per second, not 10,000                  |
+| **One permit** per post, valid for 2 seconds  | One rebuild instead of thousands. This is **request coalescing**              |
+| **Stale answers**: a copy is kept 5 minutes longer than its 10 | Nobody waits for the rebuild. If the store is down, there are 5 minutes to repair it |
+| At most 100 open requests per part of the store | The rest fails at once and cheaply, and other posts in this part still work |
+| One repeat, and only if fewer than 10% of requests fail | Repeats can no longer double the load                                 |
+| A missing post is left out of the page        | 19 posts are better than an error                                             |
+| The time to live varies by 10%                | Posts cached together do not expire together                                  |
+
+The first change almost stops this case. The others are for worse days, when a cache server is lost and thousands of posts miss at once.
+
+Facebook gave out such permits for keys that suffered from rushes, and the peak load on the databases fell from 17,000 to
+1,300 queries per second. Discord puts a service in front of its message store that merges equal requests in the same way.
+
+The old copies have a price: their age. 11 minutes at most, 5 more, and one second in the feed server make about 16 minutes.
+That is
+harmless for the number of likes, but not for a deleted post. So the hide list covers a full hour. **You may serve old
+answers only if something newer can overrule them.**
+
+### Other failures
+
+| Failure                          | What people notice                          | What the system does                                                          |
+| -------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------- |
+| The copy workers fall behind     | Friends' posts arrive late                  | Large jobs wait, small ones go first. Your own posts are always added on read |
+| The whole post cache is lost     | Slow or shorter feeds for some minutes      | Requests over the limit are [refused early](../learn/system-design/load-shedding-and-backpressure.mdx); the cache fills with one permit per post |
+| The CDN is down                  | Texts without photos                        | The app shows gray boxes. Object storage alone cannot replace it: 222 gigabits per second |
+
+## The first alert
+
+Four signals show that people suffer:
+
+- **Good pages:** the share of feed pages that arrive complete within 1 second, measured at the gateway and in the app.
+- **Freshness:** test accounts post every minute, and others measure when it appears.
+- **Hiding:** the same accounts delete, block and go private. How long can the others still see it?
+- **Reads that reach the main store, per feed page.** Today it is 51,667 ÷ 41,667 = 1.2. If it rises, the cache is failing,
+  minutes before people feel it.
+
+The first alert is on good pages. It wakes somebody when one hour uses up 2% of the month's allowance, which means 0.72% bad
+pages. The lesson on [alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx) explains this calculation.
+The second alert has no allowance at all: a test account sees a post that it must not see.
+
+## Moving 125 million feeds without a pause
+
+Ordinary changes go to 1% of the feed servers first, for 30 minutes. That is about 250,000 pages, enough to see a rise above
+the usual 0.05% bad ones. Then come one data center and the others. Each step is undone automatically if good pages fall.
+
+The risky change is the move from candidate A to C, because it replaces the heart of a running product:
+
+1. **Copy without reading.** The workers write feeds for active accounts. This tests the load.
+2. **Fill the past.** 125 million feeds in 14 days are 103 per second, and with 140 lookups each about 14,500 lookups per
+   second. The job stops at the evening peak.
+3. **Compare.** For 1% of opens, both ways are calculated, and the old one is shown. Differences are counted by cause.
+4. **Switch readers** in shares of 1%, 10%, 50% and 100%, over two weeks. The way back is the same
+   [switch](../learn/cloud-and-platforms/feature-flags.mdx).
+5. **Keep the old way.** It still serves people who return after a month.
+
+The hide list and the check at reading go live **before** step 4, or copied feeds would make the deletion problem worse.
+
+## What a month costs
+
+The amounts follow from the scale above. Prices are list prices of Microsoft Azure in US dollars, for West Europe and, for
+the CDN, its zone 1, read on 29 December 2026, for 730 hours a month. Look at the **shares**, since hardly anyone pays list
+prices at this size. Requests and bytes include the feed pages and likes.
+
+| Part                         | Units a month                                                      | US dollars | Share |
+| ---------------------------- | ------------------------------------------------------------------ | ---------: | ----: |
+| CDN: bytes                   | 24,360 TB                                                          | 145,000    | 21%   |
+| CDN: requests                | 291 billion                                                        | 191,000    | 28%   |
+| Servers for services         | 336 with 8 cores                                                   | 102,000    | 15%   |
+| Stores, cache, log, workers  | 129 servers, 108 TB of disk                                        | 89,000     | 13%   |
+| Photos after one year        | 1,463 TB hot, 990 TB cool, plus access                             | 56,000     | 8%    |
+| Second region                | 117 servers for data, 30 feed servers, 1,314 TB of photos     | 110,000    | 16%   |
+| **Together**                 |                                                                    | **693,000** |      |
+
+The shares are rounded. The total is 1.4 cents per daily user and month, below the target of 2.
+
+- **Photos cost more than the feed.** Half of the bill is the CDN. The ranking is 1.6%.
+- **Requests cost more than bytes.** If the app loads 10% fewer photos, because it waits until they are near the screen, this
+  saves about 29,000 dollars a month. Making each photo 20% smaller saves 26,000.
+- **The contract matters more than the code.** At the list prices of Amazon's CDN for Europe, the same traffic costs 876,000
+  dollars, 2.6 times as much.
+
+Not in the table: people. The review of reports takes 10,000 hours a month. Every 10 dollars of hourly cost adds 100,000
+dollars, so at 20 dollars it is already more than any line above. Backups, monitoring and internal network are missing too.
+
+## The decisions in one table
+
+| Decision                  | Chosen                                | Rejected                          | Why                                                   | Think again when                                   |
+| ------------------------- | ------------------------------------- | --------------------------------- | ----------------------------------------------------- | -------------------------------------------------- |
+| Filling feeds             | Copy, except for large accounts       | One way for all                   | Saves 62% of the copies and 160 lookups per open      | The share of large accounts changes                |
+| Likes                     | Rows, and counts added up later       | One counter                       | 16 writes instead of 2,000 per second                 | A count decides about money                        |
+| Privacy                   | Check at each read                    | Clean up the copies               | A forgotten copy cannot leak                          | Never                                              |
+| Photo links               | Signed, for all accounts              | Signed only for private ones      | Public photos can become private                      | Other sites should show the photos for good        |
+| Regions                   | One, and one ready                    | Two that both take writes         | All users are close, and posts need no merging        | Many users live more than 100 ms away              |
+
+## An alternative: one database and a small team
+
+Suppose Wrenly had 200,000 people a day, not 50 million. All numbers shrink by 250. That leaves 167 pages per second at the
+peak and 40,000 posts a day. The photos of a year take 9.8 TB.
+
+```mermaid title="The same product for 200,000 people a day"
+flowchart TB
+  P["Phone"] -->|"photos"| E["CDN"]
+  P -->|"everything else"| A["One application<br/>on 3 servers"]
+  E --> O[("Object storage")]
+  A -->|"writes, and what you just changed"| D[("Relational database")]
+  A -->|"feeds"| R[("Read copy")]
+  A --> C[("Small cache")]
+  D -->|"copies"| R
+```
+
+This is candidate A, collect on read. At the peak, 56 opens per second × 160 accounts are 8,889 lookups in an index, which
+one good database server can answer (test it). A transaction keeps a like and its count in step. A block is a condition in
+the query. There are no copy workers and no hide list.
+
+For a team of five, this is the better design. Keep three things from the large version, since they are hard to add later:
+photos through object storage with signed links, one function that decides who may see a post, and calls that can be
+repeated. Move on when the feed query misses its target in spite of indexes and a read copy.
+
+## Your turn
+
+**1. Posts can be edited.** Until now, a post never changed. What must change in the design?
+
+<details>
+<summary>One answer</summary>
+
+The hide list knows only “hide”, so an old text could be served for up to 16 minutes. Give each post a version number. An
+edit writes the new version and replaces the copy in the cache. The event tells the feed servers the lowest version they may
+show, in the same list as the hidden posts. An older copy then counts as missing.
+
+Somebody could also collect likes with a harmless text and then swap it. So check the text after each edit, and show that it was edited.
+
+</details>
+
+**2. Every follower of a star gets a push message within one minute.** The largest account has 8 million followers. What
+happens to the rest?
+
+<details>
+<summary>One answer</summary>
+
+Sending takes 8,000,000 ÷ 60 = 133,333 messages per second, which is a [delivery
+system](../learn/system-design/notification-delivery.mdx) of its own.
+
+Then the readers come back. If 10% open the app within 5 minutes, that is 800,000 ÷ 300 = 2,667 extra opens per second, 19%
+on top of the evening peak. The feed servers can carry it: 41,667 × 1.19 ÷ 210 = about 237 pages per second each. But if a
+data center is missing as well, they are at 355 of 400. Spread the messages over 5 to 10 minutes, and put the post into the
+cache before the first one is sent.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Rajesh Nishtala and others, [Scaling Memcache at
+  Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf), NSDI 2013, section 3.2.1:
+  permits, called leases, and their effect on the database.
+- Nathan Bronson and others, [TAO: Facebook's Distributed Data Store for the Social
+  Graph](https://files.usenix.org/s3fs-public/cdn/atc13-bronson.pdf), USENIX ATC 2013: lists sorted by time, both directions,
+  repair, and privacy checks at each view.
+- Discord, [How Discord Stores Trillions of Messages](https://discord.com/blog/how-discord-stores-trillions-of-messages):
+  merging equal requests in front of a store.
+- Twitter, [source code of the recommendation algorithm](https://github.com/twitter/the-algorithm): light ranker, heavy
+  ranker and visibility filters.
+- Amazon Web Services, [Partition keys in
+  DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html): limits per
+  partition. [Signed URLs in
+  CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-signed-urls.html): the check
+  at each request.
+- European Union, [Digital Services Act](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022R2065): articles
+  16 and 17 (reports and reasons), 20 (complaints), 33 (very large platforms), 38 (an option without profiling).
+- European Union, [General Data Protection Regulation, article 12](https://gdpr-info.eu/art-12-gdpr/): one month to act on a
+  request.
+- Prices: Microsoft, [Azure Retail Prices](https://prices.azure.com/api/retail/prices) for D8as v5, E8as v5, E16as v5,
+  Premium SSD v2, block storage and Front Door Standard, and the [definition of zone
+  1](https://azure.microsoft.com/en-us/pricing/details/cdn/). Amazon Web Services, [CloudFront
+  prices](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/).

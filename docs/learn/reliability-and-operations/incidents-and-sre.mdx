@@ -1,0 +1,205 @@
+---
+title: Running an incident
+description: How a team stops the harm first, who decides and who does what, how severity and updates work, and when an incident is really over.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+It is 11:09 on the biggest sales day of the year. A phone rings: delivery updates are arriving late. Four engineers open
+the logs. One restarts a service, another changes a setting, and neither tells the other. Customer support asks in three
+different channels what is going on. Ten minutes later things are worse, and nobody knows which change did it.
+
+These people are not short of skill. They are short of a shared way of working. An **incident** is an unplanned problem
+that hurts a service, or is about to, and needs people to act together. **Incident management** is the agreed way to get the
+service working again quickly.
+
+Google calls its approach to operations **site reliability engineering**, or SRE: engineers treat running a service as a
+software problem, with measured targets. How they handle incidents has become a common model.
+
+After this lesson you can:
+
+- decide when to declare an incident, and how serious it is;
+- give each person one clear job;
+- choose the action that stops the harm, before anyone knows the cause.
+
+You should know what a service level objective and an error budget are ([Service levels and recovery
+objectives](../architecture-practice/service-levels-and-recovery-objectives.mdx)). If you suspect an attacker, other rules
+apply, because evidence and secrecy matter too: see [Security operations](../networking-and-security/security-operations.mdx).
+
+## Declare early
+
+The first decision is whether this is an incident at all. Google's SRE book says yes if **any** of these is true:
+
+- you need a second team to fix it;
+- customers can see it;
+- you have worked on it for an hour and it is not solved.
+
+Declaring too early costs a few minutes. Declaring too late means that people have already worked against each other.
+
+## An incident moves through five states
+
+```mermaid title="The life of an incident"
+flowchart TB
+  A["Detected"] -->|"someone looks"| B["Declared: severity and roles set"]
+  B -->|"a safe action works"| C["Mitigated: the harm has stopped"]
+  C -->|"the harm returns"| B
+  C -->|"stays healthy for an agreed time"| D["Resolved"]
+  D -->|"the review is written"| E["Closed: each action has an owner"]
+```
+
+The important step is from declared to **mitigated**. Mitigated means that users are fine again, even if the fault is still
+there and nobody understands it.
+
+**So stop the harm before you look for the cause.** Suppose errors began two minutes after a new version went out. Go back to
+the old version now, and read the logs afterwards. Other actions of this kind are switching a feature off, adding servers,
+moving traffic to another zone, or [turning some requests away](../system-design/load-shedding-and-backpressure.mdx).
+
+Before you act, save what will disappear: a copy of the logs, a memory dump, a screenshot of the graphs. A minute is enough.
+
+## One person decides, one group changes things
+
+The SRE book borrows its roles from the emergency services. At a large fire, the officer in charge does not hold a hose.
+
+```mermaid title="Who does what during an incident"
+flowchart TB
+  IC["Incident commander"]
+  IC -->|"asks for a fix"| OPS["Operations lead"]
+  IC -->|"approves the message"| COM["Communications lead"]
+  IC -->|"asks for records"| PLAN["Planning"]
+  OPS -->|"directs"| ENG["Engineers who change the system"]
+  COM -->|"informs"| OUT["Customers, support, managers"]
+```
+
+| Role                    | Job                                                                | Must not                                    |
+| ----------------------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| **Incident commander**  | Knows the whole state, hands out jobs, decides                     | Debug. Someone deep in a log misses the rest |
+| **Operations lead**     | Tries fixes. Only this group changes the system                    | Change two things at once                   |
+| **Communications lead** | Sends updates at fixed times                                       | Guess at causes or promise a time           |
+| **Planning**            | Keeps the record, arranges handovers, lists what to undo later     | Let temporary changes be forgotten          |
+
+In a small incident one person has all four roles. That is fine. Hand them out as soon as the work no longer fits in one
+head, starting with communication, because it interrupts the most.
+
+**Hand over command out loud.** “You are now the incident commander, okay?” The old commander leaves only after a clear yes,
+and everyone is told.
+
+**Keep one written record.** One channel, and one document that several people can edit. At the top: what users notice, what
+we are trying now, who has which role. Below: a list of times and events. It may be messy, but it must be up to date. New
+helpers read it and do not have to ask.
+
+## Severity says how loud to be
+
+Severity measures the harm to users, never the suspected cause. A full disk is not “severe”. A shop where nobody can pay is.
+This scale is an example. Your own numbers will differ, but write them down before you need them.
+
+| Level | What users notice                                       | Who joins                                    | Updates          |
+| ----- | ------------------------------------------------------- | -------------------------------------------- | ---------------- |
+| 1     | Most users cannot use a main function, or data is lost  | On-call, commander, communications, managers | Every 15 minutes |
+| 2     | A main function is clearly worse                        | On-call, commander, communications           | Every 30 minutes |
+| 3     | A small part is worse, and there is a way around it     | On-call, in working hours                    | Start and end    |
+| 4     | Nothing yet; it was close                               | A ticket                                     | None             |
+
+If you hesitate between two levels, take the more serious one and lower it later.
+
+**Send the update even if nothing is new.** It says what users notice, what you are doing, and when the next one comes. That
+stops thirty people from asking.
+
+## An example: a flood of delayed updates
+
+AtlasMart, a fictional online shop, shows customers where their parcels are. Delivery companies send scan events, and a
+program with two copies processes them. Together they manage 100 events per second. The normal peak is 70. All numbers here are
+assumptions.
+
+One morning a delivery company, which had been offline all night, sends everything it held back. For 40 minutes, 210 events
+arrive each second.
+
+| Time  | What happens                                                                                                 |
+| ----- | ------------------------------------------------------------------------------------------------------------ |
+| 11:00 | The flood starts. The queue grows by 210 − 100 = 110 events per second                                        |
+| 11:02 | 6,000 events wait, which is 60 seconds of work. From here on, updates are later than the promised minute     |
+| 11:09 | The alert pages the engineer on call                                                                         |
+| 11:14 | She declares severity 2 and commands until the prepared commander takes over at 11:16. She becomes operations lead |
+| 11:18 | The written instruction for adding copies fails, because it uses an old name. Five minutes are lost          |
+| 11:22 | A banner tells customers that updates may be late                                                            |
+| 11:27 | Six copies run and process 300 events per second. The queue has reached about 178,000, and now shrinks         |
+| 11:30 | Communications asks the delivery company, which says that the flood will end at about 11:40                  |
+| 11:48 | The queue is empty                                                                                           |
+| 12:17 | Everything has been healthy for half an hour. Resolved, and the banner goes                                  |
+
+Three things are worth copying.
+
+- **Nobody asked first why the company sent so much.** More copies helped, whatever the reason.
+- **One question to the outside saved a risky step.** The team was thinking about going beyond six copies, which the
+  database had never been tested with. The answer “it ends at 11:40” made that unnecessary.
+- **The harm stopped at 11:48, not at 11:27.** After a fix, a queue still has to empty. Tell customers about that moment.
+
+About 520,000 updates were late, by up to 14 minutes. None was lost. Without the extra copies, the delay would have grown to 44
+minutes.
+
+## Prepare while it is quiet
+
+**Write runbooks.** A **runbook** is a short instruction for one alert: what it means for users, what to check first, which
+safe actions to try, how to see that they worked, how to undo them, and whom to call. Link it from the alert itself.
+
+**Test them.** The example lost five minutes to an old name. Let a program check that everything a runbook names still
+exists, and let a new colleague follow it in a practice session.
+
+**Practice the roles on small incidents**, so that a large one is not the first time.
+
+**Decide in advance who may do what.** Emergency access should be granted for a short time, recorded, and looked at afterwards.
+Changes in a hurry still go through version control, so that you can undo them.
+
+## How much process do you need?
+
+| Situation                                                | A good choice                                             | Price                                       |
+| -------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------- |
+| One small team                                           | The engineer on call commands, and hands over if it grows | Everyone needs a little training            |
+| Many teams, with frequent serious incidents              | A separate rotation of trained commanders                 | One more duty roster                        |
+| A planned risk, such as a sale or a large move           | Name the commander before the day                         | A few hours of preparation                  |
+| A fault that only one person can fix                     | That person fixes, and somebody else commands             | A second person, even at night              |
+
+### Common mistakes
+
+- **Everybody helps.** Six people change things, and no one can say what worked. Changes go through the operations lead.
+- **The best engineer commands.** Then the best engineer is not fixing. Commanding needs overview, not the deepest knowledge.
+- **Going home at “mitigated”.** Temporary fixes are still in place. List them, and give each one an owner.
+- **Skipping what comes next.** An incident that teaches nothing will return. See [Learning from
+  incidents](./incident-reviews.mdx).
+
+## Check yourself
+
+<Quiz
+  question="Errors jump three minutes after a new version was released. The old version is one click away. What do you do first?"
+  options={[
+    {
+      text: 'Go back to the old version.',
+      correct: true,
+      why: 'It is safe, quick and likely to stop the harm. You can study the new version afterwards, when no customer is waiting.',
+    },
+    {text: 'Read the logs until the faulty line is found, so that the fix is certain.', why: 'Users have errors while you read. The cause can wait, the harm cannot.'},
+    {text: 'Add more servers.', why: 'This helps against too much load. Nothing here points to load, and the timing points to the release.'},
+  ]}
+/>
+
+<Quiz
+  question="You are the incident commander, and you know the failing database better than anybody. What is the best move?"
+  options={[
+    {text: 'Fix it yourself and keep commanding.', why: 'As soon as you are deep in the database, nobody watches the whole. This is the classic way to miss that an incident is growing.'},
+    {text: 'Keep commanding and stay silent about what you know.', why: 'Your knowledge is needed. Only not in both roles at once.'},
+    {
+      text: 'Hand over command clearly, then join the operations lead.',
+      correct: true,
+      why: 'One person has the overview, and you do the work that only you can do. Say the handover out loud and wait for a yes.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google, Site Reliability Engineering, [Managing incidents](https://sre.google/sre-book/managing-incidents/): the roles, when
+  to declare, handing over command, and the shared document.
+- Google, Site Reliability Engineering, [Introduction](https://sre.google/sre-book/introduction/): what site reliability
+  engineering is.

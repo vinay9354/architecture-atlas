@@ -1,0 +1,224 @@
+---
+title: Healthcare systems
+description: How hospitals connect old and new systems with HL7 and FHIR, keep one record per patient, and prove who looked at which record and why.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+A patient arrives unconscious. The doctor needs the list of allergies now, although she has never treated this person
+before. If the system refuses, someone may die. If it opens every record to everybody, the whole town can read about its
+neighbors.
+
+Hospitals live with that conflict every day. Two more facts make it harder. The data sits in dozens of systems bought over
+decades, and a result on the wrong record can injure somebody. So healthcare architecture is mostly about three questions:
+**Is this the right patient? May this person look? Can we show later who did?**
+
+After this lesson you can:
+
+- say when a hospital uses HL7 v2 messages and when a FHIR interface;
+- design access that is strict on normal days and works in an emergency;
+- name the rules in the US and the EU that shape such a system, and their dates.
+
+You should know what an API is ([API design](../software-and-apis/api-design.mdx)).
+
+:::warning[Not medical or legal advice]
+
+This lesson is about information systems. Which law applies to you is decided by a lawyer.
+
+:::
+
+## The usual parts
+
+Nearly every hospital has bought its central system, and does not write its own. The **electronic health record** (EHR) holds
+the facts: visits, allergies, medicines, orders, results. The laboratory, the X-ray department and the pharmacy have their own systems
+around it.
+
+```mermaid title="Systems in a hospital"
+flowchart TB
+  D["Laboratory, pharmacy,<br/>reception"] -->|"HL7 v2 messages"| E["Integration engine"]
+  E -->|"results, orders"| R[("Health record<br/>EHR")]
+  E -->|"copies without names"| S["Research data"]
+  I["Patient index"] ---|"which records are<br/>the same person?"| R
+  P["Image archive"] ---|"link to the images"| R
+  R -->|"FHIR"| B["Backend of the app"]
+  B --> A["Patient app"]
+```
+
+The **integration engine** receives messages, translates them, passes them on and tries again if a receiver is down. Without
+it, each system would need a connection to each other one. The **image archive** speaks a language of its own, **DICOM**.
+Its files need the most space by far: at 900 examinations a day of 150 MB each, 49 TB a year.
+
+One rule protects patients more than any other: **a clinical fact has one owner.** Others may keep a copy to read. A second
+place where people can edit the allergies will one day disagree with the first.
+
+## Two languages: events and questions
+
+**HL7 version 2** announces that something happened: a patient was admitted, a result is ready. It is text with lines and
+separators, designed long before the web:
+
+```text
+MSH|^~\&|REGADT|HOSPITAL1|ENGINE|HOSPITAL|20261212083000||ADT^A04^ADT_A01|MSG00042|P|2.5.1
+PID|1||SM0012345^^^HOSPITAL^MR||TESTPATIENT^ALEX||19800101|U
+```
+
+The first line names the sender, the receiver, the kind of event (`ADT^A04`, a registration) and a message number. The
+second describes the patient. Each hospital fills the optional fields in its own way. So every connection needs a written agreement
+and test messages.
+
+**FHIR** (say “fire”) answers questions. It cuts the record into small pieces called **resources**, such as Patient, Observation or
+Consent, and offers them over the web: `GET /Observation?patient=123`. An app can ask for exactly what it needs, and each question
+can be checked.
+
+|                   | HL7 v2                                    | FHIR                                              |
+| ----------------- | ----------------------------------------- | ------------------------------------------------- |
+| Works like        | A messenger: “this just happened”         | A counter: “may I see this?”                      |
+| Good for          | Systems inside the hospital               | Apps, partners, patients                          |
+| Access rights     | Hardly any; protect the network           | Per user and per kind of data, with OAuth 2.0     |
+| Typical trouble   | Every site has its own dialect            | Each product supports a different part            |
+
+Most hospitals run both for many years. For FHIR, choose the version your EHR supports. That is often R4, from 2019. R5 is the
+latest finished release. R6 was still being voted on in December 2026, so do not build a product on it yet. For signing in, apps use
+**SMART App Launch**, a set of rules for OAuth 2.0 in healthcare.
+
+Two properties matter for the messages: a repeated message must do no harm ([idempotency](../distributed-systems/idempotency-and-delivery.mdx)), and
+messages about one patient must stay in order. An update must not overtake the registration.
+
+## One person, one record
+
+The same person may be “Jon Smith” at reception and “John Smith” in the laboratory. A **patient index** compares name, date of birth and
+address, and calculates how likely it is that two records belong together. High scores are linked automatically, low ones are
+not, and people decide about the middle.
+
+The two possible mistakes are not equally bad. If you miss a match, the history is incomplete. If you join two different people,
+one gets the other's allergies. So set the upper limit high, and make every link reversible.
+
+## Strict on normal days, open in an emergency
+
+On a normal day, a clinician sees the patients she treats. Three things decide together: her role, her connection to this patient, and
+what the patient has agreed to or refused. Put that decision in one place. Rules spread over ten applications will differ.
+
+For the emergency there is **break-glass access**, named after the fire alarm behind a glass pane:
+
+1. The system refuses, because there is no treatment on record.
+2. The doctor gives a reason and gets in. Nobody has to approve it first.
+3. Access covers this one patient and ends after a few hours.
+4. An alert goes out, and somebody reviews the case next day.
+
+It works because it is **easy to use and impossible to hide**. If one department breaks the glass every day, that is rarely
+misuse. More likely, the system does not know who treats whom. Fix that.
+
+The basis is a record of every access: who, which patient, what, when, and why. It is stored where administrators cannot change it. Then
+somebody must look at it. Did an employee open the record of a colleague, or of a celebrity?
+
+## Research without names
+
+Researchers need many histories, but rarely names. In the US, HIPAA knows two ways to make data anonymous enough: remove 18
+listed kinds of identifiers, or have an expert confirm that the risk is very small. Replacing the name with a code is not enough in the
+EU. If extra information can trace the code back to the person, the GDPR still calls it personal data. A birthday, a postcode and a rare illness are
+often enough to recognize somebody. [Privacy-preserving computing](./privacy-preserving-computing.mdx) shows further ways.
+
+## The rules, as of December 2026
+
+| Rule                                      | What it changes in a design                                                                                                   | Dates                                                             |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| **HIPAA** Privacy Rule, US                | Patients get their data within 15 days instead of 30, also in an app of their choice                                          | Published 19 November 2026, to be followed by 19 July 2027        |
+| **HIPAA** Security Rule, US               | Access control, records of access, protection in transit                                                                      | In force. A stricter version is only proposed, since January 2025 |
+| **GDPR**, EU                              | Health data is specially protected: you need a specific reason to use it                                                      | In force ([more](../networking-and-security/privacy-law-in-a-design.mdx)) |
+| **European Health Data Space**, EU        | Record systems must exchange data in a common format. Research gets access through public bodies, and people can opt out        | Applies from 26 March 2027. Main duties from 2029, images and lab results from 2031 |
+
+The last one deserves attention if you choose a record system in Europe now. It will still be running in 2029.
+
+Software that helps to diagnose or treat may itself be a medical device, with its own approval. That includes [AI
+systems](../generative-ai/ai-risk-frameworks.mdx). Ask a specialist before you build, not after.
+
+## Worked example: an app for 600,000 patients
+
+Saltmere, an invented network of four hospitals, wants an app with appointments and results. The numbers are assumptions.
+
+**The load.** 30% of 600,000 patients sign up, and 15% of those use the app on a busy day: 27,000 people. Each opens it 1.5
+times and causes 6 FHIR requests each time, 243,000 a day. The busiest hour gets 15% of that, about 10 a second. Saltmere plans
+for three times as much: **30 a second**.
+
+**The limit.** The maker of the EHR allows the app 20 a second. This is typical of the industry: the bottleneck is a contract, not a
+computer.
+
+**The answer.** The app talks to a backend of its own, and that backend talks to the EHR. It keeps addresses and appointment lists for 5 minutes. If
+40% of the requests are answered from there, 18 a second remain. That fits, but only just, so Saltmere also negotiates a higher limit.
+
+**What is never kept.** Laboratories correct results. A copy that is five minutes old could show a value that the laboratory has
+just withdrawn. For results, Saltmere accepts the slower path to the EHR each time.
+
+**What comes first.** 1.5% of the records may be duplicates: 9,000. They are cleared before the launch. Otherwise the app shows half a history
+and calls it complete.
+
+### Common mistakes
+
+- **Reading the EHR's database directly.** The next update breaks it, and no access is recorded. Use the official interfaces.
+- **Not noticing a silent connection.** If results stop arriving, nobody sees an error. Alert on the age of the oldest waiting
+  message.
+- **Too many warnings.** Doctors click away a hint that is nearly always wrong, and then also the right one. Measure how often each
+  is ignored, and remove the useless ones.
+- **Forgetting old devices.** Scanners run for many years with old software, and HL7 v2 usually travels unencrypted. Keep both in
+  [separate networks](../networking-and-security/network-security.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A doctor needs the record of an emergency patient she does not treat. What should the system do?"
+  options={[
+    {text: 'Refuse, and send her to the administrator.', why: 'In an emergency there is no time for that. People would share passwords instead.'},
+    {
+      text: 'Let her in after she gives a reason, alert, and review it later.',
+      correct: true,
+      why: 'Care comes first, and the certainty of a review keeps people from misusing it.',
+    },
+    {text: 'Show all records to all doctors, all the time.', why: 'Then curiosity has no barrier, and a stolen password opens everything.'},
+  ]}
+/>
+
+<Quiz
+  question="The patient index is 70% sure that two records belong to the same person. What now?"
+  options={[
+    {
+      text: 'A person decides, because a wrong link mixes two histories.',
+      correct: true,
+      why: 'A wrong link can put one patient’s allergies on another’s record. That is worse than an incomplete history.',
+    },
+    {text: 'Link them, since 70% is more than half.', why: 'Three in ten such links would be wrong, and each could harm somebody.'},
+    {text: 'Let the patient link them in the app.', why: 'Then somebody could attach a stranger’s record to an own account.'},
+  ]}
+/>
+
+<Quiz
+  question="The laboratory must tell five hospital systems at once that a result is ready. Which language fits?"
+  options={[
+    {text: 'FHIR, with each system asking every second.', why: 'It would work, but nearly all the questions would be answered with “nothing new”.'},
+    {text: 'A shared database that all five read.', why: 'Then all depend on its tables, and nobody records who read what.'},
+    {text: 'An HL7 v2 message through the integration engine.', correct: true, why: 'Something happened, and several systems need to know. The engine distributes it and repeats it if one is down.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026:
+
+- US Department of Health and Human Services, [HIPAA Privacy Rule: Changes to Support Coordinated
+  Care](https://www.federalregister.gov/documents/2026/11/19/2026-23429/hipaa-privacy-rule-changes-to-support-coordinated-care-and-individual-engagement-and-reduce),
+  19 November 2026: 15 days, apps, and the date.
+- US Department of Health and Human Services, [HIPAA Security Rule To Strengthen the Cybersecurity of Electronic Protected Health
+  Information](https://www.federalregister.gov/documents/2025/01/06/2024-30983/hipaa-security-rule-to-strengthen-the-cybersecurity-of-electronic-protected-health-information),
+  proposed rule, 6 January 2025.
+- European Union, [Regulation 2025/327 on the European Health Data Space](https://eur-lex.europa.eu/eli/reg/2025/327/oj), last
+  article: the dates. The European Commission [explains them](https://health.ec.europa.eu/ehealth-digital-health-and-care/european-health-data-space-regulation-ehds_en).
+- European Union, [General Data Protection Regulation](https://eur-lex.europa.eu/eli/reg/2016/679/oj): recital 26 on coded data, recitals 51
+  and 53 on health data.
+- HL7 International, [list of FHIR versions](https://hl7.org/fhir/directory.html), [SMART App
+  Launch](https://hl7.org/fhir/smart-app-launch/) and [matching patients](https://hl7.org/fhir/R4/patient-operation-match.html).
+
+Checked on 12 December 2026:
+
+- US Code of Federal Regulations, [45 CFR 164.514](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-E/section-164.514):
+  the two ways to remove identity.
+- HL7 International, [HL7 Version 2](https://www.hl7.org/implement/standards/product_brief.cfm?product_id=185): the messages.
+- DICOM Standards Committee, [DICOM](https://www.dicomstandard.org/current): the image standard.

@@ -17,7 +17,7 @@ checked: 2026-12-05
 AtlasMart (fictional) is an online retailer in one EU cloud region with the constraint that EU
 customer data stays in the EU (C-4). All model calls of its two support assistants already go
 through an internal **model gateway** to a hosted LLM API with EU processing, as decided on
-[LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md#the-model-gateway):
+[The model gateway](../../learn/generative-ai/model-gateway.mdx):
 the support knowledge assistant (10,000 questions a day) and the support agent assistant (3,000
 tasks a day, 9,000 model calls). Together they send **53.5M input and 4.3M output tokens a day**.
 Today's gateway has one provider, a second EU deployment of the same models as fallback, and
@@ -119,7 +119,7 @@ not prices.
 |---|---|---|
 | E1 | Busiest hour (as elsewhere) and burst (assumption) | 15% of a day's interactive calls; 3× the hour's average inside it |
 | E2 | Mean call time (assumption; measure) | Search rewrite 0.6 s; other interactive calls 5 s |
-| E3 | Rates (illustrative, from [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md#worked-example-atlasmart-chooses-how-to-run-the-support-assistants-models)) | Standard p_in = 0.5, p_out = 2; economy p_in = 0.1, p_out = 0.4 CU per million tokens; embeddings 0.02 |
+| E3 | Rates (illustrative) | Standard p_in = 0.5, p_out = 2; economy p_in = 0.1, p_out = 0.4 CU per million tokens; embeddings 0.02 |
 | E4 | Compute rate (illustrative) | 1 vCPU-hour = 1 CU |
 | E5 | Month (assumption) | 30 days; retail traffic every day |
 | E6 | Headroom (assumption) | Team limits 1.5× busiest-hour use; monthly budgets 1.25× forecast |
@@ -366,7 +366,7 @@ the current primary, and none of the 25 must-pass safety cases may fail. Search 
 point). A run is cheap: 300 × (2,650 in, 250 out) plus 100 × 3 × (3,000 in, 200 out) = 1.695M
 input and 0.135M output tokens, about 0.85 + 0.27 = **1.12 CU**. The gate re-runs monthly and on
 any provider change notice, because a fallback nobody has tested for months is a guess. Methods:
-[AI evaluation](../../learn/generative-ai/ai-evaluation.md); [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md).
+[AI evaluation](../../learn/generative-ai/ai-evaluation.mdx); [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md).
 
 ### Caching: exact yes, semantic not yet
 
@@ -389,7 +389,7 @@ Shared caches can also leak through response timing (Song and colleagues, 2024).
   `gen_ai.usage.input_tokens`, and `gen_ai.usage.output_tokens`, plus AtlasMart attributes for team,
   use case, route, fallback, cache result, and CU. Prompt and response bodies are kept 30 days with
   customer fields masked; metrics 13 months, so year-on-year budgets can be planned
-  ([AI observability](../../learn/generative-ai/ai-observability.md)).
+  ([AI observability](../../learn/generative-ai/ai-observability.mdx)).
 - **Dashboards per team:** spend against budget, forecast, 429s by reason, fallback share, cache
   hits. **Alerts:** a breaker open more than 5 minutes; fallback share above 20%; spend rate above
   5× a team's 7-day baseline; reconciliation gap above 1%.
@@ -413,7 +413,7 @@ Shared caches can also leak through response timing (Song and colleagues, 2024).
 The platform is 79% of NFR-8. Routing four high-volume use cases to the economy tier saves
 (170.65 − 114.49) × 30 ≈ **1,685 CU a month**, more than the whole counter store and registry. The
 rates are not calibrated against each other; recompute with real prices using the
-[FinOps](../../learn/reliability-and-operations/cloud-cost.md) method.
+[FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) method.
 
 ## Alternatives and trade-offs
 
@@ -485,17 +485,17 @@ rates are not calibrated against each other; recompute with real prices using th
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above;
   [Rate limiter exercise](./rate-limiter.md) — token buckets and distributed counters.
-- [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md) — the
+- [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx) — the
   original model gateway, cascades, fallback, and version pinning;
-  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.md) — the
+  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx) — the
   gateway as one platform component.
 - [Case study 18: multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md)
   — an insurer's version with data-class routing across three providers;
   [Enterprise RAG exercise](./enterprise-rag.md) — the workplace assistant that becomes team T2.
-- [AI evaluation](../../learn/generative-ai/ai-evaluation.md) and
+- [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx) and
   [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md) — the gate for fallback routes;
-  [AI observability](../../learn/generative-ai/ai-observability.md) — traces and retention.
-- [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md) —
+  [AI observability](../../learn/generative-ai/ai-observability.mdx) — traces and retention.
+- [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) —
   showback and chargeback; [GPU inference cluster exercise](./gpu-inference-cluster.md) — the
   self-hosting alternative.
 

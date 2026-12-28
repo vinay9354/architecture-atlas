@@ -27,7 +27,7 @@ projection computed from (or updated with) the entries, so it can always be expl
 rebuilt. A hold reduces the available balance without moving money, protecting funds while an
 outcome is unknown; a posting moves value. A card authorization holds an estimate and clearing
 posts the final amount. The pattern transfers to any system that must explain every number.
-([Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.md))
+([Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx))
 
 </details>
 
@@ -43,7 +43,7 @@ in transit) fire when an expected event does not come, which a lag metric comput
 arriving events cannot see. Mapping each carrier's codes to canonical states, with terminal states
 winning over late scans, keeps the status from moving backwards. Any partner integration needs
 the same three: push, reconciliation, and expected-event timers.
-([Logistics and supply chain](../../learn/enterprise-and-industry/logistics-and-supply-chain.md))
+([Logistics and supply chain](../../learn/enterprise-and-industry/logistics-and-supply-chain.mdx))
 
 </details>
 
@@ -59,7 +59,7 @@ gateway and never keeps a copy that could drift. Customers are created legitimat
 places, so ownership is set per attribute: commerce owns email, name, and addresses (agents
 propose changes through its API), the ERP owns VAT number and invoicing address, the CRM owns
 cases and interaction history. One writer per attribute removes most sync conflicts.
-([Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.md))
+([Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx))
 
 </details>
 
@@ -76,7 +76,7 @@ with a read-only user, and no command topics exist. A compromised cloud account 
 path to a controller. If remote setpoint changes became a business requirement, they would need a
 separate, approved, expiring command path, brokered and authorized per command, not a reuse of the
 telemetry channel. The principle transfers to any safety-relevant asset.
-([IoT and industrial](../../learn/enterprise-and-industry/iot-and-industrial.md))
+([IoT and industrial](../../learn/enterprise-and-industry/iot-and-industrial.mdx))
 
 </details>
 
@@ -94,7 +94,7 @@ Readiness load 420 × 1.5 = 630/s; 630 ÷ 150 = 4.2, so 5 nodes spread across th
 450/s, still above the 420/s peak. An ordinary day (about 140/s) runs on 3, so replicas are added
 the day before the sale, because copying an index takes minutes and cannot be done reactively.
 The same arithmetic keeps browse traffic off the stores that serve checkout.
-([E-commerce](../../learn/enterprise-and-industry/e-commerce.md))
+([E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx))
 
 </details>
 
@@ -111,7 +111,7 @@ net saving 129,600 − 51,200 = 78,400 CU a month; payback 2,560,000 ÷ 78,400 �
 only: 2,000 × 128 = 256,000 CU; saving 60% × 129,600 = 77,760; new head releases 40 × 128 = 5,120
 a month; net 72,640; payback 256,000 ÷ 72,640 ≈ 3.5 months. Effort follows popularity: encode the
 head and forecast hits, keep the universal fallback for everything.
-([Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.md))
+([Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx))
 
 </details>
 
@@ -127,7 +127,7 @@ peak 3 × 10.1 ≈ 30/s, above the 20/s limit. The backend-for-frontend caches l
 resources per patient for 5 minutes; at an assumed 40% hit rate the EHR sees 30 × 0.6 = 18/s,
 under the limit with little headroom, so Saltmere also asks the vendor for more. Lab results are
 always read live so a corrected result is never served stale: cache only what can be stale safely.
-([Healthcare](../../learn/enterprise-and-industry/healthcare.md))
+([Healthcare](../../learn/enterprise-and-industry/healthcare.mdx))
 
 </details>
 
@@ -143,7 +143,7 @@ headroom. After 24 hours the backlog is 576,000 messages; the net drain is 100 �
 because live traffic continues, so 576,000 ÷ 93.3 ≈ 6,171 s, about 1.7 hours. A priority drain
 sends cycle records first, bringing quality data up to date in about 20 minutes. Disk is cheap;
 the drain rate is the limit, which holds for any store-and-forward edge.
-([IoT and industrial](../../learn/enterprise-and-industry/iot-and-industrial.md))
+([IoT and industrial](../../learn/enterprise-and-industry/iot-and-industrial.mdx))
 
 </details>
 
@@ -162,7 +162,7 @@ holds at 20 × 900 = 18,000, each mirrored at the supplier. The difference: the 
 decides, so set your hold shorter than the supplier's and confirm with the supplier before
 charging; cached availability serves search only, never confirmation; overbooking, where allowed,
 is a capacity number set by policy, never a race. In ticketing your own seat ledger owns the clock.
-([Other industries](../../learn/enterprise-and-industry/other-industries.md))
+([Other industries](../../learn/enterprise-and-industry/other-industries.mdx))
 
 </details>
 
@@ -179,7 +179,7 @@ entries a second at design) is easy; correctness, availability, and audit are th
 Include bucketed rows for the hot settlement account, unknown outcomes handled by keeping the hold
 and asking the scheme (never resending under a new id), and three-way nightly reconciliation.
 Trade-off: a second reconciliation someone must own. Would change: a core replaceable soon.
-([Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.md))
+([Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx))
 
 </details>
 
@@ -197,7 +197,7 @@ stock at checkout start for a short hold with an atomic conditional decrement, a
 checkout with order creation as the pivot. Run a readiness plan (load test at 1.5×, freeze,
 pre-scale). Under overload, shed recommendations first, then search facets, never checkout.
 Would change: a doorbuster tens of times larger needs a waiting room and stock splitting.
-([E-commerce](../../learn/enterprise-and-industry/e-commerce.md))
+([E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx))
 
 </details>
 
@@ -215,7 +215,7 @@ the automated path. Fix: make the HRMS the source of joiner-mover-leaver events,
 there as contingent workers so their end date triggers the flow, require SCIM (or an equivalent
 connector) at each renewal, move the 15 unmanaged applications to SSO or retire them, and bring
 discovered unsanctioned applications under an owner. Trade-off: renewal leverage takes a cycle.
-([Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.md))
+([Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx))
 
 </details>
 
@@ -225,7 +225,7 @@ discovered unsanctioned applications under an owner. Trade-off: renewal leverage
   [case study 04](../../case-studies/e-commerce-with-flash-sale-traffic.md) and
   [case study 05](../../case-studies/payment-and-order-saga-with-idempotency.md).
 - 6-9: reread the pages linked in the answers you missed and run their in-page labs, starting with
-  the seat-hold lab on [Other industries](../../learn/enterprise-and-industry/other-industries.md).
-- Under 6: start again from [E-commerce](../../learn/enterprise-and-industry/e-commerce.md) and
-  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.md), and do their stock-hold
+  the seat-hold lab on [Other industries](../../learn/enterprise-and-industry/other-industries.mdx).
+- Under 6: start again from [E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx) and
+  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx), and do their stock-hold
   and double-entry ledger labs rather than only reading.

@@ -25,14 +25,14 @@ to explain, from what you saw, what each of those objects promises and where the
 
 - Pods, Deployments, ReplicaSets, Services, probes, requests and limits, PDBs, topology spread
   constraints, node drains
-  ([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.md)).
+  ([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx)).
 - Multi-stage image builds, non-root images, read-only root file systems
-  ([Containers and images](../../learn/cloud-and-platforms/containers-and-images.md)).
+  ([Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx)).
 - NetworkPolicy default deny and allow rules, the cluster DNS
-  ([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.md)).
+  ([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx)).
 - Liveness versus readiness, and graceful shutdown
   ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
-- Zones as failure domains ([High availability design](../../learn/reliability-and-operations/high-availability.md)).
+- Zones as failure domains ([High availability design](../../learn/reliability-and-operations/high-availability.mdx)).
 
 ## Prerequisites
 

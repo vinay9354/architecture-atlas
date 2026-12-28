@@ -23,11 +23,11 @@ because absolute times depend on the machine.
 ## Concepts practiced
 
 - B-tree indexes, composite column order, covering indexes, selectivity, and reading plans from
-  [Relational databases and SQL internals](../../learn/data/relational-databases.md).
+  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx).
 - Index and partition design for the Tracking Event Store from
-  [Advanced database architecture](../../learn/data/advanced-databases.md).
+  [Advanced database architecture](../../learn/data/advanced-databases.mdx).
 - Measuring medians and comparing ratios from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md).
+  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
 
 ## Prerequisites
 

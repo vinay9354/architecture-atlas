@@ -1,0 +1,660 @@
+---
+title: Chat application
+description: How a messenger for 20 million people a day keeps messages in order, survives the death of a connection server, and works with servers that cannot read anything.
+level: advanced
+minutes: 50
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseChat} from '@site/src/viz/scenarios/case-chat';
+
+Ana writes “The boat leaves at 7, not at 8” to her rowing club. One phone in the club is in a tunnel. One is switched
+off. One member reads on a laptop. A second later, the server that holds the connection of a fourth member crashes.
+
+At 7 the next morning, everyone should be at the boat. This case study is about the design that gets them there.
+
+**Linnet** is a fictional messenger. Four million people a day use its first version, mostly sports clubs, parents and
+small firms. The plan is 20 million a day, so the team designs the core again. All numbers of Linnet on this page are
+assumptions, or are calculated from them.
+
+A **conversation** is a chat between two people or in a group. A **device** is one phone, tablet or computer. A person
+can have several.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [“Did you get my message?”](#did-you-get-my-message) |
+| 2. Requirements | [What Linnet promises](#what-linnet-promises) |
+| 3. Scale | [One message becomes nine deliveries](#one-message-becomes-nine-deliveries) |
+| 4. Architecture selection | [One list per conversation](#one-list-per-conversation) |
+| 5. Components | [Who does what](#who-does-what) |
+| 6. APIs | [Store first, deliver second](#store-first-deliver-second), [Four small messages](#four-small-messages-carry-the-chat) |
+| 7. Data | [Two rows or none](#two-rows-or-none) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Servers that cannot read](#servers-that-cannot-read) |
+| 11. Availability and recovery | [A server dies](#a-server-dies-and-100000-phones-come-back), [Zones and regions](#when-a-zone-or-a-region-fails) |
+| 12. Performance | [325 milliseconds](#325-milliseconds-from-thumb-to-screen) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [Turning on encryption](#turning-on-encryption-while-people-chat) |
+| 15. Cost | [Pictures make the bill](#pictures-make-the-bill) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## “Did you get my message?”
+
+Linnet is free for private people. Clubs and firms pay a yearly fee for larger groups. They leave for three reasons:
+
+- **Messages disappear.** The first version sends a message to the open connection and stores it afterwards. If the
+  connection breaks in between, nobody notices.
+- **Messages appear twice.** The app repeats a message when it gets no answer, and the server takes the repeat for a new
+  one.
+- **Linnet can read everything.** A single break-in would expose every conversation. Doctors and lawyers stay away.
+
+| Goal | Number |
+| --- | --- |
+| Messages lost after the sender saw “sent” | 0 |
+| Messages shown twice | Fewer than 1 in 10 million |
+| From sending to showing, if both people are connected | Under 500 ms for 95 of 100 messages |
+| Conversations that the servers can read | None |
+
+## What Linnet promises
+
+People send text and attachments to one person or to a group of up to 250. They see three marks:
+
+| Mark | What it means |
+| --- | --- |
+| **Sent** | The message is stored in at least two data centers |
+| **Delivered** | A device of the other person has saved it. In a group: a device of every member |
+| **Read** | The person had it open on a screen. This mark can be switched off |
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Order | The same for everyone in a conversation | “Yes” must not move to another question |
+| Several devices | All show the same; reading on one clears the others | People move from phone to laptop in the middle of a talk |
+| Availability | 99.95% a month | That allows 21.6 minutes in 30 days. Messages wait on the phone meanwhile |
+| After one server fails | Its phones are connected again within 60 seconds | After that, people start to call each other |
+| Time on the server | 30 days | Long enough for a holiday. What is gone cannot be stolen |
+
+Left out on purpose: calls, public channels with thousands of readers, and search on the server. The last one is
+impossible here, as you will see.
+
+## One message becomes nine deliveries
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Devices used in a day | 20 million people × 1.5 | 30 million |
+| Messages a day | 20 million × 40 | 800 million |
+| Average | 800 million ÷ 86,400 s | 9,259 per second |
+| Peak | × 3 | **about 28,000 per second** |
+| Open connections at the peak | 1 device in 5 has the app open | **6 million** |
+
+A message has more than one receiver. Three of four messages go to one other person, and the rest to groups with 20
+members on average.
+
+- **Two people:** 1.5 devices of the other person, and 0.5 other devices of the sender. That is 2 deliveries.
+- **Group of 20:** 19 × 1.5 + 0.5 = 29 deliveries.
+- **Group of 250:** 249 × 1.5 + 0.5 = 374 deliveries.
+
+So a day has 600 million × 2 + 200 million × 29 = **7 billion deliveries**, or 8.75 for each message. At the peak that
+is 243,000 per second. Groups send a quarter of the messages and cause 83% of the deliveries.
+
+| Storage and network | Calculation | Result |
+| --- | --- | --- |
+| Messages | 800 million × 1 KB | 0.8 TB a day |
+| Kept for 30 days, three copies | 0.8 TB × 30 × 3 | 72 TB |
+| Attachments | 5% of messages, 500 KB each | 40 million, 20 TB a day |
+| Kept for 30 days | 20 TB × 30 | 600 TB |
+| Attachments downloaded | 3 times each | 60 TB a day |
+| Text delivered | 7 billion × 1 KB | 7 TB a day |
+
+Text comes in many small pieces, attachments in few large ones. So they will travel on separate roads.
+
+## One list per conversation
+
+The team has three candidates for the center of the system.
+
+- **A. A mailbox for each device.** The server puts a copy of each message into the mailbox of every receiving device.
+  It deletes the copy when the device has fetched it. Signal describes this model in its Sesame document.
+- **B. One numbered list for each conversation.** A message is stored once and gets the next number: 56, 57, 58. Each
+  device knows how far it has read the list, and asks for the rest.
+- **C. A channel that only passes on.** Each message goes to whoever is connected. Nothing is stored.
+
+| Question | A. Mailboxes | B. Numbered list | C. Passing on |
+| --- | --- | --- | --- |
+| Written a day | 7 TB in 7 billion copies | 0.8 TB, plus small notes | Nothing |
+| Does a device notice a gap? | Not from the mailbox alone | Yes: after 57 must come 58 | No |
+| Same order for all? | Needs an extra rule | Yes, the number is the order | No |
+| Device was off for a week | Works | Works | Loses everything |
+| What the server knows | Less | Who is in which conversation | Who listens now |
+
+C fails the first promise. B writes a ninth of the data of A, and one idea gives it both order and gap detection.
+**Linnet chooses B.** The price is in the last row: a server that keeps one list for a group must know the group.
+
+## Who does what
+
+```mermaid title="The parts of Linnet"
+flowchart TB
+  P["Phones and computers"] -->|"open connection"| G["60 connection servers"]
+  P -->|"encrypted files"| O[("Attachment storage")]
+  G -->|"messages and marks"| C["24 chat servers"]
+  C -->|"store, then read again"| L[("Message database")]
+  C -->|"who is connected where?"| R[("Connection list")]
+  C -->|"to the server that holds the person"| G
+  C -->|"nobody connected"| Q["Push queue and senders"]
+  Q -->|"wake-up only"| V["Push services of Apple and Google"]
+  V --> P
+```
+
+- **Connection servers** hold the open connections and do nothing else. [Real-time
+  connections](../learn/system-design/real-time-connections.mdx) explains why this should be its own small program.
+- **Chat servers** give out the numbers. Each conversation belongs to one chat server at a time, chosen by [consistent
+  hashing](../learn/system-design/consistent-hashing.mdx).
+- **The message database** keeps the lists, and how far each device has come.
+- **The connection list** knows which connection server holds the devices of a person.
+- **The push senders** wake devices without a connection.
+- **The account database**, not drawn, is a small relational one with people, groups and public keys.
+
+### Which server holds Ben?
+
+The connection list is kept in memory. With 200 bytes for each device, 6 million entries need only 1.2 GB.
+
+The obvious way to keep it correct is a time limit on every entry, renewed every 30 seconds. That alone would be 200,000
+writes per second. Linnet gives the time limit to the **servers** instead. Each entry says “G7, start number 41”. Every
+3 seconds, G7 renews one single entry: “G7, start 41, is alive”. If this stops for 10 seconds, all entries of G7 become
+invalid together. After a restart it is start 42, so old entries stay invalid.
+
+The list may still be wrong for some seconds. A wrong entry makes a message late, but cannot lose it.
+
+## Store first, deliver second
+
+```mermaid title="The way of one message, without the connection servers"
+sequenceDiagram
+  participant A as Ana's phone
+  participant C as Chat server
+  participant D as Message database
+  participant B as Ben's phone
+  A->>C: message with send ID a81f
+  C->>D: save as number 58, if not there yet
+  D-->>C: saved in at least 2 of 3 zones
+  C->>D: note for each member: newest is 58
+  C->>B: 58, or a push if he is not connected
+  C-->>A: sent, number 58
+  B-->>C: I have everything up to 58
+  C-->>A: delivered up to 58
+```
+
+The order of these steps is the heart of the design. A crash can come at any point:
+
+- **Before the message is saved:** Ana has no answer. Her phone keeps the message and sends it again.
+- **After saving, before the answer:** she sends again too. The server finds the send ID, does not save a second time,
+  and repeats the steps that follow. All of them can be done twice.
+- **After the answer:** the message and the notes are stored. Every device will find them.
+
+The **send ID** is made by the phone, once, when Ana presses the button. It stays the same for every attempt
+([Idempotency and delivery guarantees](../learn/distributed-systems/idempotency-and-delivery.mdx)). Until the answer
+arrives, Ana sees a small clock instead of “sent”.
+
+### The number does three jobs
+
+**Order.** Everyone sorts by number, never by the clock of a phone.
+
+**Gaps.** A device that has 57 and receives 59 knows that 58 is missing, and asks for it. This works only if the numbers
+have no holes of their own. Linnet's have none, because a number is used only in the moment in which the message is
+saved.
+
+**Catching up.** A device that comes back says “I have everything up to 57”. That replaces any list of what was sent,
+lost or confirmed. It also removes doubles: whatever arrives with number 57 or lower is ignored.
+
+Each conversation has its own numbers. One counter for all of Linnet would be a queue for 28,000 messages per second.
+
+### Marks are positions, not events
+
+One event for each “delivered” and each “read” would be up to 11.4 billion events a day, 14 for each message. Linnet
+stores only positions: “Ben's phone has everything up to 58”, “Ben has read up to 55”. If he opens a chat with 20 new
+messages, one write marks them all. With an assumed average of 4 messages for each mark, 2.85 billion writes a day
+remain.
+
+“Delivered” belongs to a device, “read” belongs to the person. When Ben reads on his laptop, his phone receives the new
+position and clears the red dot.
+
+### Groups: one message, many small notes
+
+A message to 250 people is stored once. Each member gets a note of a few bytes in a personal inbox: “conversation c-88,
+newest is 58”.
+
+Why the notes? A phone that was off for two days may be in 100 conversations. It reads its inbox once and sees the three
+that have news. This is [fan-out on write](../learn/system-design/fan-out-on-write-or-read.mdx) for the note, and on
+read for the message itself.
+
+## Four small messages carry the chat
+
+These travel over the open connection. JSON is used here so that you can read them.
+
+```text
+phone  -> {"send": {"conversation": "c-88", "send_id": "a81f", "epoch": 12, "body": "(encrypted)"}}
+server -> {"sent": {"send_id": "a81f", "number": 58}}
+server -> {"message": {"conversation": "c-88", "number": 58, "body": "(encrypted)"}}
+phone  -> {"have": {"conversation": "c-88", "delivered": 58, "read": 55}}
+```
+
+A real send ID has 128 random bits. `epoch` belongs to the encryption and is explained below.
+
+| Situation | Answer of the server | What the phone does |
+| --- | --- | --- |
+| Same send ID again | `sent` with the old number | Shows “sent”, once |
+| No answer for 5 seconds | None | Sends again with the same ID, waits longer each time |
+| Encrypted with old keys | `old_epoch` | Fetches the changes, encrypts again, keeps the send ID |
+| Asks for messages older than 30 days | `too_old` | Joins the group again, see below |
+
+A phone woken by a push uses ordinary requests: `GET /inbox`, then `GET /conversations/c-88/messages?after=57`.
+
+### Attachments take another road
+
+A picture of 500 KB would block the small messages behind it. So it goes around the chat servers:
+
+1. The phone makes the picture smaller, creates a preview, and encrypts the file with a new random key.
+2. It asks the API for a link that allows one upload, and sends the file directly to [object
+   storage](../learn/system-design/object-storage.mdx).
+3. It sends an ordinary message with the address, the key, a checksum and the preview.
+
+The upload comes first, so no message points to nothing. The storage sees only random bytes. A [content delivery
+network](../learn/system-design/content-delivery-network.mdx) may keep copies close to the readers, because the copies
+are encrypted too.
+
+## Two rows or none
+
+The questions decide the database:
+
+| Question | At the peak | Shape |
+| --- | --- | --- |
+| Add a message to a conversation | 28,000 per second | One place, with a condition |
+| Write a note into an inbox | 181,000 per second | Replace one small value |
+| Save a position | 99,000 per second | Replace one small value |
+| Messages after number 57 | 123,000 per second | A sorted range from one place |
+| Conversations with news | 82,000 per second | One place |
+
+The reads come from devices that connect (21,000 per second, with news in 3 conversations each) or were woken by a push
+(61,000, with news in 1).
+
+All questions know their key, none needs a join, and the small writes outnumber the messages ten to one. That fits a
+[wide-column database](../learn/data/nosql-databases.mdx) such as Apache Cassandra or ScyllaDB. A relational database
+could do the first row well, but would have to be split into many parts for the second and third.
+
+The conversation is the partition key, so its list is in one place, sorted. Saving a message adds two rows there:
+
+| Conversation | Row | Content |
+| --- | --- | --- |
+| c-88 | `message 58` | Send ID a81f, sending device, epoch, encrypted text |
+| c-88 | `send a81f` | Number 58 |
+
+The condition is: **write both, but only if neither exists**. This one rule covers two dangers.
+
+- `send a81f` exists: it is a repeat. The server answers with the number it finds there.
+- `message 58` exists: another chat server believes that it owns this conversation. This can happen for a moment when
+  servers join or leave. The loser tries again with 59.
+
+So the owner makes things fast, and the condition makes them correct. [Locks and
+leases](../learn/system-design/locks-and-leases.mdx) explains why ownership alone is not safe. Cassandra can do such a
+conditional write for several rows of one partition. It costs noticeably more, because the copies must first agree.
+Notes and positions do not need it: there the higher number wins, so a late 57 cannot replace a 58.
+
+Everything expires after 30 days, which also limits the partitions. If the busiest groups write 3,000 messages a day,
+that is 3,000 × 30 × 1 KB = 90 MB. Discord reported warnings from its own database above 100 MB.
+
+## What runs where
+
+One region with three zones. A **zone** is a data center with its own power and network. Every part is spread evenly and
+can lose one zone.
+
+| Part | Number and size | Why this many |
+| --- | --- | --- |
+| Connection servers | 60 × 4 cores, 16 GB | 100,000 connections each. With a zone gone, 40 hold 150,000 each |
+| Chat servers | 24 × 8 cores | 1,157 messages per second each at the peak; 1,736 with a zone gone |
+| API servers | 12 × 8 cores | 61,000 woken phones per second |
+| Message database | 60 × 16 cores, 2 TB of disk | See below |
+| Connection list | 6 × 4 cores | Two in each zone |
+| Push senders | 6 × 4 cores | 61,000 pushes per second |
+| Account database | 3 × 16 cores | One main server, two copies |
+
+**Why only 100,000 connections?** WhatsApp showed one server with more than 2 million in 2012, and memory is not the
+limit here either: 150,000 connections at 40 KB need 6 GB. The limit is what a failure costs. When one of 60 servers
+dies, 1 phone in 60 must connect again. With 2 million each, it would be 1 in 3.
+
+**Why 60 database servers?** Not for space, since 72 TB ÷ 60 is only 1.2 TB. It is the number of operations:
+
+| Operations at the peak | Calculation | Per second |
+| --- | --- | --- |
+| Messages, a conditional write counted as 4 | 27,778 × 4 | 111,111 |
+| Notes and positions | 180,556 + 98,958 | 279,514 |
+| All writes, on three copies | 390,625 × 3 | 1,171,875 |
+| Reads, from two copies each | 204,861 × 2 | 409,722 |
+| For each of 60 servers | 1,581,597 ÷ 60 | **26,360** |
+
+If one server manages 40,000 (an assumption; test it with your own data), it is 66% busy, and 74% when a zone is gone.
+
+**The way in.** Only the connection servers, the API and the attachment storage are public. Each phone keeps one
+WebSocket over TLS on port 443. The load balancer [passes on TCP
+connections](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx) and gives each new one to the server
+that has the fewest. After 30 quiet seconds the phone sends a ping, so both sides notice a dead line. The connection
+servers face the internet, so they cannot reach the message database.
+
+### A push is a doorbell, not a letterbox
+
+Four of five devices have no open connection. For them, Linnet needs the push services of Apple and Google.
+[Notification delivery](../learn/system-design/notification-delivery.mdx) covers tokens and priorities. But a push is
+not a delivery. Apple stores only one notification for an app while a device is offline. So the push says only “there is
+news”, without a name or text. It wakes a small part of the app, which fetches the messages, decrypts them and shows
+them. If that takes too long, the person sees “New message”. The message counts as delivered when the phone has
+confirmed its position.
+
+Linnet assumes that one delivery in four leads to a push: 1.75 billion a day. The other devices are connected, muted, or
+already have a push waiting.
+
+## Servers that cannot read
+
+**End-to-end encryption** means that a message is encrypted on the device of the sender and decrypted only on the
+devices of the receivers. The [keys](../learn/networking-and-security/encryption-and-keys.mdx) never reach the server.
+Three problems are special to a messenger.
+
+**The other phone is off.** Two devices usually agree on a key by talking to each other. Here, each device leaves a
+supply of public keys on the server in advance. Whoever wants to write takes one and can encrypt at once. Signal
+describes this in X3DH.
+
+**A phone is stolen later.** If one key opened everything, a thief who recorded the traffic could read the past. In
+Signal's Double Ratchet, every message has its own key, which is deleted after use. This affects our design: **a message
+that arrives twice cannot be decrypted twice**. So the phone checks the number before it decrypts, and saves the text
+before it confirms.
+
+**A group of 250 has 375 devices.** Here the known ways differ a lot:
+
+| Way | To send one message | When a member leaves |
+| --- | --- | --- |
+| Encrypt for each device | 374 copies, uploaded by a phone | Nothing to do |
+| A sender key for each device | 1 copy | All need new keys: up to 375 × 374, about 140,000 key messages |
+| **MLS** | 1 copy | One change, whose cost grows with the logarithm of the size: about 9 levels at best |
+
+Linnet takes **Messaging Layer Security (MLS)**, a standard of the IETF from 2023, made for groups from two to
+thousands. A conversation of two people is a small group with the devices of both. One encrypted copy fits a list that
+stores each message once.
+
+### The number also decides who may change the group
+
+In MLS a group lives through **epochs**. A change, such as “remove Tom”, is made by a message called a **Commit**. It
+ends one epoch and starts the next with new keys. If two members send a Commit in the same moment, and half of the group
+follows each, the halves can no longer read each other.
+
+The standard leaves it to the application to choose a winner. Linnet already has a place that puts everything in order.
+A Commit is saved with a third row, `epoch 13`, and the rule stays the same: only if none of the rows exists. The first
+one wins. The other phone gets `old_epoch`, takes in the change, and tries again.
+
+The server can do this without reading anything, because the epoch and the type of a message are visible on the outside.
+
+### What the server can no longer do
+
+This is the real price of encryption.
+
+| Wish | Why it is gone | What Linnet does |
+| --- | --- | --- |
+| Search in all messages | The server has no words | The device searches its own copy |
+| Old messages on a new device | A new device cannot open what was sent before it joined | An old device sends them over, encrypted, after a scan of a code |
+| Restore after the only phone is lost | Nobody else has the keys | An optional backup, locked with a recovery key that only the person has |
+| Find spam in the text | No text | Limits for new accounts; a member can report a message, and the phone sends it along |
+
+A device that was away for more than 30 days missed Commits and cannot follow to the current keys. It is removed from
+its groups and added again when it comes back. MLS recommends removing silent members anyway: their old keys are a risk.
+
+### What can still go wrong
+
+| Threat | What stops it, or what remains |
+| --- | --- |
+| Somebody steals the message database | Encrypted text of 30 days, without keys. But they see **who is in which conversation, when, and how much** |
+| Linnet's own server hands out a false key | Members can compare a code in person. The app shows when a device is added |
+| Somebody takes over a phone number | An old device must approve a new one. Without one, the new device starts empty and all contacts are told |
+| A server holds messages back | Phones see gaps. But a server that also hides the newest number is not noticed |
+
+The first row is a decision. Signal goes further: it stores member lists encrypted, and can hide the sender from its own
+servers. Linnet needs the member list for the notes. It keeps no logs of who wrote to whom. If your users could be
+harmed because somebody learns whom they talk to, start from candidate A.
+
+## A server dies, and 100,000 phones come back
+
+At the busiest minute of the evening, the machine under connection server G7 fails. Ana has just pressed “send”.
+
+<FlowPlayer scenario={caseChat} />
+
+Here is the same failure in time:
+
+| Time | What happens | What limits the damage |
+| --- | --- | --- |
+| 0 s | G7 is gone, with 100,000 connections. Message 58 is saved, Ana has no answer | 59 servers go on |
+| 0 to 10 s | Chat servers still try G7 | They give up after 1 second. The message is in the list anyway |
+| 0 to 40 s | Phones notice: at once if the connection is closed, otherwise by a ping (after 30 s) without an answer (10 s) | Whoever sends or opens a chat connects at once |
+| 10 s | G7's sign of life has expired | One entry decides for 100,000 |
+| Up to 60 s | Each phone waits a random time of up to 20 s, connects, and asks for what is missing | 5,000 more per second instead of 100,000 |
+| 60 s | A cleaner checks the devices of G7 that did not come back. Those with news get a push | Covers people who closed the app in the gap |
+
+**Why the random wait?** On a normal evening, 20,833 devices connect per second (30 million × 20 times a day ÷ 86,400 s
+× 3). If 100,000 more came in one second, each remaining server would get about 2,050. Spread over 20 seconds, it gets
+438.
+
+**How many messages are at risk?** If one delivery in five goes to a connected device, each connection server passes on
+810 per second at the peak. If its phones are gone for 10 seconds on average, about 8,100 deliveries miss their target.
+No server needs a list of them, since every phone says where it stopped.
+
+### What the design changed because of this
+
+- **“Sent” comes after storing.** The open connection is never the only place where a message exists.
+- **The phone says what it has.** If the server remembered what it had sent, that memory would die with G7.
+- **Each connection server accepts at most 1,000 new connections per second** and refuses the rest at once. Old apps may
+  not wait at random.
+- **A cleaner runs after 60 seconds**, for people who closed the app in the wrong moment.
+
+### Other failures
+
+| Failure | What people notice | What the system does |
+| --- | --- | --- |
+| A chat server crashes | “Sent” takes some seconds longer | Others take over its conversations and read the newest number from the database. Phones repeat; the send ID prevents doubles |
+| The database saves, but its answer gets lost | Nothing | The chat server repeats the write. If the same send ID exists, it worked |
+| The connection list is empty after a crash | Messages come by push for a minute | The connection servers report their devices again, 100,000 per second |
+
+## When a zone or a region fails
+
+**A zone.** Two million phones lose their connection. The database still has two of three copies, [enough to write and
+to read](../learn/distributed-systems/leaderless-replication.mdx). The 40 remaining connection servers accept 40,000 new
+connections per second, and the usual evening traffic needs 20,833 of them. So it takes 2,000,000 ÷ 19,167 = 104 seconds
+until all are back. That misses the target of 60 seconds. The team accepts it, because nothing is lost.
+
+**The region.** A second region has a copy of the message database, a few seconds behind, and a fifth of the servers.
+After more servers are started, it takes over within one hour (the **RTO**, the time until it works again). Up to one
+minute of messages may be missing there (the **RPO**, the data that may be lost).
+
+There is a trap. Suppose the copy ends at 57, but some phones already have 58 to 60. If the second region goes on with
+58, there are two messages with one number, and phones ignore the new one. So after the switch, each conversation
+continues with a jump, at 10,058. The phones know that this jump is not a gap. They also keep what they sent for 24
+hours, and offer the last minutes again with the same send IDs. What the copy lacks is stored under new numbers, and
+phones that saw it before recognize the send ID.
+
+Attachments are not copied, since that would add 600 TB. Pictures that nobody has downloaded yet are missing until the
+region comes back. See [Disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx).
+
+## 325 milliseconds from thumb to screen
+
+This is the plan for 95 of 100 messages between two connected people:
+
+| Step | Time |
+| --- | --- |
+| Encrypt and save on Ana's phone | 20 ms |
+| Mobile network, both ways together | 200 ms |
+| Connection server and chat server | 10 ms |
+| Conditional write in three zones | 40 ms |
+| Notes for the members | 15 ms |
+| Look up Ben, hand over | 10 ms |
+| Decrypt, save, show | 30 ms |
+| **Sum** | **325 ms** |
+
+Delivering before storing would save 55 ms, which nobody would see, and would break the promise behind “sent”.
+
+**At ten times the load**, three things happen in this order:
+
+1. **The notes hurt first**, with 1.8 million per second. Write none for large, lively groups, and let phones ask about
+   those directly.
+2. **The database would need 600 servers**, which is hard to run as one group. Split Linnet into
+   [cells](../learn/system-design/cell-based-architecture.mdx) of 20 million people.
+3. **Connection servers simply grow** to 600. They know nothing about each other.
+
+## What wakes somebody up
+
+Linnet [watches](../learn/reliability-and-operations/monitoring-and-alerting.mdx) the path of messages, since it cannot
+look inside.
+
+| Signal | What it says |
+| --- | --- |
+| Time from pressing the button to “sent”, measured by the phone | What the sender feels |
+| Stored, but not confirmed within 10 seconds by a connected device | Delivery is broken while storing works |
+| Repeats recognized by send ID | A low number is normal. A jump means that answers get lost |
+| New connections per second | A jump is a crash or a bad release |
+| Gaps and “cannot decrypt”, reported by phones | A mistake that no server can see |
+
+**The first alert:** test phones in each zone write to each other every 10 seconds. If three messages in a row do not
+arrive within 5 seconds, somebody is called.
+
+## Turning on encryption while people chat
+
+**Chat and API servers** are released several times a week: one server, one zone, then all. Going back means starting
+the old version ([Releasing safely](../learn/cloud-and-platforms/releasing-safely.mdx)).
+
+**Connection servers** change about once a month, because each restart costs 100,000 connections. Three at a time, one
+in each zone, ask their phones to move, in small groups over 5 minutes. That adds 1,000 new connections per second, or
+5%. All 60 take 100 minutes.
+
+**The risky migration** is encryption. Today's Linnet stores readable text, and nobody can switch 4 million people in
+one night. It goes conversation by conversation:
+
+1. **Teach the apps first.** A new version can do both, and changes nothing yet.
+2. **Wait for the last device.** When every device in a conversation can do it, one of them starts the MLS group.
+3. **Draw a line in the list.** The start is a message with a number, say 4,210. The server refuses readable text after
+   it.
+4. **Never go back.** The apps remember the line, and warn if a server says otherwise. Without this rule, an attacker
+   could simply ask for the old way.
+5. **Clean up.** When all devices have saved the old messages, the server deletes its readable copy, also from the
+   backups.
+
+If something is wrong, the team stops step 2. Conversations that crossed the line stay there and get a corrected app. So
+it begins with 1% of the conversations.
+
+## Pictures make the bill
+
+Prices differ by provider, region and contract, so this is a **relative estimate**. One unit is one processor core with
+its memory for a month. The factors are assumptions: 2.5 units for 1 TB of fast disk, 0.6 for 1 TB of object storage, 2
+for 1 TB sent to the internet.
+
+| Item | Quantity in a month | Units | Share |
+| --- | --- | --- | --- |
+| Servers | 1,584 cores | 1,584 | 23% |
+| Fast disks | 120 TB | 300 | 4% |
+| Attachment storage | 600 TB | 360 | 5% |
+| Attachments sent out | 60 TB × 30 = 1,800 TB | 3,600 | 52% |
+| Messages sent out | 7 TB × 30 = 210 TB | 420 | 6% |
+| Second region | 317 cores, 120 TB of disk | 617 | 9% |
+| **Sum** | | **6,881** | |
+
+Traffic between zones, backups, monitoring and salaries are missing. Attachments cause 58%. So the first way to save is
+in the app: pictures of half the size would save 1,980 units, more than all servers of the main region cost.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Center of the system | One numbered list per conversation | A mailbox per device | A ninth of the data; order and gaps for free | The server must not know who is in a group |
+| Moment of “sent” | After storing | After delivering, or at once | The mark is a promise | Never |
+| Who remembers progress | The device | A list on the server | Survives the death of any server | Devices cannot store anything |
+| Who gives numbers | One chat server, plus a condition in the database | A lock alone; the clock of the phone | Fast, and correct with two owners | One conversation is too busy for one server |
+| Connections per server | 100,000 | 1 million or more | A failure touches 1 phone in 60 | These servers become a large part of the cost |
+
+| Push | A doorbell | The message inside the push | Only one is stored for a phone that is off | Fetching often runs out of time |
+| Encryption | MLS | Copies per device; sender keys | One copy, cheap changes | The company must be able to read |
+
+## An alternative: the server may read, and one database is enough
+
+A small team builds the internal chat of a hospital group for 100,000 people a day. Its rules say that some
+conversations must be kept and found again. So the server **must** be able to read, and that changes nearly everything.
+
+With the same habits, there are 4 million messages a day, 139 per second at the peak, and 30,000 open connections. One
+relational database handles that well.
+
+```mermaid title="The small design"
+flowchart TB
+  P["Browsers and phones"] -->|"open connection"| S["3 application servers"]
+  P -->|"files"| O[("Object storage")]
+  S -->|"message and next number in one transaction"| D[("Relational database with a standby")]
+  S -->|"new number in c-88"| N["Message channel"]
+  N -->|"to all three"| S
+  S -->|"wake-up"| V["Push services"]
+```
+
+- **The number** comes from a row in the conversation table: add one, insert the message, commit. A unique rule on the
+  send ID stops doubles.
+- **There is no connection list.** Every server hears about every message and passes on what concerns its own
+  connections. With 60 servers, most of that would be waste.
+- **Search and records** are simple, since the text is there. A year is about 1.5 TB.
+- **Security** rests on access rules, encryption on disk and on the way, and a log of who read what.
+
+Three ideas stay the same: a number per conversation, a send ID from the phone, store first and deliver second. This is
+the better design up to some hundred messages per second, or whenever the operator must be able to read.
+
+## Your turn
+
+<details>
+<summary>1. Groups may now have 5,000 members. Which part breaks first?</summary>
+
+One message now has 4,999 × 1.5 + 0.5 = 7,499 deliveries. If such a group writes 10 messages per second during an event,
+that is 75,000 deliveries per second, almost a third of today's peak. The notes add 50,000 writes per second.
+
+So write no notes for these groups. Devices ask for the newest number when the app opens. Send a push only when somebody
+is mentioned, and show a count instead of single read marks. MLS can handle the size, but every member who joins or
+leaves needs a Commit, and only one can win each time. Collect several changes in one Commit.
+
+</details>
+
+<details>
+<summary>2. Linnet must no longer know who is in which group. What do you give up?</summary>
+
+The numbered list, because the server uses the members to write the notes and find the devices. Go back to candidate A:
+the phone knows the members and sends to mailboxes. Writes grow from 0.8 to about 7 TB a day.
+
+You also need a new judge between two Commits, since the number in the list did that job. The devices could settle it by
+a fixed rule.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IETF, [RFC 9420: The Messaging Layer Security Protocol](https://www.rfc-editor.org/rfc/rfc9420.html): group sizes and
+  costs (section 1), what is visible outside (6), conflicting Commits (14), silent members (16.6), a dishonest server
+  (16.9).
+- IETF, [RFC 9750: The MLS Architecture](https://www.rfc-editor.org/rfc/rfc9750.html): one Commit for each epoch (5.2),
+  no old messages for a new device (6.7).
+- Signal, [The Sesame Algorithm](https://signal.org/docs/specifications/sesame/): a mailbox for each device.
+- Signal, [The X3DH Key Agreement Protocol](https://signal.org/docs/specifications/x3dh/): keys for a device that is
+  offline, and comparing keys in person.
+- Signal, [The Double Ratchet Algorithm](https://signal.org/docs/specifications/doubleratchet/): a new key for every
+  message.
+- Signal, [Private Group System](https://signal.org/blog/signal-private-group-system/) and [Sealed
+  sender](https://signal.org/blog/sealed-sender/): encrypted member lists, hidden senders.
+- Apple, [Sending notification requests to
+  APNs](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns): one stored
+  notification for each app.
+- Apple,
+  [UNNotificationServiceExtension](https://developer.apple.com/documentation/usernotifications/unnotificationserviceextension):
+  changing or decrypting a notification before it is shown, and the time limit.
+- Apache Cassandra, [Data manipulation](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html):
+  conditional writes, their cost, and values that expire.
+- DataStax, [BATCH](https://docs.datastax.com/en/cql-oss/3.3/cql/cql_reference/cqlBatch.html): conditions for several
+  rows of one partition, all or nothing.
+- WhatsApp, [1 million is so 2011](https://blog.whatsapp.com/1-million-is-so-2011), 2012: more than 2 million
+  connections on one server.
+- Discord, [How Discord stores billions of messages](https://discord.com/blog/how-discord-stores-billions-of-messages):
+  warnings above 100 MB per partition.

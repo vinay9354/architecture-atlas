@@ -1,0 +1,206 @@
+---
+title: Telemetry that you can afford
+description: What OpenTelemetry does, why one wrong label can multiply your bill, and how to keep only some traces without losing the interesting ones.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+A developer adds one word to a metric: the parcel number. It seems useful. The next morning the metrics database is out of
+memory, all charts are empty, and nobody can see whether the shop works.
+
+Data about a system can become larger than the data the system handles. This lesson is about keeping it useful and small. Three
+decisions do most of the work: which labels a metric has, which traces you keep, and how long you keep everything.
+
+After this lesson you can:
+
+- explain the parts of OpenTelemetry, and what they save you from;
+- calculate how many data series a metric creates;
+- choose a way of sampling, and say what it will lose.
+
+You should know the difference between [logs, metrics and traces](./logs-metrics-and-traces.mdx).
+
+## OpenTelemetry separates measuring from storing
+
+Every monitoring product used to have its own library. Whoever changed the product had to change the code of every service.
+**OpenTelemetry** is an open standard with free software that ends this. Your code speaks one language, and you decide in the
+configuration where the data goes.
+
+```mermaid title="From the code to the charts"
+flowchart TB
+  APP["Your code and its libraries: API and SDK"]
+  AG["Collector on each server"]
+  GW["Central collectors"]
+  ST["Stores for metrics, traces and logs"]
+  D["Charts and alerts"]
+  APP -->|"sends data over OTLP"| AG
+  AG -->|"adds server and zone"| GW
+  GW -->|"removes secrets, picks traces"| ST
+  ST -->|"answers questions"| D
+```
+
+| Part                 | What it does                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| **API**              | The calls in your code: begin a step, count something                                              |
+| **SDK**              | The library behind the API. It collects data, puts it into packets and sends it                    |
+| **Instrumentation**  | Ready-made measuring for common web frameworks, databases and queues, often without changing code |
+| **OTLP**             | The protocol in which all parts talk to each other                                                 |
+| **Collector**        | A separate program that receives, changes and forwards data                                        |
+| **Conventions**      | Agreed names, so that a “route” is called the same in every service                                |
+
+You can send data directly from the service to a store. With a collector in between, passwords for the store, rules for
+removing private data and the choice of traces live in **one** place, not in forty services. The price is one more system to
+run. A single small service does not need it.
+
+Whatever you choose, **telemetry must never stop the service**. Send it in the background, with a buffer of fixed size. If the
+buffer is full, drop data and count what you dropped.
+
+## Metrics: every combination of labels costs
+
+A metric has labels, such as the route or the delivery company. Each combination of label values that occurs is stored
+as its own **time series**. The number of different values is called **cardinality**. You multiply them.
+
+Take a metric for “time until a parcel scan is visible”. All numbers here are assumptions.
+
+| Label                                          | Values  | Series so far |
+| ---------------------------------------------- | ------: | ------------: |
+| Parts of the histogram (time ranges and totals) |      12 |            12 |
+| Copies of the program                          |       3 |            36 |
+| Delivery companies                             |      12 |           432 |
+| Parcels on their way                           | 300,000 |   129,600,000 |
+
+The first three are harmless. The last one is the word that the developer added.
+
+Notice what does **not** matter: how many scans arrive. A counter that goes up a million times a day needs the same space as
+one that goes up twice. That makes metrics cheap, as long as the labels are limited.
+
+**The rule: a label may only have values that you could write on a sheet of paper.** Route, region, status, plan: yes.
+Customer, order, web address, error text: no. These go into logs and traces, which have one record per event anyway. The
+makers of Prometheus, a widely used metrics system, advise even less: fewer than 10 values for most metrics, and another
+solution if there could be more than 100.
+
+If you need to get from a chart to a single case, use **exemplars**: a data point then carries the trace ID of one request that is
+part of it.
+
+## Traces: keep the interesting ones
+
+How much data are we talking about? Take a shop that shows customers where their parcels are. We assume the number of
+steps, and about 1 KB for each stored one:
+
+| Source                | Per day   | Steps each | Steps per day |
+| --------------------- | --------: | ---------: | ------------: |
+| Scan events           |   480,000 |       7.75 |     3,720,000 |
+| Customers look up a parcel | 1,200,000 |   2.2 |     2,640,000 |
+| **Together**          |           |            | **6,360,000** |
+
+That is about 6.4 GB per day, against 1.6 GB of logs. Almost all of these traces show the same thing: it worked.
+**Sampling** means keeping only some traces, but those completely. There are two moments to decide.
+
+**At the beginning (head sampling).** The first service draws lots, for example 10%. The decision travels with the request, so all
+services do the same. This is simple and cheap. But when the lots are drawn, nobody knows yet whether the request will fail.
+
+**At the end (tail sampling).** A collector waits until the whole trace is there and then decides by the result: keep every error,
+every slow one, and a few of the rest for comparison.
+
+What does each keep of the 480,000 scan events? Assume that 960 fail and 4,800 are slow.
+
+| Method                                        | Traces kept | Errors kept | Slow ones kept |
+| --------------------------------------------- | ----------: | ----------: | -------------: |
+| Keep all                                      |     480,000 |         960 |          4,800 |
+| Beginning, 10%                                |      48,000 |    about 96 |      about 480 |
+| End: all errors, all slow, 2% of the rest     |      15,245 |         960 |          4,800 |
+
+The second method keeps a third as many traces and loses no error. So why not always use it?
+
+- **It has to wait.** The wait must be longer than your longest trace. Here a scan may take 60 seconds, so you wait 90. A wait of
+  30 seconds would cut off exactly the slow traces that you wanted.
+- **It has to remember.** In the busiest second about 1,000 steps arrive. Over 90 seconds, that is 90,000 steps, about 90 MB. This
+  is harmless here, and a real expense at a hundred times the size.
+- **All steps of a trace must reach the same collector.** With several collectors, a first row has to distribute the
+  data by trace ID.
+
+Many large systems combine both: a rough choice at the beginning, a careful one at the end.
+
+**Do you need sampling at all?** The OpenTelemetry documentation suggests thinking about it from about 1,000 traces per
+second, and leaving it at a few tens per second. The shop has about 20 per second on average. Keeping everything for two
+weeks, about 90 GB, may well be cheaper than running and explaining the sampling.
+
+**Never calculate error rates from sampled traces.** They are chosen, not typical. Counters see every request, so alerts and
+targets use metrics.
+
+## Logs: write less, keep it for less time
+
+Logs grow with traffic, and with chatty developers. Three things help most:
+
+1. **One line for each piece of work, with many fields**, instead of ten lines with one field.
+2. **No whole contents.** If each lookup logged its answer of 4 KB, that would be 1,200,000 × 4 KB = 4.8 GB per day.
+   This one line of code would write three times as much as all other logs together, and it would contain customer data.
+3. **Detailed “debug” lines only when needed**, for a limited time.
+
+Then set a time for each kind, according to how far back people really look:
+
+| Data                               | An example of a period | Why                                                   |
+| ---------------------------------- | ---------------------- | ----------------------------------------------------- |
+| Traces                             | 14 days                | Hardly anybody looks at a single old request          |
+| Logs, quickly searchable           | 30 days                | Covers most customer questions                        |
+| Metrics, reduced to coarser steps  | 13 months              | You can compare with the same month last year         |
+| Security records                   | As the rules require   | Stored apart, complete, and protected from changes    |
+
+## Which control for which problem?
+
+| Problem                                         | First step                                    | What you lose                                |
+| ----------------------------------------------- | --------------------------------------------- | -------------------------------------------- |
+| The metrics bill jumps                          | Find the metric with the most series, remove a label | One way of splitting the chart         |
+| The trace bill grows with traffic               | Sample at the beginning                       | Most of the rare errors                      |
+| Rare errors have no trace                       | Sample at the end                             | Money for memory and collectors              |
+| The log bill grows                              | Fewer and richer lines, then a shorter period | Old details                                  |
+
+Give each service a budget, such as “2 GB of logs per day”, and show the team its use. The person who adds a label then
+sees what it costs.
+
+### Common mistakes
+
+- **Each service draws its own lots.** Then most traces have holes. The decision is made once and passed on.
+- **Private data is removed only in the store.** By then it has passed through several systems. Do not send it at all, and filter
+  in the collector as a second net.
+- **Nobody watches the collector.** If it drops data, charts look calm. Count what is dropped, and raise an alert.
+
+## Check yourself
+
+<Quiz
+  question="A metric has the labels route (20 values), status (5) and region (3). Somebody adds the customer number, with 50,000 customers. How many series can that be?"
+  options={[
+    {text: '50,300, because each value adds one.', why: 'Labels multiply. Each customer can appear with each route, status and region.'},
+    {
+      text: '15,000,000.',
+      correct: true,
+      why: '20 × 5 × 3 = 300, and 300 × 50,000 = 15,000,000. The customer number belongs in logs and traces.',
+    },
+    {text: '300, because customers do not use all routes at once.', why: '300 is the number without customers. Not all combinations will occur, but each one that does is stored.'},
+  ]}
+/>
+
+<Quiz
+  question="You keep 5% of traces, chosen at the beginning. 200 of 2,000,000 requests fail each day. How many failed ones have a trace?"
+  options={[
+    {
+      text: 'About 10.',
+      correct: true,
+      why: '5% of 200. The lots are drawn before the request fails, so errors get no preference.',
+    },
+    {text: 'All 200, because errors are marked.', why: 'The mark comes at the end. A trace that was not chosen at the beginning was never recorded.'},
+    {text: 'About 100,000.', why: 'That is 5% of all requests. It is the number of traces you pay for.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OpenTelemetry, [Components](https://opentelemetry.io/docs/concepts/components/): API, SDK, instrumentation, OTLP and collector.
+- OpenTelemetry, [Gateway deployment](https://opentelemetry.io/docs/collector/deploy/gateway/): central collectors, and
+  all steps of a trace in one place.
+- OpenTelemetry, [Sampling](https://opentelemetry.io/docs/concepts/sampling/): both methods, their weaknesses, and when
+  sampling is worth it.
+- Prometheus, [Instrumentation](https://prometheus.io/docs/practices/instrumentation/) and [Metric and label
+  naming](https://prometheus.io/docs/practices/naming/): series, and advice on the number of values.

@@ -1,0 +1,184 @@
+---
+title: Quality attributes and trade-offs
+description: Name the qualities that a system needs, see where they pull against each other, and choose on purpose which one wins in which part.
+level: beginner
+minutes: 16
+checked: 2026-12-28
+---
+
+The product pages of an online shop are slow. A developer adds a cache, a fast memory that keeps finished answers. Now the pages appear at
+once, and everybody is happy.
+
+Two weeks later, support gets angry calls: “The page said 19 euros. At the checkout it was 24.” The page showed a price from the
+cache that had already changed. The change made the shop **faster**, and it made the prices **older**. The first effect was measured. Nobody had
+asked about the second.
+
+A **quality attribute** is a property that says how well a system does its job, in a form that you can measure: how fast, how safe, how easy to
+change. A **trade-off** is a decision that makes one of these better and another one worse.
+
+After this lesson you can:
+
+- name the qualities that a system may need, and a number for each;
+- predict what a design choice will make worse;
+- set different targets for different parts of one system.
+
+You should know how to turn a word like “fast” into a [requirement](./requirements.mdx) with a number. The numbers in the examples are
+assumptions.
+
+## A short map of qualities
+
+The international standard ISO/IEC 25010 sorts the quality of software into nine groups. For daily work, a list of questions is easier to
+use:
+
+| You notice it         | Quality             | The question                                          | A possible measure                               |
+| --------------------- | ------------------- | ----------------------------------------------------- | ------------------------------------------------ |
+| While it runs         | **Performance**     | How long does an answer take, and how many can it give? | Time for 95 of 100 requests; requests per second |
+|                       | **Availability**    | Is it there when somebody needs it?                   | Share of requests that succeed in a month        |
+|                       | **Durability**      | Is saved data still there tomorrow?                   | Minutes of data that a disaster may cost         |
+|                       | **Freshness**       | How old may an answer be?                             | Seconds until a change is visible                |
+|                       | **Security**        | Who can see or change what?                           | Entrances without a check: zero                  |
+| When you change it    | **Maintainability** | How hard is a change?                                 | Days from idea to release                        |
+| When you operate it   | **Operability**     | How much work does it make, and do we see what is wrong? | Hours of manual work a week; minutes to find a cause |
+|                       | **Cost**            | What does one unit of work cost?                      | Money per 1,000 orders                           |
+
+Go through all three groups when you look at a design. The qualities in the lower half rarely appear in a list of wishes, because customers do not ask
+for them. They do appear in incidents, in the bill, and in the question why a small change takes two months.
+
+## Where they pull against each other
+
+Some conflicts come back in nearly every system. If you know them, you can see the price of a choice before you pay it.
+
+| If you improve                       | You often pay with           | Because                                                          |
+| ------------------------------------ | ---------------------------- | ---------------------------------------------------------------- |
+| Speed, with a cache                  | Freshness                    | A copy does not know that the original has changed               |
+| Durability, with a second copy       | Speed of writing             | Each write waits until the other copy has it                     |
+| Availability, with spare servers     | Cost                         | You pay for machines that wait for a failure                     |
+| Agreement between copies             | Availability                 | If copies cannot reach each other, one of them has to [stop or guess](../distributed-systems/network-partitions-and-cap.mdx) |
+| Security, with another check         | Convenience                  | One more step for honest people too                              |
+
+A design can soften a conflict. A cache that is told about each change stays fresh, but now you have one more connection that can break. The
+price has moved. It is rarely gone.
+
+## How strong is the conflict? Calculate it
+
+“Fast or fresh” sounds like a question with two answers. In reality, it is a dial. Back to the shop: 500 products are looked at 2,000 times a
+second in total, spread evenly. An answer from the database takes 40 ms, and one from the cache 2 ms. How long should the cache keep a price?
+
+After it expires, the next visitor causes one new reading per product. So the database sees at most 500 readings per lifetime.
+
+| Kept for      | A price may be too old by | Database readings per second | Saved compared with no cache |
+| ------------- | ------------------------: | ---------------------------: | ---------------------------: |
+| No cache      |                 0 seconds |                        2,000 |                              |
+| 5 seconds     |                 5 seconds |                500 ÷ 5 = 100 |                          95% |
+| 30 seconds    |                30 seconds |                500 ÷ 30 = 17 |                        99.2% |
+| 5 minutes     |               300 seconds |              500 ÷ 300 = 1.7 |                        99.9% |
+
+Look at the first step. Five seconds of age save 95% of the work. The last step saves only 15 more readings a second, and the price for that is a
+number that may be wrong for five minutes. The angry calls came from that last step, and it had brought almost nothing.
+
+This happens often: **the first bit of a trade is cheap, and the last bit is expensive.** So ask “how much?” and not “which one?”.
+How to tell a cache about changes is explained in [Caching](../data/caching.mdx).
+
+## One system, different answers
+
+Now somebody proposes a rule for the whole shop: “Everything may be at most 5 seconds old.” That is still wrong, because the shop has
+different kinds of data.
+
+| Part                      | What matters most           | What it may cost                   | So the design                                          |
+| ------------------------- | --------------------------- | ---------------------------------- | ------------------------------------------------------ |
+| Payments                  | Nothing is lost or doubled  | A slower answer, a higher bill     | Two copies confirm each write; no cache                |
+| Price on the product page | Fast, and nearly fresh      | A few seconds of age               | Cache for 5 seconds; the checkout asks the database     |
+| “You may also like”       | Fast and cheap              | Hours of age, sometimes no answer  | Calculated at night; if it is missing, the page appears without it |
+
+All three are right, and all three belong to one shop. A single rule would make payments unsafe or recommendations expensive. So set targets **for each
+kind of data and each path**, not for the company.
+
+The second row contains a useful trick: the page may be a little wrong, because the step that counts checks again.
+
+## Decide in four steps
+
+1. **Choose the three qualities that matter most** for this part, and write a number for each. Everything else must be “good enough”.
+2. **For each option, ask what it does to all three.** And then what it does to the qualities in the lower half of the map.
+3. **Name the price in one sentence:** “We keep prices for 5 seconds. We accept that somebody sees an old price for 5 seconds. The checkout
+   shows the right one.”
+4. **Give the sentence to the person who has to live with the price.** Here this is the head of sales, not the developer. Then [write it
+   down](./decisions-and-governance.mdx).
+
+If you cannot name a price in step 3, you have probably missed something.
+
+| You have                                         | A good way to decide                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| One clear need that separates the options        | One sentence with the price                                                     |
+| Two or three options, several needs              | A [small table with calculated values](../system-design/presenting-a-design.mdx) |
+| Products or vendors, with contracts and money    | [Musts first, then points](./comparing-costs-and-vendors.mdx)                   |
+| A complete design, expensive to change later     | [An evaluation with scenarios](./evaluating-an-architecture.mdx)                |
+
+### Common mistakes
+
+- **The maximum of everything.** “As fast as possible, and never down.” Without a limit, nobody can say no, and each team buys a bit more. Ask
+  what goes wrong below a certain number.
+- **Only measuring what you improve.** Before each change, write down which quality could suffer, and measure that one too.
+- **Forgetting the people who run it.** A design with six new products may win on paper. At three in the morning, somebody has to understand it.
+- **Not choosing.** Then the quality without an advocate loses. Often that is security, or the ease of change.
+
+## Your turn
+
+A hospital wants to protect its appointment database against the loss of a building. There are two options:
+
+- **A:** Each write waits until a second building has it. That takes 3 ms longer.
+- **B:** The second building receives the changes afterwards, usually within 2 seconds.
+
+There are at most 20 new appointments a second, and an answer may take 500 ms. What do you choose, and what is the price? Would the answer change for a
+system that stores 50,000 measurements a second?
+
+<details>
+<summary>One possible answer</summary>
+
+**A, for the appointments.** Three milliseconds of 500 are not noticeable. With B, the last seconds of appointments could be gone: a patient has a
+confirmation, and the hospital knows nothing about it. The price of A: if the second building cannot be reached, the hospital must decide whether
+writes stop or go on with one copy. That belongs in the decision.
+
+**For the measurements, perhaps B.** If a few seconds are missing, the next values come in a moment. But ask first what they are for. In
+intensive care, the answer is different.
+
+More in [Choosing replication](../system-design/choosing-replication.mdx).
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="A team reports: “Since the last release, answers are twice as fast.” What is the most useful question?"
+  options={[
+    {text: '“Can we make it four times as fast?”', why: 'Perhaps, but nobody has said yet whether anyone needs that, or what the first step cost.'},
+    {
+      text: '“What became worse, and did we measure it?”',
+      correct: true,
+      why: 'More speed often costs freshness, money or simplicity. If nobody looked, you find out from users.',
+    },
+    {text: '“Which product did you use?”', why: 'Interesting, but it does not tell you whether the change was a good one.'},
+  ]}
+/>
+
+<Quiz
+  question="In the price example, a manager asks to keep prices for 30 seconds instead of 5, “to protect the database”. What do the numbers say?"
+  options={[
+    {
+      text: 'It saves little, because most of the work is already gone.',
+      correct: true,
+      why: 'From 100 readings a second to 17, after starting at 2,000. For that, prices may be six times as old. Only worth it if the database really has trouble with 100.',
+    },
+    {text: 'It is a clear win: six times fewer readings.', why: 'The factor is right, but it is a factor of something small. Compare with the 2,000 at the beginning.'},
+    {text: 'It makes no difference.', why: 'It does: prices can be 30 seconds old. Whether this matters is a question for sales.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, except the standard, which was checked on 15 November 2026.
+
+- International Organization for Standardization, [ISO/IEC 25010:2023, Product quality model](https://www.iso.org/standard/78176.html): the nine
+  groups of quality.
+- Software Engineering Institute, [Architecture Tradeoff Analysis
+  Method](https://www.sei.cmu.edu/library/architecture-tradeoff-analysis-method-collection/): qualities affect each other, and a design should show how.
+- Google, [Service Level Objectives](https://sre.google/sre-book/service-level-objectives/): percentiles instead of averages, and few targets that matter.

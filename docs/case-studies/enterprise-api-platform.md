@@ -13,8 +13,8 @@ checked: 2026-12-12
 > breaks its most central component, the gateway, to see what the design really depends on.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[API design](../learn/software-and-apis/api-design.md),
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md),
+[API design](../learn/software-and-apis/api-design.mdx),
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx),
 the [rate limiter exercise](../practice/design-exercises/rate-limiter.md), and
 [Lab 10](../practice/labs/lab-10-rest-api-auth-and-validation.md). Every number is a labelled **Stellbrook
 assumption** (SB-n) or arithmetic from one. Payments and open-banking regulation stay at principle
@@ -459,7 +459,7 @@ Whether the regime mandates FAPI 1.0 Advanced, FAPI 2.0, or its own profile is C
   strong when TLS ends at the gateway. DPoP binds it to a key proven per request in a signed proof
   header, so it survives TLS-terminating intermediaries (partners' egress proxies); the gateway
   must then check the proof's method and URL and reject replayed proof ids.
-- **Token validation** follows [the IAM page's JWT steps](../learn/networking-and-security/identity-and-access-management.md#step-6-validating-a-jwt-at-the-resource-server)
+- **Token validation** follows [the IAM page's JWT steps](../learn/networking-and-security/oauth-and-openid-connect.mdx#what-an-api-checks)
   plus the binding: the token's `cnf` claim must match the certificate thumbprint or DPoP key.
 - **Object-level authorization** stays in the domain service. Broken object-level authorization
   tops the OWASP API Security Top 10 (2023); every contract suite tests it, and
@@ -507,7 +507,7 @@ each next key before it signs anything, so no verifier meets an unknown `kid` af
   `429`/`503` counts, quota use, version in use; regulated reports (SB-15) from the same SLIs.
 - **Paging alerts** (assumptions): overhead p99 > 15 ms for 10 minutes; a limiter breaker open
   over 60 s; revocation probe failing twice; token errors > 1% for 5 minutes; bundle rollout
-  halted ([Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.md)).
+  halted ([Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx)).
   A partner status page is part of the product; outage notices to TPPs may be a duty (SB-15).
 
 ## Deployment and release strategy
@@ -521,12 +521,12 @@ each next key before it signs anything, so no verifier meets an unknown `kid` af
 2. **Breaking-change detection** against the last published version (removed fields, new required
    inputs, narrowed enums, changed types) fails the build unless the major version changes.
 3. **Contract tests** replay the spec's examples against the service; internal consumers add
-   consumer-driven contracts ([API design, Step 8](../learn/software-and-apis/api-design.md)).
+   consumer-driven contracts ([API design, Step 8](../learn/software-and-apis/api-design.mdx)).
 4. **Generate and release** sandbox mocks, portal docs, changelog, and gateway routes and scopes;
    the control plane signs the bundle and rolls it out zone by zone with canary analysis.
 
 **Versioning and deprecation policy.** Partner APIs use URL major versions, additive changes
-within one ([API design, Step 6](../learn/software-and-apis/api-design.md#step-6-version-keep-compatibility-deprecate)).
+within one ([API design, Step 6](../learn/software-and-apis/api-design.mdx#changing-an-api-without-breaking-anyone)).
 When `v2` ships, `v1` responses carry, for example:
 
 ```http
@@ -564,7 +564,7 @@ rate, and, at scale, token signing. **Monetization** at principle level: usage e
 by plan into monthly billing exports and partner reports, reconciled daily with the audit trail
 (NFR-10). Partner plans carry the platform cost; whether a bank may **charge TPPs for regulated
 access** is set by the regime: **confirm with counsel and the regulator** (see
-[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md)).
+[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx)).
 
 ## Risks and mitigations
 
@@ -637,11 +637,11 @@ common middle path is **one control plane with per-domain data planes**.
 authorization policy. Rejected because the mesh has no OAuth clients, consents, plans, quotas,
 portal, or deprecation headers, and outside clients are not mesh workloads. It **wins** for purely
 internal platforms whose callers all have mesh identities and whose "products" are contracts
-governed in code review (see [service mesh](../learn/cloud-and-platforms/kubernetes-networking-and-storage.md)).
+governed in code review (see [service mesh](../learn/cloud-and-platforms/service-mesh.mdx)).
 
 **A managed API management service** is an implementation of Option B, not another design, judged
 on FAPI conformance, mTLS passthrough, residency (C-6), and exit cost (see
-[build vs buy](../learn/architecture-practice/current-and-target-architecture.md)).
+[build vs buy](../learn/architecture-practice/current-and-target-architecture.mdx)).
 
 ## Questions for the learner
 
@@ -658,11 +658,11 @@ on FAPI conformance, mTLS passthrough, residency (C-6), and exit cost (see
 
 ## Related topics
 
-- **Before:** [API design: REST, GraphQL, gRPC, and async APIs](../learn/software-and-apis/api-design.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
-- **Alongside:** [Integration architecture](../learn/software-and-apis/integration.md); [Application security](../learn/networking-and-security/application-security.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Microservices architecture](../learn/software-and-apis/microservices.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.md); [Case study 13: real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Capacity estimation](../learn/system-design/capacity-estimation.mdx).
-- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/web-mobile-and-saas-applications.md);
-  [scaling and optimization techniques](../learn/reliability-and-operations/scaling-techniques.md);
-  [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.md).
+- **Before:** [API design: REST, GraphQL, gRPC, and async APIs](../learn/software-and-apis/api-design.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Alongside:** [Integration architecture](../learn/software-and-apis/integration.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Microservices architecture](../learn/software-and-apis/microservices.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.mdx); [Case study 13: real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Capacity estimation](../learn/system-design/capacity-estimation.mdx).
+- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx);
+  [scaling and optimization techniques](../learn/distributed-systems/partitioning-and-replication.mdx);
+  [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.mdx).
 
 ## References
 

@@ -25,17 +25,17 @@ show one question the word-matching stand-in gets wrong that a real embedding mo
 
 ## Concepts practiced
 
-- The RAG request path, grounding, and citations from [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md).
-- Chunk size and overlap from [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md).
+- The RAG request path, grounding, and citations from [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx).
+- Chunk size and overlap from [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
 - Embeddings, L2 normalization, exact (flat) search, and vector memory arithmetic from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md).
-- Top-k and score thresholds from [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md).
-- Prompt structure with sources as data from [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md).
+  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx).
+- Top-k and score thresholds from [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
+- Prompt structure with sources as data from [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
 
 ## Prerequisites
 
 - Knowledge: reading a short Python program; cosine similarity and the dot product from
-  [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md).
+  [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx).
 - Completed labs: none required.
 
 ## Tools and versions
@@ -159,7 +159,7 @@ for t in 0.10 0.12 0.14 0.15 0.30 0.45 0.50; do printf "threshold %s: " $t; pyth
 
 At 0.1 the "smashed" question gets a confident-looking, cited, wrong answer. The chess question
 scores 0.145 because of one shared word ("explain"). What does the sweep tell you about choosing a
-threshold from seven questions, and what would you need instead ([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md), [AI evaluation and safety](../../learn/generative-ai/ai-evaluation-and-safety.md))?
+threshold from seven questions, and what would you need instead ([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx), [AI evaluation and safety](../../learn/generative-ai/index.md))?
 
 ### Step 6 — Change the chunking
 

@@ -1,0 +1,212 @@
+---
+title: From the current system to the target
+description: Draw what really runs today, describe where you want to be on a certain date, and turn the difference into a list of work without breaking anybody's day.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+Every night, an online shop receives a file with the status of all parcels. A team builds something better: each message now arrives
+within seconds. After the launch, somebody switches off the old file. Nobody needs it any more.
+
+The next morning, finance cannot check the invoices of the parcel companies. In the warehouse, the list of lost parcels is empty. Both
+had used the file for years. It was in no drawing, and nobody had mentioned it.
+
+New systems rarely start on an empty field. So a design needs two pictures, and a list:
+
+- the **current state**: what runs today;
+- the **target state**: what should run on a certain date;
+- the **gap**: everything that must be built, changed, switched off, or left alone to get from one to the other.
+
+Many companies use the names **as-is** and **to-be** for the two pictures, and **gap analysis** for the list.
+
+After this lesson you can:
+
+- find the hidden users of an old system before you switch it off;
+- turn two pictures into a list of work;
+- plan the time in which old and new run side by side.
+
+You should know what [requirements](./requirements.mdx) and [constraints](./constraints-risks-and-scope.mdx) are. The shop is
+fictional.
+
+## Draw what really runs
+
+Documents show how a system was planned. You need to know how it runs. So do not start with the documents. Follow one piece of data and
+ask the people who touch it: **where does this come from, and who gets it from you?**
+
+```mermaid title="Today: one file, and more readers than expected"
+flowchart TB
+  S["Supplier with news of all parcel companies"] -->|"one file each night"| O["Order system"]
+  S -->|"the same file"| F["Finance: checks invoices"]
+  O -->|"report at 6 in the morning"| A["Support staff"]
+  O -->|"the same report"| W["Warehouse: list of lost parcels"]
+  C["Customer"] -->|"9,000 calls a week"| A
+```
+
+Finance and the warehouse appeared only because somebody asked, “Who else opens this file?” For each arrow, write down four things:
+
+| Arrow                      | Who looks after it | How often    | What happens if it stops?                          |
+| -------------------------- | ------------------ | ------------ | -------------------------------------------------- |
+| File to the order system   | Order team         | Once a night | Support sees old news                              |
+| File to finance            | Finance            | Once a night | Invoices cannot be checked, noticed after a day    |
+| Report to support staff    | Order team         | Once a day   | Calls take longer                                  |
+| Report to the warehouse    | **Nobody**         | Once a day   | Lost parcels are found late, perhaps not noticed   |
+
+The last column is the most valuable one. The word “nobody” in the second is a warning.
+
+Three more hints:
+
+- **Draw only the part that you will change**, and everything that is connected to it. The whole company is not your task here.
+- **Also write down what works well.** The order system is stable. Do not touch it without a reason.
+- **Do not make it prettier than it is.** If somebody copies numbers by hand every Monday, it belongs in the picture.
+
+One picture with about ten boxes is enough. The [C4 model](./c4-model.mdx) shows how to draw it so that others understand it.
+
+## Describe the target, with a date
+
+“We want a modern platform” is not a target. You could never say what is missing. A useful target follows from things that you know
+already:
+
+1. **The goal:** fewer calls, because customers see the news themselves.
+2. **The requirements:** a new status is visible within 60 seconds. That rules out a file at night.
+3. **The constraints:** one supplier, 20 weeks, data stays in Europe.
+
+```mermaid title="In week 20: the new way beside the old file"
+flowchart TB
+  S["Supplier"] -->|"each message at once"| N["New parcel system"]
+  S -->|"file each night, as before"| F["Finance"]
+  N -->|"status"| P["Parcel page"]
+  N -->|"list of lost parcels"| W["Warehouse"]
+  P --> C["Customers"]
+  P --> A["Support staff"]
+  P -->|"who owns this order?"| O["Order system"]
+```
+
+Look at finance: nothing changes for them. A file each night is all they need. **A target does not have to replace everything.** Leaving something
+alone is a decision, and often a good one.
+
+The date matters as much as the picture. “In week 20” makes clear what must be finished, and what may come later.
+
+## The gap: four kinds of work
+
+Now put both pictures side by side and go through every box and every arrow. Each one gets one of four words:
+
+| Word          | Meaning                        | Example                         | Work                                                                 |
+| ------------- | ------------------------------ | ------------------------------- | -------------------------------------------------------------------- |
+| **New**       | Only in the target             | The parcel page                 | Build it, or buy it                                                  |
+| **Changed**   | In both, but different         | The warehouse gets its list from the new system | Change it, and agree with the people who use it      |
+| **Retired**   | Only in the current picture    | The morning report              | Move its readers, switch it off, delete or store the data            |
+| **Unchanged** | The same in both               | The file for finance            | Check that this is really true, and tell them                        |
+
+Every line needs a person and a size, such as “two weeks”. Together, the lines are your plan of work.
+
+**Retired** is the line that is forgotten most often. Then two systems run for years, both cost money, and nobody dares to switch off the
+old one. It also stays an open door: an old system that nobody watches still has passwords and data. So put the switching off into the plan
+from the beginning, with a date.
+
+For each new part, there is one more question: do we build it, or does somebody sell it? The shop builds the parcel system, but it pays a
+service to send its emails. [Comparing costs and vendors](./comparing-costs-and-vendors.mdx) shows how to decide.
+
+## The time in between
+
+Between the two pictures lies a time in which both are partly true. It can last weeks or years, and people have to work in it every
+day. Plan it as carefully as the target.
+
+```mermaid title="Four safe steps instead of one big one"
+flowchart TB
+  A["1 Try: receive real messages, show nobody"] -->|"messages are fast and complete"| B["2 Small group: some customers see the page"]
+  B -->|"they call less often"| C["3 Everybody: new page, old report still runs"]
+  C -->|"no reader left"| D["4 Switch off the old report"]
+```
+
+Each step answers a question before the next one costs more money.
+
+**Step 1 answers: can it work?** This is a **proof of concept**: a small experiment that answers one technical question. It can
+be ugly, because you throw it away afterwards. Keep only the answer.
+
+**Step 2 answers: does it help?** This is often called a **minimum viable product**: the smallest version that real people can really use. It
+is not an experiment that you throw away. It needs security, backups and somebody who repairs it, because real customers depend on it.
+
+Mixing them up is expensive. If the experiment from step 1 goes straight to customers, its shortcuts go with it: the password in the
+code, the missing backup.
+
+**Step 3 keeps a way back.** While old and new run side by side, answer two questions in writing:
+
+- **Who is right if they disagree?** Here the new system is right for the status of a parcel, and the old file is right for invoices.
+- **How do we go back?** As long as the old report runs, support staff can use it if the new page fails.
+
+**Step 4 comes when nobody reads the old report any more.** Do not guess. Look at the records of who opens it. A good test is
+to switch it off for one day and wait for a call.
+
+Running two systems costs extra work, and some of it is thrown away in the end. In return, a mistake affects a few people and not all of
+them. Large old systems are often replaced in this way, piece by piece. Martin Fowler calls it the [strangler
+fig](../enterprise-and-industry/legacy-modernization.mdx), after a plant that slowly grows around a tree.
+
+## When this is worth the effort
+
+| Situation                                             | How much to do                                                     |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Something completely new, connected to nothing        | Only the target                                                    |
+| A small change inside one system                      | A list of who uses it, and what changes for them                   |
+| A system that others depend on is replaced            | Both pictures, the list, and a plan for the time in between        |
+| Many systems of a company move to the cloud           | The same for each one; some are better switched off or left where they are |
+
+### Common mistakes
+
+- **Skipping today's picture**, because “everybody knows it”. Everybody knows a different part of it.
+- **A target made of product names.** If nobody can say which requirement needs a product, it is a wish.
+- **One big day.** Everything changes in one night, and at eight in the morning everything must work. Go in steps if you can.
+- **Copying the old system exactly.** Some of what it does is no longer needed by anybody. Ask before you build it again.
+
+## Check yourself
+
+<Quiz
+  question="You want to switch off an old weekly report. The team that makes it says that nobody uses it. What do you do?"
+  options={[
+    {text: 'Switch it off. The team must know.', why: 'The team knows whom it sends the report to. It may not know who gets it passed on.'},
+    {
+      text: 'Check who opens it, then pause it for a short time.',
+      correct: true,
+      why: 'Records show the readers you do not know, and a pause brings out the rest while you can still switch it on again.',
+    },
+    {text: 'Keep it running forever, to be safe.', why: 'It costs money, needs care and keeps data that somebody could steal. Safe is something else.'},
+  ]}
+/>
+
+<Quiz
+  question="A quick experiment has shown that a new technology works. Your manager wants to give it to customers next week. What is the problem?"
+  options={[
+    {text: 'There is none, because it works.', why: 'It answered one question under easy conditions. Customers bring real data, mistakes and attackers.'},
+    {text: 'Customers must never see an early version.', why: 'They should, and soon. But the first version for real people needs security, backups and somebody who looks after it.'},
+    {
+      text: 'It was built to answer a question, not to be relied on.',
+      correct: true,
+      why: 'Shortcuts are fine in an experiment. Keep what you learned, and build the first real version properly.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your list of work contains many lines with “new” and none with “retired”. What does that tell you?"
+  options={[
+    {
+      text: 'Probably nobody has planned how the old parts will go.',
+      correct: true,
+      why: 'If the new system replaces something, the old parts need a date, a person, and a new place for their readers and data.',
+    },
+    {text: 'The project is modern and has no old problems.', why: 'That is possible only if nothing existed before. Look at today\'s picture again.'},
+    {text: 'Switching off will be decided after the launch.', why: 'After the launch, the team moves on to the next project, and the old system stays.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Martin Fowler, [Strangler Fig Application](https://martinfowler.com/bliki/StranglerFigApplication.html): replacing piece by piece, the cost and
+  use of running both, and why exact copies of old systems often fail.
+- UK Government, [How the alpha phase works](https://www.gov.uk/service-manual/agile-delivery/how-the-alpha-phase-works): simple
+  experiments for the riskiest questions, and throwing the code away.
+- Amazon Web Services, [About the migration
+  strategies](https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html): switching off and
+  leaving in place as two of seven choices for each system.

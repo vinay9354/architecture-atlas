@@ -1,0 +1,190 @@
+---
+title: Rolling, blue-green and canary releases
+description: Three ways to replace a running version, how much traffic a canary needs before it proves anything, and how to keep the road back open when a database changes.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+The new version passed all tests. You install it on every server at once. A minute later, one of 200 orders fails, because real customers
+do something that no test did. For ten minutes, until the old version is back, everybody is affected.
+
+The test was not careless. Some mistakes show themselves only in production. The question is **how many people** meet them, and for how long.
+
+A **release strategy** decides how the new version takes the place of the old one: how many users see it first, what you compare, and how
+you go back.
+
+After this lesson you can:
+
+- choose between a rolling, a blue-green and a canary release;
+- calculate how long a canary must run before “no errors” means something;
+- change a database so that you can still go back.
+
+You should know what a [delivery pipeline](./delivery-pipelines.mdx) and a [load balancer](../system-design/load-balancing.mdx) are.
+
+## Three ways to replace a version
+
+```mermaid title="Who gets the new version, and when?"
+flowchart TB
+  subgraph R["Rolling"]
+    R1["Replace one copy"] -->|"it is ready"| R2["Replace the next"] -->|"and so on"| R3["All new"]
+  end
+  subgraph B["Blue-green"]
+    B1["Full new set, no users"] -->|"switch everyone"| B2["Old set waits"]
+  end
+  subgraph C["Canary"]
+    C1["5% of the requests"] -->|"as good as the old one?"| C2["25%"] -->|"still good?"| C3["100%"]
+  end
+```
+
+**Rolling.** The platform replaces the copies in small groups, while the others keep working. Kubernetes does this by default, and has
+[settings for the size of each step](./kubernetes-health-and-rollouts.mdx#rollouts). It goes on as soon as a new copy is ready. “Ready” means
+that the copy passes its readiness check. It does not mean that it computes correct prices.
+
+**Blue-green.** You build a complete second set with the new version, test it, and switch all users in one moment. The old set stays for a while.
+If something is wrong, you switch back in seconds. But at the moment of the switch, everybody is on the new version.
+
+**Canary.** A small share of real requests goes to the new version, and you compare it with the old one. If it is as good, the share
+grows. If not, it goes back to zero. The name comes from the birds that once warned miners of gas.
+
+|                              | Rolling                    | Blue-green                        | Canary                                  |
+| ---------------------------- | -------------------------- | --------------------------------- | --------------------------------------- |
+| Users who meet a mistake first | A growing part           | All                               | A few                                   |
+| Way back                     | Minutes, replaced again    | Seconds                           | Seconds                                 |
+| Extra servers                | One group                  | A second full set                 | Few                                     |
+| You need                     | A good readiness check     | A switch in front                 | Traffic split by percent, and measures for each version |
+| Good for                     | Most internal services     | Versions that cannot share the work | Important services with many requests |
+
+In all three, old and new run at the same time, at least for moments. So both must understand the same data and the same messages.
+
+Two relatives have other purposes. With **shadow traffic**, the new version gets a copy of real requests, and its answers are thrown away.
+That is good for measuring speed, and dangerous if a request sends an email or charges a card. An **A/B test** asks which
+variant people like better. It runs for days, and belongs to a [feature flag](./feature-flags.mdx).
+
+## When does a canary prove something?
+
+“We gave it 5% for ten minutes, and there were no errors.” Is that good news? It depends on the number of **requests**, not on the minutes.
+
+Take a shop with 100 requests a second. Of these, 0.05% fail even on a good day. The canary gets 5%, so 5 requests a second. How many requests do you
+need until a worse version stands out from chance? The table assumes that errors happen independently of each other. It is set so that a good
+version is stopped by mistake in at most 5% of cases, and a bad one is caught in at least 80%.
+
+| The error rate rises to | Requests needed | Stop at    | At 5 a second | At night, 0.25 a second |
+| ----------------------- | --------------: | ---------: | ------------: | ----------------------: |
+| 0.5% (ten times)        |             600 |   2 errors |         2 min |                  40 min |
+| 0.25% (five times)      |           2,210 |   4 errors |         7 min |               2.5 hours |
+| 0.1% (twice)            |          18,130 |  15 errors |        1 hour |                20 hours |
+
+Three conclusions:
+
+- **Count requests, not minutes.** “Go on after 2,210 requests and at least ten minutes” is a good rule. Ten minutes at night prove almost
+  nothing.
+- **Small steps find big mistakes, larger steps find small ones.** With 25% of the traffic, 18,130 requests take 12 minutes instead of an
+  hour. So a second step at 25% is worth its time.
+- **Some mistakes pass.** A rise from 0.05% to 0.06% will not be noticed. That is what [alarms on service
+  levels](../reliability-and-operations/monitoring-and-alerting.mdx) are for.
+
+What is it worth? Suppose the error rate rises to 0.5%. A canary stops after about 400 requests, when the second error arrives. The new
+version has then caused about two extra failures. Released to all and taken back after ten minutes, it would have touched 60,000 requests and
+caused 270.
+
+### Compare with the old version, at the same time
+
+Do not compare the canary with yesterday. Traffic on a Monday morning differs from a Sunday. Compare it with the old version in the same
+minutes.
+
+Look at what users feel first: failed requests and slow answers. Add one or two numbers from the business, such as finished orders. A page that
+quickly and without any error shows the price zero looks healthy in every technical measure.
+
+### Without a traffic split, copies decide
+
+If nothing in front can split by percent, the share follows the number of copies. One new copy beside three old ones gets about 25%, not
+5%. For 5% you would need one in twenty. The tool Argo Rollouts, for example, only approximates the share in this case. For small services, a load
+balancer or gateway with weights is the better way.
+
+## Back or forward?
+
+When the new version makes trouble, you can **go back** to the old one, or **go forward** with a repair.
+
+Going back is the default. The old version is known, the step takes seconds or minutes, and nobody has to write code under pressure.
+Look for the cause afterwards.
+
+Go forward only if the way back is closed: the old version has a dangerous security hole, or it can no longer read the data. The second
+reason is avoidable.
+
+## The database has to fit both versions
+
+You can replace a program in seconds. A column that was deleted does not come back that way. So the main rule is: **at each moment, the
+database must fit the old and the new program.** The method is called **expand and contract**. Here a shop replaces the column
+`address` with a table of addresses.
+
+| Release | What changes                                               | Which way back is open?                                       |
+| ------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| 1       | Add the new table. No program uses it                      | Every one                                                     |
+| 2       | The program writes to both, and reads the old column       | Every one, because the old column is complete                 |
+| then    | Copy the existing addresses in small portions, and compare | Every one                                                     |
+| 3       | The program reads the new table, and still writes to both  | Every one, because the old column is still up to date         |
+| 4       | The program no longer uses the old column                  | Only to release 3. The old column misses the newest addresses |
+| 5       | Delete the column, some weeks later                        | None to a program that needs the column                       |
+
+Without this method, it is one release with one risky evening. With it, there are several boring ones. The dangerous step comes last, when
+nobody needs the column any more. How to do each step without blocking a busy table is shown in [Running a relational
+database](../data/running-a-relational-database.mdx#expand-move-contract).
+
+The same thinking helps with [events](../software-and-apis/changing-event-schemas.mdx) and interfaces: first add, then move everyone, then remove.
+
+### Common mistakes
+
+- **Going from 5% to 100% because it is late.** Then the step at 5% has only cost time. Let the pipeline apply the rule.
+- **A canary that nobody watches.** Without an automatic comparison, it is a slow release to everybody.
+- **Forgetting the workers.** A program that takes jobs from a queue has no requests to split. Give the new version a small share of the
+  jobs, and compare failures and duration.
+- **Never trying the way back.** Go back once on a quiet day. You will learn what is missing.
+
+## Check yourself
+
+<Quiz
+  question="A canary gets 5% of the traffic for ten minutes at 3 a.m. That is 150 requests, without an error. Normally 0.05% fail. What do you know?"
+  options={[
+    {
+      text: 'Hardly anything. Even a version with ten times the errors would often look clean.',
+      correct: true,
+      why: 'At 0.5%, you expect 0.75 errors in 150 requests. About half of the time you would see none.',
+    },
+    {text: 'The new version is good, because the error rate is 0%.', why: 'With so few requests, 0% is what you would usually see for a bad version as well.'},
+    {text: 'The new version is better than the old one.', why: 'The old one would probably also have no error in 150 requests.'},
+  ]}
+/>
+
+<Quiz
+  question="A release renames a column and starts the new program at the same time. After five minutes, orders fail. What happens if you put the old program back?"
+  options={[
+    {text: 'Everything works as before.', why: 'The old program looks for the old name, and this name no longer exists.'},
+    {text: 'It works, but more slowly.', why: 'It is a question of names, not of speed. The queries fail.'},
+    {
+      text: 'The old program fails too, because its column is gone.',
+      correct: true,
+      why: 'The database fits only the new version. With expand and contract, both names would exist for a while.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You need the fastest way back, and have the money for twice the servers for a day. The versions cannot serve users side by side. What fits?"
+  options={[
+    {text: 'A canary release.', why: 'It has a fast way back, but both versions serve users at the same time.'},
+    {text: 'Blue-green.', correct: true, why: 'All users change at one moment, and the old set stays ready.'},
+    {text: 'A rolling release.', why: 'The versions run side by side for minutes, and going back means replacing the copies again.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The request counts in the canary table were calculated for this lesson with the Poisson distribution.
+
+- Google, [Canarying Releases](https://sre.google/workbook/canarying-releases/), in _The Site Reliability Workbook_: comparing at the
+  same time, which measures to use, and enough traffic.
+- Kubernetes, [Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/): the rolling update as the default.
+- Argo Rollouts, [Canary](https://argo-rollouts.readthedocs.io/en/stable/features/canary/): steps, and the share without a traffic split.
+- Martin Fowler, [Blue Green Deployment](https://martinfowler.com/bliki/BlueGreenDeployment.html), and Danilo Sato, [Parallel
+  Change](https://martinfowler.com/bliki/ParallelChange.html): the switch, and changes that fit both versions.

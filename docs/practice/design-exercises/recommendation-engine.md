@@ -250,7 +250,7 @@ numbers over 12 months:
 | A and C, batteries (a best seller) | 20,000 | 300 | 1 | 300 ÷ √(1,000 × 20,000) = 300 ÷ 4,472 ≈ 0.067 | 2 |
 
 The normalized score is the **cosine similarity** of the two products' purchase vectors (see
-[Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md)): `score(A, B) =
+[Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)): `score(A, B) =
 both(A, B) ÷ √(count(A) × count(B))`. Batteries co-occur with nearly everything, so their raw count
 is high but says little about cameras; the normalization asks "more often than popularity alone
 explains?". Item-based collaborative filtering in this form goes back to Sarwar et al. (WWW 2001).
@@ -268,7 +268,7 @@ and Koenigstein, 2016, which treats sessions like sentences) or a two-tower mode
 products, and take nearest neighbours. They capture similarity beyond direct co-occurrence but need
 training infrastructure (optionally a GPU for weekly training, an optional extension, not in the
 base cost) and a neighbour index; brute-force search at request time is costly, as the
-[math page's](../../learn/ai-and-machine-learning/math-for-machine-learning.md) 3.2 million multiply-adds per query
+[math page's](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx) 3.2 million multiply-adds per query
 illustrates, so neighbours are precomputed here too.
 
 ### Ranking, rules, and the funnel
@@ -294,13 +294,13 @@ request. Storing 20 instead of 10 leaves room to drop out-of-stock items at serv
 recomputing.
 
 The **ranker** is a gradient-boosted tree model (see
-[Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md)) predicting the
+[Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx)) predicting the
 probability that a customer adds a candidate to the basket, from features such as each candidate
 source's score, category affinity, price band relative to the customer's history, product
 popularity and age, and whether the customer already bought it (consumables may repeat; a camera
 should not). It is trained weekly on logged impressions and outcomes (8 vCPU-hours, assumption),
-registered, and promoted through the [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md) and
-[MLOps](../../learn/ai-and-machine-learning/mlops.md) process. Training on logged impressions matters: what the
+registered, and promoted through the [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and
+[MLOps](../../learn/ai-and-machine-learning/mlops.mdx) process. Training on logged impressions matters: what the
 model learns from is what it was shown, which is the root of the feedback loop discussed below.
 The two-stage shape (cheap candidate generation, then a more expensive ranker on a few hundred
 items) is the standard recommender architecture described in Google's recommendation systems
@@ -406,7 +406,7 @@ an **A/B test** (Kohavi, Tang, and Xu): customers randomly split by pseudonym, p
 add-to-basket from the slot per session, with guardrails on page p99 latency, revenue per session,
 and opt-out rate. Shadow runs of a new ranker (computing its lists without serving them) catch
 errors before any customer sees them, as in
-[CI/CD deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md).
+[CI/CD deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx).
 
 ### Cost
 
@@ -418,10 +418,10 @@ errors before any customer sees them, as in
 | Weekly ranker training | 8 × 52 ÷ 12 | 35 |
 | **Total** | | **≈ 1,442** |
 
-That is 72% of NFR-6's 2,000 CU. As in the [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md)
+That is 72% of NFR-6's 2,000 CU. As in the [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx)
 ETA example, the always-on floor (API and updater, 1,095 CU, 76%) outweighs all the machine learning.
 The key-value store (about 2 GB of memory with a replica) is priced with the provider's calculator
-(see [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md)).
+(see [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx)).
 No GPU is in the base design; optional GPU training for embeddings would add its own line.
 
 ## Alternatives and trade-offs
@@ -487,7 +487,7 @@ No GPU is in the base design; optional GPU training for embeddings would add its
 2. **Embeddings and a GPU.** Replace co-view neighbours with item embeddings trained weekly on a GPU
    node pool (optional). What do queueing, scale-to-zero, and evaluation look like, and when does
    an approximate nearest-neighbour index pay off (see
-   [embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md))?
+   [embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))?
 3. **Email recommendations.** Send a weekly "picked for you" email. How do opt-out, sensitive
    categories, and stale stock change when the list is read days later?
 4. **Sale-day surge.** Traffic triples and stock changes ten times faster. Which component saturates
@@ -500,21 +500,21 @@ No GPU is in the base design; optional GPU training for embeddings would add its
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Data lake exercise](./data-lake.md) — Silver, pseudonymization, and the erasure ledger this design
   builds on; [Data platform exercises](./data-platform-exercises.md) — the brief this exercise expands.
-- [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md) — collaborative
+- [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx) — collaborative
   filtering, content-based methods, gradient-boosted trees, offline versus online evaluation;
-  [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.md) — cosine similarity.
-- [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md), [MLOps](../../learn/ai-and-machine-learning/mlops.md), and
-  [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.md) — training, registry, release,
+  [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx) — cosine similarity.
+- [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx), [MLOps](../../learn/ai-and-machine-learning/mlops.mdx), and
+  [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx) — training, registry, release,
   batch versus online inference, and sizing.
-- [Caching architecture](../../learn/data/caching.md) — the key-value store
-  and in-pod caches; [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md)
+- [Caching architecture](../../learn/data/caching.mdx) — the key-value store
+  and in-pod caches; [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx)
   — the clickstream topic.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md) —
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) —
   pseudonymization and keyed hashing.
 - [Multi-region DR exercise](./multi-region-disaster-recovery.md) — degraded mode for
   recommendations.
-- **Next:** [retrieval, vector search, and approximate nearest neighbours](../../learn/generative-ai/rag.md);
-  [AI evaluation, observability, security, and governance](../../learn/generative-ai/ai-evaluation-and-safety.md).
+- **Next:** [retrieval, vector search, and approximate nearest neighbours](../../learn/generative-ai/rag-fundamentals.mdx);
+  [AI evaluation, observability, security, and governance](../../learn/generative-ai/index.md).
 
 ## References
 

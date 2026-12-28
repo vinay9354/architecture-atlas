@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-cloud network as the [networking](../../learn/networking-and-security/networking.md) pages build it (`10.10.0.0/16`
+cloud network as the [networking](../../learn/networking-and-security/index.md) pages build it (`10.10.0.0/16`
 for prod, the network hub and transit router, the office VPN, and the planned data-centre link).
 
 **Questions:** 12 (4 per level)
@@ -26,7 +26,7 @@ zone first puts every subnet of a zone (public, application, data) inside one `/
 prefix such as `10.10.0.0/18` can stand for "zone a" in a route, a firewall rule, or a VPN
 advertisement. Reserved, aligned gaps inside each zone let a new tier or subnet be added later
 without touching existing routes.
-([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md))
+([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx))
 
 </details>
 
@@ -42,7 +42,7 @@ those costs for every request after the first. Intermediaries close idle connect
 own timeout; if the client pool keeps a connection longer, its next request is sent on a closed
 connection and gets a reset, a spurious error after idle periods. Set client pool timeouts below
 every intermediary's idle timeout.
-([Transport and application protocols](../../learn/networking-and-security/protocols.md))
+([Transport and application protocols](../../learn/networking-and-security/protocols.mdx))
 
 </details>
 
@@ -58,7 +58,7 @@ is where TLS termination and a WAF filter inbound attacks. A forward proxy stand
 clients: it allows or denies outbound destinations, logs them, and presents one source address.
 Egress through a forward proxy or FQDN-aware firewall is the main defence against a compromised
 workload sending data to an arbitrary internet host.
-([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md))
+([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
 
 </details>
 
@@ -75,7 +75,7 @@ link encryption where offered. Providers terminate a VPN on two tunnels to two e
 protects against provider-side failures only; one customer device and one internet line remain
 single points of failure, so both tunnels fail together if either does. Full redundancy needs a
 second device, ideally on a second internet provider.
-([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.md))
+([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx))
 
 </details>
 
@@ -95,7 +95,7 @@ octet, so the first aligned block after the public subnet is `10.10.208.0/20` (t
 addresses, a little fewer usable after the provider's reservations. It is sized for one address
 per pod and blue/green doubling, because over-allocating inside private space costs nothing and
 under-allocating costs a migration.
-([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md))
+([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx))
 
 </details>
 
@@ -111,7 +111,7 @@ round trips of its own, so 5 × 80 + 50 = 450 ms. Warm connection: one round tri
 80 + 50 = 130 ms. The API meets its 300 ms gateway target in every case; the handshakes are what
 the customer feels, which is why the design adds a client-side time-to-first-byte metric and
 moves handshakes to a nearby edge.
-([Transport and application protocols](../../learn/networking-and-security/protocols.md))
+([Transport and application protocols](../../learn/networking-and-security/protocols.mdx))
 
 </details>
 
@@ -128,7 +128,7 @@ the clients' ephemeral ports), plus the default deny: 10 entries. With "symmetri
 for 5432 and 6379, every database reply goes to an ephemeral port, matches nothing, and is dropped:
 connections hang and time out while the database logs nothing wrong, and flow logs show the
 inbound packet accepted and the reply rejected.
-([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md))
+([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
 
 </details>
 
@@ -144,7 +144,7 @@ dropped because the MSS clamp was configured only on tunnel 1 and "packet too bi
 get back. MSS = MTU − IP header − TCP header: IPv4 1,400 − 20 − 20 = 1,360 bytes; IPv6
 1,400 − 40 − 20 = 1,340 bytes. Clamp both tunnel interfaces (and later every path to the
 smallest MTU), and add "tunnels configured identically" to the change checklist.
-([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.md))
+([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx))
 
 </details>
 
@@ -163,7 +163,7 @@ office, data-centre, and other cloud ranges. DNS: records that take part in fail
 TTLs (30-60 s), clients re-resolve on connection failure, and private zones exist per region.
 Trade-off accepted: large blocks reserved early. What would change it: `10.11` already in use
 elsewhere, which breaks the clean summary and needs a separate advertisement.
-([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md))
+([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx))
 
 </details>
 
@@ -180,7 +180,7 @@ would otherwise have to manage client certificates. mTLS suits partners able to 
 certificates where strong transport identity is needed. Trade-off accepted: identity is proven at
 the application layer, not the transport. What would change it: few partners who can run
 certificates, or a requirement that names client certificates.
-([Transport and application protocols](../../learn/networking-and-security/protocols.md))
+([Transport and application protocols](../../learn/networking-and-security/protocols.mdx))
 
 </details>
 
@@ -198,7 +198,7 @@ edge. It meets the security goal differently: WAF policy and certificates enforc
 every workload network, and origins that accept traffic only from their edge. Trade-off accepted:
 more WAF instances to keep consistent. What would change it: partners needing one public range to
 allowlist, or a requirement for one centrally operated WAF policy.
-([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md))
+([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
 
 </details>
 
@@ -216,7 +216,7 @@ designed: advertise exactly the needed prefixes with filters both ways, associat
 attachments so traffic passes the hub firewall, size and price transit and data transfer, and test
 failover in both directions. What would change the recommendation: a funded plan to retire the
 WAN, recorded as an ADR with the residency check for every path.
-([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.md))
+([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx))
 
 </details>
 
@@ -229,6 +229,6 @@ WAN, recorded as an ADR with the residency check for every path.
   [Lab 14](../labs/lab-14-network-segmentation.md) (network segmentation, security groups, and
   network ACLs).
 - Under 6: start again from
-  [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.md)
+  [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx)
   and do each page's mini-lab (the address plan, the curl timings, the ephemeral-port trap) rather
   than reading only.

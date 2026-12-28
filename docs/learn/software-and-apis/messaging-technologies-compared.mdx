@@ -1,0 +1,214 @@
+---
+title: Messaging technologies compared
+description: How to get from a requirement to a product. Kafka, Kinesis, SQS, SNS, EventBridge, RabbitMQ, Pulsar, Pub/Sub, Service Bus and Event Hubs, sorted by what they do.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A team needs a queue for jobs. The company already has Kafka, so they use Kafka. Soon they write their own table for failed jobs, their own
+timer for repeats, and their own screen for broken messages. Another team uses a simple queue, and after a bug wants to process
+the last three days again. The messages are gone.
+
+Neither product was bad. Each was the wrong **kind**. So choose the kind first, and the product afterwards.
+
+After this lesson you can:
+
+- name the kind of messaging that a requirement needs;
+- find the products of that kind, and what is special about each;
+- read words such as “exactly once”, “ordered” and “Kafka-compatible” with the right doubts.
+
+You should know [queues and logs](../system-design/queues-and-logs.mdx) and [what a broker does](./message-queues-and-brokers.mdx).
+
+## Four kinds
+
+| Kind          | What it does                                              | After reading              | Good for                                         |
+| ------------- | --------------------------------------------------------- | -------------------------- | ------------------------------------------------ |
+| **Queue**     | Gives each message to one worker                          | Deleted                    | Jobs                                             |
+| **Topic**     | Copies each message to every subscriber                   | Deleted for this subscriber | Telling several services                        |
+| **Log**       | Keeps messages in order; readers remember their position  | Stays until it is too old  | Many readers, reading again, large streams       |
+| **Event bus** | Compares events with rules and passes them on             | Depends on the product     | Connecting many sources, accounts and products   |
+
+Ask the questions in this order. The first one comes first because it is the hardest to change later: a queue cannot bring back
+what it has deleted.
+
+```mermaid title="From the requirement to the kind"
+flowchart TB
+  A{"Must somebody read old messages again?"} -->|"yes"| L["Log: Kafka, Kinesis, Event Hubs, Pulsar"]
+  A -->|"no"| B{"One job for one worker?"}
+  B -->|"yes"| Q["Queue: SQS, Service Bus, RabbitMQ"]
+  B -->|"no, several receivers"| C{"Many sources, sorted by content?"}
+  C -->|"no"| T["Topic: SNS with SQS, Pub/Sub, Service Bus"]
+  C -->|"yes"| E["Event bus: EventBridge, Event Grid, Eventarc"]
+```
+
+## The products
+
+“Order” always means order within a key. No product keeps everything in one order at a large scale.
+
+| Product                         | Kind                    | Order within                                 | Read old messages again                       | How programs connect            |
+| ------------------------------- | ----------------------- | -------------------------------------------- | --------------------------------------------- | ------------------------------- |
+| **Apache Kafka**                | Log                     | Partition                                    | Yes                                           | Kafka protocol                  |
+| **Amazon Kinesis Data Streams** | Log                     | Shard, its word for partition                | Yes                                           | AWS interface                   |
+| **Azure Event Hubs**            | Log                     | Partition                                    | Yes                                           | Kafka protocol, AMQP            |
+| **Apache Pulsar**               | Log and queue           | Partition or key, depending on the subscription | Yes, if you set a storage time             | Its own protocol                |
+| **Amazon SQS**                  | Queue                   | Message group, only in FIFO queues           | No                                            | AWS interface                   |
+| **Amazon SNS**                  | Topic                   | Message group, only in FIFO topics           | Only FIFO topics, from an archive             | AWS interface                   |
+| **Google Cloud Pub/Sub**        | Topic                   | Ordering key, if switched on                 | Yes, if you let it keep confirmed messages    | Google interface                |
+| **Azure Service Bus**           | Queue and topic         | Session                                      | No                                            | AMQP, JMS                       |
+| **RabbitMQ**                    | Queue, topic, and log   | Queue, as long as it has one reader          | Only in its “streams”                         | AMQP, MQTT, STOMP               |
+| **Amazon EventBridge**          | Event bus               | Event group, only in the newer bus           | Yes; the classic bus needs an archive         | AWS interface                   |
+
+AMQP, MQTT and STOMP are open protocols for messages, and JMS is a Java interface. MQTT is common for devices.
+
+### What is worth knowing about each
+
+- **Kafka** has many tools around it. You can run it yourself, or use a managed service such as Amazon MSK or Google's Managed Service
+  for Apache Kafka.
+- **Kinesis** does the same job with less to manage, but only AWS offers it.
+- **SQS** has nothing to set up or resize. Standard queues may deliver a message twice, or out of order.
+- **SNS** passes messages on, but does not hold them for a reader. Put an SQS queue behind it.
+- **Pub/Sub** hands out single messages, not partitions. So the number of workers has no fixed limit.
+- **Service Bus** offers a lot for business systems: sessions, delays, a dead letter queue for each queue, and transactions within Service
+  Bus.
+- **RabbitMQ** has the most flexible routing. Its replicated queues use [Raft](../distributed-systems/consensus-with-raft.mdx), and give up on a message after 20 attempts
+  by default. For new programs, the project recommends version 1.0 of AMQP.
+- **Pulsar** can treat one topic as a log for one team and as a queue for another. It stores the data on separate servers, so there is more to run.
+- **EventBridge** has two generations. The classic bus passes events on, and can replay them from an archive, but not necessarily in the original order.
+  The newer one keeps events itself and can deliver them in order.
+
+### The borders are moving
+
+Older comparisons say that Kafka cannot be used as a queue and has no dead letters. That is no longer true. [Share
+groups](./consumer-groups-and-rebalancing.mdx) hand out single messages, count the attempts, and since version 4.4 can put failed ones
+into a dead letter topic. Kinesis can also be read through a queue, and RabbitMQ has a log. So look at the date of every comparison,
+including this one.
+
+Still, prefer a product for its main purpose. Its tools, its alarms and the experience of others are built around that.
+
+## Three words to doubt
+
+**“Exactly once”.** Look for the limits in the documentation:
+
+| Product          | What is really promised                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| SQS FIFO         | If the sender repeats a message within 5 minutes, it is recognized                                         |
+| Pub/Sub          | A message that was confirmed successfully does not come again. This must be switched on, and works only if you fetch the messages |
+| Kafka            | Reading, calculating and writing are one step, as long as everything stays in Kafka                        |
+
+None of these covers your database or an email. Your program must [recognize
+repeats](../distributed-systems/idempotency-and-delivery.mdx) itself, whatever you buy.
+
+**“Ordered”.** Ask: within what, and what does it cost? Order in Pub/Sub must be switched on in the subscription. In an SQS message group, the next
+messages wait until the current ones are done.
+
+**“Kafka-compatible”.** It means that a Kafka program can connect. It does not mean that everything works. In Event Hubs, Kafka
+transactions and Kafka Streams were still in preview, and only in the two larger tiers, when this page was checked. List the functions that you use, and
+test each one.
+
+## Worked example: one shop, two kinds
+
+A shop has two needs. The numbers are assumptions.
+
+1. **Scans from parcel services.** 480,000 a day. Each one is a job: check, save, inform the customer. A broken scan must not hold up
+   the others.
+2. **Clicks on the website.** 16 million a day of 1 KB each. The statistics and the recommendations read them, and a fraud model will
+   follow. After a bug, a team wants to read the last week again.
+
+Could one product do both?
+
+| Option                      | Scans                                                          | Clicks                                                          |
+| --------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------- |
+| Everything in a queue       | Fits                                                           | Nobody can go back, and a new reader starts with nothing        |
+| Everything in a log         | Possible with share groups, but then without a fixed order     | Fits                                                            |
+| A queue and a log           | Fits                                                           | Fits                                                            |
+
+The shop takes both, and pays for it: two systems to watch, secure and learn. A written rule keeps it from growing to five: **jobs go to the
+queue, shared history goes to the log.**
+
+Both as managed services, because the team has four people. Running Kafka yourself means updates, disks and practice for failures. For
+16 GB a day, that is not worth it.
+
+The decision could go the other way. If the shop already ran a log well, and the order of scans did not matter, one system would be simpler
+than two.
+
+## Before you sign
+
+1. **Read the limits today.** The size of a message, the storage time, the speed per partition. They change, so they are not listed here.
+2. **Calculate with your own numbers.** Some products charge for each request, others for each hour of a partition. Many small messages are expensive in the
+   first, a quiet stream in the second.
+3. **Ask how you would leave.** Open protocols such as Kafka or AMQP make a move easier. If you use a provider's own interface, keep
+   it in one place in your code.
+4. **Try the bad day.** Stop the readers for an hour, send a broken message, and send one twice.
+
+### Common mistakes
+
+- **Choosing by name.** “We need Kafka” is not a requirement. “Three teams must be able to read last week again” is one.
+- **A favorite for each team.** Five products mean five kinds of alarms and rights. Agree on two or three.
+- **Trusting old comparisons.** Products gain functions with each version. Read the current documentation.
+
+## Check yourself
+
+<Quiz
+  question="Images must be resized. Each image is one job, some fail, and nobody needs old jobs again. What kind fits?"
+  options={[
+    {text: 'A log, because it can do more', why: 'You would need share groups or your own handling of failed jobs, and would not use the history.'},
+    {
+      text: 'A queue',
+      correct: true,
+      why: 'One worker for each job, repeats, and a dead letter queue. That is exactly what queues are made for.',
+    },
+    {text: 'An event bus', why: 'It sorts events to many targets. Here there is one kind of message and one kind of worker.'},
+  ]}
+/>
+
+<Quiz
+  question="An SQS FIFO queue advertises exactly-once processing. Your worker sends an email and crashes before it deletes the message. What happens?"
+  options={[
+    {
+      text: 'The email is sent again.',
+      correct: true,
+      why: 'The queue recognizes repeats by the sender. It cannot know that your worker has already sent the email.',
+    },
+    {text: 'Nothing, because the queue recognizes the repeat.', why: 'It recognizes a message that is sent twice into the queue, not work that is done twice.'},
+    {text: 'The message is lost.', why: 'It was not deleted, so it becomes visible again.'},
+  ]}
+/>
+
+<Quiz
+  question="You want to move a Kafka program to a “Kafka-compatible” service. What do you do first?"
+  options={[
+    {text: 'Change the address, because the protocol is the same.', why: 'It may connect at once, and then fail weeks later when it uses a function that is missing.'},
+    {text: 'Rewrite it with the provider’s own interface.', why: 'That is the effort that a compatible service is supposed to save you.'},
+    {
+      text: 'List the functions it uses, and test each one.',
+      correct: true,
+      why: 'Transactions, compaction and Kafka Streams are typical places where services differ or are still in preview.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Apache Kafka 4.4, [Design](https://kafka.apache.org/44/design/design/) and [Group
+  settings](https://kafka.apache.org/44/configuration/group-configs/): share groups and dead letters.
+- Amazon Kinesis Data Streams, [Concepts](https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html): shards, and reading through a queue.
+- Amazon SQS, [Standard queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html) and [FIFO
+  processing](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html).
+- Amazon SNS, [FIFO topics](https://docs.aws.amazon.com/sns/latest/dg/sns-fifo-topics.html).
+- Amazon EventBridge, [Custom event bus](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus.html),
+  [Ordering](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-ordering.html) and
+  [Archives](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-archive.html).
+- Microsoft, [Event Grid](https://learn.microsoft.com/en-us/azure/event-grid/overview), and Google Cloud,
+  [Eventarc](https://docs.cloud.google.com/eventarc/docs/overview): sorting events and passing them on.
+- RabbitMQ, [Protocols](https://www.rabbitmq.com/docs/protocols), [Quorum queues](https://www.rabbitmq.com/docs/quorum-queues) and
+  [Streams](https://www.rabbitmq.com/docs/streams).
+- Apache Pulsar, [Messaging](https://pulsar.apache.org/docs/concepts-messaging/): kinds of subscriptions.
+- Google Cloud Pub/Sub, [Order](https://docs.cloud.google.com/pubsub/docs/ordering),
+  [Exactly-once delivery](https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery) and
+  [Replay](https://docs.cloud.google.com/pubsub/docs/replay-overview).
+- Microsoft, [Service Bus](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-messaging-overview) and [Event Hubs for
+  Kafka](https://learn.microsoft.com/en-us/azure/event-hubs/azure-event-hubs-apache-kafka-overview): sessions, transactions, and what is in
+  preview.

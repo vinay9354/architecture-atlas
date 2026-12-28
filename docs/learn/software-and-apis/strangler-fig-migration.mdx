@@ -1,0 +1,192 @@
+---
+title: Replacing a system piece by piece
+description: How to replace an old system while it keeps running, with a strangler fig migration and an anti-corruption layer, and a way back at each step.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+The old order system is fifteen years old, and everyone is afraid of it. The plan is to write a new one in 18 months and switch
+over on a weekend. In month 20, it is half finished. Meanwhile the old system has received 200 changes, which the new one
+needs too. Then somebody discovers that the old one rounds the tax differently for one country, and that three customers rely on it.
+
+A big switch has two weaknesses. You must rebuild everything before anyone gets any benefit, and you learn only on the last day
+what you have overlooked.
+
+A **strangler fig migration** replaces the old system in small pieces, while both run. The name comes from a tree in the rain
+forest: the fig grows around an old tree, takes over more and more, and in the end it stands on its own. Martin Fowler chose this
+picture for software.
+
+After this lesson you can:
+
+- find the place where you can send work to the old or the new system;
+- plan steps that each have an end and a way back;
+- keep the ideas of the old system out of the new one.
+
+You should know how one [finds the parts of a system](./finding-service-boundaries.mdx).
+
+## First get a switch
+
+You need a place through which all work passes and where you decide who does it. It is called the **interception point**.
+
+```mermaid title="The same entrance, two systems behind it"
+flowchart TB
+  U["Users and other programs"] --> F["Front door: decides for each function"]
+  F -->|"invoices, returns"| O["Old system"]
+  F -->|"addresses: already moved"| N["New system"]
+  N -->|"asks in new words"| T["Anti-corruption layer"]
+  T -->|"asks in old words"| O
+```
+
+| Where work comes in | A good interception point |
+| --- | --- |
+| Web pages or an interface over HTTP | A [proxy or gateway](../system-design/reverse-proxy-and-api-gateway.mdx) that decides by address |
+| Function calls inside one program | An interface with two implementations and a setting |
+| A file that others read each night | One export that you control, and that all readers use |
+| Messages | A second consumer that reads the same messages |
+
+At first, this point changes nothing. Everything still goes to the old system. That is a complete and safe first step: you test the
+switch before you need it.
+
+The front door has a risk too. All traffic passes through it. Keep it simple, run several copies, and put no business rules
+into it.
+
+## Then move one piece at a time
+
+For each piece, the same steps repeat:
+
+1. **Build** the piece in the new system. Nobody uses it yet.
+2. **Compare.** Both do the work, and only the old answer counts. Write down each difference, and explain it. This is called a
+   **parallel run**.
+3. **Switch** a small part of the traffic, then more. The setting can turn it back within seconds.
+4. **Remove** the piece from the old system.
+
+Step 2 finds the strange tax rule, on a normal Tuesday and without harm. Be careful with work that changes something: two systems
+must not both charge a card or send a mail. Let the new one calculate only, and compare what it would have done.
+
+Step 4 is the one that gets forgotten. As long as the old code is there, somebody keeps using it.
+
+### Which piece first?
+
+Take one that is small, has few connections, and is still useful to somebody. A piece without risk teaches you nothing, and the most
+important one is too early. The first piece also tests your tools: the switch, the comparison, the alarms.
+
+## Keep the old words out
+
+During the migration, the new system often needs something from the old one. There, an order has the status `7B`, an address is a line
+of 120 characters, and “deleted” means that the date is in the year 1900. If the new code understands all this, you have built the
+old system again.
+
+An **anti-corruption layer** translates at the border. It speaks new words on one side and old ones on the other. Only this layer
+knows what `7B` means. The term comes from Eric Evans's book on domain-driven design. In one program, it is simply an
+[adapter](./application-design-patterns.mdx).
+
+It works in both directions. It can also produce the old format from new data, for programs that nobody wants to change.
+
+Three rules keep it healthy:
+
+- It translates, and it decides nothing. Business rules belong in the systems.
+- A value that it does not know is an error with an alarm. It is not quietly turned into a default.
+- You decide at the start whether it will be removed later. For an old system, yes. For a partner's system, it stays.
+
+It costs an extra step for each call, and somebody must look after it. If both sides mean the same things anyway, leave it out.
+
+## An example: the file that comes each night
+
+AtlasMart, our fictional shop, gets the status of all parcels in a file each night. Now there are live messages from the carriers, and
+the file should go. But three programs still read it: the warehouse list, a status report and the monthly closing in finance. The
+numbers in this plan are assumptions.
+
+| Step | What changes | Finished when | Way back |
+| --- | --- | --- | --- |
+| 1 | An export with the same columns is made **from the file**. All readers use the export | Results are the same as before | Point a reader to the file again |
+| 2 | A second export is made **from the live messages**, translated into the old codes | It arrives each night | None needed, nobody reads it |
+| 3 | A program compares the two exports | 20 working days without an unexplained difference | None needed |
+| 4 | Readers change to the second export, one after another | Two weeks without trouble, for finance one monthly closing | A setting for each reader |
+| 5 | The file still arrives, but nobody reads it | Three months in which nobody went back | Read the file again |
+| 6 | The carrier stops sending, and code and passwords are deleted | The contract is changed | **No way back** |
+
+Two things are worth remembering. In step 1, nothing seems to improve. But from then on, the readers never have to change again, and
+each later step is only a setting. And the plan names the point after which there is no way back. That point comes last, after a long
+time in which everything worked.
+
+## In practice: Stripe moves its subscriptions
+
+Stripe, a payment company, wanted to move its data on subscriptions to a new table. There were hundreds of millions of them, and it
+wanted no interruption. It described how it was done:
+
+1. New and changed subscriptions were written to both places. A separate job then copied all the old ones.
+2. When reading, both places were asked and the answers compared. Each difference raised an alarm. Reading was switched only when
+   they agreed.
+3. Writing was changed step by step, so that the new place came first.
+4. In the end, the old data was removed. Code that still tried to read it got an error, so that no forgotten use remained hidden.
+
+No single change was longer than a few hundred lines. It is the same pattern: write to both, compare, switch, remove.
+
+## What it costs
+
+During the migration you run two systems, with two bills and two kinds of knowledge. Some code is written only to be thrown away,
+such as the switch and the comparison. That feels like waste, but it buys the way back.
+
+So the greatest danger is not failure. It is **stopping at 80%**. The easy pieces have moved, the difficult ones remain, new projects
+seem more important, and you pay for both systems for years.
+
+- Give the last step a date and a budget from the start.
+- Show each month which pieces still use the old system.
+- Add nothing new to the old one, except what the law requires or what stops an incident.
+
+| Your situation | Way |
+| --- | --- |
+| Large, important, and changing all the time | Piece by piece |
+| Small enough to rebuild and test in a few weeks | One switch, with a tested way back |
+| A finished product can replace it | Buy it. You still need a plan for data and for the connections |
+| Work cannot be redirected at any place | Create such a place first, even if it is only the database log |
+| It works, and hardly ever changes | Leave it alone |
+
+[Legacy modernization](../enterprise-and-industry/legacy-modernization.mdx) helps you to decide this for many systems at once.
+
+### Common mistakes
+
+- **Rebuilding everything exactly.** Much of the old system is no longer used. Measure first, then leave it out.
+- **Two systems write the same data** and nobody knows which one is right. For each piece of data there is one owner at any time.
+- **A way back that was never tried.** Use it once on purpose, before you need it.
+
+## Check yourself
+
+<Quiz
+  question="In step 1, all traffic goes through a new front door to the old system. Nothing is faster or better. Was it useful?"
+  options={[
+    {text: 'No, you should begin with the new system.', why: 'Then you would test the new system and the switch at the same moment, with real users.'},
+    {
+      text: 'Yes. Now each function can be moved, and moved back, with a setting.',
+      correct: true,
+      why: 'The switch exists and has been tested. Users and other programs do not have to change again.',
+    },
+    {text: 'Only if the front door also takes over some rules.', why: 'Rules in the front door make it complicated. All traffic depends on it.'},
+  ]}
+/>
+
+<Quiz
+  question="You compare the old and the new calculation of shipping costs. After a week, 0.4% of the results differ. What do you do?"
+  options={[
+    {
+      text: 'Find out the reason for each kind of difference before you switch.',
+      correct: true,
+      why: 'It may be a mistake in the new one, an unknown rule, or an old mistake that somebody relies on. You must know which.',
+    },
+    {text: 'Switch, since 99.6% is good enough.', why: 'With 60,000 orders a day, that would be 240 wrong amounts each day.'},
+    {text: 'Change the new one until it is always equal.', why: 'Then you may copy old mistakes. First understand, then decide which side is right.'},
+  ]}
+/>
+
+## Sources
+
+All were opened on 28 December 2026.
+
+- Martin Fowler, [Strangler Fig Application](https://martinfowler.com/bliki/StranglerFigApplication.html): the name, why large
+  replacements fail, and temporary code.
+- Microsoft, [Strangler Fig pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/strangler-fig): the front door and
+  its risks, moving a database, and when the pattern does not fit.
+- Microsoft, [Anti-Corruption Layer pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer): what
+  the layer does, where the idea comes from, and its costs.
+- Stripe, [Online migrations at scale](https://stripe.com/blog/online-migrations): the four phases and the comparison of answers.

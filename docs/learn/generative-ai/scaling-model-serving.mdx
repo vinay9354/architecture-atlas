@@ -1,0 +1,182 @@
+---
+title: Scaling model serving
+description: Reusing work, smaller weights, guessing ahead, separating the two phases and routing by cache, with what each of them improves and what it costs.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+The assistant of a law firm runs on two GPUs. At 9 in the morning, 200 people start work, and the text on everybody's screen begins to stutter. Someone suggests four more
+GPUs. Someone else has looked at the numbers: every question carries the same 1,500 tokens of instructions, and now and then somebody uploads a contract of 60 pages.
+
+Two causes, and neither of them needs four GPUs. Before you buy, find out **which phase is slow**.
+
+After this lesson you can:
+
+- choose a method that fits the phase that is slow;
+- explain when separate machines for reading and writing are worth it;
+- add and remove copies of a model without long gaps.
+
+You should know prefill, decode, the KV cache and continuous batching ([Model serving](./model-serving.mdx)). We go on with the same example: 8 billion parameters, 16 GB of weights, prefill
+of 2,000 tokens in 80 milliseconds.
+
+## Do not read the same text twice
+
+All questions start with the same 1,500 tokens. Their part of the KV cache is the same as well, so keep it and use it for everybody. This is **prefix caching**.
+
+- Prefill now handles 500 tokens instead of 2,000: **20 milliseconds instead of 80**.
+- The shared part is stored once. For each request, 1,000 tokens are left, or 131 MB instead of 328. In 28 GB of memory there is room for **about 212 requests instead of 85**.
+
+It works only for an identical **beginning**, token by token. How to order a prompt for this is part of [Prompt and context engineering](./prompt-and-context-engineering.mdx).
+
+One warning if several customers share a machine. A fast first token tells you that someone else has sent the same beginning. An attacker can use that to guess texts. vLLM lets you add a secret value for each
+customer, so that only the same customer reuses a cache.
+
+## Make the weights smaller
+
+**Quantization** stores each weight with fewer bits. In decode, the GPU reads all the weights for each token, so fewer bytes mean faster text:
+
+| Bits for each weight | Weights | Upper limit for one request, at 2,000 GB/s |
+| -------------------: | ------: | -----------------------------------------: |
+|                   16 |   16 GB |                        125 tokens a second |
+|                    8 |    8 GB |                        250 tokens a second |
+|                    4 |    4 GB |                        500 tokens a second |
+
+The memory that becomes free is available for more caches. What does it cost? A study with the Llama 3.1 models and more than 500,000 tests found practically no loss with 8-bit floating-point numbers, 1 to 3 percent with well-tuned 8-bit
+integers, and surprisingly little with 4-bit weights. But an average can hide your case. Test with your own tasks, above all rare languages, long texts and calculations.
+
+## Guess ahead and check
+
+With few requests, the GPU calculates little and waits for memory. **Speculative decoding** uses the idle part. A small, fast model suggests the next four tokens, for example. The large model checks all four in **one** pass, which takes about as long as
+making one. It keeps the ones that fit and throws away the rest.
+
+The result has the same quality as before, because the large model has the last word. The authors of the method measured answers that came 2 to 3 times as fast.
+
+It works well with predictable text, such as code or forms. If the GPU is already busy with many requests, you usually gain less, because wrong guesses take time away from others.
+
+## Reading disturbs writing
+
+Now the 60-page contract. It has 40,000 tokens, so its prefill takes about 1.6 seconds. If it runs in one piece, everybody who shares this GPU waits 1.6 seconds for the next
+token. That is the stutter.
+
+### First remedy: small pieces
+
+**Chunked prefill** cuts the long prompt into pieces, for example 2,000 tokens each. Each pass first serves all the running answers and then takes one piece. The longest pause is now about 80
+milliseconds. The contract itself takes somewhat longer. In vLLM this is the default, and you set the size of the pieces: smaller ones give smooth text, larger ones an earlier first token.
+
+### Second remedy: separate machines
+
+**Separating prefill and decode** (often called **disaggregation**) goes further. One group of GPUs only reads prompts, another only writes answers. Between them, the KV cache travels over the network.
+
+```mermaid title="Prefill and decode on different machines"
+flowchart TB
+  U["Request"] --> R["Router"]
+  R -->|"prompt"| P["Prefill group:<br/>limited by calculating"]
+  P -->|"KV cache,<br/>over a fast network"| D["Decode group:<br/>limited by memory"]
+  D -->|"tokens"| U
+```
+
+This has three benefits:
+
+- A long prompt can no longer interrupt anybody's text.
+- You can set each group for its own goal: the first token here, smooth text there.
+- You can size them separately, even with different GPUs. Long documents with short answers need more prefill. Chats with long answers need more decode.
+
+The price is the transfer. Take a prompt of 10,000 tokens, with a cache of 1.3 GB:
+
+| Network                      | Transfer | Compared with 400 ms of prefill |
+| ---------------------------- | -------: | ------------------------------- |
+| 10 gigabits a second         | 1,050 ms | Makes no sense                  |
+| 400 gigabits a second        |    26 ms | Hardly noticeable               |
+
+So it needs a network such as those in [Training on many GPUs](./training-on-many-gpus.mdx), or a direct connection inside one machine.
+
+Is it worth it? The answers differ. The authors of DistServe measured up to 7.4 times as many requests **that kept both time limits**. The documentation of vLLM says plainly that separation
+does not increase the total number of tokens. Both are true: it helps to keep promises about delay, not to squeeze more text out of the same GPUs. It fits large services with strict limits
+and long prompts. With two GPUs, use small pieces.
+
+## Send each request to the right copy
+
+If one GPU is not enough, you run several copies of the model, called **replicas**. A normal load balancer takes turns. That is a bad fit here:
+
+- **Requests differ enormously.** One needs 50 tokens, the next 50,000. After ten turns each, one copy may be idle and the other overloaded. Better look at the queue and the free cache of each copy.
+- **Copies remember different beginnings.** If a conversation moves to another copy, that one has to read everything again.
+
+A router for language models therefore weighs both: who has the beginning in the cache, and who has room? Cache alone is not enough, or everybody ends up at the copy that knows the popular
+beginning. For Kubernetes there is a common extension for this, the Gateway API Inference Extension.
+
+## More copies, in time
+
+When do you add one? “GPU use” is a poor signal, because a single request can already show 100 percent. Better signals are:
+
+- the number of requests in the queue,
+- the share of the cache memory in use,
+- the time to first token, compared with your promise.
+
+And a new copy is not there at once. This delay is the **cold start**. A possible timeline, with assumed values:
+
+| Step                                            |   Time |
+| ----------------------------------------------- | -----: |
+| Get a machine with a GPU                        |  180 s |
+| Fetch the container image, 10 GB                |   40 s |
+| Load 16 GB of weights, at 1 GB a second         |   16 s |
+| Start the program and send test requests        |   30 s |
+| **Together**                                    | **266 s** |
+
+More than four minutes, in which the queue grows. So keep a reserve for the peaks that you know, such as 9 in the morning. Store the image and the weights near the GPU. Let a copy take requests only after a test
+request has worked. When you remove one, let it finish its answers first.
+
+## What helps with what?
+
+| You see                                               | Try first                                         | Then                                      |
+| ----------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
+| First token late, queue empty                         | Prefix caching, shorter prompts                   | More or faster GPUs for prefill           |
+| First token late, queue long                          | Limit answers, make room with quantization        | More copies                               |
+| Text stutters now and then                            | Prefill in small pieces                           | Separate prefill and decode               |
+| Text always slow, few users                           | Quantization, speculative decoding                | A GPU with faster memory                  |
+| Memory full, requests thrown out                      | Fewer at a time, prefix caching                   | A GPU with more memory                    |
+
+### Common mistakes
+
+- **Switching off all copies at night.** The first user waits for the cold start.
+- **Quantizing without a test.** The text still sounds good, but details are wrong.
+
+## Check yourself
+
+<Quiz
+  question="Your service sends short questions and gets long answers. The text is slow for everyone, and the first token is quick. Would separate GPUs for prefill help?"
+  options={[
+    {
+      text: 'Hardly. There is little prefill to move away.',
+      correct: true,
+      why: 'Decode is the slow part, limited by reading memory. Smaller weights or more copies help here.',
+    },
+    {text: 'Yes, separation makes everything faster.', why: 'It removes interruptions by long prompts. You have none.'},
+    {text: 'Yes, because then two GPUs write each answer.', why: 'One group writes, the other only reads prompts. In this case it would mostly be idle.'},
+  ]}
+/>
+
+<Quiz
+  question="A router always sends a request to the copy that already has its beginning in the cache. All requests share the same instructions. What happens?"
+  options={[
+    {text: 'Perfect use: no beginning is read twice.', why: 'That is true, but look at what the other copies are doing.'},
+    {text: 'The cache is deleted, because it is used too often.', why: 'Frequently used entries are kept longest.'},
+    {
+      text: 'One copy is overloaded, and the others are idle.',
+      correct: true,
+      why: 'The first copy that knows the instructions attracts everything. The router must also look at queue and free memory.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- vLLM documentation: [prefix caching](https://docs.vllm.ai/en/latest/design/prefix_caching/) with the secret value for each customer, [chunked
+  prefill](https://docs.vllm.ai/en/latest/configuration/optimization/), and [separate prefill](https://docs.vllm.ai/en/latest/features/disagg_prefill/), which it still calls experimental.
+- Yinmin Zhong and others, [DistServe](https://arxiv.org/abs/2401.09670), 2024, and Pratyush Patel and others, [Splitwise](https://arxiv.org/abs/2311.18677), 2023: separating the phases.
+- Amey Agrawal and others, [Sarathi-Serve](https://arxiv.org/abs/2403.02310), 2024: prefill in pieces.
+- Yaniv Leviathan and others, [Fast Inference from Transformers via Speculative Decoding](https://arxiv.org/abs/2211.17192), 2022: same output, 2 to 3 times as fast.
+- Eldar Kurtic and others, [“Give Me BF16 or Give Me Death”?](https://arxiv.org/abs/2411.02355), 2024: what quantization costs.
+- Kubernetes, [Gateway API Inference Extension](https://gateway-api-inference-extension.sigs.k8s.io/): routing by the state of each copy.

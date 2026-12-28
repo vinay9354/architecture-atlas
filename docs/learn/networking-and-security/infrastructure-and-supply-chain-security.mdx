@@ -1,0 +1,220 @@
+---
+title: Software supply-chain security
+description: How to know what is inside your software, where it was built and by whom, and how a cluster can refuse everything that you did not build yourself.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+In 2020 many companies installed an update from SolarWinds, a maker of administration software. The update came from the right
+company and had a valid signature. It also contained malicious code. The attackers had not changed the source code that developers
+reviewed. They had changed the program **while it was being built**.
+
+Your own software has the same path. You write a small part of it. The rest are libraries, a base image and tools, put together by a
+build system, stored in a registry, and started on machines that nobody visits. Something can be exchanged at every station.
+
+**Supply-chain security** makes sure that what runs is what you wanted to build, from the source you know, with contents you can
+list.
+
+After this lesson you can:
+
+- place a control at each station from source code to running program;
+- say what a list of components, a proof of origin and a signature each prove, and what none of them proves;
+- let a cluster refuse software that did not come from your build.
+
+You should know what a container image, a tag and a digest are ([Containers and
+images](../cloud-and-platforms/containers-and-images.mdx)).
+
+## Where something can be exchanged
+
+```mermaid title="Four attacks on the way from source to cluster"
+flowchart TB
+  S["Source code"] --> B["Build"]
+  L["Libraries and<br/>base images"] --> B
+  B --> R["Registry"]
+  R --> C["Cluster"]
+  A1["1: change slipped<br/>into the source"] -.->|"attacks"| S
+  A2["2: wrong library<br/>delivered"] -.->|"attacks"| L
+  A3["3: build system<br/>taken over"] -.->|"attacks"| B
+  A4["4: image replaced"] -.->|"attacks"| R
+```
+
+A control helps only against attacks at its own station or before the point where it checks. So go through them one by one.
+
+## 1. The source: two people for each change
+
+Protect the main branch. Nobody pushes to it directly, and a second person approves each change. This is the only control against a
+malicious change by somebody with access. Everything after it works faithfully with what it is given.
+
+## 2. Libraries: write down exactly what you expect
+
+A build that asks for “the newest version” gets whatever the public index offers today. In an attack called **dependency confusion**,
+somebody publishes a package in a public index with the name of one of your internal packages and a higher version number. A
+careless build takes the stranger's package.
+
+Two controls stop this:
+
+- **A lock file with hashes.** It names each library, including the libraries of your libraries, with its version and a fingerprint of its
+  content. If the content differs, the build fails.
+- **One internal source for packages.** Builds load only from there, and internal names are never looked up outside.
+
+Do the same with base images (a digest, not a tag) and with ready-made steps in your pipeline (a commit, not a branch). The price is
+that updates no longer come by themselves. Let a tool open a change for each new version, which tests and people check.
+
+## 3. The build: a proof that the build cannot forge
+
+**Provenance** is a record of how something was built: from which source and commit, by which build system, with which steps.
+It must be written and signed by the build **platform**. If the steps of the build could write it themselves, a malicious
+step would simply write what you want to read.
+
+The framework SLSA (say “salsa”) describes this in levels, so that you can set a goal. In version 1.2:
+
+| Level    | What is required                                                   | What it helps against                             |
+| -------- | ------------------------------------------------------------------ | ------------------------------------------------- |
+| Build L1 | The build makes a record of origin                                 | Mistakes, such as a build from the wrong commit. Easy to forge |
+| Build L2 | It runs on a hosted platform that signs the record                 | Changes after the build                           |
+| Build L3 | Builds cannot influence each other or reach the signing key        | Changes during the build                          |
+
+There is a second track for the source code. So never say “we have SLSA 3”, but “Build L3 for our production images”.
+
+For the platform this means: a fresh machine for each build, access for minutes instead of stored passwords, and signing in a
+separate step that your own scripts cannot touch. How to set it up is in [Secure delivery](../cloud-and-platforms/secure-delivery.mdx).
+
+## 4. The registry: a seal on exactly these bytes
+
+A **signature** over the digest of an image proves that a certain identity vouched for exactly these bytes. If one bit is
+changed, it no longer fits.
+
+A long-lived signing key would be something new to steal. The open project **Sigstore** avoids it. The build proves its
+identity, gets a certificate that is valid for minutes, signs, and throws the key away. A public log records that the signature
+was made.
+
+Also make tags unchangeable in the registry, and let only the build system write to it.
+
+## 5. The door: check before starting
+
+All these proofs are paper until somebody reads them. In Kubernetes, that place is **admission**: a check that the cluster makes before it
+accepts a new workload.
+
+```mermaid title="The cluster checks an image before it starts"
+sequenceDiagram
+  participant D as Deployment tool
+  participant C as Cluster
+  participant P as Policy check
+  participant R as Registry
+  D->>C: start this image (digest)
+  C->>P: may it run?
+  P->>R: get signature and origin
+  R-->>P: both, for this digest
+  P->>P: signed by OUR build?
+  P->>P: from OUR repository?
+  P-->>C: yes, or no with a reason
+  C-->>D: started, or refused
+```
+
+The most common mistake is in the two questions with “our”. “Is there a valid signature?” is not enough. Anybody can sign anything with
+his own identity. Name the exact identity that you expect, and test that an image with another signature is refused.
+
+Begin by only reporting what would be refused. Repair the exceptions, and then switch to refusing. Decide beforehand what happens if the
+check itself is down: refusing everything also blocks an urgent repair. So run several copies of it, and keep an emergency path that
+is recorded and raises an alarm.
+
+## The list of ingredients
+
+A **software bill of materials** (SBOM) lists every component of an image with its version. Two formats are common, SPDX and
+CycloneDX. Take the one your tools can read. Make the list during the build, from the finished image, and store it beside the image.
+
+Its day comes when a serious flaw in a popular library is announced. The question is then: “Which of our running programs contain it?”
+With lists you can search, that takes minutes. Without them, every team looks for days. The list also helps with other questions, such
+as [which cryptography you use](./post-quantum-cryptography.mdx).
+
+But a list protects nothing by itself. What to do with the flaws you find is the subject of [Finding and fixing
+weaknesses](./vulnerability-management.mdx).
+
+## What each proof shows
+
+| Proof            | Shows                                          | Does not show                                |
+| ---------------- | ---------------------------------------------- | -------------------------------------------- |
+| List of components | What is inside                               | Whether it is safe, or honest if the build was taken over |
+| Signature        | Nobody changed it since a known identity signed | Where it came from                           |
+| Origin           | Which source and which build system made it    | Whether the source code is harmless          |
+
+**None of them shows that the code is good.** A malicious change that was approved, built and signed properly passes every check. Against
+that you have the second pair of eyes at the beginning, tests ([Application security](./application-security.mdx)), and at the end a
+watch on what programs do while they run.
+
+### Try it: which control stops it?
+
+A small company has lock files with hashes, signs its images and checks the signature in the cluster, with the exact identity of
+its build. Think first, then compare.
+
+1. Somebody with a stolen password writes a changed image into the registry.
+2. A public package with the name of an internal one appears.
+3. A developer's account is taken over, and the attacker changes the source code.
+
+<details>
+<summary>Answers</summary>
+
+1. The cluster refuses it. The changed image has another digest, and no signature of the build.
+2. The build fails, because the fingerprint in the lock file does not fit. If the team updates the lock file without looking, the control
+   is gone.
+3. Nothing in the list stops it. The build is real, and the signature is valid. The missing control is the approval by a second person.
+
+</details>
+
+## When is it worth the effort?
+
+| Your situation                                      | Begin with                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------ |
+| A small team, one product                           | Protected main branch, lock files, short-lived access for the build |
+| Several teams, one shared platform                  | Also: lists of components and signatures, made by the platform for everybody |
+| Customers or laws demand proof                      | Also: Build L3, and refusing in the cluster                        |
+
+Let the platform do it, not each team. A control that forty teams must build themselves will exist in twelve of them.
+
+## Common mistakes
+
+- **Checking a tag instead of a digest.** A tag can point to something else a minute later.
+- **Foreign code with access to keys.** A change proposed by a stranger must never run with the rights to sign or deliver.
+- **Exceptions without an end.** An unsigned image from a supplier may be necessary. Fix its digest, name a responsible person and set a
+  date.
+- **Forgetting the pipeline itself.** Whoever can change its definition can change production. Protect it in the same way.
+
+## Check yourself
+
+<Quiz
+  question="A cluster accepts every image that has a valid signature. What is wrong?"
+  options={[
+    {text: 'Nothing, signatures cannot be forged.', why: 'They need not be forged. An attacker can sign his own image correctly with his own identity.'},
+    {
+      text: 'It does not check who signed.',
+      correct: true,
+      why: 'Only a signature of the identity you expect, your own build, shows that the image is yours.',
+    },
+    {text: 'The signature should be checked by the developer.', why: 'A person forgets it. The check belongs where the program starts.'},
+  ]}
+/>
+
+<Quiz
+  question="Why must the build platform write the record of origin, and not a step in the build?"
+  options={[
+    {
+      text: 'A malicious step could write a false record.',
+      correct: true,
+      why: 'The record is only worth something if the thing it describes cannot change it.',
+    },
+    {text: 'The platform is faster.', why: 'Speed does not matter here. The question is who can lie.'},
+    {text: 'Otherwise the image gets too large.', why: 'The record is small and is stored beside the image.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- SLSA, [Build track, version 1.2](https://slsa.dev/spec/v1.2/build-track-basics): the levels. Version 1.2 is the current one.
+- SLSA, [Threats overview](https://slsa.dev/spec/v1.2/threats-overview): the stations and real cases, among them SolarWinds.
+- CISA, [Advisory AA20-352A](https://www.cisa.gov/news-events/cybersecurity-advisories/aa20-352a): the changed SolarWinds program, signed
+  with the real certificate of the company.
+- Sigstore, [Overview](https://docs.sigstore.dev/about/overview/): signing without a stored key, and what to check.
+- [SPDX](https://spdx.dev/) and [CycloneDX](https://cyclonedx.org/specification/overview/): the two formats for lists of components.

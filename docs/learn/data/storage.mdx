@@ -1,0 +1,165 @@
+---
+title: "Storage: blocks, files and objects"
+description: What a disk, a shared folder and an object store each promise, why a fast disk can still be slow, and what RAID does and does not protect.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+A small company runs its website on one server. Customers upload photos, and the program saves them in a folder. Then the site grows, and a second server is added. Now every second photo is missing. It was saved
+on the other server.
+
+Somebody suggests attaching the same disk to both. Somebody else suggests a shared folder, and a third person an object store. All three “store files”. But they make **different promises**, and only two of them solve this problem.
+
+After this lesson you can:
+
+- choose between block, file and object storage;
+- find out whether operations or megabytes slow down a disk;
+- say what RAID survives, and what it does not.
+
+You need no special knowledge. It helps to know what an operating system is.
+
+## Three promises
+
+**Block storage** gives you an empty disk: a long row of numbered blocks. Your operating system puts a file system on it. **File storage** gives you folders that many computers open over the network. **Object storage** keeps
+whole files under a name, and you reach it with web requests.
+
+```mermaid title="Who takes care of the files?"
+flowchart TB
+  P["Your program"] -->|"open, change, lock"| F["File system on<br/>your server"]
+  F -->|"read block 4711"| B["Block storage:<br/>a disk for one server"]
+  P -->|"the same, over the network"| N["File storage:<br/>a folder for many servers"]
+  P -->|"put and get by name"| O["Object storage:<br/>no disk, no folders"]
+```
+
+|                          | Block                                 | File                                        | Object                                     |
+| ------------------------ | ------------------------------------- | ------------------------------------------- | ------------------------------------------ |
+| You see                  | A disk                                | Folders and files                           | Names and whole files                      |
+| Change a small part      | Yes, very quickly                     | Yes                                         | No, you replace the whole object           |
+| Used by many servers     | Normally one                          | Yes, that is its purpose                    | Yes, any number                            |
+| Grows                    | You choose a size                     | Often by itself                             | By itself                                  |
+| Good for                 | Databases, boot disks                 | Older programs that share folders           | Photos, video, exports, backups            |
+| Examples at Amazon       | EBS                                   | EFS                                         | S3                                         |
+
+For the photos, the object store fits best. A photo is written once and read as a whole. [Object storage](../system-design/object-storage.mdx) shows how browsers upload to it directly. The shared folder would work too, with
+fewer changes to the program.
+
+### Why not one disk on two servers?
+
+An ordinary file system believes that it is alone. It keeps parts of the disk in memory. If two servers do that with the same disk, each overwrites what the other has changed, and the file system is destroyed. Some cloud disks can
+be attached to several servers, but only for software that was made for it, such as special cluster file systems.
+
+### A shared folder is not a local disk
+
+It looks the same to your program, but there is a network in between. Each small operation takes a trip. Unpacking an archive with 50,000 tiny files can be painfully slow.
+
+It also has its own rules about freshness. Amazon's EFS, for example, promises that a file you **open** shows what others had written **and closed** before. If one server is still writing, the other may not see it. File locks exist, but they are only
+agreements: a program that does not ask for the lock can write anyway.
+
+## Will the disk survive the server?
+
+In the cloud, a server can have two kinds of disks, and they look alike.
+
+- A **network disk** exists by itself. If the server dies, you attach the disk to a new one.
+- A **local disk** is built into the machine. It is very fast. On Amazon, its data survives a restart, but is gone when you stop the server or when the hardware fails.
+
+Use local disks for what you can lose: temporary files, caches, or one of several copies that a database keeps itself. The same goes for the file system inside a container. It disappears with the container.
+
+## Why is the disk slow?
+
+A disk has two limits, and you reach one of them first:
+
+- **IOPS**: how many reads and writes it can start per second.
+- **Throughput**: how many megabytes it can move per second.
+
+Amazon's standard disk `gp3` includes 3,000 IOPS and 125 MiB per second. Two programs use such a disk:
+
+```text
+A database reads single pages of 8 KiB
+  3,000 × 8 KiB            =  23 MiB per second     the IOPS are used up
+
+A report reads in pieces of 256 KiB
+  125 MiB ÷ 256 KiB        = 500 operations per second    the throughput is used up
+```
+
+The first disk is “full” although it moves few megabytes. The second is “full” although it does few operations. So look at **both** measurements before you pay for more, and then buy the one that is missing. Often an
+[index](./indexes-and-query-plans.mdx) is cheaper than either.
+
+There is a third number, the **delay** of one operation. A network disk answers in some milliseconds or less. If a program waits for each write before it starts the next, and one takes 1 ms, it gets 1,000 writes per second and no more, whatever you bought. More IOPS
+help only if several operations run at the same time. Also check the server: it has its own limit for all its disks together.
+
+## RAID: several disks that act as one
+
+**RAID** combines disks so that they are faster, or survive a failure, or both. Take eight disks of 4 TB each:
+
+| Level   | How it works                                      | Usable space | Survives                                      | Price                                                   |
+| ------- | ------------------------------------------------- | -----------: | --------------------------------------------- | ------------------------------------------------------- |
+| RAID 0  | Spreads the data over all disks                   |        32 TB | Nothing: one broken disk, and all is lost     | The risk grows with each disk                           |
+| RAID 10 | Keeps everything twice, and spreads it            |        16 TB | One disk; more only if they are no partners   | Half the space                                          |
+| RAID 5  | Spreads the data, plus calculated extra data      |        28 TB | Any one disk                                  | Small writes are slow, since the extra data changes too |
+| RAID 6  | The same with twice the extra data                |        24 TB | Any two disks                                 | Small writes are slower still                           |
+
+After a failure, a new disk must be filled from the others. With 4 TB and an assumed 150 MB per second, that takes at least 4,000,000 ÷ 150 = 26,700 seconds, more than 7 hours. During this time, RAID 5 has no protection left, while all disks work
+hard. This is why RAID 6 or RAID 10 is preferred for large disks.
+
+**RAID is not a backup.** It repeats each mistake on all disks at once. It protects you against a broken disk, and against nothing else.
+
+Do you need it in the cloud? Rarely for safety, since the provider already keeps copies of a network disk. But they are not perfect: Amazon states a yearly failure rate of up to 0.2 percent for `gp3`. Of 1,000 such disks, up to two may fail in a year. RAID 0 over several
+network disks is sometimes used for speed. Object stores have their own way to survive broken disks, called [erasure coding](../system-design/object-storage.mdx).
+
+## How to choose
+
+Ask these questions in this order:
+
+1. **Is it a database?** Block storage. Let the database keep copies on other servers.
+2. **Is it written once and read as a whole?** Object storage.
+3. **Must several servers change the same files, with a program that you cannot rewrite?** File storage.
+4. **Can you create it again?** A local disk is enough.
+
+Then think about the bill. For most network disks you pay for the size that you **ordered**, even if it is empty (Amazon's `gp3a` is an exception). For object storage you pay for what is there, plus requests. A disk is easy to enlarge and hard to shrink, so start small and set an alarm at 70 or 80 percent. A full
+disk stops a database.
+
+### Common mistakes
+
+- **Uploads in a local folder.** It works until there is a second server, or until the container restarts.
+- **An object store mounted as if it were a disk.** There are tools for it, but adding a line to a file means writing the whole object again.
+- **A database on a shared folder.** Delays and different rules for locks can damage it. Do it only if the maker of the database supports it.
+- **Only the size is watched.** A disk can be 20 percent full and completely busy.
+
+## Check yourself
+
+<Quiz
+  question="A disk allows 3,000 IOPS and 125 MiB per second. It moves 20 MiB per second and does 3,000 operations. Queries wait. What helps?"
+  options={[
+    {text: 'More throughput, because 20 MiB per second is little.', why: 'Only 20 of 125 are used. That limit is far away.'},
+    {
+      text: 'Fewer operations through better queries, or more IOPS.',
+      correct: true,
+      why: 'The number of operations has reached its limit. Look for queries that read too many pages first.',
+    },
+    {text: 'A larger disk, because it must be nearly full.', why: 'Nothing here says how full it is. Space is a different limit.'},
+  ]}
+/>
+
+<Quiz
+  question="A server has RAID 6 with eight disks. Which event costs you data?"
+  options={[
+    {text: 'Two disks fail in the same night.', why: 'RAID 6 survives the loss of any two disks.'},
+    {text: 'One disk fails, and a second one while it is being replaced.', why: 'That is the case that RAID 6 was made for. RAID 5 would be lost here.'},
+    {
+      text: 'A script deletes the wrong folder.',
+      correct: true,
+      why: 'The deletion is carried out on all disks at once. Only an older copy helps.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon EBS, [General purpose volumes](https://docs.aws.amazon.com/ebs/latest/userguide/general-purpose.html): IOPS, throughput and failure rate of `gp3`. [Attaching a volume to several
+  servers](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volumes-multi.html): why ordinary file systems break.
+- Amazon EFS, [Features](https://docs.aws.amazon.com/efs/latest/ug/features.html): what others see after opening and closing, and locks.
+- Amazon EC2, [Instance store lifetime](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html): when the data on local disks is lost.
+- Linux manual, [md(4)](https://man7.org/linux/man-pages/man4/md.4.html): the RAID levels.

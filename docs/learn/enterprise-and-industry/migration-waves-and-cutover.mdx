@@ -1,0 +1,183 @@
+---
+title: Move many systems in waves
+description: How to divide a hundred programs into groups and waves, and how to plan the night of the switch so that there is always a way back.
+level: intermediate
+minutes: 16
+checked: 2026-12-29
+---
+
+It is 2 a.m. The team has moved the program for the warehouse, and one of the tests fails. Go on or go back? The first says, “It is only the label printer.” The second says, “Without labels, nothing leaves the building.” The third asks, “**Can** we still go back?”
+
+Nobody knows. At five, the first shift arrives.
+
+This question should not be asked at night. It belongs in a plan that was written weeks before. This lesson shows how to divide a large move, and how to plan the critical hours.
+
+After this lesson you can:
+
+- find out which programs must move together;
+- calculate how many waves you need;
+- write a plan for the night with a clear point of no return.
+
+You should know the [seven ways to deal with an old system](./legacy-modernization.mdx). The example is AtlasMart, our fictional shop, with assumed numbers.
+
+## What talks a lot moves together
+
+Two words are needed here:
+
+- A **move group** is the smallest set of parts that must move at the same time, because they would become slow or break if they were separated.
+- A **wave** is everything that moves in the same planned period. It consists of whole groups.
+
+How do you find a group? Look at each connection:
+
+| Connection                                     | Example                            | Result                                                |
+| ---------------------------------------------- | ---------------------------------- | ----------------------------------------------------- |
+| Many small questions, somebody is waiting      | Program and its database           | Same group                                            |
+| Now and then, nobody is waiting                | A file each night                  | Can be separated for some weeks                       |
+| Not technical at all                           | Same department, same busy season  | Different groups, but pay attention to the calendar   |
+
+A calculation shows why the first row is so strict. A program asks its database 200 times for each click. Between building and cloud, each question takes 5 ms longer. Then each click takes 200 × 5 ms = **1 second** longer, although nobody has changed a line of code.
+
+If you do not know which row fits, leave the parts together.
+
+## How many waves?
+
+AtlasMart has 120 programs in its old data center and 24 months. First, each program got one of the seven ways:
+
+| Way                       | Programs | Must it be scheduled?                          |
+| ------------------------- | -------: | ---------------------------------------------- |
+| Retain                    |       10 | No                                             |
+| Retire                    |       14 | Yes, when the last user has gone               |
+| Rehost and relocate       |  42 + 8  | Yes                                            |
+| Replatform                |       26 | Yes                                            |
+| Repurchase                |       12 | Yes                                            |
+| Refactor                  |        8 | Yes                                            |
+
+So 120 − 10 = 110 programs are left. A team can manage 10 to 15 for each wave. That makes 110 ÷ 15 = 7.3, so at least 8 waves, and at most 110 ÷ 10 = 11. AtlasMart plans **10**. The first three months are needed for the
+foundation: accounts, network, security. The remaining 21 months, divided by 10 waves, give about two months for each.
+
+```mermaid title="The order of the waves"
+flowchart TB
+  F["Foundation: 3 months"] -->|"line and accounts are ready"| P["Wave 1: 10 harmless programs"]
+  P -->|"the plan for the night has been tried"| M["Waves 2 to 7: 70 programs"]
+  M -->|"the team has routine"| W["Wave 8: the warehouse, 10 programs, one group"]
+  W -->|"the hardest part is done"| R["Waves 9 and 10: 20 programs, last ones switched off"]
+```
+
+*(10 + 70 + 10 + 20 = 110.)*
+
+The order follows simple rules:
+
+- **Begin with something harmless, but real.** The first wave tests the team and not the technology.
+- **Take one difficult program into an early wave.** Otherwise you learn about the difficult things only at the end.
+- **The most important comes late**, but not last. After the last wave, there is no time left for surprises. If a fixed date demands something else, the date wins.
+- **Plan the next wave exactly, and the others roughly.** After each wave, you know better how much you can manage.
+- **Look at the calendar.** No move before Christmas, and none at the end of the year for accounting.
+
+## The night of the switch
+
+The warehouse works around the clock. It may stand still for at most two hours. How do you copy a large database in two hours? You do not. The copy begins **weeks before**: first everything, then continuously each change. In the night, only the last seconds are
+missing.
+
+```mermaid title="Up to the decision, the way back is short"
+flowchart TB
+  A["Weeks before: copy everything, then each change"] --> B["Minute 0: nobody writes any more"]
+  B --> C["Copy the last changes, count and compare"]
+  C --> D["Point all programs to the new place"]
+  D --> E["Test: receive, pack and send an order"]
+  E --> Q{"Minute 60: go?"}
+  Q -->|"yes"| N["The warehouse writes to the new system"]
+  Q -->|"no"| O["Point back. The old one is unchanged"]
+```
+
+| Step                                             | Minutes | Total |
+| ------------------------------------------------ | ------: | ----: |
+| Stop the work. The scanners collect              |       5 |     5 |
+| Copy the last changes, compare rows and sums     |      20 |    25 |
+| Point programs and addresses to the new place    |      10 |    35 |
+| Test with a real case from beginning to end      |      25 |    60 |
+| **Decision**                                     |       0 |    60 |
+| Kept free for the way back                       |      15 |    75 |
+| Reserve                                          |      45 |   120 |
+
+### The point of no return
+
+Until minute 60, nobody has written anything into the new system. The old one is exactly as it was. Going back means changing a few addresses, and takes 15 minutes.
+
+After that, new orders exist **only** in the new system. Whoever goes back now loses them, or has to carry them over by hand. This moment is the **point of no return**. Write it into the plan. And decide beforehand whether you want to move it: you can also copy each change
+from the new system back to the old one for some days. That costs work, and it keeps the door open for longer.
+
+Four things must be written down **before** the night:
+
+1. **What is a no?** “An order cannot be sent” is a no. “A report has the wrong color” is not.
+2. **Who decides?** One person, who is awake and can be reached.
+3. **Until when?** At minute 60. If a step has eaten up the reserve, the answer is no, even if everything looks nearly good.
+4. **When did we practice it?** At least twice, with a copy, and once with the way back.
+
+A plan whose way back has never been tried has no way back.
+
+## Four kinds of switch
+
+| Kind                      | How                                                                   | Fits when                                                    |
+| ------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **All at once**           | Stop, copy the rest, switch, test                                     | You may stand still for some time                            |
+| **One after the other**   | One warehouse, one country or one group of customers at a time        | The users can be separated clearly                           |
+| **Side by side**          | Both calculate, and the results are compared. Only the old one counts  | A silent mistake is worse than a failure: salaries, contracts |
+| **Copied requests**       | The new one gets a copy of each request, and its answer is thrown away | Mostly reading. It must not send or charge anything          |
+
+The [strangler fig](../software-and-apis/strangler-fig-migration.mdx) uses the last two for each single piece.
+
+## The part after the party
+
+The new system runs, everybody is tired, and the next wave is waiting. Now something is forgotten that decides whether the move was worth it: **switching off the old one**.
+
+Suppose that the programs of a wave cost 100 a month in the old place and 90 in the new one. While both run, you pay 190. Each month of waiting eats up the saving of nine months, because 90 ÷ 10 = 9. So the wave is finished only when these things are done:
+
+- The old machines are off, and contracts and licenses have ended.
+- Data that must be kept is stored. Everything else is deleted, and the disks are wiped.
+- Firewall rules, accounts and names that were only for the move are gone.
+- Passwords that were in old files are replaced, not only copied.
+- There is time to improve what was moved without changes. Plan this time into every wave, or it will never come.
+
+### Common mistakes
+
+- **Asking only people about connections.** They forget the file that is collected once a month. Watch the network for a whole cycle.
+- **Waves by department.** They look good in a presentation and separate a program from its database.
+- **Measuring only afterwards.** “It feels slower.” Than what?
+- **Copying as an afterthought.** One terabyte over a line that manages 500 Mbit/s takes 8,000,000 ÷ 500 = 16,000 seconds, almost four and a half hours. That does not fit into two.
+
+How the warehouse move looks in every detail is shown in the [case study](../../case-studies/hybrid-migration-with-private-connectivity.md).
+
+## Check yourself
+
+<Quiz
+  question="In the rehearsal, copying the last changes takes 35 minutes and not 20. All other steps stay the same. What does that mean for the two hours?"
+  options={[
+    {text: 'It no longer fits, and the plan has failed.', why: 'Calculate: the decision comes at minute 75, and with 15 for the way back it is 90. That is still less than 120.'},
+    {
+      text: 'It fits, but the reserve shrinks to 30 minutes.',
+      correct: true,
+      why: '5 + 35 + 10 + 25 = 75, plus 15 for the way back makes 90. Find out why it took longer, before the real night.',
+    },
+    {text: 'Nothing. That is what a rehearsal is for.', why: 'It is for learning something. If the real amount of data is even larger, the reserve may be gone.'},
+  ]}
+/>
+
+<Quiz
+  question="Two hours after the switch, orders have been running in the new system, and a serious mistake appears. Can you simply go back?"
+  options={[
+    {
+      text: 'No. Two hours of orders exist only in the new system.',
+      correct: true,
+      why: 'You are past the point of no return. Either changes were also copied back to the old system, or somebody must carry them over.',
+    },
+    {text: 'Yes, because the old system is still there.', why: 'It is there, but it stopped two hours ago. Everything since then is missing.'},
+    {text: 'Yes, if the decision maker allows it.', why: 'Permission does not bring back any orders. This has to be solved in the plan.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Microsoft, [Migration roadmap](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/migration/roadmap-waves): groups that move together, the order of the waves, downtime, and the way back.
+- Amazon Web Services, [About the migration strategies](https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html): the seven ways.

@@ -1,0 +1,214 @@
+---
+title: Managing AI risk
+description: What the frameworks of NIST, OWASP and ISO are good for, how they differ, and how to turn them into a short list of risks with owners, limits and proof.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A company has seven AI features. The board asks a simple question: “Are we in control of this?” The security team shows a list of
+attacks. The data scientists show test scores. The lawyers show a contract. Nobody can say which of the seven could do the most harm, who
+would switch it off, and who decided that the remaining risk is acceptable.
+
+**Managing AI risk** means knowing which AI systems you have, what each could do wrong, who answers for it, and how you know that the
+protection works.
+
+After this lesson you can:
+
+- choose between the well-known frameworks, and say what each one does not do;
+- write one risk so that somebody can decide about it;
+- link each protection to an owner and to proof.
+
+You should know the main weaknesses of AI systems ([AI safety and security](./ai-safety-and-security.mdx)).
+
+## Four documents, four questions
+
+| Document                               | The question it answers                                     | What it is                                             |
+| -------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| **NIST AI Risk Management Framework**  | What should an organization do about AI risk?               | Voluntary. No certificate                              |
+| **OWASP Top 10** for language models   | Which weaknesses should this design withstand?              | A list made by a community. No certificate             |
+| **ISO/IEC 42001**                      | Does this organization manage AI in an orderly way?         | A standard. An auditor can certify you                 |
+| **EU AI Act**                          | What must we do by law in the European Union?               | A law, with [its own lesson](./eu-ai-act.mdx)          |
+
+They do not compete. Use the OWASP list in the design review, and NIST or ISO for the organization.
+
+### NIST: four activities
+
+NIST is the standards institute of the United States. Its framework, version 1.0 from January 2023, has four parts, which it calls
+functions.
+
+```mermaid title="The four functions"
+flowchart TB
+  G["Govern: rules, roles, who decides"]
+  A["Map: what is it for, whom does it affect, what could go wrong?"]
+  B["Measure: test it, and keep watching"]
+  C["Manage: decide, act, respond to incidents"]
+  G -->|"guides all three"| A
+  A -->|"risks to test"| B
+  B -->|"results"| C
+  C -->|"changes and incidents"| A
+```
+
+It also names what a trustworthy system is: valid and reliable, safe, secure and resilient, accountable and transparent, explainable,
+protective of privacy, and fair. These goals can conflict. More explanation can reveal more about the people in the
+data. So a decision should say which goal came first.
+
+NIST added a document for generative AI in July 2024. It names 12 risks. Several are missing from a pure security list: invented
+facts, people who trust the machine too much, harmful bias, and use of protected works.
+
+In December 2026 NIST published a draft of version 2.0, with comments open until February 2027. The draft says “super
+intelligence” where version 1.0 says “artificial intelligence”, so do not be surprised by the new name. Until it is final,
+version 1.0 is the one to use.
+
+### OWASP: ten weaknesses
+
+The list for applications with language models, in the edition of 2026:
+
+| Number | Weakness                   | A first protection                                                                 |
+| -----: | -------------------------- | ---------------------------------------------------------------------------------- |
+|      1 | Prompt injection           | Limit what a [fooled model](./ai-safety-and-security.mdx) can do                   |
+|      2 | Revealing sensitive data   | Search only what this user may read                                                |
+|      3 | Too much power to act      | [Few tools, the user's rights, approval](./tools-and-actions.mdx)                  |
+|      4 | Supply chain               | Fixed versions, known origin of [models](./attacks-on-models-and-data.mdx)         |
+|      5 | Poisoned data or models    | Control who may add documents                                                      |
+|      6 | Unlimited use              | Budgets for each task, user and team                                               |
+|      7 | Wrong information          | Sources in the answer, [evaluation](./ai-evaluation.mdx)                           |
+|      8 | Exposed hidden context     | No secrets in the prompt                                                           |
+|      9 | Weaknesses in vector search | Check rights for each passage                                                     |
+|     10 | Careless use of the output | Check and clean what the model writes                                              |
+
+The numbers change between editions. Write “LLM03:2026” and not “number 3”. For agents there is a second list, the Top 10 for
+Agentic Applications.
+
+### ISO/IEC 42001: a management system
+
+This standard from December 2023 does not describe a safe model. It describes an organization that has goals and rules for AI, assigns
+responsibility, assesses risks, checks itself and improves. ISO/IEC 27001 does the same for information security. It is meant for any organization that develops, provides or uses AI, of any size.
+
+An auditor can certify you against it, and customers may ask for that. Read a certificate with care: it covers the **scope**
+written on it, and it speaks about the management. It does not say that a certain model gives correct answers, and it does not
+replace what the law requires for a certain product.
+
+## From frameworks to one page
+
+Frameworks say what must be true. They do not say how. The work happens in three short lists.
+
+### 1. Which AI systems do we have?
+
+For each one: its purpose, its owner, the data it sees, what it can change, the model and version, and a level of risk. Look also
+for features that were switched on inside a product you already had.
+
+Not every system needs the same effort. Ask two questions: **whom can a wrong result harm, and can the system act alone?** A tool that
+suggests titles for internal pages needs one line. An agent that pays money needs a full review.
+
+### 2. What could go wrong?
+
+Write each risk as a sentence with a cause, an event and a consequence. Compare:
+
+- “Prompt injection.” Nobody can decide anything about this.
+- “A text in a delivery note makes the assistant propose a refund for the wrong order, a tired employee approves it, and money is lost.”
+
+Then estimate it. The numbers here are an example, on a scale from 1 to 5:
+
+| Step                                                                         | Likelihood | Harm | Product |
+| ---------------------------------------------------------------------------- | ---------: | ---: | ------: |
+| Without protection                                                           |          4 |    4 |      16 |
+| With rights checked in code, approval, and a supervisor for large amounts    |          2 |    4 |       8 |
+| Also with a daily limit for each employee                                    |          2 |    3 |       6 |
+
+The company had decided before that risks with customers' money may reach 6 at most. So 8 is not good enough, and somebody had to act.
+The daily limit does not make the attack rarer. It makes the harm smaller.
+
+Do not argue whether it is a 3 or a 4. The numbers only serve to compare, and to force a decision: **reduce, avoid, transfer or accept**.
+Accepting needs a name and a date.
+
+### 3. What protects us, and how do we know?
+
+| Protection                                    | Helps against (OWASP 2026) | Owner          | Proof                                   |
+| --------------------------------------------- | -------------------------- | -------------- | --------------------------------------- |
+| The tool service checks the user's rights     | 1, 3                       | Platform team  | Automatic tests with each release       |
+| 25 safety cases that must pass                | 1, 7                       | AI team        | Test report of each release             |
+| Rights checked before the search              | 2, 9                       | Search team    | Tests with users of different rights    |
+| Budget for each task                          | 6                          | Platform team  | Settings, and the list of stopped tasks |
+| A switch that turns off all writing tools     | 1, 3                       | Operations     | Record of the last exercise             |
+
+A row without an owner or without proof is a wish. Turn the table around as well: is there a weakness without any protection? Keep one list
+for all frameworks, and add columns if another one asks. How this works for laws and audits is explained in
+[Compliance](../networking-and-security/compliance.mdx).
+
+## When to look again
+
+A risk list is out of date when the system changes, and AI systems change without a release of yours. Look again:
+
+- when the model, the prompt, the data or a tool changes;
+- after an incident, including one at another company with a similar system;
+- when people use the system for something it was not meant for;
+- at least at a fixed interval.
+
+## Which one first?
+
+| Your situation                                      | Start with                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------- |
+| One prototype, no real users                        | One line in the list of systems, and the OWASP list in the design review |
+| Several features with real customers                | The three lists above, ordered by the four NIST functions           |
+| Large customers ask for proof                       | ISO/IEC 42001, if a certificate wins or keeps contracts             |
+| Users in the European Union                         | Clarify your role under the [AI Act](./eu-ai-act.mdx) first         |
+
+### Common mistakes
+
+- **“We comply with OWASP.”** You cannot comply with a list of weaknesses. Say which ones you checked, and in which edition.
+- **A long table that nobody reads.** Ten risks with decisions are worth more than 200 without.
+
+## Check yourself
+
+<Quiz
+  question="A supplier shows an ISO/IEC 42001 certificate. What do you know about his chatbot?"
+  options={[
+    {text: 'Its answers have been tested and are correct.', why: 'The standard looks at the management of AI in the organization, not at the quality of one product.'},
+    {
+      text: 'The supplier manages AI in an orderly way, within the stated scope.',
+      correct: true,
+      why: 'Look at whether the chatbot is part of the scope, and ask for test results as well.',
+    },
+    {text: 'It fulfills the law of the European Union.', why: 'A certificate for a management system does not replace the duties for a certain product.'},
+  ]}
+/>
+
+<Quiz
+  question="The remaining risk is 8 and the limit is 6. The project wants to start tomorrow. What is a correct way forward?"
+  options={[
+    {
+      text: 'Reduce it, or have the responsible person accept it with name and date.',
+      correct: true,
+      why: 'The limit exists to force exactly this decision. An exception is possible, but not in silence.',
+    },
+    {text: 'Estimate the likelihood again until the product is 6.', why: 'Then the number follows the wish, and the list loses its purpose.'},
+    {text: 'Start, and note the risk in the list.', why: 'Noting is not deciding. Nobody has taken responsibility.'},
+  ]}
+/>
+
+<Quiz
+  question="Which entry in a risk list helps most?"
+  options={[
+    {text: '“Hallucination: high.”', why: 'It does not say what happens to whom, so nobody can choose a protection.'},
+    {text: '“OWASP LLM07:2026 applies.”', why: 'That is a category. It is useful as a label, but does not describe your system.'},
+    {
+      text: '“The assistant states a wrong deadline, and customers lose their claim.”',
+      correct: true,
+      why: 'Cause and harm are clear. You can test for it, and somebody can own it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- NIST, [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework): status and the draft of version 2.0.
+- NIST, [Artificial Intelligence Risk Management Framework 1.0](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf), 2023: the four
+  functions and the characteristics.
+- NIST, [Generative Artificial Intelligence Profile](https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf), 2024: the 12 risks.
+- OWASP Gen AI Security Project, [Top 10 for LLM Applications
+  2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10) and [Top 10 for Agentic
+  Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/).
+- IEC, [ISO/IEC 42001:2023](https://webstore.iec.ch/en/publication/90574): purpose, date and who can use it.

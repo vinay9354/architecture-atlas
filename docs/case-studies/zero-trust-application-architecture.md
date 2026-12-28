@@ -11,7 +11,7 @@ checked: 2026-11-21
 > every request, and the architecture still lets a driver finish a delivery in a mobile dead spot and
 > a dispatcher keep working when the identity provider is down.
 
-**Applies:** [security principles and threat modeling](../learn/networking-and-security/threat-modeling.md), [identity and access management](../learn/networking-and-security/identity-and-access-management.md), [network security architecture](../learn/networking-and-security/network-security.md), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.md), [security operations](../learn/networking-and-security/security-operations.md), [application security](../learn/networking-and-security/application-security.md)
+**Applies:** [security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx), [identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), [network security architecture](../learn/networking-and-security/network-security.mdx), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx), [security operations](../learn/networking-and-security/security-operations.mdx), [application security](../learn/networking-and-security/application-security.mdx)
 
 ## Business context and outcome
 
@@ -403,7 +403,7 @@ How to read it: the dispatch database holds consignments, assignments, and an op
 
 - **Field-level envelope encryption with one data key per depot per day.** Each depot-day gets a
   data encryption key (DEK), wrapped by a key encryption key in the key management service, as
-  described on the [data security](../learn/networking-and-security/data-security-and-privacy.md) page.
+  described on the [data security](../learn/networking-and-security/data-security-and-privacy.mdx) page.
   40 depots × 1 key per day = 40 new DEKs a day, about 3,600 live keys over 90 days.
 - **Key operations, not storage, drive the choice.** One DEK per record would mean a key management
   call per read: 36,000 writes plus about 5 reads per consignee (run sheet, console views, partner
@@ -443,7 +443,7 @@ client certificates awkward.
 
 ### Threat model summary (STRIDE highlights)
 
-The team ran STRIDE per element (method on the [threat modeling](../learn/networking-and-security/threat-modeling.md)
+The team ran STRIDE per element (method on the [threat modeling](../learn/networking-and-security/threat-modeling.mdx)
 page) over the target design. The highlights include threats against the zero-trust machinery
 itself, which NIST SP 800-207 lists explicitly: subversion of the decision process, denial of
 service against it, stolen credentials, and the policy plane's own administrators.
@@ -475,7 +475,7 @@ service against it, stolen credentials, and the policy plane's own administrator
   service has its own role via workload identity, and finance reporting reads a replica through a
   reporting service with row-level filters.
 - **Microsegmentation.** Namespace default-deny network policies, mesh authorization policies per
-  service pair, and private data subnets. The [network security](../learn/networking-and-security/network-security.md)
+  service pair, and private data subnets. The [network security](../learn/networking-and-security/network-security.mdx)
   page explains why segmentation stays as a second layer even when identity is the first.
 
 ## Reliability, failover, and disaster recovery
@@ -540,7 +540,7 @@ For the managed identity provider's objectives, check the provider's current doc
 - **Sources:** identity provider sign-ins and MFA type, posture changes, decision logs (subject,
   device, resource, action, decision, policy version), mesh telemetry (peer identities, mTLS mode),
   key management calls, and break-glass use, shipped to an immutable archive and the SIEM
-  ([security operations](../learn/networking-and-security/security-operations.md)).
+  ([security operations](../learn/networking-and-security/security-operations.mdx)).
 - **Signals flow back into decisions.** A device falling out of compliance, a credential change, or
   an "impossible travel" detection is published as an event that the proxy and gateway consume to
   end sessions early. The OpenID Foundation's Continuous Access Evaluation Profile (CAEP) defines
@@ -673,20 +673,20 @@ C-1 is lifted; access then becomes SSO and conditional access to the vendor, plu
 
 ## Related topics
 
-- **Before:** [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.md);
-  [Identity and access management](../learn/networking-and-security/identity-and-access-management.md);
-  [Network security architecture](../learn/networking-and-security/network-security.md).
-- **Alongside:** [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md);
-  [Application security](../learn/networking-and-security/application-security.md);
-  [Security operations](../learn/networking-and-security/security-operations.md);
-  [Kubernetes networking, storage, and service mesh](../learn/cloud-and-platforms/kubernetes-networking-and-storage.md);
-  [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.md);
+- **Before:** [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx);
+  [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx);
+  [Network security architecture](../learn/networking-and-security/network-security.mdx).
+- **Alongside:** [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx);
+  [Application security](../learn/networking-and-security/application-security.mdx);
+  [Security operations](../learn/networking-and-security/security-operations.mdx);
+  [Kubernetes networking, storage, and service mesh](../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx);
+  [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx);
   [Zero-trust enterprise exercise](../practice/design-exercises/zero-trust-enterprise.md) (workforce-wide counterpart);
   [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md);
   [Lab 14: network segmentation](../practice/labs/lab-14-network-segmentation.md).
-- **Next:** [reliability engineering for critical security dependencies](../learn/reliability-and-operations/reliability-engineering.md);
-  [observability and SRE for decision-log pipelines](../learn/reliability-and-operations/observability.md);
-  [DevSecOps and policy as code in delivery pipelines](../learn/cloud-and-platforms/devops.md).
+- **Next:** [reliability engineering for critical security dependencies](../learn/reliability-and-operations/reliability-engineering.mdx);
+  [observability and SRE for decision-log pipelines](../learn/reliability-and-operations/index.md);
+  [DevSecOps and policy as code in delivery pipelines](../learn/cloud-and-platforms/index.md).
 
 ## References
 

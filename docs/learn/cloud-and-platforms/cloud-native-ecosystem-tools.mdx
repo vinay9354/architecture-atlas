@@ -1,0 +1,227 @@
+---
+title: Choosing add-ons for Kubernetes
+description: How to decide which tools a Kubernetes cluster needs, when to use Helm or Kustomize, and how to set rules for what may run without blocking every release.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+Your cluster should be updated this week. Then somebody finds that the tool for certificates does not support the new version yet. The tool
+for DNS names has not been touched for two years, and the person who installed it has left. There are also two programs that
+check policies, and nobody knows why there are two.
+
+[Kubernetes](./kubernetes.mdx) starts and connects pods. It does not install packages, get certificates or enforce your company's rules in detail. For
+that there are hundreds of **add-ons**: programs that you install in the cluster to extend it. The question is rarely which one is
+best. It is whether you need one at all.
+
+After this lesson you can:
+
+- decide with four questions if a tool may enter your cluster;
+- choose between Helm and Kustomize;
+- check what may run in the cluster, and keep that check from stopping everything.
+
+You should know what [controllers and custom resources](./kubernetes-controllers-and-operators.mdx) are, because most add-ons are made of them.
+
+## What an add-on really costs
+
+Installing one takes five minutes. After that you own it.
+
+- **It has rights.** Many add-ons may read secrets or change objects in the whole cluster. Whoever takes over the add-on has these rights too.
+- **It must fit the version of Kubernetes.** Before each update of the cluster you have to check every add-on.
+- **It is hard to remove.** Many bring their own kinds of objects. Delete such a definition, and Kubernetes deletes **all objects of that kind** with
+  it, in every namespace.
+
+Count it. A team has three clusters, for development, testing and production, and five add-ons in each. That is 5 × 3 = 15
+installations to keep up to date. Eight more tools that looked useful would add 8 × 3 = 24, for a total of 39. The team is not larger than before.
+
+So ask four questions, and write down the answers:
+
+1. **Which problem do we have today?** “We might need it” is not a problem.
+2. **Can the cloud provider or Kubernetes itself do it?** Then somebody else does the updates.
+3. **Who looks after it?** A name of a team, not “the platform”.
+4. **How do we get rid of it?** Try it in the development cluster before you need it.
+
+## Which problem needs a tool?
+
+| Problem                                    | Start with                                         | Add a tool when                                     | Examples                        |
+| ------------------------------------------ | -------------------------------------------------- | --------------------------------------------------- | ------------------------------- |
+| Bringing changes into the cluster          | The pipeline                                       | You have several clusters, or changes made by hand cause trouble | Argo CD, Flux: see [GitOps](./gitops.mdx) |
+| Certificates                               | Certificates of the cloud load balancer            | Encryption must reach into the cluster              | cert-manager                    |
+| DNS names                                  | [Infrastructure as code](./infrastructure-as-code.mdx) | Teams create new names every week               | ExternalDNS                     |
+| Passwords and keys                         | The secrets manager of your cloud                  | Programs expect Kubernetes secrets                  | External Secrets Operator       |
+| More nodes                                 | The [autoscaling](./autoscaling.mdx) of the provider | Many kinds of machines, or cheap machines that can be taken away | Karpenter         |
+| Measurements and traces                    | The monitoring of the provider                     | You want to be free to change the provider          | [OpenTelemetry](../reliability-and-operations/opentelemetry-and-telemetry-cost.mdx), Prometheus |
+| Encryption and identity between services   | [Network policies](./kubernetes-networking-and-storage.mdx) | A rule demands it for many services        | Istio, Linkerd: see [Do you need a service mesh?](./service-mesh.mdx) |
+| What may run at all                        | The rules built into Kubernetes                    | You must check signatures                           | Kyverno, OPA Gatekeeper         |
+
+To compare two tools for the same problem, look at who maintains them, how often they are released, which versions of Kubernetes they support, and
+how a failed update is undone. Many belong to the Cloud Native Computing Foundation, which sorts its projects by maturity: sandbox, incubating and
+graduated. That tells you something about the health of a project, and nothing about whether you need it.
+
+## Helm or Kustomize?
+
+Your service runs in three environments. Nearly everything is the same. Only the number of copies, the address and the memory differ. You do not
+want to keep three copies of the same files. Two tools solve this in opposite ways.
+
+**Helm** works with templates. A package, called a **chart**, contains files with gaps, and a list of values that fill them. Helm remembers each
+installation as a **release**, and can go back to an earlier one.
+
+```yaml
+# In the chart (template)
+replicas: {{ .Values.replicas }}
+# In your values for production
+replicas: 6
+```
+
+**Kustomize** works with changes. The **base** is a set of complete, ordinary files. For each environment, an **overlay** says only what is different. It is
+built into `kubectl`.
+
+```yaml
+# overlays/production/kustomization.yaml
+resources:
+  - ../../base
+replicas:
+  - name: shop
+    count: 6
+```
+
+| Question                                  | Helm                                         | Kustomize                                    |
+| ----------------------------------------- | -------------------------------------------- | -------------------------------------------- |
+| Best for                                  | Software for many users with many wishes     | Your own services in a few environments      |
+| Can a reviewer read the files?            | Only after filling the gaps                  | Yes, they are ordinary files                 |
+| Going back                                | Its own command                              | Through Git                                  |
+| What often goes wrong                     | One value changes more than you thought      | The base changes, and an overlay no longer fits |
+
+A common and good division: **charts for software from others, Kustomize for your own.** GitOps tools can read both. Whatever you choose, let the pipeline print
+the finished files and show the difference in the pull request. Reviewers should see what really changes.
+
+One detail of Helm causes surprises. It installs the definitions of new kinds of objects from a chart's `crds` folder, but does not update them later. Read the update notes
+of the chart.
+
+## Rules for what may run
+
+A colleague deploys a service without a memory request, and it disturbs all its neighbors. You can write a rule in the wiki. Or the cluster can refuse such a file.
+
+The place for this is called **admission**. After the API server has checked who is asking and whether he may, it asks: is this object acceptable? Only then
+is it stored.
+
+```mermaid title="Two ways to check a new object"
+flowchart TB
+  R["New object"] -->|"who is it, is it allowed?"| A["API server"]
+  A -->|"checks itself"| B{"Built-in rule"}
+  B -->|"not fulfilled"| X["Refused, with a reason"]
+  B -->|"fulfilled: asks over the network"| W{"Policy program"}
+  W -->|"not fulfilled"| X
+  W -->|"fulfilled"| S["Stored"]
+```
+
+**Built-in rules** run inside the API server. There is nothing to install and nothing that can fail separately. For the usual security settings of pods, there are ready
+levels that you turn on for a namespace. Other checks you write as short expressions:
+
+```yaml
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: memory-request
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments]
+  validations:
+    - expression: >-
+        object.spec.template.spec.containers.all(c,
+        has(c.resources) && has(c.resources.requests) &&
+        'memory' in c.resources.requests)
+      message: Every container needs a memory request.
+```
+
+A second object, the binding, says where the rule applies and what happens: warn, record or refuse. These checks have been stable since version 1.30, and rules
+that change objects since 1.36.
+
+**A policy program** such as Kyverno or OPA Gatekeeper runs in the cluster, and the API server asks it over the network. It can do more. Kyverno, for example, can check the
+[signature of an image](../networking-and-security/infrastructure-and-supply-chain-security.mdx) and create missing objects. Both can also report what already breaks
+your rules. The price is a new part in the path of every change.
+
+### When the guard is ill
+
+What should happen if the policy program does not answer? By default, the API server waits up to 10 seconds and then **refuses** the change. (Look up
+whether your program sets something else.) That is safe, and it has a sharp edge. If all copies of the program are down, nobody can start new pods that the rule covers. That may include the pods of the policy
+program itself.
+
+- Run several copies, on different nodes.
+- Leave out the namespaces of the system, and of the policy program.
+- Set a short time limit, such as 2 seconds.
+- For rules that are only good manners, choose to let the change pass (`failurePolicy: Ignore`).
+
+And introduce each rule in three steps: first only record, then warn, then refuse. Run the same check in the pipeline, so that developers hear about it before
+the release and not during it.
+
+### Common mistakes
+
+- **Two tools for one problem.** Two policy programs mean twice the updates, and nobody knows which one said no.
+- **Copying the list of a large company.** It has a team for each tool. You have the fifteen installations.
+- **Installing from a laptop.** Nobody can say later what runs with which values. Treat add-ons like your own services: in Git, with a review.
+- **Updating add-ons only when the cluster forces you.** Small updates every month are easier than one jump over two years.
+
+## Check yourself
+
+<Quiz
+  question="You want to try an add-on and remove it again. It brought its own kinds of objects. What must you know before you delete their definitions?"
+  options={[
+    {text: 'Nothing. The objects stay until you delete them.', why: 'Kubernetes stores them by means of the definition. Without it, they cannot exist.'},
+    {
+      text: 'All objects of these kinds are deleted too, in all namespaces.',
+      correct: true,
+      why: 'What the add-on built from them may disappear as well. Look first at who uses them, and try it in a test cluster.',
+    },
+    {text: 'The definitions can be deleted only by the add-on.', why: 'Anybody with the right to do it can delete them. That is why it is dangerous.'},
+  ]}
+/>
+
+<Quiz
+  question="Your team runs its own service in three environments that differ in four settings. Reviewers should see plain files. What fits?"
+  options={[
+    {text: 'A Helm chart, because Helm is the standard for packages.', why: 'It works, but templates are harder to read. Their strength is software for many different users.'},
+    {text: 'Three complete copies of the files.', why: 'They drift apart. Sooner or later a change reaches only two of them.'},
+    {
+      text: 'Kustomize, with one base and three overlays.',
+      correct: true,
+      why: 'The base is made of ordinary files, and each overlay shows only the four differences.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="All copies of your policy program crash. Its rules use the Kubernetes default for failures. What happens?"
+  options={[
+    {
+      text: 'Running pods go on, but changes that the rules cover are refused.',
+      correct: true,
+      why: 'The default is to refuse when there is no answer. That also blocks replacements for failed pods.',
+    },
+    {text: 'All rules are skipped until it is back.', why: 'That happens only if you choose Ignore for the case of failure.'},
+    {text: 'Running pods that break a rule are stopped.', why: 'Admission checks changes to objects. It never touches a pod that is already running.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, when the newest versions were Kubernetes 1.38 and Helm 4.3.
+
+- Kubernetes, [Custom resource
+  definitions](https://kubernetes.io/docs/tasks/extend-kubernetes/custom-resources/custom-resource-definitions/): what deleting one does.
+- Helm, [Using Helm](https://helm.sh/docs/intro/using_helm/): charts and releases. [Custom resource
+  definitions](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/): no updates.
+- Kubernetes, [Kustomize](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/): bases and overlays.
+- Kubernetes, [Validating admission
+  policy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/) and [Mutating admission
+  policy](https://kubernetes.io/docs/reference/access-authn-authz/mutating-admission-policy/): built-in rules and since when they are stable.
+- Kubernetes, [Dynamic admission
+  control](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/): refusing by default, and the 10 seconds.
+- [Kyverno](https://kyverno.io/docs/introduction/) and [OPA
+  Gatekeeper](https://open-policy-agent.github.io/gatekeeper/website/docs/): what the two programs can do.
+- Cloud Native Computing Foundation, [Projects](https://www.cncf.io/projects/): levels of maturity.

@@ -1,0 +1,258 @@
+---
+title: Energy and carbon in design
+description: Where the emissions of software come from, how to calculate them for one unit of work, and which design decisions lower them without hurting users.
+level: intermediate
+minutes: 18
+checked: 2026-12-28
+---
+
+Each night at one o'clock, a program calculates which delivery companies were late. It runs for four hours. The first
+person to read the result opens it at four in the afternoon. Why does it run at night? Because it always has.
+
+At one in the morning there is no solar power. At noon there may be plenty. The same calculation, moved by ten hours,
+can cause much less carbon dioxide, for the same money and without a change to the program.
+
+**Sustainable architecture** means that a system does its job with as little harm to the environment as possible. For
+software, this comes down to three things: electricity, the origin of that electricity, and the hardware that somebody
+had to build.
+
+After this lesson you can:
+
+- name the two sources of emissions, and the three ways to lower them;
+- calculate a carbon score for one unit of work;
+- decide which work can wait for cleaner electricity, and which cannot.
+
+It helps to know [what drives a cloud bill](./cloud-cost.mdx), because much waste shows up in both places.
+
+## Two sources, three levers
+
+**Operation.** Servers, disks and networks use electricity, and so does the cooling. How much carbon dioxide that causes
+depends on the power stations. This is called the **carbon intensity** of the electricity: grams of CO₂ for each
+kilowatt-hour. Other greenhouse gases are converted, which is why you will often read CO₂e, for “equivalent”.
+
+**Manufacture.** Building, transporting and disposing of a server causes emissions before it has calculated anything.
+They are called **embodied** emissions. You carry a part of them, according to how much of the server you reserve and
+for how long.
+
+```mermaid title="From the work to the score"
+flowchart TB
+  W["Work of the software"]
+  E["Electricity used"]
+  H["Hardware reserved"]
+  O["Emissions of operation"]
+  M["Share of manufacture"]
+  S["Emissions for one order"]
+  W -->|"lever 1: use less"| E
+  W -->|"lever 2: reserve less"| H
+  E -->|"lever 3: cleaner hour or place"| O
+  H -->|"by time and share"| M
+  O -->|"add, then divide by orders"| S
+  M -->|"add, then divide by orders"| S
+```
+
+**Lever 1, use less electricity.** Do not calculate the same thing twice. Send less data. Process only what has changed.
+
+**Lever 2, use less hardware.** An idle server still needs a good part of its electricity. So one server at 60% is better than two
+at 30%, as Amazon's design guide also says. Switch off test systems at night, and do not reserve more than you need.
+
+**Lever 3, use cleaner electricity.** Move work to another hour, or to another place.
+
+## A score for one unit of work
+
+The total says little, because it grows with success. The Green Software Foundation therefore developed the **Software Carbon
+Intensity** (SCI), which became an international standard in 2024 (ISO/IEC 21031):
+
+> score = (electricity × carbon intensity + share of manufacture) ÷ units of work
+
+You choose the unit so that it fits the system: an order, a user, a video. Two rules make the score honest:
+
+- **Everything that is needed counts:** also storage, network, backups, monitoring and the standby copy.
+- **Certificates do not count.** If you buy certificates for green electricity or pay for planting trees, the score does
+  not move. Only a change to the system lowers it.
+
+### The nightly calculation, in numbers
+
+All inputs are assumptions. Real values differ from one data center to the next.
+
+- The job uses 16 processors for 4 hours. We assume 0.01 kWh for each processor hour, cooling included. That is 64 ×
+  0.01 = 0.64 kWh.
+- At night the electricity has 280 g per kWh, and between 11 and 15 o'clock 142.5 g.
+- Building the server caused 1,200 kg, and it lives for 4 years, or 35,040 hours. The job uses a third of it for 4
+  hours. Its share is 1,200,000 g × 4/35,040 × 1/3 = 45.7 g.
+- The job handles 60,000 orders. The unit is 1,000 orders, so we divide by 60.
+
+|                                   | Night, 1 to 5 | Noon, 11 to 15 | Noon, and only what changed |
+| --------------------------------- | ------------: | -------------: | --------------------------: |
+| Electricity                       |      0.64 kWh |       0.64 kWh |                    0.32 kWh |
+| Operation                         |       179.2 g |         91.2 g |                      45.6 g |
+| Share of manufacture              |        45.7 g |         45.7 g |                      22.8 g |
+| **Score for 1,000 orders**        |    **3.75 g** |     **2.28 g** |                  **1.14 g** |
+
+Moving the job saves 39%. The share of manufacture stays, because the job blocks the same server for the same time.
+
+In the third column the job reads only the data of the last day, and needs half the time. That halves **everything**:
+electricity, hardware and also the bill. This is typical. Doing less work beats doing it at a better moment, and it is
+easier to get approval for.
+
+Look at the size, too. We are talking about 225 grams per night. For one small job, a week of work would not be
+justified. Start with the largest consumers.
+
+## When: work that can wait
+
+```mermaid title="Choosing the hour for a job"
+flowchart TB
+  J["Job with a duration and a deadline"]
+  F{"Is there a forecast for the electricity?"}
+  B["Take the cleanest hours before the deadline"]
+  N["Take the usual time"]
+  R["Run, and watch the progress"]
+  L{"Is the deadline in danger?"}
+  X["Add servers now"]
+  J --> F
+  F -->|"yes"| B
+  F -->|"no"| N
+  B --> R
+  N --> R
+  R --> L
+  L -->|"yes"| X
+```
+
+The order matters: **the deadline first, then the carbon.** If the forecast is missing, the job runs at its old time. It
+does not fail.
+
+How much you gain depends on the freedom you have. If the result in our example had to be ready at 8 o'clock, only hours
+of the night would be left. All of them have between 271 and 283 g, and the gain would be 3%. So the most useful
+question is not a technical one: “Who needs this, and when?”
+
+Good candidates are backups, reports, model training, video conversion and test runs. A customer who presses a button is
+not a candidate.
+
+Watch out for two things. If all jobs wait for the same cheap hour, you need more servers for that hour, and the gain is
+lost. And do not write “noon” into the program. On a windy night, the night may be cleaner. Read a forecast each day.
+
+## Where: the choice of the region
+
+The place often makes a larger difference than the hour. Google publishes yearly averages for the electricity grids of
+its regions. Some of the values for 2024:
+
+| Region                | Grams of CO₂e per kWh from the grid |
+| --------------------- | ----------------------------------: |
+| Stockholm             |                                   3 |
+| Paris                 |                                  16 |
+| Finland               |                                  39 |
+| Belgium               |                                 103 |
+| Frankfurt             |                                 276 |
+| Warsaw                |                                 643 |
+
+The same program causes more than fifteen times as much in Frankfurt as in Paris. But carbon is only the fourth question:
+
+1. **May the data go there?** The law and contracts exclude regions.
+2. **Is it close enough** to the users? For a job at night this hardly matters.
+3. **Does it have the services you need**, at a price you can pay?
+4. **Which of the remaining ones has the cleanest electricity?**
+
+Ask this at the start of a project. Moving later costs months. And do not move a job just because it is possible:
+copying large amounts of data to and fro also takes energy, money and time.
+
+## Keep less data
+
+Stored data uses electricity all the time, and usually several times over: copies in three zones, and backups of those.
+Give each kind of data an end. A simple rule is enough: fast storage for the first weeks, compressed and slow storage
+after that, then delete. What has to be kept, and for how long, is decided by the law and the purpose, not by the fear
+of deleting ([Data security and privacy](../networking-and-security/data-security-and-privacy.mdx)).
+
+## How to measure without waiting
+
+The large providers show each customer an estimate of its emissions. These figures are made for the annual report. They
+come once a month, for the month before: Microsoft, for example, promises them by the 19th of the following month. You
+cannot use them to check whether yesterday's change helped.
+
+So watch something that reacts at once and moves in the same direction: **processor hours, stored gigabytes and
+transferred gigabytes for 1,000 orders**. Then compare with the provider's figures every few months.
+
+One detail matters when you compare: a **location-based** figure uses the electricity that really flows in the local
+grid. A **market-based** one also counts the provider's contracts for green electricity, and is usually lower. Never
+compare one kind with the other.
+
+## Where it fits, and where it hurts
+
+| Measure                                | Cost           | Speed for users             | Safety against failures                        |
+| -------------------------------------- | -------------- | --------------------------- | ---------------------------------------------- |
+| Switch off what is idle                | Lower          | No change                   | No change for test systems                     |
+| Do less work, cache, compress          | Lower          | Usually better              | No change                                      |
+| Fill servers better                    | Lower          | Worse if too full           | Worse if the reserve for a zone failure is gone |
+| Delete old data                        | Lower          | No change                   | Check first what a restore needs               |
+| Move jobs to cleaner hours             | About the same | No change for users         | Less time before the deadline                  |
+| Choose a cleaner region                | Varies         | Worse if it is far away     | Think of the second region as well             |
+
+Start at the top. The first two lines save money too, so nobody has to be convinced.
+
+The third line needs care. A system that has to survive the loss of a zone keeps servers half empty **on purpose**. Do
+not ask “why is this so low?”, but “which promise does this reserve keep?” If there is no answer, it can go.
+
+### Common mistakes
+
+- **Buying certificates and stopping there.** The system uses exactly as much electricity as before.
+- **Counting only the electricity.** After the move to noon, manufacture was a third of the total. Blocked hardware
+  counts, even if it is idle.
+- **Reporting only totals.** Growth then looks like failure, and a shrinking business looks green.
+
+## Check yourself
+
+<Quiz
+  question="A company buys certificates for green electricity for all its servers. What happens to its SCI score?"
+  options={[
+    {text: 'It falls to almost zero.', why: 'This is how some annual reports calculate. The score uses the electricity of the local grid.'},
+    {
+      text: 'Nothing.',
+      correct: true,
+      why: 'The standard excludes certificates. Only less energy, less hardware or cleaner hours and places change the score.',
+    },
+    {text: 'It falls by the share of operation, and manufacture remains.', why: 'Plausible, but the certificates do not lower the share of operation either.'},
+  ]}
+/>
+
+<Quiz
+  question="Which job is the best candidate for cleaner hours?"
+  options={[
+    {
+      text: 'Weekly training of a model, needed by Monday.',
+      correct: true,
+      why: 'It uses a lot of energy, and it has days of freedom. Both together make the gain large.',
+    },
+    {text: 'The search in the shop, because it uses the most electricity.', why: 'Customers wait for the result. Here only doing less work for each search helps.'},
+    {text: 'A report that has to be ready one hour after midnight.', why: 'There is no freedom. All possible hours are equally clean or dirty.'},
+  ]}
+/>
+
+<Quiz
+  question="Your servers run at 45%, so that the service survives the loss of one of two zones. A colleague wants 85%, to save energy. What do you answer?"
+  options={[
+    {text: 'Yes, because full servers are more efficient.', why: 'They are. But if a zone fails, the other would have to carry 170%.'},
+    {text: 'No, because energy is not our subject.', why: 'It is one goal among others. There may be a way to reach both.'},
+    {
+      text: 'Not in this form. With three zones we could go up to about 60%.',
+      correct: true,
+      why: 'If one of three fails, the other two carry half as much again: 60% becomes 90%. Same promise, less reserve.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Green Software Foundation, [Software Carbon Intensity specification](https://sci.greensoftware.foundation/), version
+  1.1, and [its status as a standard](https://greensoftware.foundation/standards/sci/): the formula, what counts, and
+  certificates.
+- Google Cloud, [Carbon-free energy for regions](https://cloud.google.com/sustainability/region-carbon) and the [values for
+  2024](https://raw.githubusercontent.com/GoogleCloudPlatform/region-carbon-info/main/data/yearly/2024.csv).
+- Google Cloud, [Carbon footprint methodology](https://docs.cloud.google.com/carbon-footprint/docs/methodology):
+  location-based and market-based figures.
+- Microsoft, [Carbon optimization](https://learn.microsoft.com/en-us/azure/carbon-optimization/overview), and Amazon Web
+  Services, [AWS
+  Sustainability](https://docs.aws.amazon.com/sustainability/latest/userguide/what-is-sustainability.html): when the
+  figures appear.
+- Amazon Web Services, [Design principles for
+  sustainability](https://docs.aws.amazon.com/wellarchitected/latest/framework/sus-design-principles.html): one server
+  at 60% or two at 30%.

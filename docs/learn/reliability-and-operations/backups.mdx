@@ -1,0 +1,183 @@
+---
+title: Backups that can be restored
+description: Why a copy is not yet a backup, how to go back to the minute before a mistake, how to keep backups safe from attackers, and how to prove that a restore works.
+level: intermediate
+minutes: 16
+checked: 2026-12-28
+---
+
+In January 2017, the code platform GitLab lost its main database to a command on the wrong server. No problem, one would think. There were several kinds of backups.
+
+But the nightly one did not work, because it used the wrong program version, and the emails about it were rejected by the receiver. The disk snapshots were not switched on for the database
+servers. The second copy of the database was broken at that very moment.
+
+What was left was a snapshot that someone had made by hand six hours earlier, for a different purpose. The site was down for about 18 hours, and six hours of changes were lost. [Incident
+reviews](./incident-reviews.mdx) follows that evening step by step. Here the question is how to have a backup that works.
+
+A **backup** is an older copy that you can go back to. The last part counts: **if you have not restored it, you do not know whether you have one.**
+
+After this lesson you can:
+
+- tell which protection helps against which danger;
+- calculate how much storage a schedule needs, and how long a restore takes;
+- set up a restore test that raises an alarm by itself.
+
+You should know what [recovery point and recovery time](./disaster-recovery.mdx) mean.
+
+## Copies are not backups
+
+| What happens                         | Copy on a standby server | Old versions kept in the same place | Separate backup |
+| ------------------------------------ | :----------------------: | :---------------------------------: | :-------------: |
+| A disk or server fails               |           Helps          |                 No                  |      Helps      |
+| Somebody deletes the wrong rows      |            No            |                Helps                |      Helps      |
+| A program slowly writes wrong values |            No            |          Helps, if noticed in time  | Helps, if noticed in time |
+| An attacker has administrator rights |            No            |                 No                  | Helps, if out of reach |
+| The account or region is gone        |      Only elsewhere      |                 No                  | Helps, if elsewhere |
+
+A copy follows each change at once, including the wrong ones. That is its job. A backup must **not** follow.
+
+Google describes three layers that complement each other:
+
+1. **Do not delete right away.** Mark data as deleted and remove it for good some weeks later. Most accidents end here, without any restore.
+2. **Backups**, for everything that gets past this.
+3. **Checks that look for damage.** A program compares every day whether the data makes sense, for example whether each order has a customer. The sooner you notice, the
+   newer the backup that you can use.
+
+## How to save: everything, or only the changes
+
+- A **full** backup contains everything.
+- An **incremental** one contains the changes since the last backup of any kind.
+- A **differential** one contains the changes since the last full backup.
+
+Take a database of 200 GB, in which 10 GB change every day. The full backup is made on Sunday. For the calculation, each day changes different data.
+
+| Schedule                        | Storage for a week                                | For a restore on Saturday you need |
+| ------------------------------- | ------------------------------------------------- | ---------------------------------- |
+| Full every day                  | 7 × 200 = **1,400 GB**                            | 1 part                             |
+| Full, then incremental          | 200 + 6 × 10 = **260 GB**                         | 7 parts, and all must be readable  |
+| Full, then differential         | 200 + 10 + 20 + 30 + 40 + 50 + 60 = **410 GB**    | 2 parts                            |
+
+Incremental saves the most storage. But it is a chain. If Wednesday's part is damaged, Thursday, Friday and Saturday are worthless too.
+
+## Back to the minute before the mistake
+
+A nightly backup loses up to a day. Databases can do better, because they write [every change to a log](../data/storage-engines.mdx) first. If you save this log
+continuously, you can restore the last full backup and then replay the changes, up to any moment you choose. This is called **point-in-time recovery**.
+
+```mermaid title="Restoring the state of 14:29"
+flowchart TB
+  B["Full backup from last night"] -->|"is restored first"| D["New, empty database server"]
+  L["Saved log of all changes since then"] -->|"is replayed up to 14:29"| D
+  D -->|"stops before the mistake at 14:30"| R["State of 14:29"]
+```
+
+How much can be lost? Whatever has not been saved yet. PostgreSQL saves a piece of the log when it is full. On a quiet day, that can take long. A setting forces it after a fixed time, and the
+documentation calls about a minute reasonable.
+
+Two practical points:
+
+- **Restore next to the original, not over it.** Then you can compare, and copy back only the damaged table. The rest of the customers can go on working.
+- **Replaying takes time.** The older the full backup, the more changes there are to replay. If you need to be fast, make full backups more often.
+
+## How long does a restore take?
+
+A calculation for 2 TB, with 200 MB per second as an assumption:
+
+```text
+2,000,000 MB ÷ 200 MB per second = 10,000 seconds = 2.8 hours
+```
+
+Then come the replay, the checks and the change of address. If one hour was promised, this backup cannot keep the promise, however good it is. Ways out: a faster connection, smaller
+databases, or a second way for mistakes, such as a copy that is deliberately kept some hours behind.
+
+## Out of reach of an attacker
+
+Many programs that encrypt data for a ransom also look for the backups, and delete or encrypt them. The United States' cybersecurity agency CISA therefore advises keeping backups offline and
+encrypted, and testing them regularly.
+
+Assume that the attacker has the rights of your best administrator. What can that person delete? If the answer is “everything”, change these three things:
+
+- **Other hands.** The backups lie in a separate account, with other people and other passwords. The production system may **add** backups, but neither read nor delete them.
+- **A lock with a date.** The storage refuses to delete before the date, no matter who asks. Amazon's object storage, for example, has a “compliance mode”: not even the owner of the account
+  can delete a locked version or shorten its time. Only deleting the whole account would remove it. Try it with short times first.
+- **Another place.** One copy in another region, if the law allows it. And keep the key for the encryption somewhere else than the backup, but do not lose it.
+
+```mermaid title="Production can add backups, but not touch them"
+flowchart TB
+  P["Production account"] -->|"may only add"| V["Backup account, locked for 35 days"]
+  V -->|"copies every night"| W["Second region, also locked"]
+  V -->|"restores for a test"| T["Separate test account"]
+```
+
+**How long should you keep them?** Longer than it takes to notice a problem. If somebody has been in your system for three weeks, a backup from last week contains the intruder as well. The 35 days
+in the picture are an example. In the other direction, a restore must not bring back a customer who had their data deleted. Keep a list of deletions, and apply it again after each restore.
+
+## The test that counts
+
+“The backup ran without errors” says that a file was written. It does not say that you can live from it. So let a program do this every night or every week:
+
+1. Take the **newest** backup, and restore it in an empty, separate account.
+2. Start the database, and let the application read from it.
+3. Check the content: how many orders are there? Is the newest one younger than a day? Do the sums match?
+4. Write down **how long** it took, and delete everything.
+5. Raise an alarm if a step fails, **and if the test has not run at all**.
+
+The second half of step 5 is what GitLab was missing. An error message can get lost. A missing success cannot, if somebody expects it: “the last good restore is more
+than 26 hours old”.
+
+## What is it worth?
+
+| Data                                          | A sensible plan                                                                  |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| Can be calculated again, such as a cache or a search index | No backup. Measure how long the calculation takes                   |
+| Internal, changes rarely                      | Every night, kept for 30 days, test every month                                  |
+| Orders, customers, payments                   | Full every night plus the log every minute, locked, in two regions, test every night |
+| Files from users                              | Keep old versions and delete late, plus a copy in another account               |
+
+Do not forget settings, keys, the scripts for your infrastructure, and the data that you keep at other companies.
+
+### Common mistakes
+
+- **Nobody is responsible.** At GitLab, too, this was one of the causes. Give the restore, not only the backup, a name.
+- **Backing up a file that is being written.** A plain copy of a running database's files is often damaged. Use the database's own tool.
+
+## Check yourself
+
+<Quiz
+  question="At 14:30 a release destroys a table. There is a full backup from midnight, and the log is saved every minute. How much of the table's data can you get back?"
+  options={[
+    {text: 'The state of midnight. Everything since then is lost.', why: 'That would be so without the log. It contains all changes since midnight.'},
+    {text: 'Nothing, because the log also contains the mistake.', why: 'It does, but you decide where the replay stops.'},
+    {
+      text: 'The state right before 14:30.',
+      correct: true,
+      why: 'Restore the backup and replay the log until just before the mistake. Do it on a second server, and copy the table back.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An attacker gets the password of your cloud administrator. Which backup is most likely to survive?"
+  options={[
+    {
+      text: 'One in a separate account, locked against deletion until a date.',
+      correct: true,
+      why: 'The stolen rights do not apply there, and even the owner cannot delete before the date.',
+    },
+    {text: 'One in the same account, but encrypted.', why: 'Encryption stops reading, not deleting. And the administrator can probably delete the key as well.'},
+    {text: 'The copy in the other region.', why: 'The same administrator can delete it there too. Distance helps against fire, not against stolen rights.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- GitLab, [Postmortem of database outage of January 31](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/), 2017: the whole story, and
+  why each kind of backup failed.
+- Google, [Data integrity](https://sre.google/sre-book/data-integrity/), chapter 26 of _Site Reliability Engineering_: the three layers, why copies are no backups, and testing the
+  restore.
+- PostgreSQL, [Continuous archiving and point-in-time recovery](https://www.postgresql.org/docs/current/continuous-archiving.html): full backup plus log, stopping
+  before a mistake, and the time setting.
+- CISA, [#StopRansomware guide](https://www.cisa.gov/stopransomware/ransomware-guide): offline, encrypted and tested backups, and attackers who look for them.
+- Amazon Web Services, [Locking objects with Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html): the compliance mode.

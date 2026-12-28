@@ -1,0 +1,227 @@
+---
+title: Application security
+description: Why a valid login is not permission, how input turns into a command, and which design habits and tests keep both mistakes out of your software.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A customer of a parcel service opens the page of her delivery. The address ends in `/shipments/1041`. Out of curiosity she
+changes the number to 1042, and sees a stranger's parcel: name, street, delivery time.
+
+Nobody broke a password or an encryption key. The firewall let the request pass, because it was a normal request. The software
+did what it was written to do. The mistake is in the software.
+
+**Application security** is designing, building and testing software so that hostile input and hostile callers get nothing out of
+it. This lesson is about the two oldest and most common mistakes: giving something to a caller who may not have it, and treating
+input as a command.
+
+After this lesson you can:
+
+- check access to an operation, an object and a field, and test that the check exists;
+- keep input from becoming part of a command;
+- choose the tests that find each kind of mistake, and know what they miss.
+
+You should know how a user signs in and what an access token is ([Identity and access
+management](./identity-and-access-management.mdx)).
+
+## A valid login is not permission
+
+Signing in answers “who are you?”. It does not answer “may you see parcel 1042?”. The first is **authentication**, the second
+**authorization**. Frameworks do the first almost for you. They cannot do the second, because only you know the rules of your
+business. So it gets forgotten.
+
+OWASP, a foundation that publishes free security guidance, puts broken access control first in its list of web application
+risks of 2025. It is first in its list for APIs too.
+
+Ask three questions on the server, for every request:
+
+| Question                              | Example of a failure                                    | Name of the failure                             |
+| ------------------------------------- | ------------------------------------------------------- | ----------------------------------------------- |
+| May this caller use this operation?   | A customer calls a search made for support staff        | Broken function level authorization             |
+| May this caller touch this object?    | A customer reads a stranger's parcel                    | **Broken object level authorization** (BOLA)    |
+| May this caller see or set this field? | A customer sends `"price": 0` along with an order, and it is stored | Broken object property level authorization |
+
+Hiding a button in the web page is no check. The caller can send any request without your page.
+
+### Put the owner into the query
+
+The weak version loads the parcel by its number and hopes that somebody checks the owner later. The strong version cannot find a
+stranger's parcel at all:
+
+```python
+def shipment(conn, shipment_id, caller):
+    # caller.customer_id comes from the checked token, never from the request
+    row = conn.execute(
+        "SELECT id, status FROM shipment WHERE id = ? AND customer_id = ?",
+        (shipment_id, caller.customer_id),
+    ).fetchone()
+    if row is None:
+        raise NotFound()      # the same answer for "does not exist" and "not yours"
+    return row
+```
+
+Two details matter. The customer number comes from the token that the server checked, not from a field that the caller can
+write. And the answer is the same in both cases, so nobody can find out which numbers exist.
+
+Write the rule in one place, such as a function that always needs the caller. A rule that is copied into forty handlers is missing
+in the forty-first.
+
+**Are random numbers enough?** They make guessing hard and are a good second layer. But they leak, in shared links, logs and
+browser histories. Whoever has one must still be refused.
+
+## How input becomes a command
+
+Your program often builds text for another program: a database, a shell, a browser. **Injection** happens when a part of the
+input is read as an instruction instead of as data.
+
+Picture a clerk who reads a form aloud, and a colleague who does whatever she hears. Somebody writes into the field for the name:
+“Miller. And also open the safe.” The clerk reads it in one breath. The colleague cannot hear where the name ended.
+
+For a database it looks like this:
+
+```python
+# Weak: the input becomes part of the SQL text
+conn.execute("SELECT id FROM shipment WHERE customer_id = '" + customer_id + "'")
+
+# Safe: the SQL text never changes, the value travels separately
+conn.execute("SELECT id FROM shipment WHERE customer_id = ?", (customer_id,))
+```
+
+In the first line, a quotation mark in the input ends the value early. What follows is read as SQL, and it can change the
+condition so that every row matches. In the second line, the database receives the command and the value separately. A quotation
+mark is then just a character in a name nobody has. This is a **parameterized query**.
+
+```mermaid title="Where the value travels decides whether it can do harm"
+flowchart TB
+  I["Input from outside"] --> Q{"How does it reach<br/>the database?"}
+  Q -->|"glued into the text"| T["One text:<br/>command and value mixed"]
+  Q -->|"as a parameter"| P["Command, and value beside it"]
+  T --> X["Input can change<br/>what the command means"]
+  P --> S["Input stays a value"]
+```
+
+The same idea works everywhere: **use an interface that keeps commands and data apart.**
+
+- **Names of columns and the sort order** cannot be parameters. Translate the wish of the caller through a fixed list: `date`
+  means `created_at`, and anything unknown is refused.
+- **Programs on the operating system:** pass a list of arguments, never one line for a shell.
+- **Web pages:** use templates that encode output. The next lesson, [XSS, CSRF and
+  SSRF](./attacks-through-browsers-and-urls.mdx), explains why.
+- **Object-relational mappers** use parameters by default. Search your code for the places where somebody built SQL by hand.
+
+Give the database account of the application only the rights it needs. Then a mistake that slips through reads one table, and not
+all of them.
+
+### Checking input is good, and not enough
+
+**Input validation** refuses what cannot be right: a page size of a million, an unknown status, a body of 50 MB. Describe what is
+allowed, not what is forbidden. A list of “dangerous characters” always misses some, because each language has others.
+
+But validation cannot make free text safe. O'Brien is a real name with a quotation mark in it. A comment on a programming site
+contains angle brackets. The protection belongs to the place where the text is used.
+
+Treat data from partners the same way. It comes over the network, and their system can be broken into like yours.
+
+## When a check itself fails
+
+What does your program do if the service that decides about permissions does not answer? If the code catches the error and goes
+on, every caller is allowed for as long as the outage lasts. OWASP added this class of mistake to its list in 2025, as
+“mishandling of exceptional conditions”.
+
+**Fail closed:** no answer means no. That turns an outage of the permission service into an outage of your product, so keep the
+decision close, for example with locally stored keys and rules. And tell the caller little: “something went wrong” plus a number
+to look up. The details belong in your logs.
+
+## Which test finds which mistake
+
+No tool finds everything, and the names are confusing. This is what they do:
+
+| Test                                             | Looks at                                       | Finds well                                      | Misses                               |
+| ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------- | ------------------------------------ |
+| **Static analysis** (SAST)                       | Your source code, without running it           | SQL built from text, dangerous functions        | Missing permission checks            |
+| **Dependency analysis** (SCA)                    | The list of libraries you use                  | Libraries with known weaknesses                 | Mistakes in your own code            |
+| **Secret scanning**                              | Code, its history, build logs                  | Keys and passwords in the repository            | Formats it does not know             |
+| **Dynamic analysis** (DAST)                      | The running application, from outside          | Wrong settings, missing headers, simple injection | Pages it never reaches; business rules |
+| **Fuzzing**                                      | One function, with masses of strange input     | Crashes and endless loops                       | Wrong answers that look right        |
+| **Penetration test**                             | The whole system, by experienced people        | Combined weaknesses, business logic             | Whatever there was no time for       |
+
+Look at the column “misses”. Broken access control, first on the list, is nearly invisible to scanners: a tool cannot know that
+parcel 1042 belongs to somebody else. **Write that test yourself.** For each operation, customer A asks for an object of customer
+B and must be refused.
+
+A tool that blocks a release must be right nearly always. If it cries wolf, people switch it off. Block on a few reliable rules
+and look at the rest once a week. Where these checks sit in a pipeline is explained in [Secure
+delivery](../cloud-and-platforms/secure-delivery.mdx).
+
+### Security starts before the code
+
+The cheapest correction is the one in the design. “Only the owner sees a parcel” is a requirement that can be tested, so write it
+down like one. Look for threats when you draw the data flow ([Threat modeling](./threat-modeling.mdx)). For a checklist, use
+the Application Security Verification Standard of OWASP: it contains requirements that you can test one by one.
+
+## Common mistakes
+
+- **Trusting a firewall for web applications.** It filters well-known patterns and buys time while you repair. It does not know who
+  owns a parcel.
+- **Forgetting old versions.** Version 2 of an interface was corrected, version 1 still runs. Keep a list of what is reachable and
+  switch off what is old.
+- **Returning the whole database row.** The page shows three fields, but the answer contains twenty. List the fields that go out.
+
+To practice, build a small interface that refuses forged tokens and strangers' parcels in [Lab
+10](../../practice/labs/lab-10-rest-api-auth-and-validation.md).
+
+## Check yourself
+
+<Quiz
+  question="An API uses long random numbers for parcels. A colleague says that a check of the owner is therefore not needed. What do you answer?"
+  options={[
+    {text: 'Correct, nobody can guess such a number.', why: 'Guessing is only one way to get a number. Links are shared, and logs and histories contain them.'},
+    {
+      text: 'The check is needed. Numbers leak, and whoever has one must still be refused.',
+      correct: true,
+      why: 'A random number is a good second layer. It is not permission.',
+    },
+    {text: 'The numbers should be encrypted as well.', why: 'An encrypted number that leaks works exactly like the original one.'},
+  ]}
+/>
+
+<Quiz
+  question="Which protects a search field best against SQL injection?"
+  options={[
+    {
+      text: 'The value is passed to the database as a parameter.',
+      correct: true,
+      why: 'The command is fixed before the value arrives, so the value cannot change it.',
+    },
+    {text: 'Quotation marks and semicolons are removed from the input.', why: 'Lists of forbidden characters miss cases, and they damage real names such as O’Brien.'},
+    {text: 'Only users who are signed in may search.', why: 'An attacker can have an account too, or use a stolen one.'},
+  ]}
+/>
+
+<Quiz
+  question="Your scanners report nothing. Which mistake is most likely still there?"
+  options={[
+    {text: 'A library with a known weakness.', why: 'Dependency analysis is made for this and finds it well.'},
+    {text: 'A password in the source code.', why: 'Secret scanning finds the usual formats.'},
+    {
+      text: 'A customer can change the delivery of another customer.',
+      correct: true,
+      why: 'Scanners do not know who owns what. A test with two customers does.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OWASP, [Top 10:2025](https://top10.owasp.org/2025/): the current list, with broken access control first and mishandling of
+  exceptional conditions as a category.
+- OWASP, [API Security Top 10 2023](https://api-security.owasp.org/editions/2023/en/0x11-t10/): the three levels of authorization failure;
+  still the newest edition for APIs.
+- OWASP, [SQL Injection Prevention Cheat
+  Sheet](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html): parameters, fixed lists for
+  column names, few rights for the database account.
+- OWASP, [Application Security Verification Standard](https://asvs.owasp.org/): requirements for testing; version 5.0.0 is
+  from May 2025.

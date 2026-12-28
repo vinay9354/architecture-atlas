@@ -27,7 +27,7 @@ a single hot key.
   choices behind the [distributed cache exercise](../design-exercises/distributed-cache.md).
 - Measuring load spread with max/mean and the coefficient of variation.
 - Hot keys: why even placement of keys is not even placement of load
-  ([Caching architecture](../../learn/data/caching.md) covers the cache-side fixes).
+  ([Caching architecture](../../learn/data/caching.mdx) covers the cache-side fixes).
 
 ## Prerequisites
 

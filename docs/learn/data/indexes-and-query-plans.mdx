@@ -1,0 +1,217 @@
+---
+title: Indexes and query plans
+description: How an index turns a search through a whole table into a few steps, why the order of its columns matters, and how to read what the database did.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A booking site for hotels was fast for two years. Now the page “My bookings” takes three seconds, and nobody changed the code.
+The table has grown to 10 million bookings, and for every visitor the database reads all of them to find twelve.
+
+An **index** is a second, sorted structure that says where the rows with a certain value are. A **query plan** is the way that
+the database has chosen to answer a query: which indexes, in which order. It can show you this plan.
+
+After this lesson you can:
+
+- choose the columns of an index, and their order, from a query;
+- read a plan, and find the step that costs the time;
+- say when the database is right to ignore your index.
+
+You should know tables, keys and joins ([Relational databases](./relational-databases.mdx)). The examples follow PostgreSQL.
+
+## What an index saves
+
+```sql
+SELECT arrival, hotel_id FROM booking
+WHERE guest_id = 4711 ORDER BY arrival DESC;
+```
+
+Without an index, the database reads the whole table and checks each row. Assume 100 bytes for each row. Then 10 million rows
+are 1 GB, or about 122,000 pages of 8 kB, to find twelve rows. This is a **sequential scan**.
+
+With an index on `guest_id`, the database walks down a small tree. Three or four pages lead it to the entries for guest 4711,
+and those point to twelve rows. That is at most about 16 pages. How the tree works is explained in [Storage
+engines](./storage-engines.mdx).
+
+An index is not free:
+
+- Each new row must be added to the table **and** to each index. With five indexes, one insert changes six structures.
+- It takes space on the disk and, more important, in memory.
+
+So an index needs a reason: a query you can name. A primary key and a `UNIQUE` rule get an index by themselves. **A foreign key
+does not** in PostgreSQL. If you often ask for “all bookings of this hotel”, or delete hotels, create that index yourself.
+
+## The order of the columns decides
+
+An index can have several columns. Think of a phone book: sorted by last name, and within the same last name by first name.
+You find “Meyer” fast, and “Meyer, Anna” too. Finding everybody called Anna means reading the whole book.
+
+The index `(guest_id, arrival)` is sorted in the same way:
+
+| guest_id | arrival    | points to |
+| -------: | ---------- | --------- |
+|     4710 | 2026-11-20 | row …     |
+|     4711 | 2024-05-02 | row …     |
+|     4711 | 2025-08-14 | row …     |
+|     4711 | 2026-12-01 | row …     |
+|     4712 | 2023-01-09 | row …     |
+
+| Condition                                             | Help from `(guest_id, arrival)`                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| `guest_id = 4711`                                     | Full: the entries are next to each other                                |
+| `guest_id = 4711 AND arrival > '2026-01-01'`          | Full: one short piece of the index                                      |
+| `guest_id = 4711 ORDER BY arrival`                    | Full: they are already sorted, so there is nothing to sort              |
+| `arrival = '2026-12-01'`                              | Little: that date is spread over all guests                             |
+| `guest_id > 4000 AND arrival = '2026-12-01'`          | Partly: only the first condition limits what is read                    |
+
+The rule: **first the columns you compare with `=`, then one column for a range or for sorting.** Whatever comes after a range
+is checked, but it no longer shortens the search.
+
+PostgreSQL can also skip through an index when the first column has very few different values, such as a status. With millions of
+guests that does not help.
+
+### Three useful variations
+
+- **A covering index** also holds the columns that the query returns, so the table itself may not be needed:
+  `CREATE INDEX ON booking (guest_id, arrival) INCLUDE (hotel_id);`. It works best on tables that change little, because
+  PostgreSQL must look at the table again for pages that changed recently.
+- **A partial index** covers only the rows you look for:
+  `CREATE INDEX ON booking (created_at) WHERE status = 'unpaid';`. If 1 percent of 10 million bookings are unpaid, it has
+  100,000 entries.
+- **An index on an expression.** `WHERE lower(email) = 'kim@example.com'` cannot use an index on `email`, because the index is
+  sorted by another value. An index on `lower(email)` works.
+
+## How the database chooses a plan
+
+```mermaid title="From a query to its result"
+flowchart TB
+  Q["Your query"] -->|"parsed"| P["Planner compares<br/>possible plans"]
+  S["Statistics: number of rows,<br/>frequent values"] -->|"used to estimate"| P
+  I["Indexes that exist"] -->|"possible ways"| P
+  P -->|"plan with the lowest<br/>estimated cost"| E["Executor runs it"]
+  E --> R["Rows"]
+```
+
+The planner does not look at your data. It looks at **statistics**, a small summary of each table, which the database refreshes
+from time to time. Right after a large import the summary is old, so the plan can be wrong. The command `ANALYZE` refreshes it.
+
+### Why it may ignore your index
+
+Often it is right. Suppose 95 percent of bookings have the status `confirmed`. Using an index to find them means jumping to
+nearly every page of the table, plus reading the index. Reading the table from start to end is cheaper. An index helps when it
+leaves out **most** of the table.
+
+On a tiny table, too, a scan is best. That is why a test with 200 rows tells you nothing about 10 million.
+
+### Three ways to join
+
+| Way             | How it works                                                              | Good when                                              |
+| --------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Nested loop** | For each row on the left, look up the matching rows on the right          | Few rows on the left, and an index on the right        |
+| **Hash join**   | Put one table into a hash table in memory, then run through the other     | Many rows on both sides                                |
+| **Merge join**  | Sort both sides by the join column, then walk through them side by side   | Both are already sorted, for example by an index       |
+
+## Reading a plan
+
+Put `EXPLAIN ANALYZE` in front of a query. The database shows each step with two numbers of rows: what the planner expected and
+what really came. It **runs** the query to find out, so wrap a change in `BEGIN` and `ROLLBACK`.
+
+This plan is shortened, and its numbers are made up. The query lists the open bookings of one hotel chain with the names of the
+guests:
+
+```text
+Nested Loop                       (expected rows=1)  (actual rows=50000 loops=1)
+  -> Seq Scan on booking          (expected rows=1)  (actual rows=50000 loops=1)
+       Filter: chain_id = 9 AND status = 'open'
+       Rows Removed by Filter: 9950000
+  -> Index Scan on guest          (expected rows=1)  (actual rows=1 loops=50000)
+```
+
+Read it from the inside to the outside, and ask four questions:
+
+1. **Does expected match actual?** Here it is 1 against 50,000. That is the real fault. The planner chose a nested loop because
+   it believed in one row.
+2. **How often does a step run?** `loops=50000` means that the last line ran 50,000 times. The time shown is for one run. At
+   0.05 ms each, that is 2.5 seconds.
+3. **How much is read and thrown away?** 9,950,000 rows were read for nothing. An index on `(chain_id, status)` would avoid it.
+4. **Is there a sort on disk?** That happens when it does not fit in the memory it may use, and it is slow.
+
+Why was the estimate so wrong? The planner treats conditions as independent. If 1 in 1,000 bookings belongs to chain 9, and 1 in
+10,000 is open, it expects 10,000,000 ÷ 1,000 ÷ 10,000 = 1 row. But here nearly all open bookings belong to this one chain.
+PostgreSQL can learn such a connection if you ask for it with `CREATE STATISTICS`.
+
+### Often it is not the query, but how many
+
+A page shows 50 bookings. The code reads the list with one query and then asks for each hotel separately: 51 queries. Each is
+fast and looks innocent. If each takes a round trip of 1 ms, the page waits 51 ms instead of 1 or 2. This is the **N+1 problem**.
+A join, or one query with `WHERE hotel_id IN (…)`, solves it. Count the queries of a page, not only their time.
+
+## In practice: from slow page to index
+
+1. **Find the query that costs most in total**, not the slowest one. A query of 20 ms that runs 500 times a second uses 10
+   seconds of work each second. A report of 30 seconds once an hour does not matter.
+2. Look at its plan, with as much data as in production.
+3. Change one thing: an index, the condition or the statistics. Look at the plan again.
+4. Create the index without stopping writes. In PostgreSQL that is `CREATE INDEX CONCURRENTLY`. [Running a relational
+   database](./running-a-relational-database.mdx) explains the catch.
+5. After some weeks, remove the indexes that no query uses. The database counts their use.
+
+Try steps 2 and 3 in the [lab](../../practice/labs/lab-06-indexing-and-query-plans.md). It needs only Python.
+
+| You see                                     | Try first                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| A scan of a large table for a few rows      | An index that fits the condition; check for a function on the column     |
+| Expected and actual rows far apart          | Fresh statistics; then statistics on columns that belong together        |
+| Good plans, and still too many reads        | [A cache](./caching.mdx) or [a read copy](../system-design/choosing-replication.mdx) |
+
+### Common mistakes
+
+- **An index on each column “to be safe”.** Two indexes on `guest_id` and `arrival` are not the same as one on both, and each
+  one slows down writes.
+- **Searching with `LIKE '%word%'`.** The start is unknown, so sorting does not help. Use a [search
+  index](../system-design/search-index.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A bank app runs: WHERE account_id = ? AND created_at > ? ORDER BY created_at. Which index fits best?"
+  options={[
+    {text: '(created_at, account_id)', why: 'The range comes first, so the database reads the entries of all accounts since that date.'},
+    {
+      text: '(account_id, created_at)',
+      correct: true,
+      why: 'First the column with “=”, then the range. The entries of the account are next to each other and already sorted.',
+    },
+    {text: 'One index on each of the two columns', why: 'The database would have to combine two large sets, and then sort the result.'},
+  ]}
+/>
+
+<Quiz
+  question="You create an index on the column country. For customers in Germany, 60 percent of the table, the plan still shows a sequential scan. What now?"
+  options={[
+    {
+      text: 'Nothing, the scan is cheaper here.',
+      correct: true,
+      why: 'With 60 percent of the rows, the database would visit almost every page anyway. The index can still help for a small country.',
+    },
+    {text: 'Force the use of the index.', why: 'That would make this query slower: all those jumps, plus reading the index.'},
+    {text: 'Rebuild the index, because it is damaged.', why: 'Nothing points to damage. The planner compared the costs and chose the scan.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, with the documentation of PostgreSQL 19.
+
+- PostgreSQL documentation, [Multicolumn indexes](https://www.postgresql.org/docs/current/indexes-multicolumn.html): the order of
+  columns, and skipping through an index.
+- PostgreSQL documentation, [Index-only scans and covering
+  indexes](https://www.postgresql.org/docs/current/indexes-index-only-scans.html): `INCLUDE`, and when the table is read anyway.
+- PostgreSQL documentation, [Using EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html): expected and actual rows,
+  loops, sorts, small tables.
+- PostgreSQL documentation, [Planner and optimizer](https://www.postgresql.org/docs/current/planner-optimizer.html): the three ways
+  to join.
+- PostgreSQL documentation, [Statistics used by the planner](https://www.postgresql.org/docs/current/planner-stats.html): samples,
+  independent conditions, `CREATE STATISTICS`.
+- PostgreSQL documentation, [Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html): which rules create an index.

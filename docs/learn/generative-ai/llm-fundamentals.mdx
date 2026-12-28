@@ -1,0 +1,237 @@
+---
+title: How a language model works
+description: Tokens, next-token prediction, attention, the context window and temperature, and why a language model can state something wrong with full confidence.
+level: beginner
+minutes: 25
+checked: 2026-12-28
+---
+
+You ask the assistant of a hardware store: “How long can I return an opened drill?” It answers at once: “You can return opened
+tools within 60 days.” The sentence is polite, clear and wrong. The store's rule is 14 days. Nobody typed the number 60 anywhere.
+Where did it come from?
+
+A **large language model (LLM)** is a program that has learned, from a huge amount of text, to predict which piece of text comes
+next. It writes an answer by doing that again and again. This one fact explains what a request costs,
+why long answers are slow, and where the 60 came from.
+
+After this lesson you can:
+
+- explain how an answer is made, one piece at a time;
+- estimate what fills the context window, and what that costs;
+- say why a model states wrong things, and what helps against it.
+
+You need no mathematics and no earlier lesson.
+
+## A model reads and writes tokens
+
+A model does not see letters or words. A **tokenizer** first cuts the text into **tokens**: whole words, parts of words, or
+punctuation marks. Each token has a number, and the model only sees the numbers. The complete list of tokens it knows is its
+**vocabulary**.
+
+Common words are usually one token. Rare words fall into pieces, for example (models differ):
+
+| Text              | Possible tokens               | Count |
+| ----------------- | ----------------------------- | ----: |
+| `the drill works` | `the` ` drill` ` works`       |     3 |
+| `unscrewable`     | `un` `screw` `able`           |     3 |
+| `DR-20418-B`      | `DR` `-` `204` `18` `-` `B`   |     6 |
+
+The cuts are learned too: one widespread method starts with single characters and joins the most frequent pair, again and again.
+
+Tokens matter to you because **everything is counted in them**: the price, the maximum length, and the limits of a service. And
+the count depends on the model. Anthropic, for example, says that its newer tokenizer makes about 30 percent more tokens from the same text
+than its older one. So count your real texts with the tokenizer of the model you will use.
+
+## One step: which token comes next?
+
+Give the model the text “Your parcel will arrive”. It does not return a sentence. It returns a score for **every** token in its
+vocabulary. The scores are turned into probabilities, and one token is picked. Suppose only four tokens have a real chance (the
+numbers are invented):
+
+| Next token | Probability |
+| ---------- | ----------: |
+| `tomorrow` |        53 % |
+| `on`       |        32 % |
+| `today`    |        12 % |
+| `late`     |         3 % |
+
+Say `on` is picked. It is added to the text, and the model runs again on “Your parcel will arrive on”. This continues until the
+model picks a special token that means “end”, or until a limit you set.
+
+```mermaid title="An answer is a loop"
+flowchart TB
+  T["Text so far"] -->|"cut into tokens"| M["Model"]
+  M -->|"a probability for every token"| P["Pick one token"]
+  P -->|"add it to the text"| T
+  P -->|"end token or limit"| A["Finished answer"]
+```
+
+This is why a long answer takes longer than a short one: its tokens are made one after the other.
+
+### Temperature: how adventurous the pick is
+
+**Temperature** changes the probabilities before the pick. A low temperature favors the leader, a high one gives
+outsiders a chance:
+
+| Next token | Temperature 0.5 | Temperature 1 | Temperature 1.5 |
+| ---------- | --------------: | ------------: | --------------: |
+| `tomorrow` |            70 % |          53 % |            45 % |
+| `on`       |            26 % |          32 % |            32 % |
+| `today`    |           3.5 % |          12 % |            17 % |
+| `late`     |           0.2 % |           3 % |             6 % |
+
+At temperature 0 the model always takes the leader. That makes answers more alike, **not more correct**: if the leader is wrong,
+you get the same wrong answer each time. Nor does it promise identical answers. Anthropic's documentation says that even at 0
+the results are not fully deterministic.
+
+Some makers have taken this control away. Google's newest Gemini models ignore a temperature that you send, and Anthropic's newest models can reject
+the request (both checked on 28 December 2026).
+
+## Attention: which earlier words matter now
+
+How does the model know that a word far back is important? Take the text “She took the cup from the shelf and filled it with”.
+To continue, the model must work out what “it” is.
+
+**Attention** is the part of the model that does this. For each token, it compares that token with all the tokens before it and
+gives each one a weight. Then it mixes their information in proportion to the weights.
+
+```mermaid title="Attention for the word 'it' (weights invented)"
+flowchart TB
+  IT["it"] -->|"0.6"| C["cup"]
+  IT -->|"0.2"| F["filled"]
+  IT -->|"0.1"| S["shelf"]
+  IT -->|"0.1"| R["all other words"]
+  C --> N["'it' now carries: a cup, being filled"]
+  F --> N
+  S --> N
+  R --> N
+  N -->|"helps to predict"| P["coffee, tea, water"]
+```
+
+A model does this many times side by side and in many layers. The weights come out of the training. The design
+built around this idea is called a **transformer**, and [Attention and transformers](./attention-and-transformers.mdx) works through an example.
+
+Attention has a price: each token is compared with every token before it. Twice as much text means about four times as many comparisons.
+
+## The context window is all it knows about you
+
+The **context window** is the largest number of tokens that a model can handle at once. Everything shares it: your instructions,
+the conversation so far, documents you add, and the answer itself. In December 2026, Anthropic lists one million tokens for
+its current models, which it puts at roughly 555,000 words. Other models have less.
+
+Outside the window there is nothing. **The model does not remember your last request.** A chat seems to have a memory only because the
+application sends the whole conversation again each time. That adds up. Assume each question has 200 tokens and each answer 300:
+
+- Turn 1 sends 200 tokens.
+- Turn 2 sends 200 + 300 + 200 = 700.
+- Turn 10 sends 9 × 500 + 200 = 4,700.
+- All ten turns together send 24,500 tokens, although you typed only 2,000.
+
+A big window is not a reason to fill it. In a study from 2023, models answered best when the needed passage stood at the
+beginning or the end of a long input, and worse when it stood in the middle. [Prompt and context engineering](./prompt-and-context-engineering.mdx) is about what to put in,
+and in which order.
+
+## Why it states wrong things
+
+Back to the drill. In the loop above, no step looks anything up. The model has read thousands of return rules, and in such
+sentences a number like 30 or 60 is likely. So it writes a likely number. A true sentence and a false one are made in exactly the same way,
+and both sound equally sure.
+
+Fluent text that is not supported by facts is called a **hallucination**. There are two reasons why it does not go away:
+
+- **Some facts have no pattern.** Grammar follows rules that a model can learn. A return period or a birthday does not. If
+  it was not in the training text, or only once, guessing is all that is left.
+- **Guessing pays.** Researchers at OpenAI and Georgia Tech argued in 2025 that most tests give a point for a right answer
+  and nothing for “I don't know”. A model that is trained to do well on such tests learns to guess, like a student in an exam.
+
+What helps, and what does not:
+
+| Measure                                              | Does it help?                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------ |
+| Put the right document into the prompt               | Yes, the most. This is [retrieval-augmented generation](./rag-fundamentals.mdx) |
+| Allow “I don't know” and ask for the source          | Yes. Then check in code that the source exists                           |
+| Let normal code do sums, dates and prices            | Yes. Do not ask a predictor for something you can compute                |
+| Lower the temperature                                | No. It repeats the same mistake more reliably                            |
+
+## From text machine to assistant
+
+A model that has only learned to continue text is a **base model**. Ask it a question, and it may continue with three more
+questions, as in an exam paper. More training makes it an assistant:
+
+1. **Pretraining.** Predict the next token over a huge collection of text. This takes most of the computing. It ends at some date, the **knowledge cutoff**.
+2. **Instruction tuning.** Learn from examples of good answers to requests.
+3. **Preference tuning.** People, or another model, say which of two answers is better, and the model learns to give the better kind.
+
+Many newer models are also trained to write down intermediate steps before they answer. The steps of such a
+**reasoning model** are tokens as well: you wait for them and pay for them, even if you never see them.
+
+After training, the model is fixed. Your conversations do not change it.
+
+## What this means when you build with one
+
+| Property                         | Consequence for your design                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| Cost and limits count tokens     | Measure tokens for each request. Limit the length of the answer               |
+| Output is made step by step      | Show the text while it is being written                                       |
+| Output is one of several picks   | Test for properties (“names a source”), not for an exact text                 |
+| Everything in the window is text | The model may obey an instruction [hidden in a document](./ai-safety-and-security.mdx) |
+
+Output usually costs more: Anthropic's list price for an output token is five times that for an input token. Take a request with 2,000
+tokens in and 250 out. At that ratio the answer is 11 percent of the tokens and 38 percent of the price (1,250 of 3,250 units).
+
+### Common mistakes
+
+- **Treating the model as a database.** It keeps patterns, not records. Ask it to work on text that you provide.
+- **Assuming that the model behind a name stays the same.** Write down the exact version with each test and each answer.
+
+## Check yourself
+
+<Quiz
+  question="Your assistant gives a wrong return period. A colleague sets the temperature to 0. What happens?"
+  options={[
+    {
+      text: 'It now looks up the correct period.',
+      why: 'No setting makes the model look something up. Only the text in the window can tell it.',
+    },
+    {
+      text: 'It gives the same wrong period more often.',
+      correct: true,
+      why: 'Temperature 0 always takes the most likely token. If the likely one is wrong, the mistake becomes more regular.',
+    },
+    {
+      text: 'It answers “I do not know” when it is unsure.',
+      why: 'It still picks the most likely token. You have to allow and test for “I do not know” in the instructions.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="In a long chat, each question costs more than the one before, although all are equally short. Why?"
+  options={[
+    {
+      text: 'The application sends the whole conversation again each time.',
+      correct: true,
+      why: 'The model keeps nothing between requests. The history is input again, and it grows with each turn.',
+    },
+    {text: 'The model learns from the chat and gets bigger.', why: 'A model does not change while you use it.'},
+    {text: 'Later answers have a higher temperature.', why: 'Temperature is a setting. It does not grow, and it does not affect the price.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Ashish Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762), 2017: attention and the transformer.
+- Rico Sennrich, Barry Haddow and Alexandra Birch, [Neural Machine Translation of Rare Words with Subword
+  Units](https://arxiv.org/abs/1508.07909), 2015: learning tokens by joining frequent pairs.
+- Nelson Liu and others, [Lost in the Middle](https://arxiv.org/abs/2307.03172), 2023: where in a long input facts are used.
+- Adam Kalai and others, [Why Language Models Hallucinate](https://arxiv.org/abs/2509.04664), 2025: facts without a pattern, and
+  tests that reward guessing.
+- Long Ouyang and others, [Training language models to follow instructions with human
+  feedback](https://arxiv.org/abs/2203.02155), 2022: instruction and preference tuning.
+- Anthropic, [Models overview](https://platform.claude.com/docs/en/models/overview) and [Token
+  counting](https://platform.claude.com/docs/en/build-with-claude/token-counting): context window, words per window, prices and the two
+  tokenizers. [Glossary](https://platform.claude.com/docs/en/about-claude/glossary): temperature 0. [Migration
+  guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide): rejected sampling settings.
+- Google, [Text generation with Gemini](https://ai.google.dev/gemini-api/docs/text-generation): ignored sampling settings.

@@ -1,0 +1,653 @@
+---
+title: Payment processing platform
+description: How a payment company takes card and bank payments for 25,000 small merchants, survives answers that never come, and can explain every cent the next morning.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {casePaymentProcessing} from '@site/src/viz/scenarios/case-payment-processing';
+
+A customer buys a bicycle lamp for 30 euros. The shop asks its payment company for the money, and the payment company asks a bank. Eight seconds
+pass. Nothing comes back. Did the customer pay?
+
+Nobody in this chain knows, and each of them has to say something now. This case study is about that moment, and about the bookkeeping that
+makes the truth come out the next morning.
+
+**Lindenpay** is a fictional company in the European Union. It takes payments for hairdressers, repair shops and small online stores that are
+too small to talk to a bank themselves. Its first system no longer holds. All its numbers on this page are assumptions
+or are calculated from them, unless a source is named.
+
+Four words first, because the whole page uses them:
+
+- The **issuer** is the bank that gave the customer the card. It says yes or no.
+- The **acquirer** is a bank or payment firm that accepts card payments for merchants. It passes requests through the card network to the
+  issuer, and later pays out the money.
+- An **authorization** reserves money on the card. A **capture** takes it.
+- **Settlement** is the moment when the acquirer really transfers the money, usually a day or more later, together with a file that lists what it is
+  for.
+
+[Banking and finance](../learn/enterprise-and-industry/banking-and-finance.mdx) explains this world in general. If you want to see payments from the
+side of a shop, with orders, stock and refunds, read the [order saga](./payment-and-order-saga-with-idempotency.md). Here we are the company that
+the shop calls.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [What the system must do, and what it leaves out](#what-the-system-must-do-and-what-it-leaves-out) |
+| 3. Scale | [One million payments a day is 100 per second](#one-million-payments-a-day-is-100-per-second) |
+| 4. Architecture selection | [One database for payments and money](#one-database-for-payments-and-money) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [“Processing” is an honest answer](#processing-is-an-honest-answer) |
+| 7. Data | [A ledger that nobody edits](#a-ledger-that-nobody-edits), [Reconciliation](#every-morning-three-books-must-agree) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Card numbers live in one small room](#card-numbers-live-in-one-small-room) |
+| 11. Availability and recovery | [A second acquirer, and what else can fail](#a-second-acquirer-and-what-else-can-fail) |
+| 12. Performance | [36 of 966 milliseconds are ours](#36-of-966-milliseconds-are-ours) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [Changing the books while money moves](#changing-the-books-while-money-moves) |
+| 15. Cost | [Servers are the smallest bill](#servers-are-the-smallest-bill) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Merchants pay Lindenpay a fee for each payment: 0.9% plus 5 cents, so 0.32 euros for a payment of 30 euros. They stay as long as
+customers can pay, nobody pays twice, and the money arrives the next day. The first system breaks these promises now and then:
+
+- **A missing answer counts as “declined”.** About 1 in 2,000 card requests gets no answer in time. That is 400 a day. Suppose half of them were
+  approved after all, and half of those customers pay again. Then 100 customers a day pay twice, 3,000 euros in total.
+- **There is one acquirer.** When it failed for three hours around noon, 288,000 card payments worth 8.6 million euros could not be made.
+- **A balance is a number in a column.** When it is wrong, nobody can say since when, or why.
+
+Success, agreed with the owners of the company:
+
+| Goal | Number |
+| --- | --- |
+| Double charges that still exist at noon of the next day | 0 |
+| Card payments lost when one acquirer fails | Less than 30 seconds' worth |
+| Payments explained by the books without a person | 99.99% |
+| Money on the merchant's account | On the day the acquirer pays |
+
+## What the system must do, and what it leaves out
+
+It accepts card payments and SEPA direct debits (a bank payment that the merchant collects from the customer's account). It captures, cancels and
+refunds. It keeps the books, pays the merchants out each day, and tells them about every change.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Accepting payments | 99.95% a month | That allows 21.6 minutes of failure in 30 days. In the busiest hour, one minute costs 2,000 payments, or 60,000 euros |
+| Answer to the merchant | At most 10 seconds, always | A customer who waits longer reloads the page and pays again |
+| Our own share of the time | 150 ms for 95 of 100 requests | We cannot make the acquirer faster |
+| Data loss when a data center fails | None | A lost row can be money that nobody looks for |
+| Data loss when a whole region fails | At most 1 minute | The acquirers' records fill the gap |
+| Books | Every entry balances; finished by 10:00 | Payouts leave at 12:00 |
+| Records | 10 years | The EU payment services directive asks for at least 5; tax and trade law can ask for more, so counsel decides |
+
+Left out on purpose: payments at a terminal in the shop, currencies other than the euro, credit for merchants, and the detection of fraud, which has
+its [own case study](./real-time-fraud-detection-pipeline.md). The second proof that EU law often requires, such as a confirmation in the banking
+app, happens before the authorization and is not shown here.
+
+## One million payments a day is 100 per second
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Payments a day | 25,000 merchants × 40 | 1,000,000 |
+| Value a day | × 30 euros | 30 million euros |
+| Cards and bank | 80% and 20% | 800,000 and 200,000 |
+| Average | 1,000,000 ÷ 86,400 s | 12 per second |
+| Busiest hour | 12% of the day ÷ 3,600 s | 33 per second |
+| Peak we build for | × 3 for short bursts | **100 per second** |
+| Calls to our API | × 4 (create, ask, refund, lists) | 400 per second |
+| Database commits | × 4 for each payment | 400 per second |
+| Network | 400 × 3 KB | About 10 Mbit/s |
+
+Now storage. A row in the ledger is called a posting. A payment makes eight of them, as a later section shows.
+
+| What | Calculation | A day |
+| --- | --- | --- |
+| Postings | 1,000,000 × 8, 20,000 refunds × 8, 25,000 payouts × 2 | 8.21 million |
+| Their size | × 250 bytes with indexes | 2.05 GB |
+| Payments with their history | 1,000,000 × 2 KB | 2 GB |
+| Together | | 4.05 GB |
+
+For 13 months, a payer in the EU can report a payment that he or she never authorized. So we keep 13 months in the fast database, which is 1.6 TB, and move
+older ones to cheap object storage. Ten years are 15 TB.
+
+These numbers say something important: **this is not a big system.** A single good database server handles it. The difficulty is that
+no row may be wrong. ([Capacity estimation](../learn/system-design/capacity-estimation.mdx) shows the method.)
+
+## One database for payments and money
+
+When a payment is captured, the ledger must say at the same moment who owes whom how much. Three candidates treat this pair differently.
+
+| | A. Resell one big provider | B. A service and a database for each job | C. One core, one database, a separate card zone |
+| --- | --- | --- | --- |
+| Payment and ledger entry | In the provider's books, copied to ours | Two databases, connected by events | One transaction |
+| When a message is lost or late | The copy is wrong | The books are wrong for a while | Cannot happen inside the core |
+| A second acquirer | Not possible | Possible | Possible |
+| Card numbers | At the provider | In one of the services | In the card zone only |
+| Cost per payment | Highest | Lowest | Lowest |
+
+**C wins.** The deciding question was: what do we have to explain when it goes wrong? In B, a payment can be captured while the ledger does not know it
+yet. That is normal there, so nobody can tell it from an error. In C, [one
+transaction](../learn/data/relational-databases.mdx) writes both or neither.
+
+A remains the better choice for a smaller company, and [comes back below](#a-simpler-design-for-a-smaller-company).
+
+## The parts and their jobs
+
+```mermaid title="The parts of the platform"
+flowchart TB
+  M["Merchant's shop"] -->|"API call"| CORE["Core:<br/>payments and ledger"]
+  M -->|"shows card form from"| CARD["Card zone:<br/>vault and sender"]
+  CORE --> DB[("Core database")]
+  CORE -->|"authorize token, reference"| CARD
+  CARD -->|"70% of cards"| N["Acquirer North"]
+  CARD -->|"30% of cards"| S["Acquirer South"]
+  W["Workers: resolve,<br/>reconcile, pay out"] --> DB
+  W -->|"direct debits, payouts"| B["Bank"]
+  N -->|"settlement file"| W
+  S -->|"settlement file"| W
+```
+
+- **Core** is one program. It answers merchants, moves payments from state to state, chooses the acquirer and writes the ledger.
+- **Card zone** is the only place that sees card numbers. It shows the card form, keeps the numbers in a vault, and talks to the acquirers.
+- **Workers** are the same program, started for jobs that no merchant waits for: they clear up unanswered requests, compare the books, pay out, and send
+  notifications.
+- **Core database** is one PostgreSQL database with two copies. Any relational database with synchronous copies would do.
+
+Notifications to merchants go through an [outbox](../learn/distributed-systems/outbox-and-inbox.mdx): the message is saved with the change and sent
+afterwards. Messages from acquirers go through an inbox, because they arrive twice, late and in the wrong order.
+
+## “Processing” is an honest answer
+
+A merchant needs four calls: create a payment, read it, refund it, and list payouts. This is the first one:
+
+```http
+POST /v1/payments
+Idempotency-Key: b1f0c6d2-1042-a1
+Content-Type: application/json
+
+{"amount": 3000, "currency": "EUR", "order_reference": "1042", "payment_token": "tok_8Qm2"}
+```
+
+```http
+HTTP/1.1 202 Accepted
+
+{"id": "pay_P1", "status": "processing", "order_reference": "1042", "check_again_after_seconds": 5}
+```
+
+The amount is a whole number of cents, because binary fractions cannot hold 0.1 exactly. The token stands for the card, whose number the merchant never sees.
+
+| Answer | Meaning | What the shop should do |
+| --- | --- | --- |
+| 201, `succeeded` | Approved, and we are taking the money | Ship |
+| 402, `declined` | A clear no from the issuer | Offer another way to pay |
+| 202, `processing` | **We do not know yet** | Wait for the message or ask again. Do not ship, and do not say “failed” |
+| 409 | The first request with this key is still running | Repeat later with the same key |
+| 422 | The key is known, but the content differs | Fix the program |
+
+The merchant sends an [idempotency key](../learn/distributed-systems/idempotency-and-delivery.mdx), so a repeated request returns the same payment with its
+current state, and never makes a second one. We keep keys for 30 days.
+
+The key protects against a program that repeats itself, but not against a person who starts again. The new attempt gets a new key, and
+rightly so, since it may use another card. That is why `order_reference` is required: one reference stands for one thing to be paid, and **an order can
+be captured only once**. The failure below depends on this rule.
+
+### The states of a payment
+
+```mermaid title="The states of a card payment"
+stateDiagram-v2
+  [*] --> sent: saved, then sent
+  sent --> authorized: yes
+  sent --> declined: no
+  sent --> unknown: no answer in 8 s
+  unknown --> authorized: acquirer says yes
+  unknown --> declined: acquirer says no
+  unknown --> canceled: given up after 15 min
+  authorized --> capturing: claims the order
+  authorized --> canceled: order already paid
+  capturing --> captured: confirmed, entry 1
+  captured --> settled: in the file, entry 2
+```
+
+Three rules make this small diagram safe:
+
+1. **Save before you send.** The row with the state `sent` is committed before the request leaves. After a crash, the row shows that a question is open.
+2. **`unknown` is a state, not an error.** We may give up after a while and cancel, but we never read silence as a “no”.
+3. **Reserve and take are two requests.** Many small shops would accept a single “sale” request. We always send two, so a late “yes” is only
+   a reservation, and that can be released.
+
+Direct debits have no reservation, so they claim the order before they go into the file for the bank each evening. Refunds and disputes are operations of
+their own, with their own keys and ledger entries.
+
+### Asking instead of repeating
+
+After a timeout, a worker asks the acquirer: “what happened to your request with our reference P1?” It asks after 5 seconds, 30 seconds, 2 minutes and 10
+minutes. If there is still no clear answer after 15 minutes, it sends a cancellation by our reference and tells the merchant “canceled”. We can promise
+that, because without a capture no money is taken.
+
+Sending the same request again with the same key often works too, but only as long as the acquirer remembers the key. Public examples differ: Stripe promises at least 24 hours, Adyen 7 to 14 days. Adyen also lets you cancel by your own reference, up to 24 hours after the authorization.
+These times decide how long your automatic repair may take.
+
+## A ledger that nobody edits
+
+A **double-entry ledger** records every movement of money as an entry with at least two lines that add up to zero. Money never appears or disappears; it
+moves from one account to another. In our tables, plus means “we have it or it is owed to us”, and minus means “we owe it, or we earned it”.
+
+This is the whole life of the 30-euro payment. We assume a debit card with 0.14 euros of costs:
+
+| Account | 1. Captured | 2. Settled | 3. Paid out | Sum |
+| --- | ---: | ---: | ---: | ---: |
+| Owed by the acquirer | +30.00 | −30.00 | | 0.00 |
+| Bank account for merchants' money | | +29.86 | −29.68 | +0.18 |
+| Card costs | | +0.14 | | +0.14 |
+| Merchant, pending | −29.68 | +29.68 | | 0.00 |
+| Merchant, ready for payout | | −29.68 | +29.68 | 0.00 |
+| Our fees | −0.32 | | | −0.32 |
+| **Sum** | **0.00** | **0.00** | **0.00** | **0.00** |
+
+Entries 1 and 2 have eight postings together, the eight of our calculation. Entry 3 is made once per merchant and day.
+
+Read the first row: when a payment is complete, the acquirer owes us nothing. **An account that should return to zero is an alarm that needs no
+programming.** Whatever stays there is money that someone forgot. Stripe describes the same idea for its own ledger.
+
+“Pending” becomes “ready” only when the acquirer has paid us. Otherwise, a missing settlement would be paid from other
+merchants' money.
+
+### How the database keeps the rules
+
+```sql
+BEGIN;
+-- 1. Only one payment may claim an order.
+INSERT INTO order_claim (merchant_id, order_reference, payment_id)
+VALUES (:merchant, '1042', 'P2');            -- primary key: (merchant_id, order_reference)
+-- 2. The state moves once.
+UPDATE payment SET state = 'capturing'
+WHERE id = 'P2' AND state = 'authorized';    -- must change exactly 1 row
+COMMIT;
+
+-- Later, when the acquirer confirms the capture:
+BEGIN;
+UPDATE payment SET state = 'captured'
+WHERE id = 'P2' AND state = 'capturing';     -- 0 rows: seen before, so stop here
+SELECT post_entry('P2', 'captured', :lines); -- refuses lines that do not add up to zero
+COMMIT;
+```
+
+- **Nobody can edit.** The program's database user may call `post_entry` and read. It has no right to update or delete postings. A mistake is
+  corrected with a new entry that says the opposite and points to the old one.
+- **A message that comes twice changes nothing.** The second time, the state has already moved, so there is no second entry.
+- **Two payments cannot claim one order.** If both try in the same millisecond, the primary key makes one wait and then fail.
+- **If the capture fails,** the claim is deleted in the same transaction that records the failure, so the customer can pay again.
+
+Merchants' balances are stored too, and updated in the same transaction. The postings remain the truth, and each night the balances are calculated
+again and compared.
+
+### Which data lives where
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Payments and their operations | Read by number; listed by merchant and day | Core database, one partition per month | 13 months, then archive |
+| Entries and postings | Added at the end; summed by account | Core database, one partition per month | 13 months, then archive |
+| Order claims, merchant keys | One lookup for each request | Core database | 30 days |
+| Settlement files, as received | Written once, read for proof | Object storage that forbids changes | 10 years |
+| Card numbers of saved cards | One lookup by token | Vault in the card zone | Until the customer removes the card |
+
+All access is by a known key or by merchant and time, and the rules span several tables: a relational database fits ([Choosing a data
+store](../learn/system-design/choosing-a-data-store.mdx)).
+
+## Every morning, three books must agree
+
+**Reconciliation** compares our ledger with the acquirer's file and with the bank account, line by line.
+
+| Time | What happens |
+| --- | --- |
+| 06:00 | Files of both acquirers and the bank arrive. Each is stored unchanged and loaded once, recognized by its number |
+| 06:10 | 1.02 million lines are matched by our reference. At 2,000 lines per second, that takes about 9 minutes |
+| 06:20 | Matched lines get entry 2. The total of each file is compared with the transfer on the bank account |
+| Until 10:00 | People look at what did not match |
+| 12:00 | Payouts leave, from “ready” accounts only |
+
+With 99.99% matched, 102 lines remain. At 4 minutes each, that is just under 7 hours of work, one person's day. At 99.9% it would be ten people.
+
+| Difference | Likely reason | What we do |
+| --- | --- | --- |
+| In the file, but we had `unknown` or `canceled` | A late “yes”, or a cancellation that failed | Record it, then refund it at once |
+| We have it, but the file does not | The file closed before it | Wait 2 business days, then ask the acquirer |
+| Amounts differ | A fee we did not know | Book the difference on a separate account, with an owner and a date |
+| The file and the bank transfer differ | A reserve or penalty was kept back | Stop the payouts from this file and call |
+
+The money of the merchants is not ours. EU law requires payment institutions to protect it, for example on a separate account at a bank. So Lindenpay's fees are moved out of
+that account once a day, with an entry like any other. (Parliament adopted the successor of this directive on 15 December 2026, but the old rules still apply.)
+
+## What runs where
+
+Everything runs in one cloud region with three data centers, and a second region receives a copy.
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Core | 6 instances with 2 processors each, two per data center | 400 requests per second at an assumed 50 per processor need 8. If one data center fails, 8 remain |
+| Card zone | 6 instances with 1 processor | It mostly waits for acquirers |
+| Core database | 3 machines with 8 processors and 64 GB memory, 2.5 TB of storage | 1.6 TB of data, and room to grow. A load test must confirm the 400 commits per second |
+| Vault database | A small pair of machines | 2 million saved cards × 1 KB are 2 GB |
+| Second region | A copy of both databases; programs ready to start | Only used when the whole region is lost |
+
+A commit counts only when at least one of the two copies has it on disk. If both were required, one broken copy would
+stop all payments, because PostgreSQL waits for a required copy.
+
+**The way of a request.** The shop's server calls the public API address. A load balancer ends the encryption and passes the request to a core instance on a private
+network. The card form comes from another public address, in the card zone. Databases have no public address. Only the card zone can open connections to the
+acquirers, only to their addresses, and with a certificate that proves who we are.
+
+## Card numbers live in one small room
+
+The **PCI DSS** is the security standard of the card industry. The current version is 4.0.1. It applies to every system that stores, processes or
+transmits card data, or that can affect its security. The best measure is to have few of them.
+
+```mermaid title="Three rings around the card number"
+flowchart TB
+  C["Customer's browser"] -->|"card number"| R1
+  subgraph R1["Ring 1: card zone, full rules"]
+    F["Card form"] --> V["Vault"] --> P["Sender to acquirers"]
+  end
+  subgraph R2["Ring 2: core, no card numbers, but connected"]
+    K["Payments and ledger"]
+  end
+  subgraph R3["Ring 3: separated"]
+    D["Dashboard, support,<br/>reports, archive"]
+  end
+  K -->|"token and amount"| P
+  K -->|"copies without tokens"| D
+```
+
+1. The shop's page contains a frame, and the card form in it comes from the card zone. The number goes straight from the browser to the vault.
+2. The vault returns a **token**, a random word that stands for the card and works only for this merchant.
+3. The core sends “authorize token X for 30 euros” to the card zone. There is no call that returns a card number, for anybody.
+
+Be honest about ring 2. The core holds no card numbers, but it is connected to the zone that does, and its tokens can start a payment. The
+guidance of the PCI council counts connected systems as affected. So the core is part of the assessment. Ring 3 stays outside only if it is really separated. The
+independent assessor decides, not the architect.
+
+The standard shapes the details as well. Card numbers must be unreadable wherever they are stored, including backups and logs. On screens, at most the first digits that
+identify the bank and the last four may appear. The security code is never kept after authorization, not even encrypted. And a service provider like Lindenpay must test the
+walls between the rings at least every six months. [Compliance](../learn/networking-and-security/compliance.mdx) and [Encryption and
+keys](../learn/networking-and-security/encryption-and-keys.mdx) explain the ideas behind this.
+
+### Who would attack, and how
+
+| Threat | What stops it |
+| --- | --- |
+| Stealing card numbers | One small zone, no call that returns a number, encryption with keys from a separate key service |
+| A card number in a log by accident | Log lines are searched for numbers that look like cards before they are stored; a hit raises an alarm |
+| **Changing the bank account of a merchant** | Second login proof, a message to the old address, no payout to the new account for 48 hours |
+| An employee who moves money | Two people for each manual entry and each refund above 500 euros; nobody can edit postings |
+| A stolen API key of a merchant | Keys can create payments and refund to the original card, but not change the payout account |
+| Bots that test stolen cards in a small shop | A limit of attempts for each shop, card and address |
+| Forged messages “from the acquirer” | Signatures are checked, and the message is only a hint: the core asks the acquirer itself |
+
+An attacker who changes a payout account needs no card number at all, and gets a whole day of a merchant's sales.
+
+## A second acquirer, and what else can fail
+
+The vault belongs to Lindenpay and not to an acquirer, so the same card can be sent to either. Both carry real payments every day, 70% and 30%, because a backup
+that nobody uses is a hope. And South must be able to carry all 80 card payments per second.
+
+When may a payment go to the other acquirer? This is the most dangerous decision of the platform:
+
+```mermaid title="May we try the other acquirer?"
+flowchart TB
+  Q1{"Did the request<br/>leave our side?"} -->|"no, connection refused"| Y["Yes, try the other"]
+  Q1 -->|"yes"| Q2{"Was there<br/>an answer?"}
+  Q2 -->|"no"| U["No: state unknown,<br/>ask what happened"]
+  Q2 -->|"yes"| Q3{"What does it say?"}
+  Q3 -->|"acquirer has a fault,<br/>nothing was done"| Y
+  Q3 -->|"issuer declined"| D["No: tell the shop"]
+```
+
+**A payment with an unknown result never moves.** Only new payments do. A [circuit breaker](../learn/distributed-systems/circuit-breakers-and-bulkheads.mdx)
+looks at the last 100 requests to each acquirer. If 20 or more failed or timed out, new payments go to the other one, and a few test requests check whether the first is
+back. At peak, North gets 56 requests per second, so 100 requests and the 8-second timeout take at most 10 seconds. With average traffic it is about 23. Both are within the goal of 30.
+
+The price: up to 550 payments at peak are caught in those 10 seconds and become `unknown`. The workers clear them up.
+
+| Failure | What users notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One instance | Nothing, or one repeated request | Seconds | None |
+| One acquirer | “Processing” for a few hundred customers | Under 30 seconds | None |
+| Database server or data center | Payments fail; shops repeat with the same key | 2 minutes | None |
+| Card zone | No new card payments; direct debits continue | 5 minutes | None |
+| Whole region | No payments | 2 hours, started by a person | Up to 1 minute |
+
+RTO is the longest time until it works again, and RPO is the longest stretch of data that may be lost ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+The last row needs an extra step. The copy in the second region can lag, so up to 6,000 payments may be missing at peak. Before payouts restart, workers ask both
+acquirers for everything they saw in the last hour, compare it with the copy, and add or cancel what is missing.
+
+## 36 of 966 milliseconds are ours
+
+| Part of a card payment | Milliseconds |
+| --- | ---: |
+| Network between shop and us | 30 |
+| Check the key, choose the acquirer | 5 |
+| Save `sent`, with a copy on a second machine | 8 |
+| Vault: token to card number, encryption | 15 |
+| **Acquirer, network, issuer** | **900** |
+| Save the result and claim the order | 8 |
+| **Sum** | **966** |
+
+The capture is sent after the answer to the shop. What matters is what happens during the 900 milliseconds. **No database transaction and no database connection may be held during the
+call to the acquirer.** Normally, 80 payments per second × 1 second means 80 open calls. If an acquirer hangs until the 8-second timeout, there are 640. With
+one database connection for each, a slow bank would take down our database.
+
+### What breaks first at ten times the load
+
+Ten million payments a day are 1,000 per second at peak.
+
+1. **The hottest row.** Every capture at North changes the account “owed by North”. If its balance were one row, it would be locked for about 5 ms each time, so at most 200 changes
+   per second would fit. That is why balances of our own accounts are not updated with each payment, even today. They are summed up once a minute. Only merchants
+   have a live balance, and no merchant is that busy.
+2. **The one database server.** 4,000 commits per second and 40 GB of new data a day are too much to repair or copy calmly. The merchants are then divided among several complete copies of
+   core and database ([cells](../learn/system-design/cell-based-architecture.mdx)). This works because no payment ever touches two merchants. Each cell has its own “owed by North”
+   account.
+3. **The morning.** 10 million lines would need 85 minutes instead of 9. That still fits. But 1,020 differences a day do not, so
+   the matching must improve first.
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **Payments that became `unknown`, for each acquirer** | About 12 in 5 minutes at peak | More than 25 in 5 minutes |
+| Oldest `unknown` payment | Under 15 minutes | Over 20 minutes: the workers are stuck |
+| Share of approved cards, for each acquirer | Compared with the same hour last week | 5 points lower for 10 minutes |
+| Sum of all postings | 0.00 | Anything else: stop payouts |
+| Money “owed by the acquirer”, older than 3 days | 0 | Next working day, not at night |
+| Payouts sent by 12:30 | All | One is missing |
+
+The first row is the first alarm to build. It fires while customers are still at the checkout. Its normal value comes from the assumption at the top: 1 in 2,000 of 80
+requests per second is 2.4 per minute.
+
+The approval rate catches what error rates miss. A wrong field in our request can make issuers say “no” politely. Technically, everything is green. ([Monitoring and
+alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx))
+
+## Changing the books while money moves
+
+A new version of the core goes to 1 of 6 instances first, and its approvals and unknown results are compared with those of the other five for 30 minutes. Two versions
+therefore run at the same time, so a new payment state must be readable by the old version before the new one writes it. The way back is the old version, never a restored
+database, which would forget payments that the acquirers remember.
+
+A change of the routing between acquirers gets the same care: 1% of payments, then 10%, then the rest.
+
+**The risky migration** is the one from the balance column to the ledger:
+
+1. The new program writes ledger entries next to the old balance, in the same transaction. Nobody reads them yet.
+2. Each merchant gets an opening entry with the old balance, against an account called “opening balances”.
+3. For 30 days, both numbers are compared every night. Each difference is explained and its cause repaired.
+4. Payouts read the ledger, first for 100 merchants, then for all. The old column is still written, so the way back stays open.
+5. After another month end, the old column goes.
+
+Step 3 may not be cut short because the numbers “nearly” agree. The reason behind one cent can be a big one.
+
+## Servers are the smallest bill
+
+The prices are list prices of AWS for Frankfurt, without tax or discount, from the price files of December 2026, for 730 hours a month. Other providers
+publish theirs too.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Core database, one writer and two readable copies | 3.523 × 730 | 2,572 |
+| Its storage | 2,500 GB × 0.411 | 1,028 |
+| Core: 12 processors, 24 GB | (12 × 0.03725 + 24 × 0.00409) × 730 | 398 |
+| Card zone: 6 processors, 12 GB | Half of it | 199 |
+| Vault database, a pair | 1.165 × 730 | 850 |
+| Second region: one server and storage, at Frankfurt prices | 1.165 × 730 + 2,500 × 0.137 | 1,193 |
+| Archive after ten years | 15,000 GB × 0.0245 | 368 |
+| Sum | | 6,608 |
+| Keys, second vault copy, network, logs, backups, test systems (assumption) | As much again | 6,608 |
+| **Total** | | **About 13,000** |
+
+That is 0.0004 dollars for each of the 30 million payments a month. Now compare it with the other costs of running the platform. We treat euro and dollar as equal here, since
+only the proportions matter:
+
+| Cost | Calculation | A month | Share |
+| --- | --- | ---: | ---: |
+| Card and bank fees | 24 million × 0.14 + 6 million × 0.05 | 3,660,000 | 92.5% |
+| People who build and run it | 30 × 9,000 | 270,000 | 6.8% |
+| Assessment and security tests | Assumption | 15,000 | 0.4% |
+| Infrastructure | From above | 13,000 | 0.3% |
+
+Of the 14 cents for a card payment, 6 are the **interchange fee** for the issuer. EU law limits it to 0.2% for consumer debit cards and 0.3% for consumer credit cards. The other 8 are our assumption for network and
+acquirer.
+
+One cent less for each card payment saves 240,000 euros a month, 18 times the whole infrastructure. So the second acquirer pays for itself: two
+suppliers compete, and each payment can go where it is cheaper.
+
+## A failure, step by step: the late “yes”
+
+The acquirer is slow, not dead. When it answers, we have stopped listening, and the customer has paid again.
+
+<FlowPlayer scenario={casePaymentProcessing} />
+
+**What limited the damage?** Not the idempotency key: the second attempt had a new one, as it should. Three other things did:
+
+- The first payment was `unknown` and not “declined”, so someone kept asking.
+- Approving and taking the money are separate, so the late “yes” was only a reservation.
+- The order could be claimed once, by whichever payment came first.
+
+If P1 had won the race, P2 would be canceled, and the shop would get “succeeded” with a note that order 1042 is paid by P1.
+
+**What the design changed because of it.** The first draft used the single “sale” request, which saves one call for each payment. In this story, it would have taken 60 euros, and only the
+morning's comparison would have found it. The draft also refused a second attempt while the first was `unknown`. That can block an honest customer for 15 minutes. Now
+the second attempt is allowed, and the claim decides.
+
+What remains: for a while, the customer may see two reservations in the banking app. The confirmation page should say so.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| The settlement file arrives twice | All payments could be settled twice | The file number is stored with the entries; the second load stops |
+| A merchant closes the shop after the payout, and customers want their money back | The merchant owes us money that is gone | New merchants are paid out later, and part of the sum is kept back for some weeks |
+| A direct debit is returned after 7 weeks | Money that we paid out goes back to the payer, who may ask for this without a reason for 8 weeks | An opposite entry against the merchant's balance; the next payout is smaller |
+| A bug books too high a fee | Every entry still adds up to zero, so the sum does not notice | The nightly check against the price list does; opposite entries correct it |
+
+## A simpler design for a smaller company
+
+Large payment providers offer platforms on which each of your merchants has an account. The provider holds the card numbers and pays out. Your part is small:
+
+```mermaid title="The simpler design: one provider does the hard part"
+flowchart TB
+  M["Merchant's shop"] --> A["Our program:<br/>merchants, fees, support"]
+  A --> D[("Our database:<br/>orders, copy of the ledger")]
+  A -->|"create payment, with key"| P["Payment provider:<br/>cards, ledger, payouts"]
+  M -->|"card form"| P
+  P -->|"messages and daily report"| A
+```
+
+Three things from the big design stay, because they cost little: the `unknown` state, one paid payment for each order, and the daily comparison with the provider's report.
+
+When is it the better choice? Assume that the provider costs 0.10 euros more for each payment. Our own card zone and second acquirer need 5 more people and the assessment, 45,000 + 15,000 =
+60,000 euros a month. So both designs cost the same at 600,000 payments a month, or **20,000 a day**. Below that, the simple design wins, and it is ready much sooner. Lindenpay
+handles 50 times as much.
+
+What you give up: when the provider fails, you have no other way. And the saved cards are in its vault, so ask before you sign how you can take them with you.
+
+A middle way is to rent only the vault from a specialized company, and still use several acquirers.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Payments and ledger | One database, one transaction | Separate services with events | A captured payment without an entry cannot exist | One server no longer carries the commits; then divide by merchant |
+| No answer in 8 seconds | A state of its own, and asking | “Declined”, or sending again | Both can charge twice | Never |
+| Taking money | Reserve, then capture | One “sale” request | A late “yes” does no harm | A payment method knows only one step |
+| Second attempt for an order | Allowed, only one captured | Refused until the first is clear | Saves the sale | Merchants cannot give a unique order reference |
+| Card numbers | Own vault in a small zone | Numbers at the acquirer | Both acquirers can use each card | Volume falls below the break-even, or a rented vault is cheaper |
+| Acquirers | Two, both active, 70 to 30 | One, or an idle spare | The spare is proven daily, and prices compete | A third is worth it only for new countries or methods |
+| Payout | Only after settlement | Right after the payment | We never lend money by accident | Merchants would pay for speed; see below |
+| Second region | A copy, switched by a person | Active in both regions | One place decides who has claimed an order | Two hours without payments become unacceptable |
+
+## Your turn
+
+**1. Merchants want their money 30 minutes after each sale, not the next day. What has to change?**
+
+<details>
+<summary>One possible answer</summary>
+
+The money is not there yet, because the acquirer pays a day later. So Lindenpay would lend it. At 30 million euros a day, and with settlement on the next day, that is up to 30 million euros of its own money, and it
+may not come from the account with the other merchants' money.
+
+The ledger gets a new account, “advances to merchants”, and entry 2 pays back the advance instead of filling “ready”. A merchant that disappears has the money
+already, so this is only for merchants with a long history, with a limit and for a fee. The states of a payment do not change.
+
+</details>
+
+**2. A third acquirer has no way to ask for the state of a payment, and does not know idempotency keys. Can you use it?**
+
+<details>
+<summary>One possible answer</summary>
+
+Yes, but an `unknown` payment stays unknown until the next morning's file. You could send a cancellation by your own reference right after each timeout, if the acquirer accepts that. If it doesn't,
+a wrong reservation stays until it expires.
+
+Because we always reserve first, the customer still can't be charged twice, but some will have money blocked for days. So use this acquirer only while both others fail.
+
+</details>
+
+**3. A furniture shop wants customers to pay one order with two cards, 500 euros each. Our rule says that an order can be captured only once.**
+
+<details>
+<summary>One possible answer</summary>
+
+Do not weaken the rule for everybody. The shop uses one reference for each part, such as “1042/1” and “1042/2”, and the guarantee holds for each.
+
+If the second card is declined, the first must be released. So the API needs an option “capture later”, and a limit on how long to wait, because reservations expire.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- PCI Security Standards Council, [document library](https://www.pcisecuritystandards.org/document_library/) and [announcement of version
+  4.0.1](https://blog.pcisecuritystandards.org/just-published-pci-dss-v4-0-1): the current version, which adds and removes no requirements compared with 4.0.
+- PCI Security Standards Council, [questionnaire D for service
+  providers, version 4.0](https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Service-Provider.pdf?agreement=true&time=1651974328100): requirements 3.3.1 (security code), 3.4.1 (display), 3.5.1
+  (storage) and 11.4.6 (test of the separation every six months).
+- PCI Security Standards Council, [tokenization
+  guidelines](https://listings.pcisecuritystandards.org/documents/Tokenization_Guidelines_Info_Supplement.pdf) (2011, a supplement and not a requirement): connected systems, and tokens that can start a payment.
+- European Union, [Directive 2015/2366 on payment services](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32015L2366): protecting customers' money (article 10), records for 5 years (21), 13 months to report
+  an unauthorized payment (71), refund of direct debits within 8 weeks (76 and 77), strong customer authentication (97).
+- European Parliament, [procedure 2023/0209](https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2023%2F0209%28COD%29): the successor of this directive and the vote of 15 December 2026.
+- European Union, [Regulation 2015/751](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32015R0751): the limits for interchange fees (articles 3 and 4).
+- Stripe, [Advanced error handling](https://docs.stripe.com/error-low-level): unknown results after a network error, the same key, and 24 hours.
+- Adyen, [API idempotency](https://docs.adyen.com/development-resources/api-idempotency) and [Cancel](https://docs.adyen.com/online-payments/cancel): keys valid for 7 to 14 days, and canceling by your own reference.
+- Stripe, [Ledger](https://stripe.dev/blog/ledger-stripe-system-for-tracking-and-validating-money-movement): entries that are never changed, and accounts that must return to zero.
+- PostgreSQL, [Log-shipping standby servers](https://www.postgresql.org/docs/current/warm-standby.html): when a commit waits for a copy, and what happens if the copy is gone.
+- Amazon Web Services, price files for Frankfurt: [databases](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv),
+  [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv) and [object
+  storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv), December 2026.

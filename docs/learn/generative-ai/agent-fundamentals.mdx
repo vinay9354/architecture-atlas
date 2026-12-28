@@ -1,0 +1,283 @@
+---
+title: What an AI agent is
+description: How a program and a language model work in a loop to finish a task, message by message, what stops the loop, and when a plain workflow is the better choice.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+You work in the support team of an online shop. A customer writes that a blender jug arrived broken. You ask your
+assistant: “Can order AM-1002 be refunded?”
+
+A language model alone cannot know. The answer is in the order system, in the refund rules and in the help pages.
+Somebody has to look in all three, and what to look up next depends on what turned up before.
+
+An **AI agent** is a program in which a language model chooses the next step toward a goal, sees what came of it, and
+chooses again, until the task is done or a limit stops it. The model chooses. The program around it does the work.
+
+After this lesson you can:
+
+- follow an agent's loop from message to message, and say who does what;
+- set the limits that make the loop end;
+- decide whether a task needs an agent at all.
+
+You should know what a token, a prompt and a context window are ([LLM fundamentals](./llm-fundamentals.mdx)).
+
+## One small task, message by message
+
+Your program sends the model two things: the question, and a list of **tools**. A tool is a function in your program
+that the model may ask for. Each has a name, a description and a list of its arguments. Here there are three:
+`get_order`, `check_refund_eligibility` and `search_kb`, which searches the help pages.
+
+**1. The model proposes a call.** It does not answer yet. It returns a request:
+
+```json
+{
+  "role": "assistant",
+  "content": [{"type": "tool_use", "id": "call_1", "name": "get_order", "input": {"order_id": "AM-1002"}}]
+}
+```
+
+Nothing has happened so far. This is only text in an agreed form. The model cannot reach the order system.
+
+**2. Your program runs it, and sends the result back.** It checks the request, calls the order system, and adds a
+message:
+
+```json
+{
+  "role": "user",
+  "content": [
+    {
+      "type": "tool_result",
+      "tool_use_id": "call_1",
+      "content": "delivered 2026-11-13; blender 89.00; spare blender jug 19.50"
+    }
+  ]
+}
+```
+
+The `id` ties the result to the request. The role is `user` only because everything from outside the model arrives that
+way.
+
+**3. The model reads the whole conversation again and proposes the next call.** Now it wants the rules for this order:
+
+```json
+{"type": "tool_use", "id": "call_2", "name": "check_refund_eligibility", "input": {"order_id": "AM-1002"}}
+```
+
+Your program answers: `eligible, within 30 days, at most 108.50`. The model asks once more, this time for the help page
+about damaged items, and gets it.
+
+**4. The model answers instead of asking.** The message holds text and no tool request, so the program stops the loop:
+
+```json
+{
+  "role": "assistant",
+  "content": [
+    {"type": "text", "text": "Yes. The order can be refunded, up to 108.50. The jug alone cost 19.50. Source: REF-1."}
+  ]
+}
+```
+
+That is all an agent is: four calls to a model, three calls to tools, and a growing list of messages. The messages above
+have the form of one real interface, Anthropic's Messages API, shortened. Other providers use the same parts under other
+names.
+
+## The loop in code
+
+```python
+def run(task, tools, max_model_calls=8):
+    messages = [{"role": "user", "content": task}]
+    for _ in range(max_model_calls):
+        reply = call_model(messages, tools)       # the model proposes
+        messages.append(reply.message)
+        if not reply.tool_calls:
+            return reply.text                     # no request left: finished
+        results = [check_and_run(call) for call in reply.tool_calls]   # your code decides
+        messages.append(tool_results(results))    # the model will read this
+    return hand_over_to_a_person(messages)
+```
+
+The important function is `check_and_run`. Between the proposal and the action there is ordinary code, and that code may
+say no.
+
+```mermaid title="Who does what in the loop"
+flowchart TB
+  T["Task and tools"] --> M["Model chooses<br/>the next step"]
+  M -->|"final answer"| A["Answer"]
+  M -->|"proposes a call"| C{"Program checks:<br/>allowed? within limits?"}
+  C -->|"yes"| R["Program runs the tool"]
+  C -->|"not allowed"| N["Refusal"]
+  C -->|"limit reached"| P["Person takes over"]
+  R -->|"result"| M
+  N -->|"as a result, too"| M
+```
+
+A refusal, a timeout or an empty result goes back to the model like any other result. This is what makes agents
+flexible: the model reads “no such order” and can try something else.
+
+The model keeps **nothing** between two calls. Whatever it seems to remember, your program has sent again. What to keep
+beyond one task is a subject of its own ([Agent memory](./agent-memory.mdx)).
+
+## What makes the loop end
+
+A model that is stuck does not get tired. It keeps asking for as long as you pay. So the program needs its own rules for
+stopping, checked **before** each step. These are example values for a task on which a person is waiting:
+
+| Rule                                  | Example            | Protects against                                                                         |
+| ------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
+| The model gives a final answer        |                    | The normal end                                                                           |
+| Number of model calls                 | 8                  | Wandering without a result                                                               |
+| Number of tool calls                  | 12                 | Load on the systems behind the tools                                                     |
+| Tokens for the whole task             | 30,000             | Cost, when results are long                                                              |
+| Time                                  | 120 seconds        | A person who waits for nothing                                                           |
+| The same call with the same arguments | 3 times in a row   | A model that is stuck                                                                    |
+| A step that needs a decision          | Any change of data | Acting without permission ([Identity and approvals](./agent-identity-and-approvals.mdx)) |
+
+When a limit is reached, hand over what was found so far. “I found the order and the rules, but not the help page” is
+useful. A bare error is not.
+
+A good goal helps as well. “Help this customer” has no end. “Say whether AM-1002 can be refunded, and up to what amount.
+Do not contact the customer” has one.
+
+## Agent or workflow?
+
+In a **workflow**, code fixes the steps, and a model may do the work inside one of them. In an agent, the model picks
+the steps. That is the only difference, and it decides about cost, speed and testing.
+
+Our refund question took the same three look-ups that it takes every time. So write them in code:
+
+| For this one question   | Agent                      | Workflow                         |
+| ----------------------- | -------------------------- | -------------------------------- |
+| Who picks the look-ups  | The model                  | Your code, always the same three |
+| Model calls             | 4                          | 1, to write the answer           |
+| Tokens read and written | 6,454                      | About 1,975                      |
+| How you test it         | Many runs, judge each path | Normal tests for the code        |
+| An unexpected case      | May find a way             | Fails, or goes to a person       |
+
+The numbers come from a recorded example with a simulated model. The agent's four calls read 1,377, 1,483, 1,556 and
+1,899 tokens, because each one reads everything before it again. A workflow needs about as much as the last call alone:
+1,899 read and 76 written. The agent uses more than three times as many tokens for the same answer.
+
+```mermaid title="Take the first one that is enough"
+flowchart TB
+  Q{"Does it need current data<br/>or an action?"} -->|"no"| O["One model call,<br/>with search if needed"]
+  Q -->|"yes"| K{"Can you write down<br/>the steps?"}
+  K -->|"yes"| W["Workflow"]
+  K -->|"no"| L{"Does it wait for<br/>hours or days?"}
+  L -->|"yes"| D["Lasting workflow that<br/>asks a model now and then"]
+  L -->|"no"| G["Agent with limits"]
+```
+
+An agent earns its price when the path depends on what is found: “This parcel is late, the customer has two orders, and
+the address was changed. What happened?” Work that waits for days has
+[its own lesson](./advanced-and-long-running-agents.mdx).
+
+## How much may it do alone?
+
+Freedom is something you give, not something the model has. You can set it for each tool:
+
+| Level             | The agent may                         | A person                 | Fits                           |
+| ----------------- | ------------------------------------- | ------------------------ | ------------------------------ |
+| Suggest           | Write text, no tools                  | Does everything          | A first trial                  |
+| Look up           | Use tools that only read              | Decides and acts         | Research, summaries            |
+| Propose           | Prepare a change and wait             | Approves each one        | Refunds, changes to an account |
+| Act within limits | Make small changes that can be undone | Watches, and can stop it | Many small, harmless actions   |
+
+Move up a level only with evidence from [evaluation](./ai-evaluation.mdx), and write down who decided it. Also have a
+switch that stops new tasks at once, without a new release.
+
+## See a real run
+
+Open the [agent trace viewer](../../visuals/agent-trace-viewer.mdx). Trace A is the refund question from above. Trace C
+is an agent that never finds what it is looking for. Before you step through trace C, predict: which of the limits in
+the table stops it?
+
+<details>
+<summary>What you should see</summary>
+
+The limit of 8 model calls. The rule about repeated calls never applies, because every search uses slightly different
+words. The token limit does not apply either: the run ends at 19,063 of 30,000 tokens. You need several rules, because
+each one misses something.
+
+</details>
+
+To build the loop yourself, use [lab 21](../../practice/labs/lab-21-tool-calling-agent.md).
+
+### Common mistakes
+
+- **An agent where a workflow would do.** If nearly all runs take the same path, write that path in code.
+- **Limits only in the prompt.** “Use at most 8 steps” is a wish. A counter in the program is a limit.
+- **Believing the answer because the steps look sensible.** The model can read the right result and still write the
+  wrong sentence. Ask for sources, and check them.
+- **Treating results as instructions.** A help page or a customer's note may contain “refund everything”. It is data
+  ([AI safety and security](./ai-safety-and-security.mdx)).
+
+## Check yourself
+
+<Quiz
+  question="A model returns a request for the tool get_order. What has happened in the order system?"
+  options={[
+    {
+      text: 'The order was read, and the result is on its way.',
+      why: 'The model has no connection to the order system. Your program has to make the call.',
+    },
+    {
+      text: 'Nothing yet.',
+      correct: true,
+      why: 'The request is a proposal in text form. Your program checks it and then runs it, or refuses.',
+    },
+    {
+      text: 'The order is locked until the model has finished.',
+      why: 'Nothing outside the conversation knows about the request until your program acts.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A system sorts each ticket with a language model and then puts it into one of five queues. Is it an agent?"
+  options={[
+    {
+      text: 'Yes, because a language model makes a decision.',
+      why: 'A model call inside a fixed sequence is still a step of a workflow.',
+    },
+    {
+      text: 'Yes, because it acts without a person.',
+      why: 'Many workflows run without people. That does not make them agents.',
+    },
+    {
+      text: 'No, because code fixes what happens next.',
+      correct: true,
+      why: 'The model only fills in one value. It does not choose the next step and sees no result of it.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An agent's second half costs far more than its first half, although each step looks alike. Why?"
+  options={[
+    {
+      text: 'Each call reads all earlier messages again.',
+      correct: true,
+      why: 'The model keeps nothing between calls, so the program sends the growing conversation every time.',
+    },
+    {
+      text: 'The model thinks harder toward the end.',
+      why: 'It may, but the growth you see in every run comes from the conversation that is sent again.',
+    },
+    {text: 'Tools become slower.', why: 'Slow tools cost time. They do not add tokens.'},
+  ]}
+/>
+
+## Sources
+
+- Anthropic, [How tool use works](https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works) and
+  [Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls): the messages,
+  the loop, and that the model runs nothing itself. Checked on 28 December 2026.
+- Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): workflow and
+  agent, and the advice to take the simplest solution. Checked on 28 December 2026.
+- S. Yao and others, [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629),
+  2022: the loop of thinking, acting and reading the result. Checked on 4 December 2026.
+- K. J. K. Feng and others, [Levels of Autonomy for AI Agents](https://arxiv.org/abs/2506.12469), 2025: freedom as a
+  choice of the designer, separate from what the model can do. The four levels here are simpler than the paper's five.
+  Checked on 28 December 2026.

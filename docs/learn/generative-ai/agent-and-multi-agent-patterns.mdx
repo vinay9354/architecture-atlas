@@ -1,0 +1,225 @@
+---
+title: Agent patterns, alone and in teams
+description: How to arrange model calls for a task, what each arrangement costs, when several agents beat one, and what goes wrong between them.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+Your agent sometimes gives a wrong answer. A colleague suggests a second agent that checks the first. Another one wants
+a planner, because the tasks are long. A third one wants a specialist for refunds and one for deliveries. After a month
+you have five agents. A task that took 5 seconds takes 40, and the answers are no better.
+
+An **agent pattern** is a way to arrange model calls: who decides the next step, who does the work, and who checks it.
+Each extra role costs calls, time and one more place where facts get lost. So it has to earn its place.
+
+After this lesson you can:
+
+- count the model calls of a pattern before you build it;
+- choose between one agent, a fixed workflow and a team of agents;
+- hand work from one agent to another without losing facts or rights.
+
+You should know [the agent loop](./agent-fundamentals.mdx).
+
+## Patterns for one agent
+
+**Decide after each result.** The model looks something up, reads the result and chooses the next step. The paper that
+made this popular calls it **ReAct**, for reasoning and acting. It handles surprises well, because nothing is decided
+too early. If two look-ups do not depend on each other, let the model ask for both at once. That saves a round.
+
+**Plan first, then act.** One call writes a list of steps. Then the steps run, by code or by a smaller model. A person
+can read the plan and approve it before anything happens, and independent steps can run side by side. The weakness is
+that the plan was made before anybody saw the data. If the first result is a surprise, the plan has to be made again.
+
+**Try, check, improve.** The model gets feedback on its result and tries again. This works when the feedback is real: a
+failed test, an error from a schema, a rule that says “more than the order cost”. It works badly when the feedback is
+only the same model's opinion of its own text.
+
+```mermaid title="Two ways to order the thinking"
+flowchart TB
+  subgraph R["Decide after each result"]
+    R1["Model chooses a step"] --> R2["Run it"]
+    R2 -->|"result"| R1
+  end
+  subgraph P["Plan first"]
+    P1["Model writes a plan"] --> P2["Run all steps"]
+    P2 -->|"surprise: plan again"| P1
+  end
+  R ~~~ P
+```
+
+## Patterns that are workflows
+
+Some useful arrangements are not agents at all. Code fixes the path, and models fill in the steps.
+
+- **Router.** The first step sorts each request and sends it to the right place: a simple question to one cheap call, a
+  difficult case to an agent. This is often the best way to save money, because most requests are simple.
+- **Chain.** One step after the other, for example draft, translate, shorten.
+- **Side by side.** Independent parts run at the same time, or the same question runs three times and the majority
+  counts. This saves time, not money.
+
+## Count the calls
+
+Take one refund task: three look-ups and one proposed refund. Assume 3,000 tokens read and 200 written for each model
+call. This is what the patterns need:
+
+| Pattern                                            | Model calls | Tokens |
+| -------------------------------------------------- | ----------: | -----: |
+| Workflow: code does the look-ups, a model explains |           1 |  3,200 |
+| Plan first, code runs the plan                     |           2 |  6,400 |
+| One agent, asks for independent look-ups together  |           3 |  9,600 |
+| The same, plus a second model that checks          |           4 | 12,800 |
+| Plan first, a model carries out each of four steps |           6 | 19,200 |
+| A leader with three workers                        |           8 | 25,600 |
+
+All of them make the same four tool calls. The last row costs 2.7 times as much as one agent and finds out nothing more.
+It has one call to split the work, two for each worker (act, then report) and one to put the reports together.
+
+At 3,000 tasks a day, each extra call for a task adds 9.6 million tokens a day. Do this sum before you add a role.
+
+## Teams of agents
+
+In a **multi-agent system**, several agents each have their own instructions, tools and conversation. There are four
+common forms:
+
+| Form               | How it works                                                | Good for                              | Typical failure                                 |
+| ------------------ | ----------------------------------------------------------- | ------------------------------------- | ----------------------------------------------- |
+| Leader and workers | One agent splits the task, others work, the leader combines | Broad research with independent parts | Two workers do the same, or a part is forgotten |
+| Writer and critic  | One writes, one checks against clear criteria               | Texts or code with testable rules     | Both share the same blind spot, or never finish |
+| Handing over       | One agent gives the whole task to another, or to a person   | A change of responsibility            | The receiver has to ask everything again        |
+| Free group         | Agents pass work among themselves, nobody leads             | Experiments                           | Nobody can say who decided, or when it ends     |
+
+```mermaid title="A leader with workers"
+flowchart TB
+  Q["Broad question"] --> L["Leader: splits the task"]
+  L -->|"part 1, with limits"| A["Worker A<br/>own conversation"]
+  L -->|"part 2, with limits"| B["Worker B<br/>own conversation"]
+  L -->|"part 3, with limits"| C["Worker C<br/>own conversation"]
+  A -->|"short report"| S["Leader: combines<br/>and answers"]
+  B -->|"short report"| S
+  C -->|"short report"| S
+```
+
+### The real gain is separate room to think
+
+A model's context window is limited, and everything in it is paid for again with each call. Three workers can each read
+100 pages and send back half a page. The leader reads one and a half pages instead of 300. That, and working side by
+side, is what a team adds. Giving agents job titles adds nothing by itself.
+
+Anthropic described this in 2025 for its research feature. A leader starts several workers that search at the same time:
+
+- In its own test for research questions, the team did **90.2 percent better** than a single agent with the stronger
+  model.
+- It also used far more: agents needed about **4 times** the tokens of a chat, and teams about **15 times**.
+- The company names cases that fit badly: tasks where all agents need the same context, or depend on each other a lot.
+  Most coding tasks were among them.
+
+These are one company's figures for its own product. The direction is what helps you: pay for a team if the question is
+broad, the parts are independent and the answer is worth it. The
+[case study on a research workflow](../../case-studies/multi-agent-research-workflow.md) designs one.
+
+### One agent or several?
+
+Start with one. Add a second only if you can name the reason:
+
+- the parts are independent, and one conversation cannot hold them;
+- a part needs **other rights**, for example only the finance agent may see bank details;
+- another team or company owns that part and changes it on its own ([MCP and A2A](./mcp-and-a2a-protocols.mdx)).
+
+“The prompt has become long” is not on the list. First remove tools and rules that this task does not need, or put a
+router in front.
+
+## Working together without losses
+
+**Hand over facts, not a chat.** The receiver needs the goal, what was found and where, what was already done, and what
+is still open. Use a fixed form with fields. A form shows when something is missing.
+
+**Do not pass everything through the leader.** Each summary drops details. If a worker produces something long, let it
+save the result and send a reference.
+
+**Pass on the rights of the person, never more.** A worker acts for the same user as the leader, with only the tools for
+its part. Otherwise a user could reach through the leader what is closed to them.
+
+**Treat reports as data.** If one worker reads a web page with hidden instructions, these can travel to the leader
+inside its report. The checks before each action must therefore stand outside all agents
+([Identity and approvals](./agent-identity-and-approvals.mdx)).
+
+**One budget for the whole task.** With 8 calls for each agent, a leader and five workers may use 48. Count by task,
+across all of them.
+
+### Common mistakes
+
+- **A second model as inspector where a rule would do.** “The amount is not above the price” is one line of code, and it
+  is right every time.
+- **Checking without an end.** Allow two rounds. After that, a person decides.
+- **Copying the company's departments.** Agents do not need a sales team and a legal team. They need separate context or
+  separate rights.
+- **Comparing only the answers.** Compare tokens and seconds too, on the same set of test questions
+  ([AI evaluation](./ai-evaluation.mdx)).
+
+## Check yourself
+
+<Quiz
+  question="Your agent makes three calls for each task. You add a critic that reads the result once and never objects. What did you get?"
+  options={[
+    {
+      text: 'More safety, because two models agree.',
+      why: 'If the critic is the same model with the same information, it often makes the same mistake.',
+    },
+    {
+      text: 'A third more tokens, and perhaps nothing else.',
+      correct: true,
+      why: 'Four calls in place of three. Measure whether the critic ever finds a real mistake, or replace it by a rule in code.',
+    },
+    {
+      text: 'Shorter waiting times.',
+      why: 'The critic can only start when the agent has finished, so the task takes longer.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Which task suits a leader with several workers best?"
+  options={[
+    {
+      text: 'Compare the return rules of 30 shops.',
+      correct: true,
+      why: 'The parts are independent, each needs much reading, and each result is short.',
+    },
+    {
+      text: 'Fix a bug that involves three files.',
+      why: 'The changes depend on each other. Everyone would need the same context.',
+    },
+    {text: 'Tell a customer where the parcel is.', why: 'One look-up answers it. A workflow is enough.'},
+  ]}
+/>
+
+<Quiz
+  question="An agent hands a case to a colleague of yours, who then asks the customer for the order number again. What was missing?"
+  options={[
+    {text: 'A better model.', why: 'The first agent knew the number. It did not get across.'},
+    {
+      text: 'The complete conversation as an attachment.',
+      why: 'Then your colleague has to search in it, and probably asks anyway.',
+    },
+    {
+      text: 'A form with goal, findings and open points.',
+      correct: true,
+      why: 'A fixed form makes the important facts visible, and an empty field shows what is missing.',
+    },
+  ]}
+/>
+
+## Sources
+
+- Anthropic,
+  [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system),
+  2025: the test result, the token figures, tasks that fit badly, and saving results outside the leader. Checked on 28
+  December 2026.
+- Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): router,
+  chain, parallel steps, leader and workers, writer and critic. Checked on 28 December 2026.
+- S. Yao and others, [ReAct](https://arxiv.org/abs/2210.03629), 2022, and L. Wang and others,
+  [Plan-and-Solve Prompting](https://arxiv.org/abs/2305.04091), 2023: deciding after each result, and planning first.
+  Checked on 4 December 2026.
+- A. Madaan and others, [Self-Refine](https://arxiv.org/abs/2303.17651), and N. Shinn and others,
+  [Reflexion](https://arxiv.org/abs/2303.11366), 2023: improving with feedback. Checked on 4 December 2026.

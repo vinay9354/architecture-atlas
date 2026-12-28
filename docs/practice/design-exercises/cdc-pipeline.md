@@ -530,22 +530,22 @@ it is the target and not the launch design.
 - [Data platform exercises](./data-platform-exercises.md) — the collection this exercise belongs to;
   see also the [data lake exercise](./data-lake.md), which consumes this pipeline's Bronze output, and
   the [real-time analytics exercise](./real-time-analytics.md), which consumes `order-events`.
-- [Relational databases and SQL internals](../../learn/data/relational-databases.md)
+- [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
   — WAL, replication, and why the log exists.
-- [Advanced database architecture](../../learn/data/advanced-databases.md) — CDC
+- [Advanced database architecture](../../learn/data/advanced-databases.mdx) — CDC
   in depth.
-- [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md)
+- [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx)
   — partitions, compaction, retention, and replay.
-- [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md) — event
+- [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx) — event
   contracts and the outbox.
 - [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
   — dual writes, outbox, and idempotent consumers.
-- [Batch, streaming, ETL, ELT, and pipelines](../../learn/data/data-pipelines.md)
-  and [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md)
+- [Batch, streaming, ETL, ELT, and pipelines](../../learn/data/data-pipelines.mdx)
+  and [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
   — Bronze, Silver, and Gold.
 - [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md) —
   the same logical replication mechanism used for a database migration.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md) —
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) —
   pseudonymization and erasure.
 
 ## References

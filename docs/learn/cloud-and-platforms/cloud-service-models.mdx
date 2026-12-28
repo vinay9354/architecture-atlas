@@ -1,0 +1,217 @@
+---
+title: Who does what in the cloud
+description: What a cloud provider takes over with a rented machine, a managed service or a finished application, what always stays your job, and what leaving costs.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+A museum moves its ticket shop to the cloud. Three months later a stranger finds a file with 8,000 visitor addresses on the
+internet. The museum says: “But the cloud provider takes care of security!” The provider says: “You set that storage to
+public.” The provider is right.
+
+**Cloud computing** means renting computers, storage and software over the network, in minutes, and paying for what is measured.
+A **service model** says which part of the work you rent along with it. The line between the provider's work and yours is
+called **shared responsibility**.
+
+After this lesson you can:
+
+- say who does which job for a rented machine, a managed service and a finished application;
+- choose the right kind for each part of a system;
+- judge how hard it would be to leave a service again.
+
+You only need to know that an application runs on an operating system, and that this runs on a computer.
+
+## Three kinds of service
+
+The more finished the thing you rent, the less you have to do, and the less you can change.
+
+| You rent                    | Official name                              | Example                           | You still bring                       |
+| --------------------------- | ------------------------------------------ | --------------------------------- | ------------------------------------- |
+| A machine, a disk, a network | **Infrastructure as a service** (IaaS)    | A virtual machine                 | Operating system updates, your program, your data |
+| A place to run your code, or a database that is looked after | **Platform as a service** (PaaS) | A managed database, an application platform | Your program, its settings, your data |
+| A finished application      | **Software as a service** (SaaS)           | Email, a newsletter tool          | Your users, your settings, your data  |
+
+These three come from a definition by the American standards institute NIST from 2011. Two more names have become common since:
+
+- **Functions as a service** (FaaS): you hand over one function, and the provider runs it whenever something happens. Often you pay
+  nothing while nothing runs. Microsoft counts this as PaaS.
+- **Containers as a service** (CaaS): you hand over packed programs, called [containers](./containers-and-images.mdx), and the
+  provider runs the system that places them on machines.
+
+Do not argue about the names. Ask what the provider does.
+
+## Who does which job
+
+This is Microsoft's published split, a little shortened. Amazon and Google draw the line in much the same way.
+
+| Job                                        | Rented machine | Managed service | Finished application |
+| ------------------------------------------ | -------------- | --------------- | -------------------- |
+| Your data                                  | **You**        | **You**         | **You**              |
+| Accounts, and who may see what             | **You**        | **You**         | **You**              |
+| Settings                                   | **You**        | **You**         | **You**              |
+| The application                            | You            | Both            | Both                 |
+| Network rules                              | You            | Both            | Provider             |
+| Operating system and its updates           | You            | Provider        | Provider             |
+| Computers, cables, building                | Provider       | Provider        | Provider             |
+
+Look at the first three rows. **They never move.** The visitor list of the museum was data, with a wrong setting, visible to the wrong
+people: three times “you”. No contract and no more expensive service changes that.
+
+Look at the word “both” as well. Things go wrong there because each side thinks that the other one does it. With a managed database, the
+provider updates the database software. But you decide who may log in, whether it can be reached from the internet, and how
+long backups are kept.
+
+### The same word can hide a different line
+
+“Managed Kubernetes” is a good example. [Kubernetes](./kubernetes.mdx) runs containers on many machines. In Amazon's service, Amazon
+looks after the part that controls the cluster. The machines on which your programs run are normally yours, with their operating
+system and its security updates. Other offers take over the machines too.
+
+So read the page about shared responsibility **for the exact service**, and write one line into your documents: who updates, who backs
+up, who checks access. If nobody can fill in a field, you have found a gap before an attacker does.
+
+## Choose for each part, not for the company
+
+You do not have to decide once for everything. Start with the most finished offer, and go down a step only for a reason.
+
+```mermaid title="Start with the most finished offer"
+flowchart TB
+  A{"Is there a finished application that fits?"}
+  A -->|"yes"| S["Use it (SaaS)"]
+  A -->|"no, we need our own code"| B{"Does a platform run this code as it is?"}
+  B -->|"yes"| P["Managed platform (PaaS, functions)"]
+  B -->|"no, it needs more control"| C{"Does it run in a container?"}
+  C -->|"yes"| K["Container service"]
+  C -->|"no, it needs the operating system"| I["Rented machine (IaaS)"]
+```
+
+The museum ends up with a mix, and that is normal:
+
+| Part                      | Choice                 | Reason                                                                    | Still the museum's job                    |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------- | ----------------------------------------- |
+| Newsletter                | Finished application   | Every museum sends newsletters; nothing special here                      | Who may export the addresses              |
+| Ticket shop               | Application platform   | Own code, but no wish to look after machines                              | The code and the libraries in it          |
+| Orders                    | Managed database       | Running a database at night is no fun, and wins no visitors               | Access, table design, trying a restore    |
+| Turnstile software        | Rented machine         | The maker supports only one old operating system version                  | Everything above the hardware             |
+
+[Compute options](./compute-options.mdx) looks closely at the middle rows. Whether to build something at all is a question for
+[comparing costs and vendors](../architecture-practice/comparing-costs-and-vendors.mdx).
+
+## You pay for what is running, not for what is used
+
+The cloud can grow and shrink with demand. This is called **elasticity**. It saves money only if the thing on your bill shrinks.
+
+Assume that the ticket shop needs one server most of the time, and four during the 40 busiest hours of a month. A month has about 730
+hours.
+
+```text
+always four servers:   4 × 730          = 2,920 server hours
+growing and shrinking: 1 × 730 + 3 × 40 =   850 server hours, 29% of that
+```
+
+Now assume that the shop runs in containers on four rented machines that are always on. At night it shrinks from four containers to one. The bill stays
+the same, because it lists machines, not containers. A database that is billed by its size also costs as much at 3 a.m. as at noon. So
+first ask: **what exactly is counted?** More about this in [cloud cost](../reliability-and-operations/cloud-cost.mdx).
+
+## Where the cloud can stand
+
+The service model says who does the work. A second word says where the machines are and who shares them.
+
+| Name              | Meaning                                                              | Typical reason                                            |
+| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Public cloud**  | The provider's data centers, shared by many customers who cannot see each other | The normal case                                |
+| **Private cloud** | For one organization only, in its own building or elsewhere          | Rules, or steady load on machines you already own         |
+| **Hybrid cloud**  | Both, connected with each other                                      | Something must stay in the building, such as a machine control |
+| **Multi-cloud**   | Services from two or more providers                                  | An acquired company, or one service that only one provider has |
+
+NIST also names the community cloud, which a group of organizations with the same needs shares, for example several authorities.
+Connecting several places is a subject of its own: [hybrid and
+multi-cloud](../enterprise-and-industry/hybrid-and-multi-cloud.mdx).
+
+## Portability and lock-in
+
+“If we use this service, we can never leave!” You nearly always can. The question is what it costs. **Lock-in** is the time, money
+and risk of moving to another provider. You pay it only if you move.
+
+| What holds you                               | Hard to move? | What helps                                                        |
+| -------------------------------------------- | ------------- | ----------------------------------------------------------------- |
+| A standard database such as PostgreSQL       | A little      | Avoid functions that only this provider has                       |
+| Programs in containers                       | A little      | They run elsewhere; the settings around them need work            |
+| A queue or function with its own interface   | Medium        | Keep the calls to it in one place in your code                    |
+| Rules about who may do what                  | Very          | Write them as code, so that you at least know them all            |
+| Large amounts of data                        | More each year | Delete what you do not need; keep open file formats              |
+| What your team has learned                   | Very          | Nothing, but count it                                             |
+
+A useful comparison: what does the service save you **each year**, and what would leaving cost, **times the chance that you will
+really leave**? Suppose a managed queue saves 20 working days a year, and replacing it would take 30 days once. Then it has paid for its
+own exit after a year and a half.
+
+The most expensive protection is to use only what every provider has. You then do all the work yourself from the first day, for a move that
+may never come. A one-page plan is cheaper: how do we get our data out, in which format, and how long does it take?
+
+### Common mistakes
+
+- **“It is managed, so it is backed up.”** Look at what is backed up, for how long, and try to restore it once.
+- **Moving old servers one to one, and stopping there.** You then have the same work as before, on rented machines. Plan the second
+  step.
+- **Functions without a limit.** A thousand run at once and each opens a connection to a database that can take a hundred. Set a limit,
+  or put a [queue](../system-design/queues-and-logs.mdx) in between.
+- **A plan for emergencies that needs the provider's control panel.** In a large outage this may be the part that fails. See [static
+  stability](../reliability-and-operations/failure-containment.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A company uses a finished application for its customer list. A former employee can still log in and copies the list. Whose job was it to prevent this?"
+  options={[
+    {
+      text: 'The company\'s.',
+      correct: true,
+      why: 'Accounts and access stay with the customer in every service model. Closing the account when someone leaves is the company\'s job.',
+    },
+    {text: 'The provider\'s, because it runs the whole application.', why: 'It runs the software. It cannot know who has left your company.'},
+    {text: 'Nobody\'s, since the login worked as designed.', why: 'The login did work. That is exactly why somebody has to remove old accounts.'},
+  ]}
+/>
+
+<Quiz
+  question="A serious hole is found in an operating system. For which part of the museum's system must the museum itself install the update?"
+  options={[
+    {text: 'The managed database.', why: 'There the provider looks after the operating system.'},
+    {text: 'All of them, because security is always shared.', why: 'Shared means divided. For managed services this job is on the provider\'s side.'},
+    {
+      text: 'The rented machine for the turnstiles.',
+      correct: true,
+      why: 'With a rented machine, everything from the operating system up is yours.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="At night, a service shrinks from nine containers to three. The bill does not change. What is the most likely reason?"
+  options={[
+    {text: 'Elasticity takes a few months to show on a bill.', why: 'Usage is measured all the time. A smaller number of machines would show at once.'},
+    {
+      text: 'The machines under the containers stay on.',
+      correct: true,
+      why: 'The bill counts machines. Their number must shrink as well, or something else must use the free room.',
+    },
+    {text: 'Containers are more expensive at night.', why: 'The containers are not on the bill at all here. The machines are.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- NIST, [The NIST Definition of Cloud Computing](https://csrc.nist.gov/pubs/sp/800/145/final), SP 800-145, 2011: the three service
+  models, and public, private, hybrid and community cloud.
+- Microsoft, [Shared responsibility in the cloud](https://learn.microsoft.com/en-us/azure/security/fundamentals/shared-responsibility):
+  the table of jobs, and functions as an example of PaaS.
+- Amazon Web Services, [Shared responsibility model](https://aws.amazon.com/compliance/shared-responsibility-model/): the split for
+  rented machines and for managed storage.
+- Google Cloud, [Shared responsibilities and shared fate](https://docs.cloud.google.com/architecture/framework/security/shared-responsibility-shared-fate):
+  data and access rules stay with the customer in every model.
+- Amazon Web Services, [Security in Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/security.html): who looks after which
+  part of managed Kubernetes.

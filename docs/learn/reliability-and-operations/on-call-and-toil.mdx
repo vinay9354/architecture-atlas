@@ -1,0 +1,192 @@
+---
+title: On call without burning out
+description: How many people a rotation needs, how many calls are too many, what happens when nobody answers, and how to get rid of work that repeats itself.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A team of three looks after a service. Each is on call every third week, and the phone rings seven times a day. After
+half a year, one of them leaves. Now two are left, and it rings just as often.
+
+Being **on call** means that you can be reached at an agreed time and will react to an urgent alert within minutes.
+People often treat it as a matter of goodwill. It is better to treat it as a calculation: it has a capacity, and you can
+overload it like any server.
+
+After this lesson you can:
+
+- calculate how many people a rotation needs;
+- set a limit for interruptions, and act when it is broken;
+- recognize toil, and decide whether automating it is worth it.
+
+You should know which alerts deserve a phone call at all ([Monitoring and alerting](./monitoring-and-alerting.mdx)).
+
+## How many people do you need?
+
+Google's SRE book gives two limits: an engineer should spend at most **25%** of the time on call, and at least half on
+projects that improve the system.
+
+With one person on call and shifts of one week, the share is 1 divided by the size of the team. Many teams have two on
+call, a first and a second who steps in. Then it is 2 divided by the size.
+
+| Team size | One on call | Two on call |
+| --------: | ----------: | ----------: |
+|         3 |         33% |         67% |
+|         4 |         25% |         50% |
+|         6 |         17% |         33% |
+|         8 |         13% |         25% |
+
+So a team at one location needs four people for one on call, and eight for two. Four is too tight in practice, because of holidays
+and illness. Six is a more honest number.
+
+If your team is smaller, more alerts or more goodwill will not help. Share a rotation with a neighboring team, or agree
+that the service is only looked after during the day. Two teams in distant time zones can also pass the duty on, so that
+nobody works at night.
+
+The opposite is a problem too. Somebody who is on call twice a year has forgotten how everything works.
+
+## How many calls are too many?
+
+One incident takes about six hours on average, says the same book: not only the repair, but also the search for reasons,
+the review and the fix. So a shift of 12 hours can handle at most **two**, and on most days there should be none.
+
+Your team should set its own number. For example: at most two pages per week on call, and at most one at night. If it is
+higher for two weeks in a row, improving the alerts comes first in the next plan. Without such a rule, “too noisy” is
+only a feeling.
+
+### An example with numbers
+
+A team looks after the parcel tracking of a shop. Each of its alerts looked at a possible cause. All numbers are assumptions.
+
+| Alert                                                  | Calls per week |
+| ------------------------------------------------------ | -------------: |
+| Some requests slow in any five minutes                 |             20 |
+| More than 1,000 messages waiting                       |             14 |
+| Processor above 80%, until another copy starts         |              7 |
+| One of twelve delivery companies is late               |              6 |
+| Cache memory above 75%                                 |              2 |
+| **Together**                                           |         **49** |
+
+That is seven a day. With 15 minutes each, it is over 12 hours per week, only to find out that nothing is wrong. About
+**once a month**, customers really noticed something.
+
+Take the second row: at 70 messages per second, 1,000 messages are 14 seconds of work. Nobody will ever notice.
+
+The team now pages only when the error budget burns too fast, or when data is in danger. Everything else becomes a
+ticket or a chart. The history of the last six months shows what remains: about 3.5 calls per month, or 0.8 per week.
+With six engineers, each of them is called about seven times **a year**.
+
+Not one of the old alerts was wrong. The processor really was above 80%. It was just nobody's emergency.
+
+## When nobody answers
+
+Phones run out of battery. Write down what happens then, and let the alerting tool do it, so that nobody has to decide
+at three in the morning.
+
+```mermaid title="An alert finds somebody"
+sequenceDiagram
+  participant T as Alerting tool
+  participant F as First on call
+  participant M as Backup or manager
+  participant P as Platform team
+  T->>F: message with chart and instruction
+  Note over F: no answer for 5 minutes
+  T->>F: phone call
+  Note over F: no answer for 5 more minutes
+  T->>M: call the next person
+  M-->>T: I have it
+  M->>P: the cluster is full, please help
+```
+
+There are two kinds of **escalation** here. The first looks for **any** person who is awake. The second brings in a
+person with **other skills**. Asking for the second is not a weakness. Agree in advance whom you may call, and that you
+may.
+
+How long may the first person take? That depends on the target. At 99.99% per quarter, about 13 minutes of failure are allowed, so
+somebody has to react within minutes. For an internal report, half an hour is fine.
+
+## What makes a shift bearable
+
+- **A handover** of 15 minutes. Which alerts rang, what is unfinished, what is planned this week?
+- **Every call is looked at.** Did somebody have to act? If not, the alert is changed or deleted the same week.
+- **A second person to ask.** A new colleague goes along for one or two rounds before being alone.
+- **Pay or free time**, and a free morning after a bad night.
+- **The people who build the service also look after it.** Then they feel their own mistakes, and can repair them for
+  good. This only works if they are given time for it.
+
+## Toil: work that leaves nothing behind
+
+After a week on call you may have been busy all the time, and the system is exactly as it was. The SRE book calls this
+**toil**. Work is toil if it is:
+
+- done by hand, again and again;
+- something a machine could do;
+- a reaction to an interruption, not a plan;
+- without lasting value;
+- growing with the service: twice the customers, twice the work.
+
+Restarting a program before every sale is toil. Writing the review of an incident is not, because something remains.
+Neither are team meetings. They may be tiresome, but they are not work on the running service.
+
+Google tries to keep all such operational work **below half** of an engineer's time. Toil has a habit of filling the
+week, and then nobody has time to remove it.
+
+### Is automating it worth it?
+
+Suppose a colleague reopens blocked accounts by hand, 15 times a week, 20 minutes each. That is 5 hours a week. A tool
+would take 40 hours to build. It has paid for itself after 8 weeks.
+
+Before you build, take these steps in order:
+
+1. **Can the work disappear?** Why are the accounts blocked? Perhaps one setting is too strict.
+2. **Can the user do it alone?** A button on the login page is better than a tool for support.
+3. **Can a program do it?** First write down the steps, then make them a script, and only then let it run by itself,
+   with a limit on how much it may change.
+
+A program that restarts a service every night can also hide a fault for years. Count how often it runs, and treat a
+rising number as a ticket.
+
+### Common mistakes
+
+- **A hero.** One person knows everything and is always called. That works until the holiday.
+- **Alerts with a silent agreement.** “Ignore that one, it always does this.” The next new colleague does not know, or
+  the next real failure looks the same.
+- **Counting only the calls.** Fifty small requests in the chat also destroy a day. Give them one channel and one person per
+  day.
+
+## Check yourself
+
+<Quiz
+  question="A team of six at one location wants a first and a second person on call every week. What do you say?"
+  options={[
+    {text: 'Good: 1 of 6 is only 17%.', why: 'With two people on call, it is 2 of 6.'},
+    {
+      text: 'That is 33% each. One on call fits better, with a backup by escalation.',
+      correct: true,
+      why: 'The guideline is 25% at most. Two on call need eight people.',
+    },
+    {text: 'Good, because the second one hardly has any work.', why: 'The second one must also stay near a laptop and cannot go to the mountains. That is time on call.'},
+  ]}
+/>
+
+<Quiz
+  question="Which of these is toil?"
+  options={[
+    {
+      text: 'Adding disk space by hand whenever a new customer arrives.',
+      correct: true,
+      why: 'By hand, repeated, possible for a machine, and more of it with each customer.',
+    },
+    {text: 'Searching for the reason of a new and strange failure.', why: 'It is hard work under pressure, but it is new each time and needs judgment.'},
+    {text: 'The weekly team meeting.', why: 'It repeats, but it is not work on the running service. The SRE book calls this overhead.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google, Site Reliability Engineering, [Being on-call](https://sre.google/sre-book/being-on-call/): 25% and 50%, team
+  sizes, six hours per incident, two per shift, reaction times.
+- Google, Site Reliability Engineering, [Eliminating toil](https://sre.google/sre-book/eliminating-toil/): what toil is
+  and is not, and the limit of half the time.

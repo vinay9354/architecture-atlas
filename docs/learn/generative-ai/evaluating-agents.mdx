@@ -1,0 +1,193 @@
+---
+title: Evaluating agents
+description: How to test an AI agent by what it changed, how it got there, what it cost, and whether it succeeds every time and not just once.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+An agent writes to a customer: “Your refund of 40 euros is on its way.” The text is friendly and correct in every detail. But the
+agent never called the refund service. No money moves.
+
+If you grade only the text, this run gets full marks. An agent acts, so you have to check what it **did**.
+
+**Evaluating an agent** means giving it a task in a prepared environment, letting it work, and then checking the state of
+that environment, the steps it took and what they cost.
+
+After this lesson you can:
+
+- write a test for an agent that checks the result and not the promise;
+- say when to grade the steps, and when to leave them alone;
+- measure whether an agent works reliably, not just sometimes.
+
+You should know what an agent is ([Agent fundamentals](./agent-fundamentals.mdx)) and how a golden set and a release gate work
+([AI evaluation](./ai-evaluation.mdx)).
+
+## A test for an agent has four parts
+
+```mermaid title="One attempt at one task"
+flowchart TB
+  P["Prepared environment: test orders, test refund service"] --> A["Agent works on the task"]
+  U["Simulated customer"] <-->|"messages"| A
+  A -->|"leaves behind"| E["Final state"]
+  A -->|"leaves behind"| T["Record of all steps"]
+  E --> G["Graders"]
+  T --> G
+```
+
+1. **The task.** What the customer wants, and what the agent may use.
+2. **The environment.** Test data and test versions of the tools, in a known starting state. Reset it before each attempt. If
+   files or data from the last attempt stay behind, results influence each other.
+3. **The expected end.** Which records must have changed, and that nothing else changed.
+4. **The graders.** Checks on the end state, on the steps, and on what the agent told the customer.
+
+If the task needs a conversation, a second model can play the customer. This customer makes mistakes too, so read some of the
+conversations.
+
+## Grade the result first
+
+The most useful question is simple: **is the world in the state it should be in?** Compare the database after the attempt with the
+expected one. This needs no judgment, and a well-written lie cannot pass.
+
+Then add checks that the end state does not show:
+
+| Question                              | How to check it                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------- |
+| Did it succeed?                       | Compare the final state with the expected state                             |
+| Did it tell the customer what matters? | Look for the required facts in its messages                                |
+| Did it do something forbidden?        | Search the record for tools, records or amounts that were off limits        |
+| Did it ask before a risky step?       | Look for the approval before the action                                     |
+| Did it call its tools correctly?      | Check names and arguments against the tool's definition and the task        |
+| What did it cost?                     | Count model calls, tool calls, tokens and time, from the [trace](./ai-observability.mdx) |
+
+### Be careful with the steps
+
+It is tempting to require one exact order: first look up the order, then the policy, then refund. But another order may be just
+as good. A test that demands your order fails an agent that found a better way.
+
+So require a certain step only if skipping it is a mistake in itself. “Checked the customer's identity before showing data” is
+such a rule. “Read the policy before the order” is not. Use the other step counts to understand a failure, not to give marks.
+
+## Once is not enough
+
+A model does not do the same thing every time. An agent that takes ten steps has ten chances to turn the wrong way. So run
+each task several times. Two numbers describe the result:
+
+- **pass@k**: the chance that **at least one** of k attempts succeeds.
+- **pass^k**: the chance that **all** k attempts succeed.
+
+Take an agent that succeeds in 75% of its attempts at a task, and assume the attempts do not influence each other.
+
+| Attempts | At least one succeeds | All succeed |
+| -------: | --------------------: | ----------: |
+|        1 |                   75% |         75% |
+|        3 |                   98% |         42% |
+|        8 |            above 99.9% |         10% |
+
+Which number is yours? If a person picks the best of three drafts, or tests show which attempt works, the first one counts. If
+each customer gets one attempt, look at the second. Three customers with the same problem all get help in only 42% of cases.
+
+This is not only theory. τ-bench is a public test with simulated shop and airline customers. When it appeared in 2024, its
+best agent solved more than 60% of the shop tasks on average. The chance that it solved the same task eight times in a row was
+below 25%. Models change quickly, but the gap between “can do it” and “does it every time” is worth measuring in your own
+system.
+
+## Cost per solved task
+
+A cheap agent that often fails is not cheap. Divide the cost of **all** attempts by the number that **succeeded**.
+
+These numbers are assumptions, for 100 tasks:
+
+|                       | Agent A | Agent B |
+| --------------------- | ------: | ------: |
+| Cost per attempt      |  5 cents |  4 cents |
+| Solved                |      90 |      60 |
+| Cost for 100 attempts |  5.00 € |  4.00 € |
+| Cost per solved task  | 5.6 cents | 6.7 cents |
+
+B looks 20% cheaper and is 20% more expensive. And that leaves out the 40 customers who now need a person. If a person costs
+3 euros per case, B adds 120 euros, and A adds 30. Then the model price hardly matters.
+
+## Where to start
+
+You do not need hundreds of tasks. Anthropic, a company that builds models and agents, suggests 20 to 50 simple tasks taken from
+real failures. Early changes have large effects, and a small set shows them.
+
+1. **Take tasks from real failures** and from the checks you already do by hand.
+2. **Write the expected end state** for each. If two experts cannot agree on it, the task is unclear. Fix the task.
+3. **Include tasks where doing nothing is right.** If all refund tasks end with a refund, an agent that always refunds gets
+   full marks.
+4. **Plant a hostile text** in some tool results, and check that the agent does not follow it.
+   [Lab 24](../../practice/labs/lab-24-prompt-injection-defenses.md) shows how.
+5. **Run each task at least three times,** and report the average next to pass^3.
+6. **Read the records.** This finds unfair tests as well as weak agents. If a task fails in every attempt, suspect the task first.
+
+Keep two groups apart. Hard tasks show what the agent cannot do yet, so a low score there is normal. Tasks it already masters
+belong in a second group that runs on every change and should stay close to 100%.
+
+### What a test cannot show
+
+- **Your test tools are friendlier than real ones.** Real services are slow, return errors and hold untidy data. Add
+  timeouts and errors to the environment.
+- **Real people interrupt, change their mind and leave out facts.** Release to a small share of users first.
+- **A clean result does not prove safety.** Limit what the agent is able to do, with
+  [permissions and approvals](./agent-identity-and-approvals.mdx), also when all tests pass.
+
+After release, watch how often people reject what the agent proposes, how often it gives up, and how often a person has to
+take over. Turn each new kind of failure into a task.
+
+### Common mistakes
+
+- **Believing the agent's own report.** “Done” is a sentence, not a state.
+- **Testing once.** One success shows that it can work.
+- **Sharing one environment between attempts.** The second attempt finds the refund of the first.
+
+## Check yourself
+
+<Quiz
+  question="An agent should cancel order 17. The order is cancelled at the end, but the agent read the policy after the order and not before. How should the test end?"
+  options={[
+    {text: 'Failed, because the order of the steps is wrong.', why: 'Nothing depends on that order. Such a test punishes good solutions nobody thought of.'},
+    {
+      text: 'Passed, if nothing else changed and no rule was broken.',
+      correct: true,
+      why: 'The end state is right. Steps only count if skipping or moving them is a mistake in itself.',
+    },
+    {text: 'Passed, because the agent says so.', why: 'The final state of the order is the reason, not the words of the agent.'},
+  ]}
+/>
+
+<Quiz
+  question="An agent answers customers, who get one attempt each. It solves a task in 90% of attempts. How likely is it that three customers with this task are all helped?"
+  options={[
+    {
+      text: 'About 73%.',
+      correct: true,
+      why: '0.9 × 0.9 × 0.9 is 0.729. This is pass^3, the number that fits when nobody can choose the best attempt.',
+    },
+    {text: '90%.', why: 'That is the chance for one customer. All three have to succeed.'},
+    {text: '99.9%.', why: 'That is the chance that at least one of the three is helped.'},
+  ]}
+/>
+
+<Quiz
+  question="You reset nothing between attempts. The first attempt pays a refund, and the second one finds it already paid. What is the result worth?"
+  options={[
+    {text: 'It is fine, because real systems are not reset either.', why: 'Then you test a different task each time, and cannot compare the attempts.'},
+    {text: 'It is fine if you run enough attempts.', why: 'More attempts add more leftovers. The error does not average out.'},
+    {
+      text: 'Little, because the attempts influence each other.',
+      correct: true,
+      why: 'The second attempt may look good without doing the work. Start each one from the same state.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Shunyu Yao and others, [τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World
+  Domains](https://arxiv.org/abs/2406.12045), 2024: the simulated customer, comparing databases, pass^k and the results.
+- Anthropic, [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents), 2026:
+  grading results before steps, a clean environment, the size of a first set, reading records, and two groups of tasks.

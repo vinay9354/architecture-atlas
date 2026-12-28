@@ -16,12 +16,12 @@ checked: 2026-12-05
 **NIST AI RMF:** 1.0 (January 2023), revision announced (checked 2026-12-05)
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md),
-[AI safety and security](../learn/generative-ai/ai-safety-and-security.md),
-[NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.md),
-[AI observability](../learn/generative-ai/ai-observability.md),
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md), and
-[Platform engineering](../learn/cloud-and-platforms/platform-engineering.md). Every number is a
+[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx),
+[AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx),
+[NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx),
+[AI observability](../learn/generative-ai/ai-observability.mdx),
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), and
+[Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx). Every number is a
 labelled **Marrowind assumption** (M-n) or arithmetic from one; token rates and cost units are
 illustrative, not prices.
 
@@ -81,7 +81,7 @@ Protection Officer (DPO), and the four BU heads:
    a whole tenant's AI traffic from one control (**kill switch**).
 7. **FR-7** Token use and cost are reported daily per tenant, use case, and model.
 8. **FR-8** Every release of a use case (prompt, retrieval, tools, model pin) passes the use case's
-   evaluation gate, as on [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md#ai-cicd-changes-as-releases).
+   evaluation gate, as on [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx#one-path-for-every-change).
 
 ## Non-functional requirements (measurable targets)
 
@@ -344,7 +344,7 @@ The Generative AI Profile, NIST AI 600-1 (July 26, 2024), adds generative-AI-spe
 actions. On December 9, 2026 NIST published a draft successor for public comment, renamed the
 Super Intelligence Risk Management Framework (SI RMF 2.0) (checked 2026-12-12). Until that draft
 is final, the mapping below uses the 1.0 subcategories read on the AIRC core page; the detailed treatment is on
-[NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.md).
+[NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx).
 
 | Function | Marrowind practice | Evidence the platform produces |
 |---|---|---|
@@ -359,7 +359,7 @@ is final, the mapping below uses the 1.0 subcategories read on the AIRC core pag
 |---|---|---|
 | AI gateway | Tenant from workload identity; active approval id; model allowlist by tier, data class, and region; quotas and budgets; kill switch; redaction of configured patterns | Closed |
 | Retrieval service | Index belongs to caller's tenant (or a valid grant); document ACL pre-filter with the end user's groups | Closed |
-| Tool and MCP gateway | Tool granted to the use case; per-tool scopes; human approval for writes ([Tools and actions](../learn/generative-ai/tools-and-actions.md)) | Closed |
+| Tool and MCP gateway | Tool granted to the use case; per-tool scopes; human approval for writes ([Tools and actions](../learn/generative-ai/tools-and-actions.mdx)) | Closed |
 | Output guard | Masking of personal-data patterns; classification of restricted content; citation check for Tier 2 and 3 | Closed for Tier 3, flag for Tier 1 |
 | Release pipeline | Approval state and evaluation gate before an alias moves | Closed |
 | Kubernetes admission | Namespace ownership, signed images, Health workloads only on Health nodes | Closed |
@@ -499,7 +499,7 @@ per-tenant key rotation and re-encryption of the remaining records.
   value supplied in a request body.
 - **Keys and secrets.** Provider credentials live only in the gateway's secret store per region;
   tenant data keys per tenant per region; Health keys in a separate key ring.
-- **Threats** (see [AI safety and security](../learn/generative-ai/ai-safety-and-security.md)):
+- **Threats** (see [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx)):
   prompt injection through retrieved documents (LLM01) is bounded by per-user retrieval and tool
   approvals; sensitive disclosure (LLM02) by labels, output guard, and tenant keys; supply chain
   (LLM04) by registered, reviewed providers and signed images; unbounded consumption (LLM06) by
@@ -523,7 +523,7 @@ per-tenant key rotation and re-encryption of the remaining records.
 - **Provider quota per region is the bottleneck:** about 0.98M input tokens a minute at EU peak.
   Per-tenant quotas sum to 80% of the regional quota; the rest absorbs bursts.
 - **At 10×** (a group-wide assistant), quotas move to reserved capacity or self-hosted serving per
-  [Model serving and inference](../learn/generative-ai/model-serving.md),
+  [Model serving and inference](../learn/generative-ai/model-serving.mdx),
   and the audit pipeline (about 13.5 GB a day) needs partitioned writers per tenant.
 
 ## Observability and operations
@@ -535,7 +535,7 @@ per-tenant key rotation and re-encryption of the remaining records.
 
 ### Incident response for AI incidents
 
-Incidents follow the group process ([Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.md)),
+Incidents follow the group process ([Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx)),
 aligned with NIST SP 800-61 Rev. 3, which frames incident response within the CSF 2.0. AI-specific
 playbooks:
 
@@ -551,7 +551,7 @@ playbooks:
 ## Deployment and release strategy
 
 - **Use-case releases** use the bundle pipeline from
-  [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md): gate on the use
+  [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx): gate on the use
   case's golden set (no metric down more than 2 points, zero must-pass failures), canary, alias
   rollback. The pipeline refuses to move an alias unless the use case is Approved or Active.
 - **Policy releases** are code: each bundle ships with an allow/deny test matrix (tenant × use case ×
@@ -682,9 +682,9 @@ capabilities (managed model hosting is used inside Option D).
 
 ## Related topics
 
-- **Before:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.md).
-- **Alongside:** [AI safety and security](../learn/generative-ai/ai-safety-and-security.md); [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.md); [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI observability](../learn/generative-ai/ai-observability.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Security operations](../learn/networking-and-security/security-operations.md).
-- **Next:** [advanced AI architectures, agent identity and governance](../learn/enterprise-and-industry/advanced-ai-architectures.md).
+- **Before:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx).
+- **Alongside:** [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Security operations](../learn/networking-and-security/security-operations.mdx).
+- **Next:** [advanced AI architectures, agent identity and governance](../learn/generative-ai/reasoning-models.mdx).
 
 ## References
 

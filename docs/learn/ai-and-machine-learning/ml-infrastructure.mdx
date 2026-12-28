@@ -1,0 +1,195 @@
+---
+title: Serving predictions
+description: When to calculate a prediction, how many machines that takes, why processor load can mislead the autoscaler, and how to protect the model.
+level: intermediate
+minutes: 20
+checked: 2026-11-29
+---
+
+Your model for delivery dates is finished. The tracking page is opened 1.2 million times a day. The obvious design is a service that the page
+calls on each visit. So the page now waits for the model, and if the model is down, the page is down.
+
+But the date changes only when a carrier scans the parcel, which happens far less often. Why calculate the same answer again for each visitor?
+
+The most important decision in **serving** a model is not which server you use. It is **when** you calculate.
+
+After this lesson you can:
+
+- choose between calculating in advance, on an event, on request and on the device;
+- estimate how many machines a model needs;
+- pick a signal for scaling that measures the real bottleneck.
+
+You should know what a model is, and what a [queue](../system-design/queues-and-logs.mdx) is.
+
+## Four moments to calculate
+
+| When                          | Started by              | Who waits             | Good for                                                    |
+| ----------------------------- | ----------------------- | --------------------- | ----------------------------------------------------------- |
+| **In advance** (batch)        | A schedule              | Nobody                | Every item needs a value, and inputs change slowly          |
+| **On an event** (streaming)   | A message               | Nobody                | The value must follow an event within seconds               |
+| **On request** (real time)    | A caller                | The caller, and often a customer | The input exists only now: a search, a payment    |
+| **On the device** (edge)      | A sensor or an app      | The user of the device | No network, private data, or no time for the way to a server |
+
+The names are not used the same way everywhere. Some cloud providers say “online” for calculating on request. Say which one you mean.
+
+The first two **store the result**, and the application reads it like any other value. If the model fails, the value gets old. With the third, a
+failure of the model is a failure of the caller, unless you planned for it. So take “on request” only if the input really does not exist earlier.
+
+```mermaid title="Delivery dates: the page never calls the model"
+flowchart TB
+  S["Scan of a parcel"] -->|"message"| E["Model service"]
+  N["All open parcels, each night"] --> B["Nightly job"]
+  M["Model file, one version"] -.->|"loaded by"| E
+  M -.->|"loaded by"| B
+  E -->|"new date"| T[("Stored dates")]
+  B -->|"new date"| T
+  P["Tracking page"] -->|"reads"| T
+```
+
+Many systems combine two ways, like this one. That has two traps:
+
+- **Two versions.** If the night job and the service use different models, dates jump every night. Both must load the version that the registry
+  marks as current.
+- **Old overwrites new.** The nightly job reads its data at 01:00 and writes at 05:50. At 01:30 a scan came in, and the service wrote a better
+  date. The job now replaces it with an older one. Store with each value the time at which its **inputs** were valid, and accept only newer ones.
+
+## How many machines?
+
+You need one number that you must measure: the processor time for one prediction. Here we assume 2 ms for the model itself, and 10 ms for an
+event, because the service also has to fetch features and send the result.
+
+**In advance.** 300,000 parcels × 2 ms = 600 seconds, so 10 minutes on one processor. Starting and loading take another 15 minutes. Four machines
+would each have to start and load as well. Together they would need 4 × (15 + 2.5) = 70 machine minutes instead of 25. For a job in the night, one
+machine is enough.
+
+**On an event.** Multiply the rate by the time. A machine with one processor should be busy for at most 70%.
+
+| Load               | Busy processors      | Machines at 70% |
+| ------------------ | -------------------: | --------------: |
+| Average, 5.6 a second | 5.6 × 0.010 = 0.06 |               1 |
+| Peak, 70 a second  | 70 × 0.010 = 0.7     |               1 |
+| Sale, 210 a second | 210 × 0.010 = 2.1    |               3 |
+
+You will still run two at all times, in two zones, in case one fails. On average they are 3% busy. Two machines for 730 hours are 1,460 processor
+hours a month. The nightly job takes about 12.5. **What costs money here is being ready, not calculating.** Before you make the model faster, ask
+whether you need the service at all, or whether an hourly job would do.
+
+## Processor load can lie
+
+Autoscaling usually watches the processors: above 70%, add a machine. ([Autoscaling](../cloud-and-platforms/autoscaling.mdx) explains the
+calculation.) For a model that only calculates, this works. Now take a service that calculates for 10 ms and then waits 40 ms for features from a
+database, one prediction at a time.
+
+- One prediction takes 50 ms, so the machine manages at most 20 a second.
+- At 20 a second, the processor works 20 × 10 = 200 ms of each second: 20%.
+
+The service is completely full, and the processor is bored. No machine will be added, and the queue grows without end.
+
+| The bottleneck is      | Scale on                                       |
+| ---------------------- | ---------------------------------------------- |
+| Calculating            | Processor load                                 |
+| Waiting for others     | Requests in progress for each machine          |
+| Messages in a queue    | How many wait, or how old the oldest one is    |
+| A graphics processor   | Its own load, or requests in progress          |
+
+Starting takes time as well. A new machine has to download the model and load it before it can answer. For a large model, that can take minutes.
+Keep enough machines running to survive a jump until help arrives.
+
+## Do you need a graphics processor?
+
+Count the operations. One layer of a neural network with 1,000 inputs and 1,000 outputs, for 256 cases at once, needs 256 × 1,000 × 1,000 = 256
+million multiplications. They do not depend on each other, so thousands of small cores can share them. That is what a **graphics processor** (GPU)
+is made for.
+
+A model of 500 trees with six questions each needs about 3,000 comparisons for a prediction, and each depends on the one before. That is work for
+an ordinary processor. A GPU would stand idle and cost a lot.
+
+| Work                                   | Usually runs on                                  |
+| -------------------------------------- | ------------------------------------------------ |
+| Trees and lines, training and serving  | Ordinary processors                              |
+| Preparing data                         | Ordinary processors                              |
+| Training a neural network              | GPU                                              |
+| Serving a small neural network         | Ordinary processors; measure                     |
+| Serving a large language model         | GPU                                              |
+
+The lessons on [GPUs and distributed training](../generative-ai/gpus-and-distributed-training.mdx) and [model
+serving](../generative-ai/model-serving.mdx) continue with large models.
+
+### When one machine is too slow for training
+
+First take a larger machine. That is simpler than anything else. The usual next step is **data parallelism**: every machine has the whole model and
+works on a part of the examples. After each step, all of them average their slopes, so that the copies stay equal.
+
+That exchange has a price. Suppose that a step takes 800 ms on one machine. Four machines need 200 ms each, plus 100 ms for the exchange. The step
+takes 300 ms, so you are 2.7 times as fast and pay for four. If the model itself does not fit into one machine, it has to be cut into pieces, which
+is called **model parallelism**.
+
+## Protect the model
+
+- **The file.** Some formats run code when they are loaded. Python's own `pickle` warns of this in its documentation. Load only files that your
+  pipeline has signed.
+- **The access.** An internal model needs no public address. Let only known services call it, and limit how often.
+- **The answers.** With enough questions, an attacker can build a copy of your model. Researchers showed this in 2016 with public services. Return only
+  what the caller needs, such as “yes” instead of 0.8713.
+- **The training data.** Answers can reveal whether a certain person was in it. Treat a model trained on personal data as carefully as the data.
+
+### Common mistakes
+
+- **No answer for the case that the model is silent.** For calls on request, set a time limit and a default: the best sellers, the carrier's promise, a
+  person.
+- **A service of its own for every small model.** A small model with one caller can live inside that caller, as a library. You save a network call, and
+  accept that both are released together.
+- **Measuring only the model.** Often, fetching the features takes longer than the prediction.
+
+## Check yourself
+
+<Quiz
+  question="A shop shows “customers also bought” on 50,000 product pages. The lists change a little each day. When do you calculate?"
+  options={[
+    {
+      text: 'In advance, each night.',
+      correct: true,
+      why: '50,000 lists are quickly calculated. The page reads them like any other value and does not depend on the model.',
+    },
+    {text: 'On request, so that the list is always fresh.', why: 'You would calculate the same list thousands of times a day, and put the model in the way of every page.'},
+    {text: 'On an event, after each click.', why: 'That is possible, but one click hardly changes a list. You pay for a service that is always ready.'},
+  ]}
+/>
+
+<Quiz
+  question="Answers get slower and slower at noon. The processors of the model service are 25% busy, and the autoscaler does nothing. What is likely?"
+  options={[
+    {text: 'The model is too large for the machine.', why: 'Then you would see full memory or busy processors.'},
+    {
+      text: 'The service waits for something, and its places are taken.',
+      correct: true,
+      why: 'Waiting does not load the processor. Scale on requests in progress, and look at why the other system is slow.',
+    },
+    {text: 'The target for the processors is too low.', why: 'A lower target would add machines earlier. At 25%, a target of 70% is far away, and the signal itself is the wrong one.'},
+  ]}
+/>
+
+<Quiz
+  question="A nightly job writes predictions at 06:00, from data of 02:00. A service updates single items during the night. How do you prevent old values from winning?"
+  options={[
+    {text: 'Let the job run faster.', why: 'The gap becomes smaller. It does not disappear.'},
+    {text: 'Compare the time of writing, and keep the later one.', why: 'The job writes later, but from older data. So the old value would win.'},
+    {
+      text: 'Compare the time at which the inputs were valid.',
+      correct: true,
+      why: 'The job carries 02:00 and the update perhaps 03:15. The store keeps the update, no matter who writes last.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Kubernetes, [Horizontal Pod
+  Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), and KEDA, [Apache Kafka
+  scaler](https://keda.sh/docs/latest/scalers/apache-kafka/): signals for scaling.
+- PyTorch, [Distributed Data Parallel](https://docs.pytorch.org/docs/stable/notes/ddp.html): averaging the slopes.
+- Python, [pickle](https://docs.python.org/3/library/pickle.html): the warning about files that you do not trust.
+- F. Tramèr and others, [Stealing Machine Learning Models via Prediction
+  APIs](https://www.usenix.org/conference/usenixsecurity16/technical-sessions/presentation/tramer), 2016.

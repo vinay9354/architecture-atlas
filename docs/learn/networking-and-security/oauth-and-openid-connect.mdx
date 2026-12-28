@@ -1,0 +1,187 @@
+---
+title: OAuth 2.0 and OpenID Connect
+description: How an app gets access to your data without your password, how “Log in with” works, what is inside a token, and which checks an API must make before it believes one.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A photo printing service wants to print the pictures you keep in an online photo store. The simplest way would be to give it your password. Then it could also delete your pictures, read your messages and change your password. And you could stop it only by
+changing the password for everyone.
+
+**OAuth 2.0** is a standard way to give an app limited access to something without giving it your password. **OpenID Connect** adds one thing on top: it tells the app who you are. Most buttons that say “Log in with …” use it.
+
+After this lesson you can:
+
+- follow a login step by step and say what each step prevents;
+- keep an access token and an ID token apart;
+- list what an API must check before it trusts a token.
+
+Read [Identity and access management](./identity-and-access-management.mdx) first.
+
+## Four parties
+
+| Name in the standard | In the example | Its job |
+| --- | --- | --- |
+| Resource owner | You | Says yes or no |
+| Client | The printing service | Wants access |
+| Authorization server | Login service of the photo store | Asks you, then issues tokens |
+| Resource server | API with your pictures | Accepts tokens |
+
+The result is an **access token**, a text that the client sends with each request. It is limited in three ways: what it allows (the _scope_, such as `photos:read`), for which API it is, and for how long.
+
+Whoever holds it can use it. Such a token is called a **bearer token**. So it must never appear in an address, in a log or in a chat.
+
+## The login, step by step
+
+This is the _authorization code flow_. It is the right one whenever a person is involved.
+
+```mermaid title="Your password never reaches the printing service"
+sequenceDiagram
+  participant B as You and your browser
+  participant C as Printing service
+  participant A as Login service
+  participant R as Photo API
+  B->>C: "Print my photos"
+  C->>B: go to the login service<br/>(with hash of a secret)
+  B->>A: log in, agree to "read photos"
+  A->>B: go back with a code
+  B->>C: code
+  C->>A: code + the secret
+  A->>C: access token
+  C->>R: request + access token
+```
+
+Why the detour with a code? Why does the login service not send the token back directly? Because everything that passes through the browser's address bar can leak: into the history, into logs, to other programs. The code may leak, since it is worth little. It works once, for a short time, and
+**only together with the secret**.
+
+That secret is called **PKCE** (say “pixy”). For each login the client invents a random text. It sends only the hash of it in the first step, and the text itself in the last. Whoever steals the code does not have the text.
+
+There used to be simpler ways. The current security rules of the IETF, from 2025, leave little of them:
+
+- Apps that cannot keep a secret, such as those in a browser or on a phone, **must** use PKCE. For all others it is recommended.
+- The _implicit_ flow, which sends the token through the address bar, should not be used.
+- Asking for the user's password inside the app **must not** be used.
+- The address to which the user returns must match the registered one exactly. Otherwise an attacker has the code sent to an address of their own.
+
+### When no person is there
+
+Sometimes a service calls another in the night. Then the _client credentials_ flow is enough: the service proves who it is and gets a token. Better than a stored password is a
+[workload identity](./identity-and-access-management.mdx#services-need-an-identity-too).
+
+## Two tokens that people mix up
+
+An access token does not say that somebody has logged in. It says that somebody may do something. An app that takes it as proof of who the user is can be fooled with a token that was issued to a different app.
+
+OpenID Connect closes this gap with a second token. The client adds the scope `openid` and receives an **ID token**:
+
+| | ID token | Access token |
+| --- | --- | --- |
+| Says | “Ana logged in at 9:00” | “May read photos until 9:10” |
+| Is meant for | The client, and nobody else | The API |
+| The client | Checks it, then opens its own session | Passes it on without looking inside |
+| Send it to an API? | Never | Yes |
+
+After that, OpenID Connect has done its part. How the app remembers Ana is its own matter, best with [a session on its server](./identity-and-access-management.mdx#staying-logged-in-session-or-token).
+
+## What an API checks
+
+Many access tokens are **JWTs**. A JWT has three parts: a header, the statements (_claims_), and a signature. The first two are only encoded, **not encrypted**. Anyone who holds the token can read them. Here is the middle part of one, shortened:
+
+```json
+{
+  "iss": "https://login.shop.example",
+  "aud": "tracking-api",
+  "sub": "c-83121",
+  "scope": "tracking:read",
+  "exp": 1798448700
+}
+```
+
+The API trusts nothing in it until these checks have passed, in this order:
+
+1. **Algorithm and kind.** Does the header name an algorithm that _you_ have allowed? Never let the token choose. An attacker could write `none`, for “no signature”. Is it marked as an access token (`at+jwt`), so that nobody can pass off an ID token?
+2. **Signature,** with a public key that you fetched from the login service earlier. Take the key from the address in your settings, never from one that stands in the token.
+3. **Issuer** (`iss`): is it our login service?
+4. **Audience** (`aud`): is it meant for _this_ API?
+5. **Time** (`exp`): is it still valid? Allow a small difference between clocks.
+6. **Scope:** does it cover this action?
+7. **Then your own rule:** is parcel 1002 really a parcel of `c-83121`? No token can tell you.
+
+Use a proven library, but look at how you call it. Make sure that it checks the audience, and test that with a wrong one. Without step 4, a token that Ana gave to a small partner app for another API opens yours too.
+
+If one of the steps 1 to 5 fails, answer `401` with the same text each time, and write the exact reason only into your own log. In [Lab 10](../../practice/labs/lab-10-rest-api-auth-and-validation.md) you build these checks and try to fool them.
+
+### Check it yourself or ask?
+
+Step 2 needs no network call, because the public key is already there. The alternative is to ask the login service about each token, which is called _introspection_. AtlasMart, the invented shop on this site, has 210 tracking requests per second at its peak:
+
+| | API checks the signature | API asks the login service |
+| --- | --- | --- |
+| Extra calls | Nearly none | 210 per second |
+| Login service is down | People who are logged in go on working | Everything stops |
+| Token withdrawn | Works until it expires, here at most 5 minutes | Refused at once |
+
+For the state of a parcel, five minutes do no harm. For changing a bank account, they might.
+
+## Short tokens, long logins
+
+If an access token lasts 5 minutes, must Ana log in every 5 minutes? No. The client also gets a **refresh token**, which it sends only to the login service to get a new access token. It lasts for days, so it is the more valuable prey.
+
+For apps in a browser or on a phone, the rules therefore ask for protection. The usual one is **rotation**: each refresh token works once and is replaced by a new one. If an old one appears again, either the thief or Ana is using a copy. The login service cannot know which, so it ends both.
+
+A stronger way binds a token to a key that only the client has. A stolen copy is then useless. Two standards do this: DPoP, and certificates with mutual TLS.
+
+**Where should a web application keep its tokens?** Best not in the browser at all. A small server of your own, a _backend for frontend_, does the login and keeps the tokens. The browser has only a session cookie. The IETF published rules for browser applications in August 2026. They strongly recommend this
+way for business applications and wherever personal data is handled.
+
+## Choosing
+
+| You want | Take |
+| --- | --- |
+| Employees or customers log in to your new application | OpenID Connect |
+| Other companies' apps should use your API for their users | OAuth 2.0, code flow with PKCE |
+| One web application with its own user list, no partners | A login with session and [passkeys](./passkeys.mdx). You need no OAuth. |
+
+Do not write a login service yourself. Buy one or run a well-known one.
+
+## Check yourself
+
+<Quiz
+  question="An attacker reads the code from the address bar of Ana's browser. Why can they not get a token with it?"
+  options={[
+    {text: 'The code is encrypted.', why: 'It is not. It is protected in another way.'},
+    {
+      text: 'They lack the random text whose hash was sent at the start.',
+      correct: true,
+      why: 'The login service compares the text with the hash. Only the client that began this login has the text.',
+    },
+    {text: 'The login service knows the address of their computer.', why: 'Addresses change all the time and prove nothing.'},
+  ]}
+/>
+
+<Quiz
+  question="Your API checks signature, issuer, time and scope of each token. A partner app uses a token that was issued for the loyalty API. What happens?"
+  options={[
+    {
+      text: 'If the scope happens to fit, the API accepts it, although it was meant for another one.',
+      correct: true,
+      why: 'The audience check is missing. The signature says who issued a token, the audience says for whom.',
+    },
+    {text: 'The signature is wrong, so it is refused.', why: 'The same login service signed it. The signature is right.'},
+    {text: 'It is refused, because the partner app is not known.', why: 'None of these four checks looks at that.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 6749: The OAuth 2.0 Authorization Framework](https://www.rfc-editor.org/rfc/rfc6749), [RFC 7636: PKCE](https://www.rfc-editor.org/rfc/rfc7636).
+- IETF, [RFC 9700: Best Current Practice for OAuth 2.0 Security](https://www.rfc-editor.org/rfc/rfc9700), 2025: what must and must not be used, rotation.
+- IETF, [RFC 10017: OAuth 2.0 for Browser-Based Applications](https://www.rfc-editor.org/rfc/rfc10017), 2026: the backend for frontend.
+- OpenID Foundation, [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html): the ID token.
+- IETF, [RFC 7519: JSON Web Token](https://www.rfc-editor.org/rfc/rfc7519), [RFC 8725: JWT Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725) and
+  [RFC 9068: JWT Profile for Access Tokens](https://www.rfc-editor.org/rfc/rfc9068): the checks.
+- IETF, [RFC 7662: Token Introspection](https://www.rfc-editor.org/rfc/rfc7662), [RFC 9449: DPoP](https://www.rfc-editor.org/rfc/rfc9449) and
+  [RFC 8705: Mutual TLS for OAuth](https://www.rfc-editor.org/rfc/rfc8705).

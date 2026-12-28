@@ -1,0 +1,209 @@
+---
+title: Failover
+description: What happens in the minute between a failure and the moment a standby takes over, how to keep two servers from both being in charge, and why the switch needs practice.
+level: intermediate
+minutes: 17
+checked: 2026-12-28
+---
+
+The main database server stops at 14:00:00. A standby with the same data is ready, in another building. When can customers order again? “At once” is wrong. So is
+“it depends”. You can work it out in advance.
+
+**Failover** is the switch from a part that has failed to another one that takes over its work. Until it is finished, the service is down or limited.
+
+After this lesson you can:
+
+- add up how long a switch takes, and shorten the longest step;
+- explain why two active servers are worse than none, and how to prevent it;
+- decide between spares that work all the time and spares that wait.
+
+You should know how [replication](../system-design/choosing-replication.mdx) keeps a copy up to date.
+
+## Spares that work, or spares that wait
+
+In an **active-active** setup, all copies do work. If one fails, the others get its share. In an **active-passive** setup, one works and the other
+waits, ready to take over.
+
+|                         | Active-active                                                  | Active-passive                                              |
+| ----------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
+| When one fails          | Stop sending work to it                                        | Notice, decide, promote, redirect                           |
+| Is the spare in order?  | You see it all day long                                        | You find out when you need it, unless you test              |
+| Cost                    | Every copy is used, but room for a failure must stay free      | The spare is paid for and idle                              |
+| Difficulty              | Copies that change the same data can contradict each other     | Two may believe that they are in charge                     |
+| Typical for             | Web servers and other parts without data                       | Databases with one leader                                   |
+
+So a normal system has both: web servers active in all zones, and a database with one leader and a standby.
+
+For web servers, failover is simple. The load balancer notices that one no longer answers, and leaves it out ([how it
+notices](../system-design/load-balancing.mdx)). The rest of this lesson is about the harder case.
+
+## Four steps, and each takes time
+
+```mermaid title="From failure to normal service"
+flowchart TB
+  F["Main server fails"] -->|"three checks missed: 30 s"| N["Failure is noticed"]
+  N -->|"make sure it is out: 5 s"| X["Old server is locked out"]
+  X -->|"finish open work: 25 s"| P["Standby is promoted"]
+  P -->|"name points to the new one: up to 60 s"| C["Clients are back"]
+```
+
+The times are assumptions for a normal setup. Together: 30 + 5 + 25 + 60 = **2 minutes**. As a comparison, Amazon says that its managed databases with a
+standby in a second zone typically need 60 to 120 seconds, and longer after large transactions.
+
+What does that mean for the target? With 99.95% you have 21.6 minutes in 30 days. That pays for ten such switches. With 99.99% you have 4.3
+minutes, so two. If you need less, look at the steps one by one:
+
+- **Noticing.** One missed check may be chance, so systems wait for several. Checking every 2 seconds instead of every 10 cuts this step to 6
+  seconds. But each short hiccup now looks like a failure, and an unnecessary switch is an outage that you made yourself.
+- **Promoting.** The standby has to finish what it has received. A copy that lags far behind needs longer.
+- **Redirecting.** Clients often know the server by a name, and they remember the address for a while. Some remember it much longer than they should.
+  Certain Java setups, for example, keep it until the program is restarted. A fixed address or a proxy in front avoids this step.
+
+Existing connections do not move. They break, and the application must open new ones. **If your application cannot do that without a restart, the best
+standby will not help you.**
+
+## Is any data lost?
+
+That depends on whether the main server waited for the standby before it said “saved”.
+
+- **It waited (synchronous).** Everything that was confirmed is on the standby. One question remains: a client that got **no** answer does not know whether its
+  write counts. It has to ask or repeat it [safely](../distributed-systems/idempotency-and-delivery.mdx).
+- **It did not wait (asynchronous).** The last moments are missing. With a lag of 2 seconds and 70 writes per second, that is 140 writes that customers
+  believe to be saved.
+
+The second case has a trap. Suppose the old server had given out the numbers 1,040 to 1,042, and these never reached the standby. The new server gives out
+1,040 again, for something else. Caches and partner systems now have two different things with one number. After such a switch, compare your data with that
+of your partners, and empty the caches.
+
+## Two in charge are worse than none
+
+The standby hears nothing from the main server. Is it dead, or is only the cable between them broken? From where the standby stands, [both look the
+same](../distributed-systems/failure-detection-and-membership.mdx).
+
+If it takes over and the old server is still running, both accept changes. This is called **split brain**. One customer's order is on the left, another's on
+the right, and nobody can merge them cleanly later. An outage of some minutes is annoying. Split brain can cost days.
+
+Three protections work together.
+
+### 1. Lock the old one out
+
+**Fencing** means that the old server can no longer change anything, whether it agrees or not: cut its power, its network or its access to the
+storage. The PostgreSQL documentation uses the drastic name STONITH, “shoot the other node in the head”. It also warns that PostgreSQL does not do
+this for you. Another tool has to.
+
+### 2. Let a majority decide
+
+With two servers, no vote is possible when the connection breaks: it is one against one. So add a third voter in a third place. It can be a tiny server without
+data, called a **witness**. Now only the side that can reach the witness has two of three votes.
+
+This is the same idea as in [Raft](../distributed-systems/consensus-with-raft.mdx). Two sites alone can never switch **automatically and safely**. You need a third
+place, or a person who decides.
+
+### 3. Permission that runs out
+
+The main server gets the right to lead only for a short time, for example 10 seconds, and has to renew it. This is a
+[lease](../system-design/locks-and-leases.mdx).
+
+```mermaid title="The old leader stops before the new one starts"
+sequenceDiagram
+  participant A as Main server
+  participant W as Witness
+  participant B as Standby
+  A->>W: renew my lease, 10 s
+  Note over A: network fails
+  B->>W: may I take over?
+  W-->>B: wait until the lease has run out
+  Note over A: 10 s are over, stops accepting changes
+  Note over B: waits 10 s and a margin
+  B->>W: now?
+  W-->>B: yes, you lead, number 8
+  A->>W: I am back, number 7
+  W-->>A: 8 is higher, become a standby
+```
+
+The order is what counts. The old server stops on its own when it cannot renew, even if it feels fine. The new one waits **longer** than the lease, because
+clocks do not run at exactly the same speed. If you shorten the wait to be faster, there is a moment with two leaders.
+
+## After the switch, you are fragile
+
+The service runs again, and everyone goes home. But the standby is now the main server, and there is **no standby**. The next failure is a real outage. Make
+“a new standby exists and is up to date” the last step of every switch, with an alarm if it is missing.
+
+The room must fit as well. If the standby is a smaller machine “because it only waits”, it will be too small exactly when it counts.
+
+### And if the majority is gone?
+
+A cluster with three voters stops when two are lost. That is on purpose. If they will not come back, there are three ways out, the safest first:
+
+1. **Wait**, if the servers can be repaired with their data. Nothing is lost.
+2. **Build a new cluster from a backup.** Everything after the backup is lost.
+3. **Force the last server to go on alone.** Changes that only the other two had are lost. First make sure that these two can never come back and vote.
+
+## Automatic, or by hand?
+
+| Situation                                      | Better                       | Because                                                                 |
+| ---------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------- |
+| One server fails, a third voter exists         | Automatic                    | It happens often, and the signals are clear                             |
+| A zone fails, copies in two others             | Automatic                    | The same, with enough room in the other zones                           |
+| A whole region fails                           | A person decides, tools do the rest | Data may be lost, going back is hard, and a false alarm is expensive |
+| Two sites without a third                      | A person decides             | Nothing can tell a dead site from a broken cable                        |
+
+### Common mistakes
+
+- **Never having tried it.** Passwords have changed, the standby lags by a day, nobody knows the command. Switch on purpose, for example at each maintenance.
+  Then the switch is routine, and both machines are proven to work.
+- **Promoting by hand in a hurry.** Someone starts the standby, and the old server was only slow. Use one command that locks the old one out first and stops if it
+  cannot.
+- **Thinking of a standby as a backup.** It copies your accidental delete within a second. See [Backups](./backups.mdx).
+- **Measuring only the database.** What counts is when a **customer** can order again. Measure that, from the outside.
+
+## Check yourself
+
+<Quiz
+  question="A database has one copy in each of two data centers. The line between them breaks, and both are running. What should happen automatically?"
+  options={[
+    {text: 'Both go on, and the data is merged later.', why: 'That is split brain. The same item can be sold on both sides, and no program knows which sale counts.'},
+    {text: 'The standby takes over, because it cannot reach the main server.', why: 'The main server is alive and still accepts changes. Now there are two.'},
+    {
+      text: 'No switch, unless a third place can decide.',
+      correct: true,
+      why: 'Each side sees the same thing: silence. Only a third voter shows which side is still connected.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your failover takes 2 minutes, and 60 seconds of that are clients that still use the old address. What helps most?"
+  options={[
+    {
+      text: 'Put a proxy with a fixed address in front of the database.',
+      correct: true,
+      why: 'Clients then keep their address, and only the proxy has to know the new server. It must not become a single point of failure itself.',
+    },
+    {text: 'Check the main server every second.', why: 'This shortens a different step, and it makes unnecessary switches more likely.'},
+    {text: 'Add a second standby.', why: 'It helps after the switch. The time until clients find the new server stays the same.'},
+  ]}
+/>
+
+<Quiz
+  question="A lease lasts 10 seconds. Somebody sets the standby to take over after 8 seconds, to be faster. What can happen?"
+  options={[
+    {text: 'Nothing bad, the switch is simply 2 seconds faster.', why: 'For these 2 seconds, the old server still has the right to accept changes.'},
+    {
+      text: 'Two servers accept changes for a short time.',
+      correct: true,
+      why: 'The old one may go on until second 10, and the new one starts at 8. If you want to be faster, shorten the lease, and keep the wait longer than the lease.',
+    },
+    {text: 'The standby never takes over.', why: 'It does take over, but too early.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon Web Services, [Failing over a Multi-AZ DB instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html): the
+  typical 60 to 120 seconds, broken connections, and Java's memory for addresses.
+- PostgreSQL, [Failover](https://www.postgresql.org/docs/current/warm-standby-failover.html): locking out the old server, the witness, the time without a
+  standby, and switching regularly as a test.
+- etcd, [Disaster recovery](https://etcd.io/docs/v3.6/op-guide/recovery/): a cluster that has lost its majority.

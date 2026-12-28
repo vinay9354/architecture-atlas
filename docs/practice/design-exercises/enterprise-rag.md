@@ -20,7 +20,7 @@ customer data stays in the EU (C-4). Its workforce is 3,000 employees and 500 co
 one identity provider (IdP) with single sign-on (SSO) and groups, as in the
 [enterprise identity brief](./cloud-and-enterprise-platform-exercises.md#enterprise-identity). The
 support organization already runs the **support knowledge assistant** used as the running example
-on the [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md) page: 400 agents, about
+on the [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx) page: 400 agents, about
 6,000 documents, three access labels, and 10,000 questions a day. It is the precedent for this
 exercise, and much smaller.
 
@@ -97,7 +97,7 @@ and fallback, a deletion path, an evaluation plan, and a cost line per workload 
 - What exactly may contractors see? (Here: default deny; only content shared with a contractor group
   or labelled contractor-visible.)
 - Is the assistant read-only? (Here: yes in version 1; filing tickets or changing systems is an
-  extension and an agentic design; see [agentic AI](../../learn/generative-ai/agents.md).)
+  extension and an agentic design; see [agentic AI](../../learn/generative-ai/agent-fundamentals.mdx).)
 - May conversations be logged, for how long, and who may read them? (Here: 30 days in the EU,
   restricted to the operating team; usage reporting is aggregated; the privacy team and, where
   applicable, employee representatives review it.)
@@ -322,9 +322,9 @@ from "Expenses > Travel > Hotels" is findable by those words. The embedding mode
 endpoint called through the gateway; the model name and vector dimension are recorded in the index
 metadata, because vectors from two models cannot be mixed. Changing the embedding model means
 building a second index, evaluating it, and switching an alias, as described on
-[embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md). Chunking
+[embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx). Chunking
 choices are compared on
-[document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md).
+[document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
 
 ### Hybrid retrieval with pre-filtering and reranking
 
@@ -332,7 +332,7 @@ Employees ask both natural questions ("can I expense a hotel upgrade?") and exac
 code, a policy number, a carrier name), so retrieval is **hybrid**: a keyword search (BM25) and a
 vector search, each returning up to 50 permitted candidates, fused by reciprocal rank fusion
 (Cormack et al., 2009), then reranked by a cross-encoder to the top 8 (see
-[retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md)).
+[retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx)).
 
 The permission filter is applied **inside** both searches (pre-filtering), not to their results.
 The reason is arithmetic: if a contractor can read 5% of chunks and the vector search returns the
@@ -361,7 +361,7 @@ budget is a hard cap of 4,500 tokens (E11); the API trims history before it trim
 with no citation are replaced by the search-only view; links point to the source system, which
 enforces its own permissions when clicked. The "no answer" message is identical whether nothing
 exists or nothing is permitted, so it reveals nothing (FR-2). Patterns for prompt structure are on
-[prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md).
+[prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
 
 **Figure 3 — One question on the happy path, with the fallback.** The permission filter is built
 before any search, and the model sees only permitted chunks.
@@ -402,7 +402,7 @@ prompts only into the EU log store with 30-day retention (NFR-5). On repeated er
 (first token later than 2.5 s, assumption) it fails over to a second EU deployment of the same or
 an equivalent model; if both fail, the API shows search-only results. Hosting choices (managed API
 versus self-hosted) are compared on
-[LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md); this design
+[LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx); this design
 uses a hosted API with an EU endpoint, as the topic pages do.
 
 ### Evaluation set
@@ -423,7 +423,7 @@ three test identities (employee, contractor, finance member) and measures:
 A run costs 300 × (4,500 × 0.5 + 350 × 2) ÷ 1,000,000 ≈ 0.89 CU for generation plus about 0.66 CU
 for grading (4,000 input and 100 output tokens per judgement, assumption), about 1.55 CU. It runs
 nightly on working days and on every change to prompts, chunking, models, or connectors (about 30
-runs a month). Deeper evaluation methods are in [AI evaluation](../../learn/generative-ai/ai-evaluation.md).
+runs a month). Deeper evaluation methods are in [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx).
 
 ### Observability and the feedback loop
 
@@ -460,9 +460,9 @@ per domain, which tells owners which documents to write.
   deletion and access control impossible to enforce, which is why knowledge comes from retrieval.
 
 Retention and deletion design in general is on
-[data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md#step-8-privacy-by-design-residency-retention-and-deletion);
+[data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx#deleting-and-staying-deleted);
 document ownership and lineage on
-[data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md).
+[data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx).
 
 ### Cost
 
@@ -481,7 +481,7 @@ document ownership and lineage on
 That is 81% of NFR-7's 10,000 CU. Under these illustrative rates the always-on floor (7,665 CU,
 94%) outweighs the tokens, as in the [recommendation engine exercise](./recommendation-engine.md);
 with real prices the ratio may differ, so recompute it with your provider's pricing and the
-[FinOps](../../learn/reliability-and-operations/cloud-cost.md) method. Tokens grow with
+[FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) method. Tokens grow with
 adoption and with context size: at full adoption the reference prompt costs about 1,084 CU a month
 (see the cost blow-up failure mode for what long contexts do to it). Storage for the 4.3 GB index
 and its replica is priced separately.
@@ -558,7 +558,7 @@ and its replica is priced separately.
 1. **Merge the support assistant.** Bring the 6,000-document support corpus into the same platform.
    Do the three support labels map to IdP groups, and does one index or two serve agents best?
 2. **Actions.** Let the assistant open an IT ticket or request access to a document. What changes
-   when the model can act: approvals, tool permissions, and audit (see [agentic AI](../../learn/generative-ai/agents.md))?
+   when the model can act: approvals, tool permissions, and audit (see [agentic AI](../../learn/generative-ai/agent-fundamentals.mdx))?
 3. **Multilingual workforce.** Policies exist in English and German. How do chunking, keyword
    search, embeddings, and the evaluation set change, and which language does the answer use?
 4. **Disaster recovery.** Add a second EU region. Which state must be replicated (index, access
@@ -567,23 +567,23 @@ and its replica is priced separately.
    warehouse, not documents. How would you route such questions and enforce row-level access?
 6. **Graph-style questions.** "Which policies mention the carrier onboarding process?" asks about
    the corpus as a whole; compare the patterns on
-   [advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.md).
+   [advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx).
 
 ## Related topics
 
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps and the AI decisions used
   above; [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md#enterprise-identity)
   — the enterprise identity brief whose numbers this exercise reuses.
-- [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md) — the support assistant, the
-  smaller precedent; [RAG platform components](../../learn/generative-ai/rag-platform-components.md)
+- [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx) — the support assistant, the
+  smaller precedent; [RAG platform components](../../learn/generative-ai/rag-platform-components.mdx)
   — the building blocks named in Figure 1.
-- [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.md),
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md), and
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md)
+- [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx),
+  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx), and
+  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx)
   — each stage in depth.
-- [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md),
-  [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.md), and
-  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md) —
+- [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx),
+  [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx), and
+  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx) —
   tokens, hosting, and prompt assembly.
 - [Lab 20: citations and access filters](../labs/lab-20-citations-and-access-filters.md) — the
   pre-filter versus post-filter, citation validation, and a stale label, runnable locally;
@@ -591,13 +591,13 @@ and its replica is priced separately.
   hybrid.
 - [Case study 16: enterprise document RAG with access control](../../case-studies/enterprise-document-rag-with-access-control.md)
   — the same problem in a law firm with ethical walls.
-- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md) —
+- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) —
   groups, joiner-mover-leaver, and authorization models;
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md) — residency,
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) — residency,
   retention, and deletion.
-- **Next:** [agentic AI and tool use](../../learn/generative-ai/agents.md);
-  [AI infrastructure and LLMOps, including gateways](../../learn/generative-ai/ai-platforms.md);
-  [AI evaluation, observability, safety, security, and governance](../../learn/generative-ai/ai-evaluation-and-safety.md).
+- **Next:** [agentic AI and tool use](../../learn/generative-ai/agent-fundamentals.mdx);
+  [AI infrastructure and LLMOps, including gateways](../../learn/generative-ai/index.md);
+  [AI evaluation, observability, safety, security, and governance](../../learn/generative-ai/index.md).
 
 ## References
 

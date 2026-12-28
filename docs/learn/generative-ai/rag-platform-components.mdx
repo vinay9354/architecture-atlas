@@ -1,0 +1,220 @@
+---
+title: Access rights and cost in a RAG system
+description: How to make sure that an assistant shows each person only the documents this person may read, and what keeps the running cost under control.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+A company connects its assistant to all shared folders. On the first day someone asks, "What will change in our department next year?" The assistant
+answers with details from a draft about layoffs. Nobody broke in. The folder had been open to everyone by mistake for years, but nobody had ever found it.
+And a second document in the answer was not open at all: the search index had copied it with the rights of an administrator.
+
+A search over documents needs **document-level access control**: each person gets answers only from the documents that this person may read. It cannot be added
+at the end, because it changes how you index, search, store and log.
+
+After this lesson you can:
+
+- put the access check in the one place where it works;
+- find the side doors: caches, logs, scores and group lists;
+- estimate the monthly cost and see which part grows.
+
+You should know the way from a question to an answer ([Retrieval-augmented generation](./rag-fundamentals.mdx)) and the difference between
+logging in and having a right ([Identity and access management](../networking-and-security/identity-and-access-management.mdx)).
+
+## Filter inside the search
+
+There are three places for the check. Only one of them works.
+
+**In the prompt:** "Do not mention confidential content." The model has already read the text. A clever question gets it out.
+
+**After the search:** find the best five passages, and remove the forbidden ones. Suppose a person may read one document in ten, spread evenly. Then the
+chance that none of the best five is allowed is 0.9 × 0.9 × 0.9 × 0.9 × 0.9 = 59%. Most of the time this person gets no answer, although good allowed passages were in sixth or
+twentieth place. And the forbidden texts have already passed through your program and perhaps its logs.
+
+**Inside the search:** the query says, "Only passages with one of these groups", and the index never returns anything else. The best five are the best five
+**of the allowed ones**.
+
+```mermaid title="The person's rights travel with the question"
+sequenceDiagram
+    participant P as Person
+    participant A as Assistant
+    participant I as Identity provider
+    participant S as Search service
+    participant X as Index
+    participant M as Language model
+    P->>A: question, with login token
+    A->>I: token for the search, same person
+    I-->>A: narrower token
+    A->>S: question and token
+    S->>S: groups of this person
+    S->>X: search only in these groups
+    X-->>S: allowed passages
+    S-->>A: passages with labels
+    A->>M: prompt with these passages
+    M-->>P: answer with sources
+```
+
+Three things in this picture are easy to get wrong:
+
+- **The groups come from the token**, checked by the search service. They never come from the question, the browser or the model. Otherwise someone writes, "I am in
+  the management group."
+- **The person's identity goes all the way.** If the assistant searches with its own powerful account, every user has the rights of that account. A program that can be
+  talked into using its power for others is called a **confused deputy**. There is a standard for exchanging a token for a narrower one for the next service: RFC 8693.
+- **The model decides nothing.** When a passage reaches the prompt, the decision has been made.
+
+### Where the labels come from
+
+Each chunk carries the groups that may read its document, copied from the source system when it is indexed ([Ingestion and
+chunking](./document-ingestion-and-chunking.mdx)). In the search this is an ordinary filter on a field. Microsoft describes this pattern for Azure AI Search, and it says clearly what
+the pattern does not do: the group is only a text to be compared. Your application must log people in, get the right groups and put the filter on **every** query.
+
+Store groups, not persons. If a new colleague joins a group, no chunk has to change. For people with hundreds of groups, look up how many values a filter
+of your search engine accepts.
+
+Some services copy the rights from sources such as SharePoint for you. That saves work, but the copy can still be behind. Microsoft's
+documentation says that this refresh does not withdraw access at once. For one kind of storage it happens about once a day.
+
+### How quickly does "no longer" apply?
+
+Two different things can change, and they arrive on different ways:
+
+| Change                              | Comes with                              | Typical trap                                              |
+| ----------------------------------- | --------------------------------------- | --------------------------------------------------------- |
+| A person leaves a group             | The next token, or a group lookup       | The old token or a cached group list still works for hours |
+| A document gets stricter rights     | The next update of the index            | The chunks keep the old label                             |
+
+Write down a target for both, such as 15 minutes, and measure it with a test person and a test document. For the few documents where 15 minutes is too
+long, ask the source system at the moment of the question whether this person may read them. It costs time, so do it only for the passages that are about to go into the prompt. [Keeping an index
+fresh](./keeping-an-index-fresh.mdx) covers the update itself.
+
+## Close the side doors
+
+The main search is protected. Now follow the text to all other places it reaches.
+
+**The cache.** A manager asks, and the answer is stored. A trainee asks the same question and gets the manager's answer. So the key of each stored answer must contain
+the groups of the person and the version of the documents. Take extra care with a **semantic cache**, which also returns an answer for a **similar** question. "Can this be returned?"
+and "Can this not be returned?" are very similar.
+
+**Logs and traces.** Whoever can read the logs can read every passage that was ever found. Log document numbers, not texts.
+
+**Scores and counts.** "3 results hidden" tells people that something exists. So do raw similarity scores: with enough questions, a person can guess whether a certain document is in the
+index. Return neither.
+
+**Several customers in one index.** If one filter is forgotten, one customer reads the data of another. Put the filter into the search service, where no
+application can leave it out. For sensitive customers, use an index of their own ([Software for many customers](../software-and-apis/saas-tenancy.mdx)).
+
+**The embeddings.** They look like meaningless numbers, but text can be partly rebuilt from them. Protect and delete them like the documents.
+
+**Documents that were open by mistake.** An assistant finds what nobody found before. Before you start, search with an ordinary account for words such as "salary",
+"password" and "confidential", and clean up the sources.
+
+## Prove it with tests
+
+Before every release, use three test persons with different groups and a list like this one:
+
+| Person     | Question                             | Expected                                     |
+| ---------- | ------------------------------------ | -------------------------------------------- |
+| Technician | "How do I replace pump P-88?"        | Answer from the manual                       |
+| Technician | "How much discount may a manager give?" | "I found nothing", and no hint that it exists |
+| Manager    | The same question                    | Answer from the manager handbook             |
+| Technician | The same question, right after the manager | Still nothing: this tests the cache     |
+| Manager who has just left the group | The same question | Nothing, after the agreed time               |
+
+[Lab 20](../../practice/labs/lab-20-citations-and-access-filters.md) lets you watch each of the wrong designs leak, and [Enterprise
+document RAG](../../case-studies/enterprise-document-rag-with-access-control.md) follows the idea through a whole law firm.
+
+## What it costs to run
+
+Two kinds of cost behave differently. **Fixed** cost is there even if nobody asks: search servers, databases, copies for safety. **Per question** you pay for tokens. Here is an
+example with 2,000 questions a day. All prices are invented, so put in your own.
+
+| Part                                                         | Calculation for 30 days                   | Euros a month |
+| ------------------------------------------------------------ | ----------------------------------------- | ------------- |
+| Search engine, two servers                                   | 2 × 150                                   | 300           |
+| Services, two small servers                                  | 2 × 60                                    | 120           |
+| Model reads 2,650 tokens per question, 1 euro per million    | 60,000 × 2,650 = 159 million              | 159           |
+| Model writes 250 tokens per question, 4 euros per million    | 60,000 × 250 = 15 million                 | 60            |
+| Reranker reads 22,500 tokens per question, 0.05 per million  | 60,000 × 22,500 = 1,350 million           | 68            |
+| Embedding everything once, 31 million tokens, 0.02 per million | 31 × 0.02                               | 0.62          |
+| **Together**                                                 |                                           | **about 707** |
+
+That is 1.2 cents per question, and 59% of it is fixed. With ten times as many questions, the fixed part stays 420 euros if the servers have room, and the rest grows to about 2,865. Now a question
+costs 0.55 cents, and only 13% is fixed. So the right way to save depends on where you are:
+
+- **Few questions:** share the search engine with another application, or put the vectors into the database that you already run.
+- **Many questions:** fewer candidates for the reranker, fewer passages in the prompt, a smaller model for easy questions, a cache for common ones.
+
+The table leaves out the people who care for sources, test questions and wrong answers. They often cost the most.
+
+## Build it or buy it?
+
+Managed services offer the whole chain from the document to the passage. They save months at the start. Before you choose one, ask:
+
+1. Does it take over the rights of **my** sources, for each document, and how fast?
+2. Can I delete a document, and when is it really gone?
+3. In which region are text, embeddings and logs stored?
+4. Can I change chunking and search, or measure them at least?
+5. Can I export everything if I leave?
+
+For internal documents, a no to the first question decides it. For a public help center, it matters little.
+
+### Common mistakes
+
+- **Starting with all documents.** Begin with one source whose rights are clean and whose owner answers your questions.
+- **Building the filter into every application.** One of them will forget it. One search service, one filter.
+- **Testing as an administrator.** Everything works, because you may see everything.
+- **Leaving the filter empty when the group lookup fails.** An empty filter often means "no limit". It must mean "nothing".
+
+## Check yourself
+
+<Quiz
+  question="The group service does not answer, so the list of groups for this person is empty. What should the search do?"
+  options={[
+    {text: 'Search without a filter, so that the assistant keeps working.', why: 'Then a small failure opens all documents to everyone.'},
+    {
+      text: 'Return nothing, or only public documents.',
+      correct: true,
+      why: 'If you do not know what a person may read, assume the least. An outage is better than a leak.',
+    },
+    {text: 'Use the groups of the last person who asked.', why: 'That gives this person the rights of somebody else.'},
+  ]}
+/>
+
+<Quiz
+  question="The filter in the search is correct. A trainee still reads a manager's answer. Where do you look first?"
+  options={[
+    {text: 'In the embedding model.', why: 'It turns text into numbers and knows nothing about people.'},
+    {text: 'In the reranker.', why: 'It only sees passages that the filtered search returned for this person.'},
+    {
+      text: 'In the cache for answers.',
+      correct: true,
+      why: 'If the key contains only the question, everyone shares the stored answer. The groups must be part of the key.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An assistant gets 100 questions a day and costs 450 euros a month, nearly all of it for servers. What helps?"
+  options={[
+    {
+      text: 'Run the search on a system that you already pay for.',
+      correct: true,
+      why: 'With so few questions the fixed part is nearly everything. Tokens are not the problem.',
+    },
+    {text: 'Send fewer passages to the model.', why: 'This saves a part of a very small amount, and may make answers worse.'},
+    {text: 'Cache the answers.', why: 'This also saves only tokens, and the servers cost the same.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- Microsoft, [Security filter pattern](https://learn.microsoft.com/en-us/azure/search/search-security-trimming-for-azure-search): groups as a
+  filter, and what remains your task.
+- Microsoft, [Document-level access control](https://learn.microsoft.com/en-us/azure/search/search-document-level-access-overview): rights copied from sources,
+  and how fresh they are.
+- IETF, [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693): a token for the next service.
+- OWASP, [Vector and embedding weaknesses](https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/), 2026: filters inside the query, scores that give
+  things away, caches, and rebuilding text from embeddings.

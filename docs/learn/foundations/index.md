@@ -1,31 +1,19 @@
 ---
-title: "Computer science and software engineering foundations"
-description: "Architecture decisions rest on how computers actually work: operating systems, data structures and algorithms, concurrency, design principles, and testing."
+title: Foundations
+description: How computers, programs and tests work, for readers who want the ground under software architecture.
 ---
 
-Architecture decisions rest on how computers actually work: how a CPU schedules threads, why a
-disk's IOPS limit shows up as application latency, what a hash map costs, and how concurrency bugs
-appear under load. This section fills those gaps for readers who came to architecture from operations
-or cloud work rather than from a computer science degree.
-
-Nothing here is academic for its own sake. Each page connects a foundation concept to an architecture
-consequence: Big O to capacity planning, virtual memory to container limits, race conditions to
-distributed locking, testing types to deployment confidence.
-
-## What you will learn here
-
-- Reason about CPU, memory, storage, and I/O limits when sizing systems
-- Choose data structures and recognize their complexity trade-offs in real services
-- Explain concurrency hazards (races, deadlocks, starvation) and the primitives that prevent them
-- Apply SOLID, cohesion, and coupling to service boundaries, not just classes
-- Pick the right kind of test for the risk being reduced
-
-**Prerequisites:** [Architecture fundamentals](../architecture-practice/index.md) helps but is not required.
+Architecture decisions rest on a few basics: what a processor, a disk and an operating system do, how the choice of a data
+structure changes the speed, and what makes code easy to change. If you have programmed for a few years, skim the titles
+and read what is new to you.
 
 ## Lessons
 
-- [Computers, operating systems, and Linux for architects](./computers-and-operating-systems.md): what an architect must know about the machine to size and debug systems: cores, caches, memory, processes, scheduling, system calls, storage I/O, Linux, and virtualization.
-- [Programming fundamentals, data structures, and algorithms](./data-structures-and-algorithms.md): why data structure choice shows up in architecture: indexes are B-trees, caches are hash maps and lists, schedulers are heaps, and Big O decides what survives at production volumes.
-- [Programming paradigms and concurrency](./programming-paradigms-and-concurrency.md): OOP and functional styles, exceptions, memory management and GC pauses, and the concurrency hazards (races, deadlocks, starvation) that reappear between services.
-- [Software design principles and clean code](./software-design-principles.md): SOLID, coupling and cohesion, dependency injection, immutability, contracts, and refactoring, and how the same principles scale up into service boundaries and hexagonal architecture.
-- [Software testing types and strategies](./software-testing.md): unit to end-to-end, contract, performance, chaos, and security testing, the pyramid versus trophy debate, TDD and BDD, and a CI test strategy tied to NFRs.
+- [How a computer runs your program](./computers-and-operating-systems.mdx): why memory is so much faster than a disk or a network, what the operating system does in between, and which design rules follow from it.
+- [Processes, threads and waiting](./processes-and-threads.mdx): how a few processor cores serve hundreds of requests at once, what a context switch costs, and why more processors sometimes change nothing.
+- [How cost grows with your data](./data-structures-and-algorithms.mdx): why a program that is fine with 1,000 records can take hours with a million, how to see it coming, and how a hash table turns minutes into milliseconds.
+- [Trees, heaps and graphs](./trees-heaps-and-graphs.mdx): three ways to arrange data that answer questions about ranges, about what comes next, and about what depends on what, with their uses in real systems.
+- [Race conditions, locks and deadlocks](./programming-paradigms-and-concurrency.mdx): how two correct steps at the same time give a wrong result, how a lock prevents it, how two locks can stop everything, and what helps across several servers.
+- [Coupling and cohesion](./software-design-principles.mdx): why a small change sometimes touches nine files, how to divide software so that it stays in one place, and which of the famous design rules help with that.
+- [What to test, and at which level](./software-testing.mdx): how to find the cheapest test for each risk, when to replace a real part with a stand-in, and why a few unreliable tests can ruin a whole suite.
+- [Contract tests between services](./contract-tests.mdx): how two teams can change their services independently and still know, before a release, that the services understand each other.

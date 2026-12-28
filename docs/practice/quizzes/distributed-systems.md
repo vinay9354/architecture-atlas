@@ -214,8 +214,8 @@ writes. Keep the plan ready: shipment ID with 64 fixed partitions. Trade-off: on
 ## Scoring yourself
 
 - 10-12 explained without opening the answers: you are ready for the
-  [databases and storage](../../learn/data/relational-databases.md) and
-  [messaging](../../learn/software-and-apis/message-queues-and-brokers.md) pages.
+  [databases and storage](../../learn/data/relational-databases.mdx) and
+  [messaging](../../learn/software-and-apis/message-queues-and-brokers.mdx) pages.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md) and
   [Lab 09: replication lag](../labs/lab-09-replication-lag.md).

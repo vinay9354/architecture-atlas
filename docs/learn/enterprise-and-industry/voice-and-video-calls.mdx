@@ -1,0 +1,172 @@
+---
+title: Voice and video calls with WebRTC
+description: How two browsers find a direct path through home routers, why a late packet is better lost, and which server a group call needs.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+You build a site where patients talk to a doctor by video. Your chat already uses a WebSocket, so you send the pictures
+through it as well. In the office it works. On a train, the picture freezes for two seconds. Then the doctor's old
+sentences play, and from there on everything is two seconds late.
+
+A WebSocket runs over TCP, and TCP delivers everything, in order. If one packet is lost, all later ones
+[wait for it](../networking-and-security/how-tcp-works.mdx). For a file that is right. In a conversation, a missing piece
+of 20 milliseconds is hardly noticed, and a late one is useless.
+
+**WebRTC** is a set of standards that lets browsers and apps send sound, video and data to each other with little delay,
+directly if possible.
+
+After this lesson you can:
+
+- explain how two devices behind home routers find each other;
+- calculate what a group call costs each person and your servers;
+- decide when WebRTC is the wrong tool.
+
+You should know [real-time connections](../system-design/real-time-connections.mdx) and what a [soft
+deadline](./real-time-systems.mdx) is.
+
+## A budget of 150 milliseconds
+
+The telephone standards body ITU advises to keep the delay from mouth to ear below 150 ms. Then most conversations feel
+natural. Above 400 ms is not acceptable for planning. A possible budget, with assumed numbers:
+
+| Step                                         |  Time |
+| -------------------------------------------- | ----: |
+| Record and compress                          | 30 ms |
+| Travel through the network                   | 50 ms |
+| Wait in a small buffer that evens out delays | 40 ms |
+| Unpack and play                              | 20 ms |
+| **Total**                                    | **140 ms** |
+
+There is no room to wait for lost packets. So sound and pictures usually travel over UDP, and the receiver covers small
+gaps.
+
+## How two devices find each other
+
+A home router hides the devices behind it. So the two sides need help before they can talk directly.
+
+```mermaid title="Setting up a call"
+sequenceDiagram
+    participant A as Patient
+    participant S as Your server
+    participant T as STUN and TURN server
+    participant B as Doctor
+    A->>T: which address do you see?
+    T-->>A: your public address
+    A->>S: offer: formats, addresses, key fingerprint
+    S->>B: passes the offer on
+    B-->>S: answer with the same kind of data
+    S-->>A: passes the answer on
+    A->>B: tries all pairs of addresses
+    Note over A,B: best working pair is used, sound and video flow
+```
+
+1. **Signaling.** The two sides exchange an offer and an answer. WebRTC does not say how. Use your own server, for example
+   the WebSocket that you already have.
+2. **Collecting addresses.** From a **STUN** server, each side learns which address its router shows to the outside.
+3. **Trying them.** Both sides test the pairs of addresses. This procedure is called **ICE**. It prefers a direct path.
+4. **The detour.** Some networks block every direct path. Then a **TURN** server passes all packets on. It carries the
+   whole call and costs you bandwidth, so it is the last choice.
+
+A call that works in your office and fails in a hospital usually lacks step 4. Place the TURN server near the users. If a
+relay on another continent adds 80 ms, 140 ms becomes 220 ms.
+
+## Three people or thirty
+
+Suppose each video needs 1.5 megabits per second (an assumption), and six people are in a call.
+
+| Design                                                                     | Each person sends | Each person receives | Your server                |
+| -------------------------------------------------------------------------- | ----------------: | -------------------: | -------------------------- |
+| **Mesh:** everybody sends to everybody                                     |          7.5 Mbit/s |           7.5 Mbit/s | Nothing                    |
+| **SFU:** a server passes on each video without changing the picture        |          1.5 Mbit/s |           7.5 Mbit/s | Sends 45 Mbit/s            |
+| **Mixer:** a server combines all videos into one picture                   |          1.5 Mbit/s |           1.5 Mbit/s | Much processor time, extra delay |
+
+In a mesh, each phone must send five videos, 5 × 1.5 = 7.5. That is fine for two or three people.
+
+An SFU, a selective forwarding unit, is the usual choice for groups. The server sends out 6 × 5 × 1.5 = 45 megabits per
+second for this call, and 4.5 gigabits for 100 such calls. So plan its **bandwidth** first. It can save much by passing on
+only the people who are visible.
+
+A mixer unpacks all videos, combines them and compresses the result again. It fits weak devices and telephone callers.
+
+## Who can listen?
+
+WebRTC always encrypts sound and video. There is no option to turn it off. But the encryption reaches to the **next**
+station. In a direct call, and through a TURN server, that is the other person. With an ordinary SFU or a mixer, it is
+your server, and it could read along. If that is not acceptable, the participants need a second encryption with a key
+that the server does not know. Recording and subtitles on the server then stop working.
+
+## When something else fits better
+
+| You want                                      | Use                                            | Because                                                      |
+| --------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
+| A conversation                                | WebRTC                                         | Delay matters more than a perfect picture                    |
+| One speaker and 100,000 viewers, who only watch | [Video streaming](./media-and-streaming.mdx) | A delay of some seconds is fine, and caches can serve it     |
+| Chat, scores, progress                        | WebSocket or server-sent events                | Every message counts, and they are far simpler               |
+| A game or live data between a browser and your server, where old packets may be dropped | WebTransport | Streams and single packets over HTTP/3, without the search for addresses |
+
+**WebTransport** connects a browser to a server, not two browsers. It has worked in the current versions of all major
+browsers since March 2026. Older versions lack it, so keep a WebSocket as a fallback.
+
+### Common mistakes
+
+- **No TURN server.** The test in one network succeeds, and some of your customers never get a connection.
+- **Building an SFU yourself.** Good open-source and paid ones exist. Your work is signaling, permissions and capacity.
+- **Permanent TURN passwords in the web page.** Strangers will use your relay for free. Give out short-lived ones.
+- **Watching only whether calls connect.** Measure delay, lost packets and the share of calls that use TURN.
+
+## Check yourself
+
+<Quiz
+  question="Eight people are in a call through an SFU. Each video needs 2 megabits per second, and all are visible. What does one person send and receive?"
+  options={[
+    {
+      text: 'Sends 14, receives 14.',
+      why: 'That is a mesh: seven copies in each direction. With an SFU, each person sends only one.',
+    },
+    {
+      text: 'Sends 2, receives 2.',
+      why: 'That is a mixer, which sends one combined picture. An SFU passes on the videos one by one.',
+    },
+    {
+      text: 'Sends 2, receives 14.',
+      correct: true,
+      why: 'One copy goes up, and the videos of the seven others come down.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Calls work for most users. In some company networks, they never connect. Signaling succeeds. What is the most likely cause?"
+  options={[
+    {
+      text: 'No relay is available when every direct path is blocked.',
+      correct: true,
+      why: 'Strict firewalls and routers stop direct packets. A TURN server gives both sides an address that they can reach.',
+    },
+    {
+      text: 'The video quality is too high.',
+      why: 'That gives a poor picture or a frozen one. The call would still connect.',
+    },
+    {
+      text: 'WebSocket is blocked.',
+      why: 'Then the offer and the answer would not arrive. Signaling succeeded.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IETF, [RFC 8825: Overview of WebRTC](https://www.rfc-editor.org/rfc/rfc8825): the parts, and that signaling is left to
+  you.
+- IETF, [RFC 8445: ICE](https://www.rfc-editor.org/rfc/rfc8445): kinds of addresses, testing pairs, and the relay as the
+  last choice.
+- IETF, [RFC 8656: TURN](https://www.rfc-editor.org/rfc/rfc8656): the relay and its cost.
+- IETF, [RFC 7667: RTP topologies](https://www.rfc-editor.org/rfc/rfc7667): mesh, forwarding and mixing.
+- IETF, [RFC 8827: WebRTC security architecture](https://www.rfc-editor.org/rfc/rfc8827): encryption is required.
+- ITU-T, [G.114: One-way transmission time](https://www.itu.int/rec/T-REC-G.114-200305-I/en), 2003: 150 ms and 400 ms.
+- MDN, [WebTransport](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport): browser support, streams and
+  datagrams.

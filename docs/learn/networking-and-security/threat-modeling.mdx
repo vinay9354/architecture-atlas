@@ -1,0 +1,229 @@
+---
+title: Threat modeling
+description: How to find the weak points of a design at the whiteboard with one diagram and six questions, and how to decide which of them deserve work.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A delivery partner should send you a message when a parcel has arrived. A developer builds a public address that accepts such messages.
+It works on the first day. Then somebody asks in the coffee kitchen: “How do we know that the message really comes from the partner?”
+
+Nobody had asked. A scanner would not have found it either, because the code has no error. The mistake is in the **design**, and it would
+have cost five minutes to find on paper.
+
+**Threat modeling** means looking at a design before it is built, asking what could go wrong, and deciding what to do about it.
+You need a drawing, an hour and three or four people.
+
+After this lesson you can:
+
+- draw where trust changes in a system;
+- find threats with six questions instead of with luck;
+- choose the ones that matter, and check that something was done.
+
+You should be able to read a simple architecture diagram.
+
+## Four questions
+
+The method has many variants, and all of them answer the same four questions. They come from the Threat Modeling Manifesto, written by
+a group of practitioners:
+
+1. What are we working on?
+2. What can go wrong?
+3. What are we going to do about it?
+4. Did we do a good enough job?
+
+The rest of this lesson goes through them with the parcel messages.
+
+## 1. What are we working on? Draw the data
+
+Draw how data moves, not how the code is organized. You need only four things: people and systems outside, your programs, your
+stores, and the arrows between them. Give each a number.
+
+Then draw the most important thing: **trust boundaries**. A trust boundary is a line where data passes from one level of trust to another. From the
+internet to you. From your program to a service of the cloud provider. From one customer's area to another's.
+
+```mermaid title="Messages from the partner, with trust boundaries"
+flowchart TB
+  subgraph Z0["Outside: not trusted"]
+    E1["E1 Delivery partner"]
+  end
+  subgraph Z1["Our programs"]
+    P1["P1 Receiver"]
+    P2["P2 Processor"]
+  end
+  subgraph Z2["Our data"]
+    D1["D1 Queue"]
+    D2["D2 Database"]
+  end
+  E1 -->|"F1: message<br/>over the internet"| P1
+  P1 -->|"F2: put in"| D1
+  D1 -->|"F3: take out"| P2
+  P2 -->|"F4: write"| D2
+```
+
+At each arrow that crosses a line, ask: who is at the other end, what may he do, what is he sending, and what trace remains?
+
+Do not draw the whole company. One new function, one new connection, one new kind of data is the right size.
+
+## 2. What can go wrong? Six questions
+
+“What could an attacker do?” leads to silence, or to stories from films. **STRIDE**, a list from Microsoft, gives six precise
+questions. Each belongs to a property that you want to have:
+
+| Letter                         | Question                                        | What is lost        | What usually helps                       |
+| ------------------------------ | ----------------------------------------------- | ------------------- | ---------------------------------------- |
+| **S**poofing                   | Can somebody pretend to be another?             | Real identity       | Signatures, tokens, certificates         |
+| **T**ampering                  | Can somebody change data unnoticed?             | Correctness         | Encryption on the way, few write rights  |
+| **R**epudiation                | Can somebody deny what he did?                  | Proof               | Logs that cannot be changed              |
+| **I**nformation disclosure     | Can somebody read what is not for him?          | Secrecy             | Checking access, storing less            |
+| **D**enial of service          | Can somebody make it slow or stop it?           | Availability        | Limits on size and number, queues        |
+| **E**levation of privilege     | Can somebody do more than he may?               | Limits              | Few rights, separate programs            |
+
+Not every question fits everywhere. For a system outside you ask only S and R, because you cannot repair the rest. For a program, all
+six. For a store and for an arrow, mostly T, I and D. If a question does not apply, write down in half a sentence why. That
+half sentence is what somebody can check later.
+
+### The result for the parcel messages
+
+| No. | Where    | Question | What can go wrong                                                      | What we do                                                                      |
+| --- | -------- | -------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1   | E1 to P1 | S        | Anyone on the internet reports parcels as delivered                    | The partner signs each message with a secret that only he and we know          |
+| 2   | F1       | T        | A real message is recorded and sent again                              | The signature includes the time; older than 5 minutes is refused; each number counts once |
+| 3   | E1       | R        | The partner says: “We never sent that”                                | Store the time, the number and the result of the check                         |
+| 4   | P1, D2   | I        | The partner also sends names and addresses, and we store them          | Take over only the fields we know, throw the rest away                         |
+| 5   | P1       | D        | Huge or very many messages block the receiver                          | At most 64 KB, a limit for each sender, a queue behind it                      |
+| 6   | P1       | E        | A mistake in the receiver lets somebody run his own code there         | The receiver may only write to the queue. It has no way to the database        |
+| 7   | D1       | T        | Another of our programs writes to the queue, without a signature       | Only the receiver may write to it                                              |
+
+Look at numbers 4 and 7. Nobody attacks in number 4: the partner is just being helpful, and suddenly you store personal data. And number 7
+comes from inside. Both would be missing in a list that begins with “hackers”.
+
+### The other way round: begin with the goal
+
+Sometimes one thing is so valuable that you ask from the attacker's side: “I want customers to see a false status. How do I get
+there?” Write the goal at the top and the ways below it. This is an **attack tree**.
+
+```mermaid title="Ways to a false status"
+flowchart TB
+  G["Goal: customers see<br/>a false status"]
+  G -->|"way 1"| A["Send a false message"]
+  G -->|"way 2"| B["Write to the queue"]
+  G -->|"way 3"| C["Change the database"]
+  A -->|"needs"| S["The partner's secret"]
+  B -->|"closed"| B1["Only the receiver may"]
+  C -->|"closed"| C1["No network path"]
+```
+
+The tree shows where the weight is. Two ways are closed. The third depends completely on **one secret**. So the next work is not another
+filter. It is to protect this secret, to be able to change it quickly, and to notice when a partner suddenly sends ten times as much
+as usual.
+
+## 3. What are we going to do about it?
+
+You cannot repair everything. Rate each threat for two things, with three levels: how likely is it, and how bad would it be? Take high
+and high first.
+
+Do not discuss whether something is a 6 or a 7. A coarse scale and a good conversation are better.
+
+Then there are four answers:
+
+- **Reduce it** with a control. Write it into the list of tasks, like any other work.
+- **Avoid it** by building differently. This is often the best answer: whoever does not store the address cannot lose it.
+- **Transfer it,** for example to a payment company. You still have to live with the consequences.
+- **Accept it.** That is allowed, if somebody with the authority to do so signs with a name, and you write down when you will ask again.
+
+For high risks take two controls of different kinds: one that **prevents**, and one that **notices** if the first one fails.
+
+## 4. Did we do a good enough job?
+
+A threat model is finished when it can be tested. For the parcel messages there are four tests:
+
+| Test                                        | Expected result                       |
+| ------------------------------------------- | ------------------------------------- |
+| A message without a signature               | Refused                               |
+| A message with an old time                  | Refused                               |
+| The same message twice                      | Counted once                          |
+| A message with an address in it             | Accepted, and the address is nowhere  |
+
+Put them into your automatic tests. Then the answer to question four is checked with every change.
+
+Open the drawing again when something new comes: a new arrow, a new store, a new kind of data, a new line of trust. Not once a
+year, and not for every small correction.
+
+## A good hour
+
+- **Who:** two people who build it, one who knows the business, and somebody who likes to ask unpleasant questions. A security
+  expert helps, but do not wait for one.
+- **How:** 10 minutes drawing, 30 minutes for the six questions, 15 minutes for decisions, 5 minutes for who does what.
+- **What remains:** the drawing beside the code, and tasks in the normal list. No document of thirty pages.
+- **Be careful with the result.** It lists your weak points. Protect it like the code.
+
+If the same answer comes again and again, such as “limit the size” or “check the signature”, build it into the template that all teams
+use. More such basic rules are in [Principles of secure design](./secure-design-principles.mdx).
+
+### Try it yourself
+
+A new function: customers can upload a photo of a damaged parcel, and support staff look at it. Take ten minutes, draw it, and find at
+least one threat for each letter.
+
+<details>
+<summary>Some possible answers</summary>
+
+- **S:** somebody uploads for a stranger's parcel. Check the owner.
+- **T:** a photo is replaced afterwards. Nobody may change a stored photo.
+- **R:** support says that no photo came. Record the time and the number.
+- **I:** the photo has an address that anyone can open. Give out links that expire. And the file may contain the place where it was taken:
+  remove it.
+- **D:** somebody uploads 10,000 files of 1 GB. Limit size and number.
+- **E:** the file is no picture, and it uses a mistake in the program that makes it smaller. Let that program run separately, with nearly no
+  rights.
+
+</details>
+
+## Common mistakes
+
+- **Beginning after everything is built.** Then each answer is a rebuild, and people argue instead of deciding.
+- **Finding only, not deciding.** A list of 60 threats without names and dates changes nothing.
+- **Believing in the internal network.** “Nobody can reach that” is true until one program inside is taken over.
+- **Forgetting your own people and tools.** The build system and the administrators' accounts belong into the drawing too, when they
+  are part of the change ([Software supply-chain security](./infrastructure-and-supply-chain-security.mdx)).
+
+## Check yourself
+
+<Quiz
+  question="A partner signs his messages with a shared secret. An attacker records a real message and sends it again an hour later. Does the signature help?"
+  options={[
+    {text: 'Yes, because the attacker does not know the secret.', why: 'He need not know it. The recorded signature is real.'},
+    {
+      text: 'Only if it covers the time and you refuse old messages.',
+      correct: true,
+      why: 'And within the allowed minutes, the number of the message shows that it came before.',
+    },
+    {text: 'No, signatures never help against copies.', why: 'With a time and a number inside the signed part, they do.'},
+  ]}
+/>
+
+<Quiz
+  question="The team finds a threat with low probability and little damage. A solution would take two weeks. What is a good result?"
+  options={[
+    {
+      text: 'Accept it, with a name, a reason and an occasion to look again.',
+      correct: true,
+      why: 'Accepting openly is a decision. Forgetting silently is not.',
+    },
+    {text: 'Solve it anyway, because security comes first.', why: 'The two weeks are then missing for a threat that matters.'},
+    {text: 'Remove it from the list, so that it is shorter.', why: 'Then somebody finds it again next year, and nobody knows why nothing was done.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- [Threat Modeling Manifesto](https://www.threatmodelingmanifesto.org/): the four questions, and typical mistakes.
+- OWASP, [Threat Modeling Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html): drawing,
+  STRIDE with its properties, the four answers, and rating by likelihood and impact.
+- Microsoft, [Threats in the Threat Modeling
+  Tool](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats): the meaning of the six letters.
+- Bruce Schneier, [Attack Trees](https://www.schneier.com/academic/archives/1999/12/attack_trees.html), 1999: beginning with the goal.

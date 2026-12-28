@@ -1,0 +1,234 @@
+---
+title: Long-running operations and webhooks
+description: How an API handles work that takes minutes. Start it, let the caller ask for the status, allow cancelling, and report the end with a signed webhook.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A shop owner clicks “Export all orders of 2026”. Your server needs three minutes to build the file. After 60 seconds, a proxy
+somewhere on the way gives up and closes the connection. The owner sees an error and clicks again. Now two exports are running, and the owner
+has none.
+
+A **long-running operation** is a request whose answer comes in two parts. The server first says “accepted, here is where you can
+follow it”, and closes the connection. The work runs in the background, and the caller learns the result later.
+
+Google's rule of thumb for its own APIs is 10 seconds. Anything that may take longer should work this way.
+
+After this lesson you can:
+
+- design the requests to start, follow and cancel an operation;
+- choose between asking for the status and being called back;
+- send and receive webhooks that survive failures, repeats and forged messages.
+
+You should know [how to design an API](./api-design.mdx) and what a [queue](../system-design/queues-and-logs.mdx) does.
+
+## The operation gets its own address
+
+```mermaid title="Start, ask, fetch"
+sequenceDiagram
+  participant C as Caller
+  participant A as API
+  participant W as Worker
+  C->>A: POST /exports, key 7f3a
+  A->>W: put the job in a queue
+  A-->>C: 202 Accepted, see /operations/op_12
+  C->>A: GET /operations/op_12
+  A-->>C: 200, running, 40 percent
+  W->>A: file is ready
+  C->>A: GET /operations/op_12
+  A-->>C: 200, succeeded, file at /exports/ex_9
+```
+
+Status **202 Accepted** means “I took it, but it is not done”. It promises nothing about the result. So the answer must point
+to a place where the caller can look, here `/operations/op_12`. That address returns something like this:
+
+```json
+{
+  "id": "op_12",
+  "status": "running",
+  "percent": 40,
+  "createdAt": "2026-12-28T14:05:00Z",
+  "updatedAt": "2026-12-28T14:06:10Z"
+}
+```
+
+Four rules make it reliable:
+
+1. **Check first, accept then.** A wrong date is an error 400 right away, not a failure three minutes later.
+2. **Save the operation before you answer.** If the server restarts, `op_12` must still be known.
+3. **Let the caller send a key.** The answer 202 can get lost. When the caller repeats the request with [the same
+   key](../distributed-systems/idempotency-and-delivery.mdx), return the operation that already exists, and do not start a second one.
+4. **Asking works, even if the work failed.** The status address answers 200 with `"status": "failed"` and the reason.
+
+`updatedAt` lets the caller tell “slow” from “stuck”.
+
+## Which states an operation can have
+
+```mermaid title="The life of an operation"
+stateDiagram-v2
+  direction TB
+  [*] --> Pending: accepted
+  Pending --> Running: a worker starts
+  Pending --> Cancelled: cancelled before the start
+  Running --> Succeeded: result is saved
+  Running --> Failed: gives up, with a reason
+  Running --> Cancelling: caller asks to stop
+  Cancelling --> Cancelled: worker has stopped
+  Cancelling --> Succeeded: it was already done
+```
+
+Succeeded, failed and cancelled are final. That tells callers when to stop asking.
+
+### Cancelling is a request, not a command
+
+The worker may have finished a moment ago. So “cancel” answers “I will try”, and the caller looks at the status
+again to see what came of it. The worker checks between two steps whether it should stop.
+
+Decide what happens to the half that is done. If 300 of 1,000 emails are out, the status should say so, not just “cancelled”.
+
+### A worker can die
+
+If the machine disappears, nobody writes “failed”. The operation stays “running” forever. Let the worker report every few seconds,
+and let a second job look for operations that have been silent too long. It starts them again or marks them as failed.
+
+## Asking again and again: polling
+
+**Polling** means that the caller asks for the status at intervals. It works from anywhere, also from behind a firewall. The question is how
+often.
+
+Assume 1,000 exports an hour, each taking 180 seconds.
+
+| Interval   | Questions per export | Per hour | Per second | Result is seen late by, on average |
+| ---------- | -------------------: | -------: | ---------: | ---------------------------------: |
+| 1 second   |                  180 |  180,000 |         50 |                        0.5 seconds |
+| 10 seconds |                   18 |   18,000 |          5 |                          5 seconds |
+
+After three minutes, nobody notices five more seconds. Tell the caller when to come back. The header `Retry-After: 10` in the
+answer is a common way. Good callers also ask less often the longer it takes.
+
+## Being called back: webhooks
+
+With a **webhook**, the roles are swapped. The caller has given you an address, and you send it a request when something
+happens: `POST https://shop.example/hooks` with `"type": "export.succeeded"`. The news arrives at once.
+
+But now **you** are the client of a server that you do not control. It may be down, slow or wrongly configured.
+
+### If you send webhooks
+
+- **Repeat after a failure, with growing pauses, for days.** Any answer outside 200 to 299 is a failure. The Standard Webhooks
+  specification gives an example with ten attempts in just over three days. Stripe also tries for up to three days.
+- **Give each event a number that stays the same in every attempt.** The receiver recognizes repeats by it.
+- **Keep it small.** Send the type and the number, and let the receiver fetch the rest.
+- **Guard your own network.** A customer can enter an address such as `http://10.0.0.5/admin`, and your server would call it from inside.
+  Send webhooks through a proxy that refuses internal addresses.
+
+### If you receive webhooks
+
+Anybody on the internet can call your address. Without a check, a stranger can tell you that an invoice was paid.
+
+```mermaid title="Receiving a webhook"
+flowchart TB
+  R["Webhook arrives"] --> S{"Signature right and time recent?"}
+  S -->|"no"| X["Refuse, do nothing else"]
+  S -->|"yes"| Q["Save it in a queue"]
+  Q -->|"saved"| A["Answer 200 at once"]
+  Q -->|"later"| D{"Number seen before?"}
+  D -->|"yes"| I["Ignore it"]
+  D -->|"no"| W["Fetch the current status and do the work"]
+```
+
+**The signature.** Sender and receiver share a secret. The sender computes a code from the secret, the event number, the time and the
+exact text of the message. The receiver computes it too and compares. Without the secret, nobody can produce the right code. Compute it
+from the raw text: if you parse the JSON and write it again, one space can differ, and the code no longer fits.
+
+**The time.** An attacker could record a real message and send it again next week. Because the time is part of the code, you can refuse old
+messages. Stripe's libraries accept five minutes by default.
+
+**The quick answer.** GitHub waits 10 seconds, and then counts the delivery as failed. So save the message, answer, and work
+afterwards.
+
+**The order.** Do not rely on it. “Succeeded” can arrive before “started”. Treat the message as a hint, and ask the API for the current
+status.
+
+### A webhook can be lost, so keep a second way
+
+GitHub does not repeat a failed delivery by itself. Stripe stops after three days. If your server was down for a weekend, some news may
+never come. So combine both: **the webhook makes it fast, a slow poll makes it complete.** Once an hour, ask for all operations that
+you still believe to be running.
+
+## Which way fits?
+
+| Situation                                             | A good fit                                                                     | Because                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| The work takes one or two seconds                     | A normal answer                                                                | Everything else is more complicated                  |
+| A browser or a phone is waiting                       | Polling, or [server-sent events](../system-design/real-time-connections.mdx)   | It has no address that you could call                |
+| Another company's server waits for minutes or hours   | A webhook, plus a slow poll                                                    | Fast, and nothing is missed       |
+| Your own services                                     | A [queue or a log](../system-design/queues-and-logs.mdx)                       | It already stores and repeats messages               |
+
+You pay with a table of operations, a rule for how long you keep them (Google suggests 30 days), and states that the user interface must
+show.
+
+### Common mistakes
+
+- **A longer timeout instead of an operation.** Each proxy on the way has its own limit, and you do not control all of them.
+- **Status addresses without a check.** Whoever guesses `op_13` must not see another customer's export.
+- **A secret that can never change.** Accept the old and the new one for a while, so that you can replace it without a gap.
+
+## Check yourself
+
+<Quiz
+  question="A caller starts an export, but the answer 202 gets lost on the way. What should happen when it sends the request again?"
+  options={[
+    {text: 'A second export starts, because it is a new request.', why: 'That doubles the work, and the first export runs for nobody.'},
+    {text: 'It gets an error, because an export is already running.', why: 'The caller still does not know the address of its operation, so it is stuck.'},
+    {
+      text: 'It gets the address of the operation that already exists.',
+      correct: true,
+      why: 'The key in the request shows that it is the same intention. The caller can go on as if nothing had happened.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your webhook receiver first updates the accounts, which takes 15 seconds, and then answers 200. The sender waits 10 seconds. What happens?"
+  options={[
+    {
+      text: 'The sender counts a failure, although the work was done.',
+      correct: true,
+      why: 'If it sends the message again, you update the accounts twice. Save the message, answer at once, and work afterwards.',
+    },
+    {text: 'Nothing bad, because the answer is 200 in the end.', why: 'The sender closed the connection five seconds earlier, and never sees it.'},
+    {text: 'The work is undone when the connection closes.', why: 'Your program does not notice, or goes on anyway. Closing a connection undoes nothing.'},
+  ]}
+/>
+
+<Quiz
+  question="Why does the signature of a webhook include the time of sending?"
+  options={[
+    {text: 'So that the receiver can sort the messages.', why: 'Messages can overtake each other, and repeats get a new time. It is not useful for the order.'},
+    {
+      text: 'So that an old, recorded message can be refused.',
+      correct: true,
+      why: 'An attacker cannot change the time without breaking the signature, so the receiver can trust it and refuse what is too old.',
+    },
+    {text: 'So that the secret is different each time.', why: 'The secret stays the same. Only the code computed from it changes.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110#section-15.3.3), section 15.3.3: what 202 means, and that the answer should
+  point to the status.
+- Google, [AIP-151: Long-running operations](https://google.aip.dev/151): the 10 seconds, errors before and during the work, and keeping
+  operations for 30 days.
+- Microsoft, [Asynchronous Request-Reply pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/asynchronous-request-reply):
+  the status address, `Retry-After`, cancelling, and keys against double starts.
+- [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md): signature, time,
+  event number, repeats, small messages, and internal addresses.
+- Stripe, [Webhooks](https://docs.stripe.com/webhooks): three days of attempts, no fixed order, repeats, and the five minutes.
+- GitHub, [Best practices for using webhooks](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks) and
+  [Handling failed deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries): the 10 seconds, and no
+  automatic repeats.

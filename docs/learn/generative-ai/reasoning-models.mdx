@@ -1,0 +1,187 @@
+---
+title: Reasoning models and thinking longer
+description: What a model gains when it works longer on an answer, what that costs in time and money, and how to spend the effort only on the requests that need it.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+A support tool decides whether an unusual refund is allowed. The order had two deliveries, a voucher and a deadline that ended on a holiday. Your model answers in four seconds and is often
+wrong. A newer model answers correctly far more often. It takes almost two minutes.
+
+Should you switch? The answer is not yes or no. It is: **for which requests?**
+
+A **reasoning model** is trained to write out intermediate steps before it answers. This is one form of **test-time compute**: spending more computing power while answering, instead of using a
+larger model.
+
+After this lesson you can:
+
+- choose between thinking longer, voting and checking;
+- estimate time and cost before you switch;
+- design a system in which only hard requests take the slow way.
+
+You should know that a model writes its answer token by token ([How a language model works](./llm-fundamentals.mdx)).
+
+## Three ways to spend more effort
+
+```mermaid title="More effort for one question"
+flowchart TB
+  Q["Hard question"] -->|"think longer"| A["One long chain of steps"]
+  Q -->|"ask several times"| B["Five answers, take the most frequent"]
+  Q -->|"check and repeat"| C["Draft, test, improve"]
+  A --> K["The same checks as for every answer"]
+  B --> K
+  C --> K
+```
+
+**Think longer.** The model writes steps first, and each step can build on the one before. That helps with tasks of several steps: calculation, planning, code, rules with exceptions. It
+helps little if a fact is missing. Then the model needs a [search](./rag-fundamentals.mdx) and not more time.
+
+**Ask several times.** You take the answer that comes most often. The attempts can run at the same time, so it is hardly slower, but five attempts cost five times as much.
+
+**Check and repeat.** A program tests the draft, and the model gets the error message. This is the strongest way **if** a real test exists: the code compiles, the sum is right, the
+date is valid. If the model only judges itself, it may miss its mistake twice.
+
+### Voting needs a good start
+
+Assume that attempts do not influence each other and that all wrong attempts give the same wrong answer. Then the most frequent of five answers is right with this chance:
+
+| One attempt is right | The vote of five is right |
+| -------------------: | ------------------------: |
+|                  70% |                       84% |
+|                  50% |                       50% |
+|                  40% |                       32% |
+
+Voting strengthens what the model does most of the time, whether right or wrong. In reality wrong answers often differ from each other, which helps. But attempts of the same model also share its
+blind spots, which hurts. Measure it with your own cases.
+
+## What it costs
+
+The steps are tokens too. You wait for them, and as a rule you pay for them like the answer, also if you see only a summary or nothing. Three assumptions for an example: 1 € per million input tokens, 4 € per
+million output tokens, and 50 tokens per second.
+
+|                  | Tokens in | Steps | Answer | Cost of a call | Writing time |
+| ---------------- | --------: | ----: | -----: | -------------: | -----------: |
+| Answer at once   |     3,000 |     0 |    200 |       0.0038 € |          4 s |
+| Think first      |     3,000 | 5,000 |    200 |       0.0238 € |        104 s |
+
+The call costs six times as much and takes 26 times as long. Showing the answer while it is written does not help much, because the steps come before the first word of the answer.
+
+Now take 9,000 calls a day:
+
+| Who thinks longer?                    | Cost per day |
+| ------------------------------------- | -----------: |
+| Nobody                                |      34.20 € |
+| Every call                            |     214.20 € |
+| Only the 5% that are really difficult |      43.20 € |
+
+The last line is the point of this lesson. Most of the gain may be available for a quarter more money, and not for six times as much.
+
+## Send only the hard ones the slow way
+
+How do you know which request is hard? Take the first possibility that works:
+
+1. **A fact from your own system.** The rule engine says “outside the normal deadline”. This is free, quick and easy to explain.
+2. **A failed check.** The normal model tries first. If a check in code fails, the request goes the slow way. This is a [cascade](./model-gateway.mdx).
+3. **The model decides itself.** Some models now choose for each request whether and how long to think, and you only set how eager they should be. That is convenient, and the cost and the time vary more.
+4. **A small model that sorts.** Test it like any other model. Look especially at hard requests that it calls easy.
+
+```mermaid title="The refund tool with two speeds"
+flowchart TB
+  R["Refund request"] --> F{"Rule engine: special case?"}
+  F -->|"no, 95%"| N["Normal model: answer in seconds"]
+  F -->|"yes, 5%"| W["Queue: model with long thinking"]
+  W --> V["Proposal with sources"]
+  V --> P["A supervisor decides"]
+```
+
+The slow way needs another **design**, and not just another model name. Nobody should look at an empty screen for two minutes. So the request goes into a queue, the employee works on, and the result appears when it is
+ready. If a person decides these cases anyway, the two minutes hardly matter.
+
+Check your limits too. A time limit of 60 seconds that was right for the fast model stops the slow one just before its answer. You pay for the steps and get nothing. The same happens if the limit for output tokens is
+too low, because the steps count as output.
+
+## Longer thinking is not proof
+
+It is tempting to read the steps and trust them. Be careful. Researchers gave models a hint and then looked at whether their steps mentioned it. The models often used the hint
+and, in many tests, admitted it in fewer than 20% of the cases. The steps read like an explanation, but they need not show the real reason. Some providers show only a summary.
+
+- **Do not use the steps as a record of a decision.** Store the input, the sources, the rule and the result.
+- **Check the result as before.** A long chain of steps can end in a wrong answer that sounds more convincing.
+- **Keep [rights and approvals](./tools-and-actions.mdx) outside the model.** Thinking longer does not make it safe against planted text.
+
+## Larger model, or more thinking?
+
+Both cost more. A study from 2024 compared them with equal computing power. On questions that a smaller model could partly solve, giving it more time beat a model 14 times its size. It also showed that the best
+method depends on how hard the question is.
+
+As a rule for your own decision:
+
+| What you see                                               | Try first                                          |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| The steps are wrong, all facts are there                   | More thinking                                      |
+| Facts are missing                                          | A better search                                    |
+| Sometimes right, sometimes wrong, on the same question     | Voting, or a check in code                         |
+| Always wrong, also with more thinking                      | A larger model, or smaller tasks                   |
+| Simple sorting or copying out of fields                    | A small model, no thinking                         |
+
+Compare on [your own cases](./ai-evaluation.mdx), with the same amount of thinking that you will use later. Run each case several times. Write down quality, cost and the time of the
+slowest answers next to each other. A gain of one point for six times the price is a business decision. Make it visible.
+
+### Common mistakes
+
+- **Switching everything on, because it is better.** Easy requests get slower and more expensive, and not better.
+- **Looking at the average time.** The number of steps varies from request to request. Plan with the slow ones.
+- **Asking for steps in the prompt as well.** A model that already thinks does not need an instruction to do so. Test with and without it.
+- **Choosing once.** Models and prices change every few months. Keep the choice in one configuration, so that you can test again.
+
+## Check yourself
+
+<Quiz
+  question="An assistant gives wrong opening hours, because they changed last week. Does more thinking help?"
+  options={[
+    {text: 'Yes, the model will notice the mistake.', why: 'It cannot notice what it does not know. The steps will lead to the old hours.'},
+    {
+      text: 'No, it needs the current data.',
+      correct: true,
+      why: 'A fact is missing. Give the model the hours, by a search or a tool. Thinking only helps to work with what is there.',
+    },
+    {text: 'Yes, together with a vote of five.', why: 'Five attempts without the fact agree on the same old answer.'},
+  ]}
+/>
+
+<Quiz
+  question="One attempt is right in 40% of the cases, and the wrong ones usually agree. What does a vote of five do?"
+  options={[
+    {
+      text: 'It makes the result worse.',
+      correct: true,
+      why: 'The wrong answer is the most frequent one, so it wins more often. In the table, 40% became 32%.',
+    },
+    {text: 'It improves the result a little.', why: 'That only happens if the right answer is the most frequent one.'},
+    {text: 'It changes nothing except the price.', why: 'That would be the case at 50%.'},
+  ]}
+/>
+
+<Quiz
+  question="You switch the support chat to long thinking. The cost is fine, but many chats now end without an answer. What is the likely reason?"
+  options={[
+    {text: 'The model refuses more questions.', why: 'Possible, but then an answer would arrive: the refusal.'},
+    {text: 'The provider has too few servers.', why: 'Then you would see error messages from the provider.'},
+    {
+      text: 'A limit on time or tokens ends the call during the steps.',
+      correct: true,
+      why: 'The limits were set for the fast model. The steps use them up before the answer begins.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Charlie Snell and others, [Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters](https://arxiv.org/abs/2408.03314), 2024: thinking longer compared with a larger model.
+- Xuezhi Wang and others, [Self-Consistency Improves Chain of Thought Reasoning in Language Models](https://arxiv.org/abs/2203.11171), 2022: taking the most frequent answer.
+- Yanda Chen and others, [Reasoning Models Don't Always Say What They Think](https://arxiv.org/abs/2505.05410), 2025: steps that do not show the reason.
+- Anthropic, [Adaptive thinking](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking): an example of a model that decides itself how long to think, and of steps that count as
+  output tokens.

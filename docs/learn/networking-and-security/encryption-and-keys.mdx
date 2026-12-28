@@ -1,0 +1,201 @@
+---
+title: Encryption and keys
+description: What encryption at each layer protects against, how envelope encryption works with a key service, and how to rotate keys and handle passwords.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+An auditor asks: “Is the customer database encrypted?” The team says yes, and it is true. A month later somebody steals the password of
+a reporting tool and downloads the whole customer table, in plain text. The encryption worked perfectly. It protected against
+something else.
+
+**Encryption** makes data unreadable for everybody who does not have the key. So it turns a question about a lot of data into a question
+about a small key: **who can use it?** This lesson is about that question.
+
+After this lesson you can:
+
+- say which attacker a kind of encryption stops, and which it does not;
+- explain envelope encryption, and why changing the main key is cheap;
+- keep passwords and other secrets out of code, and react to a leak.
+
+You should know that data has levels of protection ([Data security and privacy](./data-security-and-privacy.mdx)).
+
+## Which attacker does it stop?
+
+Data can be encrypted while it travels, while it is stored, and with special hardware even while it is used. For stored data there are
+three places to do it:
+
+| Who encrypts                | Stops                                                     | Does not stop                                           | Price                                       |
+| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| The storage, below the database | A stolen or badly erased disk                         | Anybody who can query the database                      | Nearly nothing. Switch it on everywhere     |
+| The database, for its files | The same, and a copied database file or backup            | Database users and your application                    | Little                                      |
+| Your application, field by field | Database administrators, and a query that reads too much | An attacker inside the application, which has the key | The database cannot search or sort the field |
+
+The first two are for data that is carried away. The third is for a few fields that many people could otherwise read, such as a health
+number. In the story above, only the third could have helped, and only if the reporting tool had no right to the key.
+
+**On the way,** use TLS for every connection, also inside your own network, and check the certificate at the other end. How
+that works is in [TLS and QUIC](./tls-and-quic.mdx).
+
+## Envelope encryption: a key for the data, and a key for the key
+
+Where do you put the key? Beside the data is useless. In the configuration, everybody can read it. The usual answer is a **key management
+service** (KMS): a service that keeps keys, uses them on request, and never gives them out. Behind it are **hardware security
+modules**, devices made so that a key cannot be taken out in readable form.
+
+But sending gigabytes to such a service would be slow. So two keys share the work:
+
+- The **data key** encrypts the data. It is made fresh, for one file or one record.
+- The **main key** encrypts only the data key. It never leaves the key service.
+
+The encrypted data key is stored right beside the data. That is safe, because without the main key it is worthless.
+
+```mermaid title="Writing and reading with envelope encryption"
+sequenceDiagram
+  participant A as Your service
+  participant K as Key service
+  participant S as Storage
+  A->>K: I need a data key
+  K-->>A: data key, readable and encrypted
+  A->>A: encrypt the data, forget the readable key
+  A->>S: store data and encrypted data key
+  Note over A,S: later
+  A->>S: read both
+  A->>K: please open this data key
+  K->>K: allowed? write it to the log
+  K-->>A: readable data key
+  A->>A: decrypt the data
+```
+
+Two useful things follow from this:
+
+- **The right to use the main key is the real right to read.** Somebody who copies the storage gets nothing without it. And each use
+  is in a log.
+- **You can take the right away in one place.** Disable the main key, and all data under it becomes unreadable, as soon as services
+  have forgotten the data keys they hold in memory. Destroy it, and the data is gone for good, backups too.
+### Changing the main key does not touch the data
+
+**Rotation** means that a new version of the main key is used from now on. The old versions stay, to open old data keys. So
+rotation takes moments, even with a petabyte of data, because nothing is encrypted again. AWS rotates once a year if you switch it
+on and choose no other period.
+
+That also shows what rotation cannot do. AWS says it plainly: it does not help against a data key that was stolen. Whoever has the readable
+data key can still read that file. Then you must encrypt this data again with a new data key.
+
+### One main key for each purpose
+
+One key for everything means that one wrong permission opens everything. A key for each record means that you manage millions. Between
+the two is a good rule: **one main key for each data store and purpose.** For a parcel service that could begin like this:
+
+| Main key       | Protects                         | Who may use it                                  |
+| -------------- | -------------------------------- | ----------------------------------------------- |
+| Database       | The tracking database            | The database service                            |
+| Backups        | Copies of the database           | Only the backup and restore jobs                |
+| Logs           | The archive of logs              | The log service, in another account             |
+
+An attacker who takes over the tracking service can read the tracking database. He cannot read the backups, and he cannot change
+the logs that show what he did.
+
+## The key service is now something you depend on
+
+Without the key, there is no data. That makes two failures dangerous.
+
+**The key service does not answer.** Services with a data key in memory go on for a while, then they stop. Keep the key in the same region as
+the data, and include it in your [recovery plan](../reliability-and-operations/disaster-recovery.mdx): a backup in another region is useless if its
+key is only in the first.
+
+**Somebody deletes the key.** This cannot be undone. AWS therefore forces a waiting time of 7 to 30 days, and the key cannot be used during
+that time. Set an alarm for each planned deletion and each disabled key. Disable first, and delete only when nothing has
+complained for weeks. Very few people should have this right.
+
+### Who should hold the main key?
+
+| Choice                                   | Good when                                                          | Price                                         |
+| ---------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------- |
+| Key managed by the provider              | You only need “encrypted”                                          | You cannot control who uses it                |
+| Your own key in the provider's service   | You must decide who reads, and be able to stop it                  | Rules for keys, a small cost for each key     |
+| Your own hardware module, or a key outside the cloud | A law or a contract demands it                         | Much operation, and a new way to fail         |
+
+Take the second for personal data. Take the third only if you can name the requirement.
+
+## Passwords and other secrets
+
+Database passwords, access keys for other services and signing keys are not encryption keys, but they leak in the same way: in code, in
+images, in build logs, in chat. A **secrets manager** stores them encrypted, gives them only to programs with the right identity, and
+logs each access.
+
+The better question is whether you need the secret. A program in the cloud can prove its identity and get access for minutes or
+hours instead of a password for years. This is explained in [Identity and access management](./identity-and-access-management.mdx).
+
+**Change secrets without an outage** by allowing two at the same time:
+
+1. Create the second secret. The receiving side accepts both.
+2. Move all senders to the new one.
+3. Watch the log until nobody uses the old one. Then remove it.
+
+**After a leak, the order matters.** Make the secret invalid first. Then create a new one, look in the log for who used the
+old one, and clean up the place where it leaked. Deleting the line from the repository comes last, because copies exist.
+
+## Common mistakes
+
+- **Inventing encryption.** Use a maintained library with authenticated encryption, such as AES-256 in GCM mode. It also notices
+  when the data was changed.
+- **Certificates that nobody owns.** They expire, and the outage comes on a weekend. Keep a list, and automate the renewal.
+- **Not knowing which methods you use.** You will have to replace some of them in the coming years. [Moving to post-quantum
+  cryptography](./post-quantum-cryptography.mdx) explains why.
+
+## Check yourself
+
+<Quiz
+  question="The disks of a database are encrypted. An attacker has the password of a reporting account. What does the encryption do?"
+  options={[
+    {text: 'It hides the data, because the attacker has no key.', why: 'The attacker does not need one. The database decrypts for every account that may query.'},
+    {
+      text: 'Nothing against this attacker.',
+      correct: true,
+      why: 'It protects a disk or a file that is carried away. Here, fewer rights for the account would have helped.',
+    },
+    {text: 'It slows the attacker down.', why: 'The database decrypts so quickly that nobody notices.'},
+  ]}
+/>
+
+<Quiz
+  question="You rotate the main key of a storage with 200 TB. How much data must be encrypted again?"
+  options={[
+    {
+      text: 'None.',
+      correct: true,
+      why: 'The main key only protects the data keys, and old versions stay available to open them.',
+    },
+    {text: 'All 200 TB.', why: 'That would be so if the main key encrypted the data itself. Envelope encryption avoids exactly this.'},
+    {text: 'The data that was written since the last rotation.', why: 'That data has data keys too, and they stay valid.'},
+  ]}
+/>
+
+<Quiz
+  question="An access key was pushed to a public repository ten minutes ago. What comes first?"
+  options={[
+    {text: 'Delete the commit from the history.', why: 'Copies may already exist. The key would still work.'},
+    {text: 'Ask who made the mistake.', why: 'That can wait, and blame makes people report the next leak later.'},
+    {
+      text: 'Make the key invalid.',
+      correct: true,
+      why: 'Only this stops its use. Then look at the log, replace it, and clean up.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google Cloud, [Envelope encryption](https://docs.cloud.google.com/kms/docs/envelope-encryption): data keys and main keys, where to
+  store them.
+- AWS, [Rotate AWS KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html): old versions stay, data is not
+  encrypted again, no help against a stolen data key, one year as default.
+- AWS, [Delete an AWS KMS key](https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html): the waiting time and the
+  alarm.
+- OWASP, [Secrets Management Cheat
+  Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html): storing, replacing and revoking
+  secrets.

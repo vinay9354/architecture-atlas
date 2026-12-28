@@ -1,0 +1,207 @@
+---
+title: Compliance for architects
+description: How laws, contracts and standards differ, which ones shape a design most, and how one well-built control can satisfy many of them.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A large customer wants to buy your software. Before signing, his purchasing department sends a list of 240 questions, and one of them is: “Do
+you have a SOC 2 report?” In the same month the lawyer asks where personal data is stored, and the payment company wants to know which systems
+see card numbers. Three projects begin. All three teams collect the same proof that your logs cannot be changed.
+
+**Compliance** means meeting rules that somebody else has set, **and being able to show it**. The second half surprises engineers. A
+control that works but leaves no proof counts as nothing in an audit.
+
+After this lesson you can:
+
+- tell a law from a contract and a voluntary standard, and know what follows from it;
+- make the part of your system that falls under a rule smaller;
+- build one control that serves many rules, with proof that collects itself.
+
+You should know basic terms such as access rights and logs ([Principles of secure design](./secure-design-principles.mdx)).
+
+:::warning[Not legal advice]
+
+This lesson explains ideas. It does not tell you which law applies to you. That depends on facts, and laws change. Read the sources, and
+ask a lawyer.
+
+:::
+
+## Who says that you must?
+
+The first question for each rule is where it gets its force:
+
+| Kind                     | Force comes from                        | Examples                                       | Who judges                       |
+| ------------------------ | --------------------------------------- | ---------------------------------------------- | -------------------------------- |
+| **Law**                  | A parliament                            | GDPR, NIS2, DORA                               | An authority, in the end a court |
+| **Contract**             | Your signature                          | PCI DSS for card payments                      | The other side                   |
+| **Voluntary standard**   | Your decision, or the wish of customers | ISO/IEC 27001, NIST Cybersecurity Framework     | Nobody, or an auditor you pay    |
+
+A voluntary standard can become a duty overnight, if it is written into a contract. And a certificate does not prove that you
+obey a law. It shows that an independent person found certain things in order, for a certain part of your company.
+
+## The ones you will meet most often
+
+### Laws of the European Union
+
+| Law                                    | For whom                                                         | What it changes in a design                                                      |
+| -------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| **GDPR**, data protection              | Nearly everybody who handles personal data of people in the EU  | So much that it has [its own lesson](./privacy-law-in-a-design.mdx)              |
+| **NIS2**, security of important sectors | Medium and large companies in sectors such as energy, transport, health and digital services | A first warning 24 hours after a serious incident, a report after 72 hours |
+| **DORA**, financial sector             | Banks, insurers and similar, since 17 January 2025              | A register of all technology suppliers, tests of recovery                        |
+| **Cyber Resilience Act**, products     | Makers of software and devices that are sold in the EU          | Since 11 September 2026: report flaws that are being attacked within 24 hours. From 11 December 2027: secure by default, updates, a [list of components](./infrastructure-and-supply-chain-security.mdx) |
+
+NIS2 is a directive: each country makes its own law from it, so read the national one. Changes to it were proposed in January 2026 and are still being negotiated.
+
+Rules for artificial intelligence are explained in [the lesson on the EU AI Act](../generative-ai/eu-ai-act.mdx), rules for health data in
+[Healthcare](../enterprise-and-industry/healthcare.mdx), and those for banks in [Banking and
+finance](../enterprise-and-industry/banking-and-finance.mdx).
+
+### Contracts and standards
+
+| Name                                | What it is                                                                        | What it changes in a design                                               |
+| ----------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| **PCI DSS** 4.0.1                   | Rules of the card industry for everybody who touches card data or can endanger it | Keep card numbers out of your systems                                     |
+| **SOC 2**                           | A report by an independent auditor about your controls, for your customers         | Proof over months, not only for one day                                   |
+| **ISO/IEC 27001**                   | A standard for **managing** security, with a certificate                           | A clear border: which systems and places belong to it?                    |
+| **NIST Cybersecurity Framework** 2.0 | A free structure for a security program, from the US                              | Little directly. It helps to find gaps                                    |
+| **NIST SP 800-53**                  | A large catalog of controls, made for US government systems                    | Precise names, also useful elsewhere                                      |
+
+Two details about SOC 2 save trouble. There are two types. **Type 1** says that the controls were well designed on one day. **Type 2** also says that they
+worked over a period, for example 12 months. Customers nearly always want Type 2. So you cannot order it for next month: the period has to
+pass first. And the criteria are being revised. A draft from October 2026 would apply to audits that begin on or after
+31 December 2027.
+
+## Make the affected part smaller
+
+The most effective decision comes before all controls: **what falls under the rule at all?** This is the **scope**. The rules for card data
+apply to each system that stores, processes or passes on card numbers, and to what can endanger them.
+
+```mermaid title="The same shop with two different scopes"
+flowchart TB
+  subgraph A["Shop A: card number goes through its systems"]
+    A1["Payment page"] -->|"card number"| A2["Order service"]
+    A2 -->|"card number"| A3["Database"]
+    A2 -->|"by mistake"| A4["Logs"]
+  end
+  subgraph B["Shop B: card number goes directly to the payment company"]
+    B1["Payment page"] -->|"field of the<br/>payment company"| B2["Payment company"]
+    B2 -->|"token only"| B3["Order service"]
+  end
+```
+
+In shop A, four systems must meet all the rules, including the logs nobody thought of. In shop B, the payment company has the card number, and the
+shop gets a **token**, a value that is worthless elsewhere.
+
+But the scope of B is not zero. Its page leads to the payment field. If somebody changes the page, he can put a false field there. So
+the page still needs protection. Which proof is required is decided by the bank or payment company, not by you.
+
+The same idea works for other rules: do not collect the data, keep it in one place, or give strict customers their own
+environment instead of making everything strict.
+
+## One control, many rules
+
+The rules use different words and want much the same: know who has access, write logs, encrypt, install updates, practice for an emergency. So do not
+start one project for each rule. Write down each control **once**, in your own words, and note which rules it serves.
+
+| Our control                                            | Owner         | Proof                                              | Serves                                              |
+| ------------------------------------------------------ | ------------- | -------------------------------------------------- | --------------------------------------------------- |
+| All accounts send logs to an archive nobody can change | Platform team | Settings of the archive, list of connected accounts | PCI DSS, SOC 2, ISO/IEC 27001, NIS2, GDPR          |
+| Tracking data is deleted after 180 days                | Tracking team | Log of the deletion job                            | GDPR                                                |
+
+If a rule gets a new version, you change the last column, and usually nothing else. A new customer with a new list costs you an
+afternoon instead of a quarter.
+
+But be honest with the last column. “Serves” does not mean “fulfills”. Whether the control is enough is decided by the auditor or the
+authority.
+
+## Proof that collects itself
+
+An auditor wants to see two things: that a control is well designed, and that it **worked all the time**. If you collect this by hand before each
+audit, it costs weeks and shows only the state of that week.
+
+```mermaid title="Proof is made during normal work"
+flowchart TB
+  S["Pipeline, cloud settings,<br/>sign-in service, archive"] -->|"every day, read only"| C["Collector"]
+  C -->|"with date, cannot<br/>be changed"| E["Store for proof"]
+  E --> T{"New enough<br/>and correct?"}
+  T -->|"no"| O["Owner repairs"]
+  T -->|"yes"| A["Auditor takes<br/>samples"]
+```
+
+- **Take data from the system, not screenshots.** A setting with a date, read by a program, is more believable and costs nothing.
+- **Let the rule be code.** A pipeline that refuses unencrypted storage is the control and the proof in one.
+- **Old proof is a finding.** If the collector broke in March and nobody noticed until October, you cannot show seven months. Raise an alarm when
+  proof is older than agreed.
+- **Use the proof of others.** Your cloud provider has reports for its part. Read in them the section on what **the customer** must do.
+  That part is yours.
+
+## What is the architect's job, and what is not?
+
+You do not decide which law applies. But the lawyer cannot decide it without you. Give him facts: which data, from whom, where stored, who can
+reach it, how long. Good questions for the first meeting:
+
+1. Which of our products and customers fall under which law, and since when?
+2. Which data may leave the country, and does remote access by a supplier count?
+3. How long **must** we keep something, and how long **may** we? What if both contradict each other?
+4. How fast must we report an incident, and to whom?
+5. What must be in the contract with this supplier?
+
+Write down the answers with a date and a name. In two years somebody will ask why the system is built like this
+([Decisions and governance](../architecture-practice/decisions-and-governance.mdx)).
+
+## Common mistakes
+
+- **Believing that compliant means secure.** Rules are a minimum for everybody. They do not know the threats to your system.
+- **Controls on paper.** The document says “rights are checked every quarter”. Nobody can find the last check.
+- **Beginning after the contract is signed.** Ask the sales team early what they are promising. A Type 2 report within three months is hardly
+  possible.
+
+## Check yourself
+
+<Quiz
+  question="A shop uses the payment field of a payment company and stores only tokens. What about the rules for card data?"
+  options={[
+    {text: 'They no longer apply, because no card number is stored.', why: 'The page with the payment field can still endanger the payment if somebody changes it.'},
+    {
+      text: 'Far fewer systems are affected, but the payment page still is.',
+      correct: true,
+      why: 'The payment company or the bank says which proof is needed for the rest.',
+    },
+    {text: 'Nothing changes, because the shop accepts cards.', why: 'The work depends strongly on which systems touch the card number. That is why tokens are worth it.'},
+  ]}
+/>
+
+<Quiz
+  question="A customer needs a SOC 2 Type 2 report. Your controls were finished yesterday. When can you have it?"
+  options={[
+    {text: 'In a few weeks, as soon as an auditor has time.', why: 'That would be possible for Type 1, which looks at a single day.'},
+    {text: 'Immediately, with a declaration by the management.', why: 'The report comes from an independent auditor, not from you.'},
+    {
+      text: 'After the period in which the controls must show that they work.',
+      correct: true,
+      why: 'Type 2 judges a stretch of time, often months. So begin early, and collect proof from the first day.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, except the page of ISO.
+
+- European Union: [NIS2, Directive 2022/2555](https://eur-lex.europa.eu/eli/dir/2022/2555/oj) (reports in Article 23), [DORA, Regulation
+  2022/2554](https://eur-lex.europa.eu/eli/reg/2022/2554/oj), [Cyber Resilience Act, Regulation
+  2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
+- European Commission, [Reporting under the Cyber Resilience Act](https://digital-strategy.ec.europa.eu/en/policies/cra-reporting): who
+  reports what, and since when.
+- European Parliament, [Proposal to change NIS2](https://oeil.europarl.europa.eu/oeil/en/document-summary?id=1884097), January 2026.
+- PCI Security Standards Council, [PCI DSS](https://www.pcisecuritystandards.org/standards/pci-dss/) and [document
+  library](https://www.pcisecuritystandards.org/document_library/): who is meant, and version 4.0.1.
+- AICPA, [Proposed update of the SOC 2
+  criteria](https://www.aicpa-cima.com/news/article/aicpa-proposes-update-of-soc-2-r-trust-services-criteria-to-enhance-the-relevance-usability-and-value-of-cpas-reports);
+  Microsoft, [SOC 2 Type 2](https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-soc-2): what a Type 2 report
+  judges.
+- NIST, [Cybersecurity Framework 2.0](https://www.nist.gov/publications/nist-cybersecurity-framework-csf-20) and [SP
+  800-53](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final).
+- ISO, [ISO/IEC 27001](https://www.iso.org/standard/27001), checked on 21 November 2026.

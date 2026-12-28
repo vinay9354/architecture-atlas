@@ -1,0 +1,163 @@
+---
+title: Your own building and the cloud together
+description: How to run one system in two places, what must be shared between them, and why a page that asks the database twenty times becomes slow after half of it has moved.
+level: intermediate
+minutes: 17
+checked: 2026-12-29
+---
+
+A company moves the website for its warehouse to the cloud. The database stays in the building for now. “That comes later.” Nobody changes a line of code, and all tests are green.
+
+On Monday, each page takes a second longer. The program asks the database 100 times for each page. In the building, a question took almost no time. Now each one travels to the building and back, which takes 10 milliseconds:
+100 × 10 ms = 1 second.
+
+**Hybrid cloud** means that your own machines and a cloud work together as **one** system. **Multi-cloud** means that you use more than one cloud provider. This lesson is about the first. Whether you need a second provider is a
+[question of its own](./second-cloud-provider.mdx).
+
+After this lesson you can:
+
+- decide what must be shared by both places, and what must not;
+- divide a system so that the distance does no harm;
+- keep a warehouse working while its line to the cloud is down.
+
+You should know how [a building is connected to a cloud](../networking-and-security/hybrid-connectivity.mdx).
+
+## Why not everything moves
+
+Sometimes the state in between is a plan: a [large move](./migration-waves-and-cutover.mdx) takes two years, and until then both places are in use. Sometimes it stays forever:
+
+- **Machines stand there.** Scanners, conveyor belts and printers for labels cannot move to the cloud. What controls them should be near.
+- **It must work without a line.** A shop has to sell bread even when the internet is down.
+- **A rule or a contract** says that certain data stays in the building.
+- **It runs well** and would bring nothing by moving.
+
+All four are good reasons. “We have always done it like this” is not one of them, and neither is “everybody moves to the cloud”.
+
+## Five things that both places share
+
+If each place gets its own version of everything, you run two companies. For each of these five things, decide on purpose:
+
+| What           | Shared means                                               | If you forget it                                              |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| **People**     | One list of accounts and one login for both                | Somebody leaves, and one place never hears of it              |
+| **Network**    | One plan for addresses, and names that work in both directions | Two places use the same addresses and cannot be connected |
+| **Data**       | For each kind of data, **one** place that may change it    | Two truths, and nobody knows which one is newer               |
+| **Watching**   | The same measurements, clocks and names, in one tool       | In an incident, two teams look at two halves                  |
+| **Emergency**  | One plan that includes the line between them               | The backup is there, but takes three days to arrive           |
+
+Two details are often missed.
+
+**Programs also need a login.** If a program in the building calls the cloud, do not store a permanent key there. The large clouds can trust short-lived proofs from your own
+identity system instead (**workload identity federation**). What expires after an hour can hardly be stolen.
+
+**The shared login is also a shared weak point.** If the cloud asks a server in the building about each login, and this server fails, nobody gets into the cloud either. That is exactly when you need to get in. Keep two emergency accounts that do not depend on
+it, locked away, with an alarm when they are used.
+
+## Where to make the cut
+
+The slow website from the beginning was cut in the wrong place. Between website and database, many small questions go back and forth. Such a pair belongs **together**.
+
+```mermaid title="Cut where little is said"
+flowchart TB
+  subgraph W["Wrong: 100 small questions for each page"]
+    P1["Website in the cloud"] -->|"100 times, 10 ms each"| D1["Database in the building"]
+  end
+  subgraph R["Better: one question for each page"]
+    P2["Website in the cloud"] -->|"once: give me order 7"| A2["Service in the building"]
+    A2 -->|"100 times, almost no delay"| D2["Database in the building"]
+  end
+  W ~~~ R
+```
+
+So before you move something, count how often two parts talk to each other. A **trace**, the record of a single request, shows it in minutes. Then you have four choices:
+
+1. **Move both together.** The simplest way, if it is possible.
+2. **Ask once instead of a hundred times.** One question that brings everything the page needs.
+3. **Keep a copy in the cloud** that is only read. The original stays in the building, and changes are [copied continuously](../data/advanced-databases.mdx). The copy is a few seconds old. Is that good enough for this page?
+4. **Do not wait for the answer.** An order goes into a [queue](../system-design/queues-and-logs.mdx) and is collected from there. Then it does not matter if the building cannot be reached for ten minutes.
+
+What you should avoid is a database that is changed in both places. Then you need rules for [conflicts](../distributed-systems/write-conflicts.mdx), and almost nobody
+who has planned this has budgeted for it.
+
+## When the line is down
+
+Every line fails at some time. Even two lines fail, for example when an excavator hits the one duct in which both run. So for each part in the building, ask: **what does it do in the first hour without the cloud?**
+
+An example. The program for the warehouse of our fictional shop AtlasMart moves to the cloud. The scanners stay. Before, a scan went to a server in the next room. Now each scan needs the line.
+
+```mermaid title="The warehouse goes on scanning without the cloud"
+flowchart TB
+  S["Scanners"] -->|"each scan"| L["Small server in the warehouse"]
+  L -->|"line is up: at once"| C["Warehouse program in the cloud"]
+  L -->|"line is down"| Q["Keeps scans, prints labels from the last list"]
+  Q -->|"line is back: in the same order"| C
+```
+
+The small server can do only three things: accept scans, keep them in order, and print labels for the orders that it already knows. New orders do not arrive during this time. That is a deliberate limit. Whoever tries to rebuild the whole program on the small server has two warehouse
+programs.
+
+Calculate how long this helps. If orders arrive in the warehouse two hours before they are packed, the people have work for about two hours. After that, they stand still. So the target for the repair of the line is: less than two hours, or a second line.
+
+Test it. Pull the plug on a quiet Tuesday, announced in advance. After that, you know whether the plan works, and not only that it exists.
+
+## Two popular ideas
+
+**“We buy machines for normal days and rent the peak.”** This is called **cloud bursting**. It sounds like the best of both worlds, but it only works if the work can take its data along: calculate a film, run many tests, make a forecast. An online shop
+cannot. In the cloud it would need the same data as in the building, up to date to the second, and both places would have to be the same in every detail. The rare peak has to pay for that all year.
+
+**“One tool manages both places.”** The large providers offer this. With Azure Arc, Microsoft's cloud can manage servers that stand elsewhere. With EKS Hybrid Nodes, a Kubernetes cluster at Amazon uses machines in your building. It is
+convenient. Know the price: now your building depends on the provider too. Amazon writes plainly that EKS Hybrid Nodes need a reliable connection and are not meant for places where it often breaks.
+
+## The cloud as a safe place for the building
+
+A good first step into hybrid cloud is often not a program at all, but the backup. It lies in another place, and it can be locked against deletion ([Backups](../reliability-and-operations/backups.mdx)). But calculate the way back:
+
+```text
+10 TB over a line with 1 Gbit/s, of which 70% is usable:
+10,000 GB × 8 ÷ (1 × 0.7) = 114,000 seconds = about 32 hours
+```
+
+If the building has to work again after four hours, you must be able to start the programs **in the cloud**, where the data already is. The ways to do that are in [Disaster recovery](../reliability-and-operations/disaster-recovery.mdx).
+
+### Common mistakes
+
+- **Moving by department.** Accounting moves in March, and its database belongs to purchasing. Move together what talks to each other.
+- **The line is planned for normal days.** On the day of the great restore, it is the bottleneck.
+- **The temporary state has no end.** Give every bridge that you build for the move a date on which it is torn down.
+- **Doors that stay open.** For the move, somebody opened firewall rules. After it, nobody closed them.
+
+## Check yourself
+
+<Quiz
+  question="After a program has moved to the cloud, each click takes 0.8 seconds longer. Its database is still in the building, and a round trip takes 8 ms. What is the most likely cause?"
+  options={[
+    {text: 'The line has too little bandwidth.', why: 'Bandwidth decides how long large amounts take. Here many small questions wait one after the other, and a thicker line would not help.'},
+    {
+      text: 'About 100 questions to the database for each click.',
+      correct: true,
+      why: '100 × 8 ms = 0.8 s. Ask once for everything, keep a copy to read from, or move the two together.',
+    },
+    {text: 'The machines in the cloud are too small.', why: 'Possible, but then the delay would grow with the number of users. Here it fits the distance exactly.'},
+  ]}
+/>
+
+<Quiz
+  question="The warehouse program runs in the cloud. What should a small server in the warehouse be able to do?"
+  options={[
+    {
+      text: 'Collect scans and print known labels until the line is back.',
+      correct: true,
+      why: 'That keeps the people working for a while, and it is small enough to be tested regularly.',
+    },
+    {text: 'Everything the program in the cloud can do.', why: 'Then you run two warehouse programs, and after a failure you must bring two truths together.'},
+    {text: 'Nothing. That is why there are two lines.', why: 'Two lines help against many failures, but not against all. The provider itself can fail as well.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Amazon Web Services, [EKS Hybrid Nodes](https://docs.aws.amazon.com/eks/latest/userguide/hybrid-nodes-overview.html): what is managed where, and the need for a reliable connection.
+- Microsoft, [Migration strategies](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/migration/rationalization-strategies): programs that stay in the building, and Azure Arc.
+- Microsoft, [Migration roadmap](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/migration/roadmap-waves): moving together what depends on each other.

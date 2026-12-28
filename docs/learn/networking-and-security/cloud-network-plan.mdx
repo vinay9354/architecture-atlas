@@ -1,0 +1,198 @@
+---
+title: Planning a cloud network
+description: How to divide an address range over environments, zones and tiers, which routes each subnet needs, and how private endpoints and private DNS keep traffic inside.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+You create a cloud network in two minutes and accept the suggested range. A year later the company wants to connect it to the
+office. The office uses the same range. Now every machine, every firewall rule and every partner's list of allowed addresses has
+to change, while customers are using the system.
+
+A **network plan** decides, before anything is built, which addresses go where and which parts may reach each other. It costs
+an afternoon. In the cloud it is usually your job: whoever writes the infrastructure code is the network team.
+
+After this lesson you can:
+
+- divide a range over environments, zones and tiers, with room to grow;
+- write a route table for each kind of subnet, and say what each missing route protects;
+- reach cloud services and internal names without going over the internet.
+
+You should be able to read `10.10.16.0/20` and a route table. If not, start with [IP addresses, subnets and
+routes](./ip-routing-and-dns.mdx).
+
+## Step 1: Give each environment its own range
+
+AtlasMart, our [fictional shop](../../case-studies/atlasmart.md), runs in one region with three zones. A **zone** is a group of
+data centers that should not fail together with the other zones. The office uses `192.168.0.0/16`, and older cloud networks use
+`10.0.0.0/16` to `10.9.0.0/16` (both are assumptions). So the plan starts after those:
+
+| Environment | Range          |
+| ----------- | -------------- |
+| Production  | `10.10.0.0/16` |
+| Staging     | `10.20.0.0/16` |
+| Development | `10.30.0.0/16` |
+
+A `/16` has 65,536 addresses, far more than needed. Private addresses are free; changing them later is not. The gaps are
+deliberate too. A second production region can take `10.11.0.0/16`, and then the single range `10.10.0.0/15` covers all of
+production.
+
+Keep the list of ranges in one place that every team uses. The list matters more than the exact numbers.
+
+## Step 2: Divide by zone first, then by tier
+
+Inside production, each zone gets a `/18`. That makes four blocks, one of them spare. Inside each zone there are three **tiers**,
+groups of machines with the same exposure:
+
+| Zone  | Whole zone       | Public (`/22`)   | Applications (`/20`) | Data (`/22`)     |
+| ----- | ---------------- | ---------------- | -------------------- | ---------------- |
+| a     | `10.10.0.0/18`   | `10.10.0.0/22`   | `10.10.16.0/20`      | `10.10.32.0/22`  |
+| b     | `10.10.64.0/18`  | `10.10.64.0/22`  | `10.10.80.0/20`      | `10.10.96.0/22`  |
+| c     | `10.10.128.0/18` | `10.10.128.0/22` | `10.10.144.0/20`     | `10.10.160.0/22` |
+| spare | `10.10.192.0/18` |                  |                      |                  |
+
+**Why zone first?** Because then one range describes a whole zone. A rule or route about zone a needs one line, `10.10.0.0/18`.
+**Why the gap** between `10.10.4.0` and `10.10.16.0`? A `/20` can only start at a multiple of 16. The space in between stays free for
+later.
+
+### How large should a subnet be?
+
+Count addresses, not servers. In many Kubernetes setups every pod, the smallest unit that runs a program, gets its own address.
+Assume 40 machines in a zone with 30 pods each: 40 + 1,200 = 1,240 addresses. During a release that starts all new copies before it
+stops the old ones, you need up to twice as many: 2,480. A `/21` has 2,048 and is too small. A `/20` has 4,096, so it fits, with room
+to grow.
+
+The error you want to avoid is running out of addresses in the middle of a release. Large subnets inside a private range cost
+nothing.
+
+## Step 3: Write the routes, and leave some out
+
+What makes a subnet public or private is not its name. It is its route table.
+
+```mermaid title="What each tier in zone a can reach"
+flowchart TB
+  I["Internet"] <-->|"internet gateway"| P["Public 10.10.0.0/22<br/>load balancer, NAT"]
+  P -->|"requests"| A["Applications 10.10.16.0/20<br/>services"]
+  A -->|"queries"| D[("Data 10.10.32.0/22<br/>databases")]
+  A -->|"outgoing calls, through NAT"| P
+  A -->|"private endpoint"| S["Cloud services<br/>queue, storage, secrets"]
+```
+
+| Tier         | Local (`10.10.0.0/16`) | Default route (`0.0.0.0/0`) | What it means                                    |
+| ------------ | ---------------------- | --------------------------- | ------------------------------------------------ |
+| Public       | Yes                    | Internet gateway            | Only load balancers and NAT live here            |
+| Applications | Yes                    | NAT                         | Can call out, cannot be called from the internet |
+| Data         | Yes                    | **None**                    | Cannot reach the internet, not even by mistake   |
+
+The missing route in the last line is a protection. Someone who breaks into a database machine cannot send the data straight to a
+server on the internet. They would first have to get into another tier. The local route still lets all tiers reach each other, so
+you also need [firewall rules between them](./network-security.mdx).
+
+### Do not let one zone carry the others
+
+If all three zones send their outgoing traffic through one NAT gateway in zone a, a failure of zone a stops outgoing calls
+everywhere. You paid for three zones and got one. There are two ways out:
+
+- **One gateway per zone**, and a separate route table for each application subnet that points to its own zone.
+- **A gateway that spans zones.** AWS has offered both kinds since it added regional NAT gateways. One such gateway follows your
+  machines into new zones by itself. That can take up to 60 minutes. Until then, their traffic goes through another zone.
+
+In a development network, one gateway in one zone is often good enough. Write down that you chose it.
+
+## Step 4: Reach cloud services without the internet
+
+Your services use storage, queues and secrets from the cloud provider. By default those have public addresses, so the traffic goes
+through NAT, and you pay NAT for every gigabyte.
+
+A **private endpoint** gives such a service a private address inside your own subnet. Traffic goes straight there. Your firewall
+rules apply to it, and it needs no route to the internet. The normal name of the service, such as
+`monitoring.us-east-2.amazonaws.com`, then leads to the private address, so programs need no change. AWS calls this an interface
+endpoint and charges for each hour and gigabyte. For its storage service S3 and its database DynamoDB there is also a simpler
+kind, the gateway endpoint: a line in the route table, without extra charge.
+
+| Way to a cloud service        | Good                                                | Price                                        |
+| ----------------------------- | --------------------------------------------------- | -------------------------------------------- |
+| Through NAT and public address | Nothing to set up                                  | NAT charges, needs a route to the internet   |
+| Endpoint in the route table   | Free on AWS, works for whole subnets                | Only for a few services                      |
+| Endpoint with private address | Works without any internet route, own firewall rule | A charge per endpoint and zone; private DNS needed |
+
+You can offer your own service to another company in the same way. They reach that one service and nothing else in your network,
+even if their addresses overlap with yours.
+
+## Step 5: Give internal names to internal things
+
+A **private DNS zone** is a set of names that exist only inside networks you choose. `tracking-api.internal.atlasmart.example`
+leads to an internal load balancer. From the internet, the name does not exist.
+
+- **Use names in settings, never addresses.** When the database moves to its standby copy, the provider changes the record. Your
+  programs must look the name up again, so keep the time to live short, for example 30 to 60 seconds. [How DNS
+  works](./how-dns-works.mdx) explains why.
+- **Use the same names in every environment.** Staging has its own private zone with the same names. The configuration files do not
+  change between environments.
+- **Beware of the same domain inside and outside.** Suppose you have a public `atlasmart.example` and also a private zone with that
+  name. Inside the network, the private one wins. A name that you added only to the public zone does not exist there. This is a
+  classic puzzle: “It works on my phone, but not on the server.” A separate name such as `internal.atlasmart.example` avoids it.
+
+## What to decide, and when
+
+| Decision                         | Easy to change later? | Advice                                                                |
+| -------------------------------- | --------------------- | --------------------------------------------------------------------- |
+| Range of the network             | No                    | From the shared list; never the default                               |
+| Division over zones and tiers    | Hardly                | Zone first; leave a quarter free                                      |
+
+### Common mistakes
+
+- **A public address “just for debugging”.** It stays forever and goes around the load balancer. Set subnets so that machines never
+  get one by default.
+- **Giving a partner the addresses of your servers** for their list of allowed senders. Give them the fixed address of your NAT
+  gateway instead. It stays the same when servers change.
+
+Try it in [Lab 15](../../practice/labs/lab-15-infrastructure-module-and-static-checks.md): it builds this exact plan in code and
+checks it, without a cloud account.
+
+## Check yourself
+
+<Quiz
+  question="Zone a is down. Services in zones b and c still run, but none of them can call the payment provider. What is the most likely cause?"
+  options={[
+    {text: 'The data subnets have no default route.', why: 'That is intended, and it does not affect the application subnets.'},
+    {
+      text: 'All zones send outgoing traffic through a NAT gateway in zone a.',
+      correct: true,
+      why: 'The gateway failed with its zone. Use one per zone, or one that spans zones.',
+    },
+    {text: 'The subnets are too small.', why: 'Then new machines could not start. Running ones would keep working.'},
+  ]}
+/>
+
+<Quiz
+  question="Your network has a private zone for shop.example. You add blog.shop.example to the public zone. What do your servers see?"
+  options={[
+    {text: 'The new record, after the time to live.', why: 'Waiting does not help. The servers never ask the public zone for this name.'},
+    {text: 'Either answer, depending on which server replies first.', why: 'There is no race. The private zone is chosen first, by name.'},
+    {
+      text: 'That the name does not exist.',
+      correct: true,
+      why: 'The private zone is responsible for shop.example inside the network, and it has no such record. Add it there too, or use a separate internal name.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Subnet CIDR blocks](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html): sizes and reserved addresses.
+- AWS, [NAT gateway basics](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html) and
+  [Regional NAT gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html): why one shared gateway is a
+  risk, and the kind that spans zones.
+- AWS, [Access AWS services through AWS
+  PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html) and
+  [Gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html): the two kinds of endpoint, names
+  and charges.
+- AWS, [Considerations when working with a private hosted
+  zone](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-considerations.html): which zone answers when
+  names overlap. An option called public DNS fallback can change this.
+- IETF, [RFC 1918: Address Allocation for Private Internets](https://www.rfc-editor.org/rfc/rfc1918): private ranges, and the risk
+  when networks are joined.

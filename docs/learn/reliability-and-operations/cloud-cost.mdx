@@ -1,0 +1,221 @@
+---
+title: What drives a cloud bill
+description: Which design decisions create cloud costs, how to use less, when a commitment of a year or more pays off, and why moving data is a cost of its own.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A team tests a new search on a Thursday and forgets to switch it off. Nobody notices, because everything works. Five
+weeks later the bill arrives, and it is 9,000 dollars higher. The finance department asks who ordered this. The honest
+answer is: nobody. Somebody clicked.
+
+In a company's own data center, one purchase decides the cost for years. In the cloud, every design decision and every forgotten
+test is a purchase. So cost becomes a property of the design, like speed or availability. The practice of making it visible and
+steering it together, in engineering, finance and business, is called **FinOps**.
+
+After this lesson you can:
+
+- name what makes each part of a design expensive;
+- use less before you look for a lower price;
+- calculate whether a commitment pays off.
+
+You should know what a virtual server, a zone and a region are ([Cloud building
+blocks](../cloud-and-platforms/cloud-building-blocks.mdx)). How to estimate the cost of a new system and compare offers
+is explained in [Comparing costs, build or buy, and vendors](../architecture-practice/comparing-costs-and-vendors.mdx).
+
+## You pay for what you reserve, move and keep
+
+| Part         | What you pay for                                                        | What makes it grow quietly                                              |
+| ------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| **Servers**  | Processors and memory per hour, whether they work or not                | Reserves that nobody needs, test systems at night                       |
+| **Database** | The size of the server, every hour, and the standby copy                | A size chosen for the busiest day of the year                           |
+| **Storage**  | Amount × time, and the number of requests                               | Old copies, logs without an end date, disks of deleted servers          |
+| **Network**  | Data that leaves, and data that passes certain devices                  | Large answers, copies in other regions                                  |
+| **Services per use** | Each message, request or token                                  | Retries, and programs that ask the same thing again and again           |
+
+The first two rows have something in common: you pay for the **size**, not for the use. A server at 10% costs as much as
+one at 90%. So a program that needs fewer resources saves nothing until a server disappears. If your containers become
+fewer at night but the servers beneath them stay, the bill does not change.
+
+## Data that moves costs money
+
+This cost belongs to no box in your diagram. It belongs to the **arrows**.
+
+```mermaid title="Which arrows cost money"
+flowchart TB
+  U["Customers on the internet"]
+  subgraph R1["Region 1"]
+    A["Zone A: service"]
+    B["Zone B: database"]
+  end
+  R2["Region 2: copy"]
+  U -->|"in: usually free"| A
+  A -->|"out: charged"| U
+  A -->|"between zones: often charged"| B
+  B -->|"between regions: charged"| R2
+```
+
+Amazon Web Services and Google Cloud, for example, charge nothing for data that arrives from the internet, but they do
+for data that goes out, to another region, and usually to another zone. In addition, some devices on the way charge for
+every gigabyte that passes through, such as gateways that connect a private network to the internet.
+
+The cost is always **amount × price of the path**. So you have two levers:
+
+- **Move less.** Compress answers, send only the fields that are needed, and let a [content delivery
+  network](../system-design/content-delivery-network.mdx) answer repeated requests.
+- **Take another path.** Reach the provider's storage directly and not through a gateway. Keep two services that talk
+  all the time in the same zone, if you can accept the risk.
+
+Do not save at the wrong place. The copy of the database in a second zone costs money for each change, and it is the
+reason why you survive a fire in the first zone.
+
+**Leaving costs, too.** Moving everything to another provider means moving all data out. In the European Union the Data
+Act ends the fees for this: from 12 January 2027, providers may no longer charge for switching, and that includes
+sending the data out. Until then they may charge only what it costs them. Note what this covers: changing the provider,
+not the normal data traffic of every day. And the work of rebuilding remains yours.
+
+## First use less, then pay less
+
+There are two ways to a smaller bill. Take them in this order, because otherwise you get a discount on waste.
+
+**1. Switch off what nobody uses.** Test systems are needed during perhaps 60 of the 168 hours in a week. Switching them off for
+the rest saves 64%. Look also for disks without a server, old snapshots, and resources without an owner.
+
+**2. Choose the right size.** Measure over several weeks, including the busiest day. A service that reserves four processors and
+uses half of one is no exception.
+
+**3. Let capacity follow demand**, all the way down to the servers ([Autoscaling](../cloud-and-platforms/autoscaling.mdx)).
+
+**4. Keep data for a limited time**, and move old data to cheaper storage by a rule, not by hand.
+
+**5. Only now look at the price.**
+
+## Four ways to buy the same server
+
+| Way                           | You promise                                          | You get                                         | Fits                                          |
+| ----------------------------- | ---------------------------------------------------- | ----------------------------------------------- | --------------------------------------------- |
+| **On demand**                 | Nothing                                              | Full freedom at the highest price               | New, short or irregular work                  |
+| **Reservation**               | A certain type of server, for one or three years     | A lower price                                   | Databases that will not change                |
+| **Spending plan**             | A certain amount per hour, for one or three years    | A lower price, also for other types of server   | A steady base whose servers will change       |
+| **Spare capacity** (spot)     | Nothing, but the provider can take it back           | A much lower price                              | Work that can be interrupted and repeated     |
+
+With spare capacity, the interruption is a normal event. Amazon gives a warning of two minutes. That is fine for converting
+videos in small pieces, and wrong for a database.
+
+### When does a commitment pay off?
+
+You pay for a commitment in every hour, whether you use it or not. So there is one question: how many hours will you
+really use it?
+
+> A commitment pays off if the share of hours used is larger than committed price ÷ normal price.
+
+Suppose the committed price is 60% of the normal one. Then a server has to run more than 60% of all hours. That is the
+**break-even point**.
+
+An example with invented prices, in cost units: a server costs 4 units per hour, or 2.4 with a commitment for a year. A
+month has 730 hours. This cluster grows and shrinks:
+
+| Servers  | Hours per month      | Share of the month | Commit?                  |
+| -------- | -------------------: | -----------------: | ------------------------ |
+| 1 to 6   | 730 each             |               100% | Yes, if this stays so    |
+| 7 and 8  | 256 each             |                35% | No                       |
+| 9 to 12  | 48 each, on sale days |                 7% | No                       |
+
+| Committed servers | Commitment | The rest at the normal price | Together   |
+| ----------------: | ---------: | ---------------------------: | ---------: |
+|                 0 |          0 |                       20,336 |     20,336 |
+|                 5 |      8,760 |                        5,736 | **14,496** |
+|                 6 |     10,512 |                        2,816 | **13,328** |
+|                 8 |     14,016 |                          768 |     14,784 |
+
+Six looks best. But the commitment lasts a year, and the team plans to make its services smaller. Then server 6 is no
+longer needed after six months, and it has been used for only 50% of the term. This is below 60%. Over the whole year,
+five committed servers cost 13,036 a month on average, and six cost 13,328. So the team commits to **five**.
+
+The calculation is easy. The hard part is the question “will we still need this in ten months?”, and finance cannot
+answer it. Engineers can.
+
+## How far should you go?
+
+| Situation                                      | A good choice                                             | Watch out for                                           |
+| ---------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
+| A young product with uncertain growth          | On demand, and switch off what is unused                  | Commitments that outlive the design                     |
+| A steady base for more than a year             | Commit below the lowest level, and add more in steps      | All contracts ending on the same day                    |
+| Large jobs at night                            | Spare capacity, with saved intermediate results           | A deadline that cannot move                             |
+| A service run by the provider costs more       | Count the hours of your own people as well                | Comparing only the price of the servers                 |
+
+Saving also has a price. Two weeks of work to save 50 dollars a month is a loss. Calculate: cost of the work ÷ savings
+per month = months until it has paid off. For switching off test systems this is often weeks. For rebuilding a service,
+it can be never.
+
+### Common mistakes
+
+- **Buying a discount first.** Then you have promised to pay for your oversized servers for three years.
+- **Saving on safety without saying so.** The second zone looks like waste until the first one fails. Write down which
+  costs pay for availability, and who decided on them.
+- **Believing that a budget is a limit.** Usually it only sends a message. In Amazon Web Services, budget data is
+  updated up to three times a day, so a runaway program can be hours ahead of the message.
+- **Treating a sudden rise only as a money problem.** It can also be a stolen key that somebody uses to mine
+  cryptocurrency. Tell the security team.
+
+Whom a cost belongs to, and whether it is too high at all, is the subject of [Who spends what, and is it worth
+it?](./unit-cost-and-allocation.mdx)
+
+## Check yourself
+
+<Quiz
+  question="A committed server costs 60% of the normal price. Yours runs 400 of the 730 hours in a month, and that will not change. What do you do?"
+  options={[
+    {text: 'Commit, because 40% off is a lot.', why: 'You get the lower price for every hour, including the 330 in which the server is off.'},
+    {
+      text: 'Stay on demand.',
+      correct: true,
+      why: '400 ÷ 730 is about 55%, below the break-even point of 60%.',
+    },
+    {text: 'Let it run all the time, so that the commitment pays off.', why: 'Then you pay more in total, for hours in which nobody needs it.'},
+  ]}
+/>
+
+<Quiz
+  question="Your service now needs half as many containers at night. The bill has not changed. Why?"
+  options={[
+    {
+      text: 'The servers under the containers are still running.',
+      correct: true,
+      why: 'You pay for the servers. Only when they are fewer too does the bill go down.',
+    },
+    {text: 'Containers are charged a month later.', why: 'The provider charges for servers, and on such a cluster not for containers.'},
+    {text: 'Prices are higher at night.', why: 'The normal price is the same around the clock.'},
+  ]}
+/>
+
+<Quiz
+  question="A company in the EU changes its cloud provider in March 2027. What does the old provider have to do?"
+  options={[
+    {text: 'Pay for rebuilding the systems.', why: 'The law removes the fees of the provider. The work of moving stays with the customer.'},
+    {text: 'Stop charging for any outgoing data, also in daily use.', why: 'The rule is about switching. Normal traffic to customers is still on the bill.'},
+    {
+      text: 'Let the data out without a switching fee.',
+      correct: true,
+      why: 'From 12 January 2027 the Data Act forbids switching charges, including those for the data that leaves.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- FinOps Foundation, [FinOps Framework](https://www.finops.org/framework/): what FinOps is.
+- Amazon Web Services, [Understanding data transfer
+  charges](https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html), and Google Cloud, [Network
+  pricing](https://cloud.google.com/vpc/network-pricing): which paths are charged.
+- European Commission, [Data Act explained](https://digital-strategy.ec.europa.eu/en/factpages/data-act-explained):
+  switching between providers.
+- Amazon Web Services, [Savings
+  Plans](https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html), [Reserved
+  Instances](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-reserved-instances.html), [Spot interruption
+  notices](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html) and
+  [Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html): terms, the two
+  minutes, and how often budgets are updated.

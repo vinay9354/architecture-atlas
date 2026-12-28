@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
 order domain (ADR-OD-001 and its services) and the Order Tracking System from the [software
-architecture](../../learn/software-and-apis/software-architecture.md) pages.
+architecture](../../learn/software-and-apis/index.md) pages.
 
 **Questions:** 12 (4 per level)
 
@@ -26,7 +26,7 @@ depending on the one below. Tiers are physical: separate machines, as in three-t
 (presentation, application, data). Every tier is a network hop that adds latency, so a tier
 should be added for a measured reason such as separate scaling or a security zone, not for
 symmetry.
-([Architecture styles](../../learn/software-and-apis/architecture-styles.md))
+([Architecture styles](../../learn/software-and-apis/architecture-styles.mdx))
 
 </details>
 
@@ -41,7 +41,7 @@ operation to succeed; in a synchronous chain latencies add and availabilities mu
 event, the producer records the message and carries on, and the consumer processes it when it
 can, so a consumer outage becomes a delay instead of a failure. The price is eventual consistency,
 duplicates to handle idempotently, possible reordering, and harder tracing.
-([Microservices architecture](../../learn/software-and-apis/microservices.md))
+([Microservices architecture](../../learn/software-and-apis/microservices.mdx))
 
 </details>
 
@@ -56,7 +56,7 @@ subject (lazy loading, caching, access checks, remote calls); a Decorator adds b
 retries or metrics. Proxy's echo is the sidecar or ambassador process that intercepts traffic;
 Decorator's echo is a middleware chain or mesh policy wrapped around a service. Both proxies share
 a danger: they make a network call look local, so timeouts must be explicit.
-([Application design patterns](../../learn/software-and-apis/application-design-patterns.md))
+([Application design patterns](../../learn/software-and-apis/application-design-patterns.mdx))
 
 </details>
 
@@ -70,7 +70,7 @@ An event-sourced write side stores only the event log, with no current-state col
 on, so queries need projections built from the events: that is CQRS. CQRS only separates the write
 model from read models; a conventional current-state write model can feed read models through an
 outbox or change data capture. They are separate decisions that happen to appear together.
-([Distributed system patterns](../../learn/software-and-apis/distributed-system-patterns.md))
+([Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
 
 </details>
 
@@ -87,7 +87,7 @@ Each total changes by 10 × (operating-load score − delivery score). A: 340 + 
 B: 355 + 10 × (4 − 3) = 365. C: 375 + 10 × (3 − 5) = 355. The monolith now wins. Option C is
 preferred only because AtlasMart judged release coupling and checkout isolation worth paying for,
 and its margin over B is small; that is why the ADR records B as the migration path to C.
-([Architecture styles](../../learn/software-and-apis/architecture-styles.md))
+([Architecture styles](../../learn/software-and-apis/architecture-styles.mdx))
 
 </details>
 
@@ -102,7 +102,7 @@ internal hops at an assumed 5 ms p95 each. Work out the chain's availability if 
 0.9999³ ≈ 0.9997, about 99.97%, which clears it; otherwise the path needs a degraded mode. Hops:
 3 × 5 ms = 15 ms, and 15 ÷ 300 = 5% of the budget. Latency is acceptable; the payment provider
 allowance (170 ms) decides whether NFR-3 is met, and it is the same in both designs.
-([Microservices architecture](../../learn/software-and-apis/microservices.md))
+([Microservices architecture](../../learn/software-and-apis/microservices.mdx))
 
 </details>
 
@@ -118,7 +118,7 @@ measure that the reverse order does not?
 in one layer per hop, preferably the one that knows the call is idempotent, and remove the others.
 With the metering decorator outside, the metric measures the whole retried call; with it inside,
 it measures each attempt. The order is a design decision, written down at the composition root.
-([Application design patterns](../../learn/software-and-apis/application-design-patterns.md))
+([Application design patterns](../../learn/software-and-apis/application-design-patterns.mdx))
 
 </details>
 
@@ -134,7 +134,7 @@ message-group key of shipment ID: one shipment's events go to one consumer at a 
 shipments proceed in parallel. Redelivery can still reorder events, so the status state machine
 (only legal transitions change status) remains the guard. Throughput scales with workers until the
 queue or the database saturates.
-([Distributed system patterns](../../learn/software-and-apis/distributed-system-patterns.md))
+([Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
 
 </details>
 
@@ -152,8 +152,8 @@ place-order latency; more cross-service consistency means more sagas; and the op
 (pipelines, on-call, tracing) is heavy for a 40-engineer organization. Rule: start coarse, one
 service per bounded context, and split only for a measured need. Trade-off accepted: larger
 services. What would change it: a part with its own scaling, runtime, or security scope.
-([Architecture styles](../../learn/software-and-apis/architecture-styles.md),
-[Microservices](../../learn/software-and-apis/microservices.md))
+([Architecture styles](../../learn/software-and-apis/architecture-styles.mdx),
+[Microservices](../../learn/software-and-apis/microservices.mdx))
 
 </details>
 
@@ -170,7 +170,7 @@ event carries a version field; a new event type with N and N-1 side by side is t
 Success measure: the share of releases needing a coordinated release stays near zero. Trade-off
 accepted: carrying both forms for a while. What would change it: a consumer released with its
 producer anyway.
-([Microservices architecture](../../learn/software-and-apis/microservices.md))
+([Microservices architecture](../../learn/software-and-apis/microservices.mdx))
 
 </details>
 
@@ -186,7 +186,7 @@ unknown codes so they dead-letter. Reject the rest for now: a pattern earns its 
 when the change it absorbs is likely; a frozen dataclass makes a Builder unnecessary; Template
 Method couples variants through inheritance. What would change it: each carrier needing its own
 signature scheme and file parser, the trigger for Abstract Factory.
-([Application design patterns](../../learn/software-and-apis/application-design-patterns.md))
+([Application design patterns](../../learn/software-and-apis/application-design-patterns.mdx))
 
 </details>
 
@@ -202,7 +202,7 @@ failure must be decided (fail, or return clearly marked partial data). Switch to
 model when volume, latency budgets, fan-out, or composition chains grow. Trade-off accepted then:
 read lag, a projector to run, and "as of" labels, with a direct read of one entity for
 read-your-latest.
-([Distributed system patterns](../../learn/software-and-apis/distributed-system-patterns.md))
+([Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
 
 </details>
 
@@ -210,12 +210,12 @@ read-your-latest.
 
 - 10-12 explained without opening the answers: you are ready for the
   [distributed systems](../../learn/distributed-systems/time-and-coordination.mdx)
-  and [application and API architecture](../../learn/software-and-apis/web-mobile-and-saas-applications.md)
+  and [application and API architecture](../../learn/software-and-apis/saas-tenancy.mdx)
   pages.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md) to see
   competing consumers and retries in practice.
-- Under 6: start again from [Architecture styles](../../learn/software-and-apis/architecture-styles.md),
+- Under 6: start again from [Architecture styles](../../learn/software-and-apis/architecture-styles.mdx),
   do its fitness-function lab, and then
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md) rather than
   reading only.

@@ -1,0 +1,180 @@
+---
+title: "Moving to the cloud: what the company has to settle"
+description: Cloud adoption frameworks are long lists of what companies forget. Learn what AWS, Microsoft and Google offer, and how to turn one into a page with owners and dates.
+level: intermediate
+minutes: 14
+checked: 2026-12-28
+---
+
+A city administration wants to move 60 applications into the cloud. The technology works: accounts, network and sign-in are ready. After five applications, everything stops.
+
+Nobody has decided who may approve the evening of a move. The five people who look after the servers in the basement do not know what their job will be next year. The finance
+department expected one invoice a year and now gets a different one every month. None of this is a technical problem.
+
+A **cloud adoption framework** is a guide from a cloud provider that lists what a whole *organization* has to settle for the cloud: goals, people, money, rules, foundation, security and
+operation.
+
+After this lesson you can:
+
+- say what such a framework is good for, and when you need a different one;
+- describe how AWS, Microsoft and Google arrange theirs;
+- turn a framework into one page of gaps with owners and dates.
+
+You should know what a [landing zone](./landing-zones.mdx) is.
+
+## Three kinds of frameworks that sound alike
+
+| Framework                | Looks at                | Typical question                                             | More                                                                                          |
+| ------------------------ | ----------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| **Cloud adoption**       | The organization        | Who decides, pays, builds and operates in the cloud?         | This lesson                                                                                   |
+| **Well-architected**     | One system              | Would this system survive a failure? Is it safe?             | [Well-architected frameworks](./well-architected-frameworks.mdx)                              |
+| **Enterprise architecture** | The whole company    | Which systems do we have, and which should we have?          | [Enterprise architecture frameworks](../enterprise-and-industry/enterprise-architecture-frameworks.mdx) |
+
+If you take the wrong one, you get right answers to a question that nobody asked.
+
+## What the three providers offer
+
+### AWS: six points of view
+
+The AWS Cloud Adoption Framework asks from six **perspectives**. Each belongs to different people in the company, and that is its strength: you see at once who is missing at the table.
+
+| Perspective | Asks, in short                                          | At the city administration                   |
+| ----------- | ------------------------------------------------------- | -------------------------------------------- |
+| Business    | What do we want from it, and how do we notice?          | Head of administration, finance              |
+| People      | Who needs which skills, and what happens to the jobs?   | Personnel department, staff council          |
+| Governance  | Who decides, and how do we control risk and cost?       | IT management, data protection               |
+| Platform    | What do all systems stand on?                           | Architects, platform team                    |
+| Security    | How do we protect data and systems?                     | Security officer                             |
+| Operations  | Who keeps it running, day and night?                    | Operations, service desk                     |
+
+The way there has four phases, which repeat: *envision* the goals, *align* by looking for gaps, *launch* first real systems, and *scale*. AWS says itself that you
+need not take on all capabilities at once.
+
+### Microsoft: a foundation, and paths on top
+
+Microsoft rebuilt its framework in December 2026. It now has two parts:
+
+- **Foundation**, for everyone: strategy, planning, architecture (the landing zone), governance, security and management.
+- **Common scenarios**, only if they concern you: for example migration, modernization, cloud-native development, AI, agents, sovereignty.
+
+Older books and courses show a chain of phases with one called “Adopt”. Microsoft has dissolved that one and moved its content into the scenarios.
+
+### Google: four themes
+
+The Google Cloud Adoption Framework has four themes: *lead*, *learn*, *scale* and *secure*. It is the shortest of the three, and suits a first conversation with management. The details are in
+a document to download.
+
+### Which one?
+
+Take the one from the provider that you use. Its links lead to instructions that fit. **Take only one.** They overlap by a large part, and merging three lists is a project that helps nobody.
+
+## From the framework to one page
+
+The complete frameworks fill hundreds of pages. You do not need to work through them. Use them like a packing list before a journey: go through it once, and write down only what
+is missing.
+
+```mermaid title="A framework is a list of questions, not a program"
+flowchart TB
+  M["Next milestone: ten applications by June"] --> Q["For each perspective: what do we have, and what proves it?"]
+  Q -->|"something is missing"| G["Write down the gap, with an owner"]
+  G --> D{"Does it stop the milestone?"}
+  D -->|"yes"| N["Close it now, with a date"]
+  D -->|"no"| L["Set it aside, with a day to look again"]
+  N --> R["Milestone reached: next round"]
+  L --> R
+```
+
+**Start with a milestone.** “Are we ready for the cloud?” has no answer. “What keeps us from moving ten applications by June?” has one.
+
+**Ask for proof.** “We have an emergency plan” is a claim. The record of the last exercise is proof.
+
+**Write gaps, not grades.** “Governance: 2.5 out of 5” tells nobody what to do on Monday.
+
+### The page of the city administration
+
+| Perspective | What you can see today                                     | Stops June? | Owner                    | What closes the gap                           |
+| ----------- | ---------------------------------------------------------- | ----------- | ------------------------ | --------------------------------------------- |
+| Business    | Nobody can say when the basement may be closed             | No          | Head of administration   | A date, and the cost until then               |
+| People      | Five operators do not know their future role               | **Yes**     | Head of IT               | A talk with each, and a training plan         |
+| Governance  | Nobody may approve the evening of a move                   | **Yes**     | Head of IT               | One name, one deputy, criteria on one page    |
+| Governance  | The budget knows only yearly invoices                      | No          | Finance                  | A monthly forecast with a reserve             |
+| Platform    | Nobody installs updates on moved servers                   | **Yes**     | Platform team            | An automatic update window                     |
+| Security    | Old applications have passwords in their configuration     | No          | Security officer         | Replace them during each move                 |
+| Operations  | Moved systems do not appear in the monitoring              | **Yes**     | Operations               | Three standard measurements before the move   |
+
+Seven gaps, four of them urgent. Not one is solved by buying a service. Two are decisions that cost an hour, if the right person takes that hour.
+
+The architect can close the platform gap. The architect *cannot* decide about the future of five colleagues. That is exactly why it must be written down and carried to the person who can.
+
+### Security and rules do not come last
+
+In drawings, governance, security and operation often stand at the right or at the bottom, and so they are read as “afterward”. But the first application already needs logs, a responsible
+person and a limit on cost. They begin with the first account and never end.
+
+## When is it worth it?
+
+| Situation                                        | What to do                                              | Effort                |
+| ------------------------------------------------ | ------------------------------------------------------- | --------------------- |
+| Small company, a few systems                     | Read the six perspectives, note three gaps              | An hour               |
+| Before a large move, or a second cloud           | The page above, with everyone who owns a perspective    | Two or three half days |
+| Large company, just beginning, many departments  | A guided program, perhaps with help from outside        | Weeks                 |
+| Choosing a provider                              | Not this. Each framework assumes that you chose its author | See [choosing](./choosing-cloud-services.mdx) |
+
+Which application moves how, or not at all, is in [modernizing old systems](../enterprise-and-industry/legacy-modernization.mdx).
+
+### Common mistakes
+
+- **Making the assessment the result.** Three months of interviews, a colorful chart, and nothing has changed. If a gap has no owner and no date, it was only described.
+- **Working with an old copy.** Microsoft's rebuild shows how quickly the structure changes. Note the date, and read the original.
+- **Taking product recommendations as decisions.** The author sells the products. A recommendation is a candidate, and you still [decide
+  yourself](../architecture-practice/decisions-and-governance.mdx).
+- **Keeping the page open to everyone.** It lists your weak spots. Share it with those who close them.
+- **Believing that you now fulfill the law.** A framework is advice. Whether you meet legal duties is a [separate check](../networking-and-security/compliance.mdx).
+
+## Check yourself
+
+<Quiz
+  question="You want to know whether your booking system would survive the loss of a data center. Which framework helps?"
+  options={[
+    {text: 'A cloud adoption framework.', why: 'It looks at the organization: who decides, pays and operates.'},
+    {text: 'An enterprise architecture framework.', why: 'It looks at the whole landscape of systems, not at one of them.'},
+    {text: 'A well-architected framework.', correct: true, why: 'It looks at one system and asks about failures, security, cost and more.'},
+  ]}
+/>
+
+<Quiz
+  question="Which entry belongs on the page of gaps?"
+  options={[
+    {text: '“People: level 2 of 5.”', why: 'Nobody knows what to do with that.'},
+    {
+      text: '“Nobody on duty can restart the moved systems. Owner: head of operations, by May 1.”',
+      correct: true,
+      why: 'You can see it, somebody is responsible, and there is a date.',
+    },
+    {text: '“We should live a better cloud culture.”', why: 'That is a wish. Nobody can tell when it is fulfilled.'},
+  ]}
+/>
+
+<Quiz
+  question="A company wants to set up logs and responsibilities after moving all 60 applications, because “govern” and “manage” come later in the framework. What do you say?"
+  options={[
+    {
+      text: 'Both begin with the first account.',
+      correct: true,
+      why: 'These areas run alongside from the start. The first application can already be attacked or fail.',
+    },
+    {text: 'That is right. The order of a framework should be followed.', why: 'Then up to 60 systems run without logs and without anyone responsible.'},
+    {text: 'Then take a framework with a different order.', why: 'The problem is not the drawing but how it is read.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, An Overview of the AWS Cloud Adoption Framework: [the six
+  perspectives](https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/foundational-capabilities.html) and [the four
+  phases](https://docs.aws.amazon.com/whitepapers/latest/overview-aws-cloud-adoption-framework/your-cloud-transformation-journey.html).
+- Microsoft, [What is the Cloud Adoption Framework?](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/overview): foundation and scenarios. [What's
+  new](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/get-started/whats-new): the rebuild of December 2026.
+- Google Cloud, [Google Cloud Adoption Framework](https://cloud.google.com/adoption-framework): the four themes.

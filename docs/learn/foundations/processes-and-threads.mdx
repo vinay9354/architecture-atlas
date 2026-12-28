@@ -1,0 +1,182 @@
+---
+title: Processes, threads and waiting
+description: How a few processor cores serve hundreds of requests at once, what a context switch costs, and why more processors sometimes change nothing.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+Your service runs on a machine with four processors. In the evening it becomes slow, and requests pile up. The monitoring says
+that the processors are 25% busy. Somebody orders a machine with eight. The service is just as slow, and now the processors are
+12.5% busy.
+
+The program can use only one processor at a time, and that one is full. To see why, you need three ideas: processes, threads, and
+the difference between calculating and waiting.
+
+After this lesson you can:
+
+- choose between several processes, several threads and an event loop;
+- say when switching between threads costs something, and when it does not;
+- recognize a program that stands still because of a limit, although the machine looks idle.
+
+Read [How a computer runs your program](./computers-and-operating-systems.mdx) first.
+
+## Separate flats, shared rooms
+
+A **process** is a running program with memory of its own. No other process can read it. A **thread** is one line of work inside a
+process. A process has at least one thread, and all threads of a process share its memory.
+
+Think of a house. Processes are flats with locked doors. Threads are people who live in the same flat: they can hand things to each
+other quickly, and they can also get in each other's way.
+
+| | Several processes | Several threads in one process |
+| --- | --- | --- |
+| Memory | Each has its own | Shared |
+| Exchanging data | By message, file or network | Directly, which is quick and [risky](./programming-paradigms-and-concurrency.mdx) |
+| One crashes | The others go on | Usually all are gone |
+| Starting one | Slower, needs more memory | Quicker, needs less |
+
+## Hundreds of threads on four cores
+
+A core runs one thread at a time. So how can 300 threads live on four cores? The operating system lets each run for a very short
+time and then gives the core to the next. This is the job of the **scheduler**. A thread that waits for a disk or an answer from
+the network does not need a core at all, so the scheduler skips it.
+
+Changing from one thread to another is a **context switch**: the system stores where the first thread was, and restores the second.
+On current machines this takes about a microsecond or less. Afterwards the new thread is slow for a moment, because the small
+stores inside the processor are still filled with data of the old one.
+
+Is that a lot? Suppose a switch costs 5 µs with everything included (an assumption), and a core switches 2,000 times per second.
+That is 10 ms of each second, or 1% of the core. You will not notice. With 50,000 switches per second it is 25%.
+
+So a waiting thread costs nearly no processor time, only some memory. Trouble begins when many more threads **want to calculate**
+than there are cores. Then they stand in line, and each one takes longer.
+
+## Calculating or waiting?
+
+This question decides nearly everything. Here is a small experiment in Python on a laptop. Four jobs either add up numbers for
+about two seconds, or only wait for one second.
+
+| Four jobs | One after the other | Four threads | Four processes |
+| --- | ---: | ---: | ---: |
+| Calculating | 7.6 s | 7.5 s | 3.5 s |
+| Waiting | 4 s | 1.0 s | 1.2 s |
+
+**For waiting jobs, threads are perfect.** All four wait at the same time.
+
+**For calculating jobs, threads brought nothing here.** That is a special feature of Python. Its usual version has a lock that lets
+only one thread run Python code at a time. In Java, Go or C#, four threads can calculate on four cores. Since version 3.13 there is
+also a Python without this lock, as an option.
+
+**Processes helped, but not four times.** Starting them takes time, and other programs were using the cores as well.
+
+Now the service from the beginning is explained. It is one Python process, so it can fill one of four processors: 25%. The remedy
+is not a larger machine. It is four processes on the machine you have.
+
+## One thread for thousands who wait
+
+A typical web request waits most of the time. Suppose it takes 50 ms, of which 5 ms are calculating and 45 ms are waiting for a
+database. At 300 requests per second (assumptions):
+
+- 300 × 0.050 s = **15 requests** are in progress at any moment. This is [Little's
+  law](../reliability-and-operations/scaling-laws-and-queues.mdx).
+- 300 × 0.005 s = **1.5 cores** are busy.
+
+You could use 15 threads, one per request. Or you use an **event loop**: a single thread that starts a request, and whenever this
+one has to wait, goes on with another. It works like one waiter with 15 tables, who does not stand next to a table until the food
+is ready.
+
+```mermaid title="An event loop with two requests"
+sequenceDiagram
+  participant L as Event loop, one thread
+  participant D as Database
+  L->>D: question for request A
+  Note over L: does not wait, starts request B
+  L->>D: question for request B
+  D-->>L: answer for A
+  Note over L: finishes A
+  D-->>L: answer for B
+  Note over L: finishes B
+```
+
+An event loop can hold thousands of open connections with little memory. But it has one weak spot: **there is only one waiter.** If
+request A calculates for two seconds, or calls a function that really waits, everybody else stands still for two seconds.
+
+In our example one loop is not enough, because 1.5 cores of work do not fit on one core. You would start at least two processes with
+one loop each, better three to have room.
+
+## Which one do you choose?
+
+| Your work | Good choice | Watch out for |
+| --- | --- | --- |
+| Calculating: images, encryption, reports | As many workers as cores: processes in Python, threads in most other languages | More workers than cores only get in each other's way |
+| Waiting, some dozens at a time | One thread per request | A fixed upper limit for the number of threads |
+| Waiting, thousands at a time | Event loop | A single call that blocks stops everyone |
+| Both | Event loop for the requests, other processes for the calculating | Handing over the work, for example through a [queue](../system-design/queues-and-logs.mdx) |
+| Work that must not pull others down with it | A process, a container or a machine of its own | More memory |
+
+## When your program stands still without knowing it
+
+A program cannot notice that it was stopped. For the rest of the world it looks dead. Three common reasons:
+
+**The processor quota is used up.** A container often has a limit such as “two processors”. Linux enforces it as time: in each
+period of 100 ms, the container may use 200 ms of processor time. Suppose eight threads calculate at once on eight cores. They
+use up the 200 ms after 25 ms. Then **all** stand still for 75 ms. The average looks harmless, and still some requests take much
+longer. Look for the counter `nr_throttled`.
+
+**The memory limit is reached.** Too little processor time makes a program slow. Too little memory ends it: if nothing can be freed,
+the kernel kills a process in the container. Typical causes are a cache without an upper limit, and a list that only grows.
+
+**The language cleans up.** Java, Go, Python and others look for memory that is no longer needed. This is **garbage
+collection**. Some collectors stop all threads for a part of the work, usually briefly.
+
+If such a pause is longer than somebody else's patience, they act as if you were dead. A queue hands your message to another
+worker, or another server takes over your job. When you wake up, there are two of you. [Locks and
+leases](../system-design/locks-and-leases.mdx) shows how to survive this.
+
+### Common mistakes
+
+- **Reading only the average of all processors.** One full and three idle ones are 25%. Look at each core.
+- **Starting a new thread for every request, without a limit.** On a busy day the memory runs out. Use a fixed number, and let the
+  rest wait or [send it away](../system-design/load-shedding-and-backpressure.mdx).
+- **Setting the memory limit to the usual use.** A small peak then kills the program. Measure the peak and leave room.
+
+## Check yourself
+
+<Quiz
+  question="A service in standard Python runs as one process and is at its limit. The machine has eight cores. What helps?"
+  options={[
+    {text: 'Eight threads in the process.', why: 'If it is calculating that limits it, the lock lets only one thread run Python code at a time.'},
+    {text: 'A machine with 16 cores.', why: 'The process fills one core. The others stay idle, whether there are 7 or 15.'},
+    {
+      text: 'Several processes.',
+      correct: true,
+      why: 'Each process has a lock of its own and can fill a core of its own.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="In a service with an event loop, one request creates a large PDF and calculates for three seconds. What do the other users notice?"
+  options={[
+    {
+      text: 'All of them wait for up to three seconds.',
+      correct: true,
+      why: 'The loop is one thread. While it calculates, it cannot continue with anyone. Move the PDF to another process.',
+    },
+    {text: 'Nothing, the loop switches to them.', why: 'It switches only when a request waits. This one calculates.'},
+    {text: 'Only users who also want a PDF wait.', why: 'All requests share the same thread, whatever they ask for.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 28 December 2026. The experiment ran with Python 3.9 on an Apple M1.
+
+- Remzi and Andrea Arpaci-Dusseau, [Mechanism: Limited Direct
+  Execution](https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-mechanisms.pdf): what a context switch is and how long it takes.
+  [Concurrency: An Introduction](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf): threads and shared memory.
+- Python, [Free threading](https://docs.python.org/3/howto/free-threading-python.html): the lock, and the version without it.
+  [Garbage collector](https://docs.python.org/3/library/gc.html).
+- Linux kernel, [Control groups](https://docs.kernel.org/admin-guide/cgroup-v2.html): processor time per period, and what happens
+  at the memory limit.

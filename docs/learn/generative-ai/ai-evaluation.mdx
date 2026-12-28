@@ -1,0 +1,213 @@
+---
+title: AI evaluation
+description: How to measure whether an AI feature is good enough to release, with a fixed set of test cases, scorers you can trust, and an honest reading of small differences.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A shop has an assistant that answers questions from its help pages. Someone shortens the prompt to save money, tries five
+questions, likes the answers and releases it. Three weeks later the shop finds out that the assistant now tells customers
+the wrong deadline for complaints about a parcel.
+
+Nothing crashed. The wrong answer was as fluent as the right one. That is the difficulty with language models: you cannot see a
+failure, you have to measure it.
+
+**AI evaluation** means running an AI system on known cases, scoring the results by fixed rules, and using the scores to
+decide whether a version may be released.
+
+After this lesson you can:
+
+- build a set of test cases that finds the failures you care about;
+- choose a scorer for each property, and test a model that acts as judge;
+- decide what a difference of two points really tells you.
+
+You should know how a system answers from documents ([RAG fundamentals](./rag-fundamentals.mdx)). Agents need extra care, and
+have their own lesson: [Evaluating agents](./evaluating-agents.mdx).
+
+## Test before release, and keep looking afterwards
+
+```mermaid title="Every change passes the same test, and real use improves the test"
+flowchart TB
+  S["Golden set: known cases"] -->|"same cases"| R["Run old and new version"]
+  R --> G{"Release gate"}
+  G -->|"fails"| F["Read the broken cases and fix"]
+  F --> R
+  G -->|"passes"| C["Small share of real traffic"]
+  C --> O["People review a sample"]
+  O -->|"new kinds of failure"| S
+```
+
+**Offline evaluation** runs on a fixed set before release. It can be repeated, and no customer sees a failure. **Online
+evaluation** looks at real use. It finds the questions you never thought of. You need both: the first one stops known mistakes,
+the second one finds unknown ones and turns them into new cases.
+
+Run the offline test for every change to the model, the prompt, the search or the tools.
+
+## A golden set: cases with known good results
+
+A **golden set** is a collection of cases, each with what a good result must contain. Public benchmarks help you make a
+shortlist of models. Your golden set decides, because it contains your questions.
+
+- **Start from real questions.** Take them from logs, and remove personal data.
+- **Add what logs rarely show.** Rare but expensive topics, questions the documents cannot answer, and attempts at misuse.
+- **Write facts, not a model answer.** “Must say: 10 days, counted from the last scan” can be checked. A sample paragraph
+  cannot, because a good answer may use other words.
+- **Name the expected behavior.** Answer, refuse, or say “I don't know”. A system that never says “I don't know” invents
+  answers to exactly the questions that need it.
+- **Mark the cases that must pass.** Privacy, safety and legal cases are not averaged with the rest.
+
+### Give small topics enough cases
+
+If you take cases in proportion to traffic, a rare topic gets three of them, and three cases tell you nothing. So give each
+important topic at least about 30. This makes rare topics too large in the total. If you want the total to mean “share of
+real questions answered well”, weight each topic by its real share.
+
+### Never change a released version
+
+Give each version a number and store a fingerprint (a hash) of its content. Record with every run: the version of the set, the
+scorers, the model, the prompt and the settings. Two scores can only be compared if the set and the scorers are the same. When
+you add cases, make a new version and score the old system on it too.
+
+Keep the cases out of prompts and training data. Otherwise the system has seen the test.
+
+## Choose the cheapest scorer that measures the property
+
+| Scorer                               | Good for                                             | Fails when                                                          |
+| ------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------- |
+| **Code:** is the fact there, does the cited source exist? | Facts, numbers, sources, format      | Many different answers are right                                    |
+| **Comparing words or meaning**       | A cheap trend over many cases                        | One small word changes everything: “can be refunded”, “cannot be refunded” |
+| **A model as judge**                 | Tone, relevance, whether the text supports a claim   | Nobody has checked the judge                                        |
+| **People**                           | New kinds of failure, expert questions, checking the judge | You need a result for every change                            |
+
+### Supported by a source is not the same as right
+
+For answers from documents, ask separate questions. Did the search find the right passages? That has its own measures, in
+[Measuring retrieval](./measuring-retrieval.mdx). Then look at the answer:
+
+- **Groundedness:** is every statement supported by the passages the model received?
+- **Correctness:** does the answer contain the expected facts?
+- **Citations:** do the cited sources exist, and do they support the sentence next to them?
+
+An answer can be perfectly grounded and wrong. If the search returns last year's policy, the model repeats it faithfully. You
+can measure groundedness without a prepared answer, so it also works on real traffic. Only correctness finds the old policy.
+
+## A judge must pass a test too
+
+A **model as judge** gets the question, the answer and written marking rules, and returns a mark with a reason. A study from
+2023 found that a strong model agreed with people about as often as people agreed with each other, more than 80% of the time.
+It also found typical weaknesses. Judges can prefer the first of two answers, prefer longer answers, and mark simple
+mathematics wrongly.
+
+So compare the judge with people before you trust it. In this example, with assumed numbers, both mark the same 200 answers:
+
+|                     | Judge says good | Judge says bad | Total |
+| ------------------- | --------------: | -------------: | ----: |
+| **People say good** |             150 |             10 |   160 |
+| **People say bad**  |              16 |             24 |    40 |
+
+They agree on 174 of 200, which is 87%. That sounds good. But the judge found only 24 of the 40 bad answers. It misses four in
+ten. It may help to compare versions, but it cannot guard the cases that must pass.
+
+Three habits make judges better. Fix the version of the judge and its rules. If it compares two answers, ask twice with the
+order reversed, and count only a clear winner. Treat the answer as data: it may contain text that tries to influence the
+judge.
+
+## Two points worse: real or chance?
+
+Suppose your set has 300 questions. The old version answers 270 correctly, 90%. The new, cheaper version answers 264, 88%. Is
+it worse?
+
+Look at each score alone first. With 300 cases, 90% stands for something between 86.1% and 92.9%, and 88% for something
+between 83.8% and 91.2%. (These are 95% intervals by Wilson's method.) They overlap a lot.
+
+But both versions answered **the same** questions, so compare case by case. Assume this result:
+
+| What happened                       | Cases |
+| ----------------------------------- | ----: |
+| Both right, or both wrong           |   286 |
+| New version fixed a wrong answer    |     4 |
+| New version broke a right answer    |    10 |
+
+Only the 14 cases that changed tell you something. If both versions were equally good, a split at least as uneven as 4 to 10
+would still happen by chance about 18% of the time. The difference lies somewhere between 4.4 points worse and 0.4 better.
+
+So you have not proved that the new version is worse. You also have not proved that it is as good. What you do have is a list
+of ten broken answers. **Read them.** If all ten are about parcel deadlines, you know what to do, whatever the statistics say.
+
+## Write the release rules before you see the result
+
+A **release gate** turns scores into a decision. This one is an example for a set of 300:
+
+1. The set and the scorers are the same for both versions. Otherwise there is no decision.
+2. No case marked “must pass” fails.
+3. No score drops by more than 2 points. If one does, someone reads the broken cases, and either fixes them or signs an
+   exception with a reason.
+4. No topic falls below its own limit, even if the average is fine.
+
+Rule 2 needs to stand alone. One dangerous answer in 300 moves the average by 0.33 points, and nobody would notice.
+
+Even a clean result has limits. If 25 of 25 safety cases pass, the true failure rate on such cases can still be as high as
+11% (at 95% confidence). A test alone does not make a system safe. You also need [limits around the
+model](./ai-safety-and-security.mdx).
+
+[Lab 25](../../practice/labs/lab-25-versioned-evaluation-dataset.md) lets you build such a gate in Python.
+
+### Common mistakes
+
+- **Changing the set until it passes.** The fingerprint shows it.
+- **Looking only at the average.** It hides a topic that got much worse.
+- **Dropping cases that ran into a timeout.** The score rises because the hard cases are gone. Count them as failed.
+- **Never adding new cases.** If scores rise and customers still complain, your set no longer looks like real use.
+
+## Check yourself
+
+<Quiz
+  question="An assistant quotes the refund period from a policy that was replaced last month. The passage was in its context. What do the scores show?"
+  options={[
+    {
+      text: 'Groundedness is good, correctness is bad.',
+      correct: true,
+      why: 'The answer follows its source, and the source is out of date. Only a comparison with expected facts finds that.',
+    },
+    {text: 'Groundedness is bad, because the answer is wrong.', why: 'Groundedness only asks whether the given passages support the answer. They do.'},
+    {text: 'Both are good, because the source exists.', why: 'An existing source can still be the wrong one. The expected fact is missing from the answer.'},
+  ]}
+/>
+
+<Quiz
+  question="A judge agrees with your experts on 87% of the answers. May it guard your safety cases alone?"
+  options={[
+    {text: 'Yes, people do not agree more often than that.', why: 'Most of the agreement comes from easy, good answers. It says little about the bad ones.'},
+    {text: 'Yes, if you run it twice.', why: 'A judge that overlooks a kind of failure will mostly overlook it the second time too.'},
+    {
+      text: 'Not before you know how many bad answers it finds.',
+      correct: true,
+      why: 'In the example, 87% agreement still meant that 16 of 40 bad answers got through.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="The new version is two points worse on 300 questions. What is the best next step?"
+  options={[
+    {text: 'Reject it. Lower is lower.', why: 'Two points on 300 cases can be chance. You may throw away a good, cheaper version.'},
+    {
+      text: 'Read the cases that changed from right to wrong.',
+      correct: true,
+      why: 'They show whether the loss is spread out by chance or sits in one topic that you can fix.',
+    },
+    {text: 'Accept it. The intervals overlap.', why: 'Overlap does not prove that the versions are equal. The loss could be more than four points.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Lianmin Zheng and others, [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685), 2023:
+  agreement between judge and people, the weaknesses of judges, and asking with the order reversed.
+- Shahul Es and others, [Ragas: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217),
+  2023: scoring answers from documents without a prepared answer.
+- NIST/SEMATECH, [e-Handbook of Statistical Methods, section
+  7.2.4.1](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm): Wilson's interval for a share.

@@ -32,15 +32,15 @@ why?".
 ## Concepts practiced
 
 - The agent loop, the runtime, and execution limits from
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md) and
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md).
+  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) and
+  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
 - Traces, spans, parent ids, and percentiles from
-  [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.md).
+  [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
 - Tokens and why counts differ by tokenizer from
-  [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md#tokens-tokenization-and-vocabulary);
-  context budgets from [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md).
+  [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx#a-model-reads-and-writes-tokens);
+  context budgets from [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
 - Conversation history as working memory, and why it grows, from
-  [Agent memory](../../learn/generative-ai/agent-memory.md).
+  [Agent memory](../../learn/generative-ai/agent-memory.mdx).
 
 ## Prerequisites
 
@@ -101,7 +101,7 @@ The planner is **a scripted stand-in for an LLM: it shows the control loop, not 
 reasoning**. It matches keywords in the task text and returns the JSON a model would return. The
 token counter is **approximate: one token per four characters, rounded up**. Real tokenizers
 differ by model, language, and identifier, so a real system records the usage the provider
-returns ([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md#tokens-tokenization-and-vocabulary)).
+returns ([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx#a-model-reads-and-writes-tokens)).
 Latency is **simulated** from a formula and a seeded random generator; nothing sleeps.
 
 :::
@@ -191,7 +191,7 @@ detector that looks for three identical calls in a row (the AtlasMart rule) neve
 budget catches this task.
 
 Questions: what would summarizing older tool results (see
-[Agent memory](../../learn/generative-ai/agent-memory.md)) do to the slope? Which budget would trip first if
+[Agent memory](../../learn/generative-ai/agent-memory.mdx)) do to the slope? Which budget would trip first if
 each search returned ten articles?
 
 ### Step 4 — Enforce the budget
@@ -406,7 +406,7 @@ are the point of the lab.
 - Latency is a formula, not a measurement: there is no queueing, rate limiting, streaming, or
   network time, and the model formula ignores time to first token.
 - Spans are written to a local file; a real system batches them through an SDK and a collector,
-  samples them, and applies retention ([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md)).
+  samples them, and applies retention ([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx)).
 - Cost covers model tokens only; tools, retrieval, and the runtime's own compute are left out.
 
 ## References

@@ -1,0 +1,235 @@
+---
+title: Building a small and safe image
+description: How to turn a careless Dockerfile into one that builds quickly, contains only what the program needs, runs as an ordinary user and stops cleanly.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+Your first image works. It also takes a minute and a half to build after every change, weighs half a gigabyte, contains your
+test data, and loses a few requests each time it stops. All of that comes from five lines of text. Better lines cost you ten minutes.
+
+The recipe for an image is usually a **Dockerfile**: a list of instructions that are carried out from top to bottom. Each
+instruction that changes files adds a layer.
+
+After this lesson you can:
+
+- order the instructions so that a small change builds in seconds;
+- leave tools, secrets and test data out of the final image;
+- make the program run without administrator rights and stop without losing requests.
+
+You should know what [images and layers](./containers-and-images.mdx) are.
+
+## A first version, and what is wrong with it
+
+```dockerfile
+FROM python:latest
+WORKDIR /app
+COPY . .
+RUN pip install -r requirements.txt
+CMD uvicorn main:app --host 0.0.0.0 --port 8080
+```
+
+| Line                | Problem                                                                        |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `python:latest`     | Another Python version may arrive on any day, without a change on your side     |
+| The same line       | The full image brings compilers and many libraries that the program never uses |
+| `COPY . .`          | Copies everything: test data, the Git history, perhaps a file with passwords    |
+| `RUN pip install`   | Runs again after every change of your code                                     |
+| `CMD uvicorn …`     | Starts a shell first, and the shell may not pass on the signal to stop         |
+| No user is named    | The program runs as root, the administrator                                    |
+
+## Fast: put what changes rarely at the top
+
+The builder keeps the result of each step in a **cache**. If a step and its input are the same as last time, it takes the stored layer.
+But **once one step has changed, every step after it runs again.**
+
+In the first version, all files are copied before the libraries are installed. Change one letter in your code and all libraries
+are installed again. So copy only the list of libraries first, install, and copy the code last:
+
+```mermaid title="After a change in the code"
+flowchart TB
+  A["Base image"] -->|"unchanged, from the cache"| B["Copy requirements.txt"]
+  B -->|"unchanged, from the cache"| C["Install the libraries"]
+  C -->|"changed, runs again"| D["Copy the code"]
+```
+
+Assume that installing takes 90 seconds and copying takes one. With 20 builds a day, the first version costs 20 × 91 = 1,820
+seconds, about 30 minutes. The second costs 20 × 1 = 20 seconds, as long as the list of libraries stays the same.
+
+## Small: build in one image, run in another
+
+To install some libraries you need a compiler. To run the program you do not. A **multi-stage build** uses two images: a first one
+with all the tools, and a second one that receives only the result. The first is thrown away.
+
+```dockerfile
+FROM python:3.14-slim-trixie AS build
+RUN python -m venv /venv
+COPY requirements.txt .
+RUN /venv/bin/pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.14-slim-trixie
+COPY --from=build /venv /venv
+WORKDIR /app
+COPY main.py .
+USER 10001
+CMD ["/venv/bin/uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
+```
+
+If a library needs a compiler, install the compiler in the first part only. It never reaches the final image. The same idea is even
+stronger for languages such as Go: the first stage compiles, and the second contains one single file.
+
+### Which base?
+
+The base image decides most of the size. These are the compressed sizes for Python 3.14 on 28 December 2026:
+
+| Base                | Size   | Choose it if                                                                       |
+| ------------------- | -----: | ---------------------------------------------------------------------------------- |
+| Full (`trixie`)     | 417 MB | You need compilers, so mostly for the first stage                                  |
+| `slim-trixie`       |  44 MB | You want a good start: small, and most Python packages just work                   |
+| `alpine`            |  18 MB | You tested your libraries with it. It uses another basic C library, and some packages behave differently or must be compiled |
+| Distroless          | Varies | You want no shell and no package manager inside, and can debug without them         |
+
+Small is not a matter of taste. When traffic jumps, a new machine must download the image before the first copy can start. At 50 MB per
+second (our assumption), 417 MB take more than 8 seconds and 44 MB less than one. And every program that is not in the
+image is one that an attacker cannot use, and that no scanner reports to you.
+
+Do not chase the last megabyte, though. All services that share a base download it once for each machine. **One good base for all teams
+is usually worth more than ten different tiny ones.**
+
+## Clean: what must never get in
+
+**Name what you copy, or exclude the rest.** A file called `.dockerignore` keeps files out of the build:
+
+```text
+.git
+.env
+tests/
+**/__pycache__
+```
+
+**Never put a password in the recipe.** A deleted file stays in its layer, and Docker warns that values passed as build arguments
+stay in the image too. If a step needs a secret, for example to download a private library, mount it for that one step:
+
+```dockerfile
+RUN --mount=type=secret,id=repo_token ./install-private-libraries.sh
+```
+
+Secrets that the program needs while it runs are handed over at the start, by the platform.
+
+## Safe: an ordinary user, and nothing to change
+
+By default a program in a container runs as root. If somebody breaks into the program, he starts with more rights than he
+needs. The line `USER 10001` changes that. Any number other than 0 will do, and a number is better than a name, because Kubernetes can check a
+number.
+
+Three things to know when you switch:
+
+- An ordinary user could not always open ports below 1024. Use 8080 or similar.
+- The code belongs to root, so the program cannot overwrite itself. That is what you want.
+- If the program writes temporary files, give it one folder for that. The platform can then make the rest of the file system
+  read-only.
+
+An image can only offer this. The platform should insist on it. In Kubernetes the lines are `runAsNonRoot: true`,
+`readOnlyRootFilesystem: true` and `allowPrivilegeEscalation: false`.
+
+## Polite: hear the signal to stop
+
+A platform stops a container by sending the signal SIGTERM to process number 1. It means “finish your work, then leave”. Kubernetes waits 30
+seconds by default, and then stops the process by force.
+
+There are two ways to write the last line of the recipe:
+
+```dockerfile
+CMD uvicorn main:app                  # shell form: process 1 is a shell
+CMD ["uvicorn", "main:app"]           # exec form: process 1 is your program
+```
+
+With the first, the shell receives the signal and may not pass it on. Your program goes on as if nothing had happened, and
+after 30 seconds it is cut off in the middle of its requests. Use the form with brackets. Then test it: stop the container, and
+measure how long it takes. **If it always takes exactly the full waiting time, the signal does not arrive.**
+
+## Fresh: an image gets old
+
+An image does not change, but what we know about it does. New security holes are found in libraries that you packed months ago.
+So build again regularly, for example every week, even if your code is the same.
+
+This seems to contradict the advice to pin versions. It does not, if you do both: write down the base by
+[digest](./containers-and-images.mdx#how-an-image-gets-a-name), and let a tool propose the newer digest as a change that your
+tests check. You get updates, and never by surprise.
+
+Scanning, signing, and checking the signature before the start are the next step:
+[Securing the supply chain](../networking-and-security/infrastructure-and-supply-chain-security.mdx).
+
+## A list for your next review
+
+| Question                                                        | Good answer                               |
+| --------------------------------------------------------------- | ----------------------------------------- |
+| What does a one-letter change in the code run again?            | Only the copying of the code              |
+| Is there a compiler or a package cache in the final image?      | No                                        |
+| Does the history of the image show a secret?                    | No (`docker history` shows the steps)     |
+| Which user runs the program?                                    | Not 0                                     |
+| How long does stopping take?                                    | As long as the last request, not 30 seconds |
+| When was the base last updated?                                 | Days or weeks ago, not a year             |
+
+[Lab 12](../../practice/labs/lab-12-local-kubernetes-deployment.md) builds such an image and runs it on a small local cluster.
+
+## Check yourself
+
+<Quiz
+  question="Your build installs all libraries again after each change of the code. What do you change?"
+  options={[
+    {
+      text: 'Copy the list of libraries and install them before you copy the code.',
+      correct: true,
+      why: 'A changed step makes all later steps run again. So steps that change rarely belong at the top.',
+    },
+    {text: 'Use a smaller base image.', why: 'That makes downloads faster, but the installation step still runs each time.'},
+    {text: 'Join all steps into one instruction.', why: 'Then every change runs everything again. It makes the problem worse.'},
+  ]}
+/>
+
+<Quiz
+  question="Stopping your container always takes exactly 30 seconds, and users see errors during each release. What is the first suspect?"
+  options={[
+    {text: 'The image is too large.', why: 'Size matters when a container starts, not when it stops.'},
+    {text: 'The waiting time is too short.', why: 'A longer time would only delay the forced stop. The program does not know that it should leave.'},
+    {
+      text: 'The program is started through a shell and never hears SIGTERM.',
+      correct: true,
+      why: 'Process number 1 is the shell. Write the command with brackets, so that your program is process number 1.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Why does a multi-stage build make an image safer, and not only smaller?"
+  options={[
+    {text: 'The first stage is encrypted.', why: 'Nothing is encrypted. The first stage is simply not part of the final image.'},
+    {
+      text: 'Compilers and package managers are not there for an attacker to use.',
+      correct: true,
+      why: 'Only what you copy from the first stage arrives. There is also less that can have a known security hole.',
+    },
+    {text: 'The program automatically runs as an ordinary user.', why: 'It does not. You still have to name a user.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Docker, [Building best practices](https://docs.docker.com/build/building/best-practices/): stages, ignored files, pinned
+  versions and regular builds.
+- Docker, [Build cache](https://docs.docker.com/build/cache/): why later steps run again.
+- Docker, [Multi-stage builds](https://docs.docker.com/build/building/multi-stage/).
+- Docker, [Build secrets](https://docs.docker.com/build/building/secrets/): why arguments are the wrong place for secrets.
+- Docker, [Dockerfile reference](https://docs.docker.com/reference/dockerfile/): the two forms of a command, and signals.
+- Docker, [Running containers](https://docs.docker.com/engine/containers/run/): root as the default user.
+- Docker Hub, [Python image](https://hub.docker.com/_/python): sizes for 64-bit Intel and AMD processors.
+- Google, [Distroless images](https://github.com/GoogleContainerTools/distroless): what they leave out, and the variants for
+  debugging.
+- Kubernetes, [Termination of pods](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/): the signal and the 30
+  seconds.
+- Kubernetes, [Pod security standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/): settings that a platform can
+  insist on.

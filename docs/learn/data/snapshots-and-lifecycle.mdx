@@ -1,0 +1,148 @@
+---
+title: Snapshots, old versions and lifecycle rules
+description: How a snapshot can be made in seconds, when it is safe for a database, what old versions of files cost, and how rules delete data without surprises.
+level: intermediate
+minutes: 14
+checked: 2026-12-28
+---
+
+Before a risky update, you make a snapshot of the server's disk. It has 500 GB, and the snapshot is started in seconds. The update goes wrong, you go back, and everything is fine. How can 500 GB be copied that fast? And if the snapshot is so cheap, why does the storage bill double a
+year later?
+
+Both answers are in how storage keeps **old states**.
+
+After this lesson you can:
+
+- explain what a snapshot contains and what it leaves out;
+- calculate what old states cost;
+- write a rule that really deletes.
+
+You should know the difference between block and object storage ([Storage](./storage.mdx)).
+
+## A snapshot remembers one moment
+
+A **snapshot** is the state of a disk at one moment. It does not have to be copied at once. The storage notes which blocks belong to that moment, and copies them in the background while you go on working. The next snapshot saves only the blocks that have changed since.
+
+Take the disk of 500 GB. Assume it is full, and 10 GB of blocks change every day. You keep 30 daily snapshots:
+
+```text
+30 full copies:   30 × 500 GB            = 15,000 GB
+30 snapshots:     500 GB + 29 × 10 GB    =    790 GB
+```
+
+Each snapshot still behaves like a full copy. You can restore any of them, and delete any of them. On Amazon's EBS, a deletion removes only the blocks that no other snapshot needs. So deleting an old one may free much less than you expect.
+
+## What is missing in the picture
+
+A snapshot sees the disk. It does not see what is still **in memory**. Think of pulling the plug: what was not written yet is not there. This is called **crash-consistent**.
+
+```mermaid title="Two ways to take a snapshot"
+flowchart TB
+  A["Program writes"] -->|"part is still in memory"| M["Memory"]
+  A -->|"part is saved"| D["Disk"]
+  D -->|"snapshot now"| C["Crash-consistent:<br/>like after a power cut"]
+  M -->|"first write everything,<br/>and pause"| D2["Disk, complete"]
+  D2 -->|"then snapshot"| F["Application-consistent:<br/>like after a clean stop"]
+```
+
+Is that bad? It depends on the program.
+
+- **A database with a log** is built for power cuts. When it starts from the snapshot, it repairs itself with its [write-ahead log](./storage-engines.mdx). PostgreSQL's documentation allows this, under one condition: the snapshot must include the log, and if data and log are on
+  different disks, **both snapshots must be taken at exactly the same moment**. Cloud providers can do that for several disks of a server, if you ask for it.
+- **A program without a log** may leave a half-written file. Stop it or let it finish writing, take the snapshot, and continue. You need to wait only until the snapshot has **started**, not until all blocks are copied.
+
+Copying the files of a running database with an ordinary copy command is neither of the two. It takes minutes, and the first file is older than the last.
+
+## A snapshot is not yet a backup
+
+It helps against a failed update. But normally it lies in the same account as the disk, and whoever can delete one can delete the other. It also gives you only the moments at which you made one.
+
+For everything beyond this, read [Backups that can be restored](../reliability-and-operations/backups.mdx): a second account, locks, going back to any minute, and testing the restore.
+
+## Old versions of objects
+
+An object store has something similar for each single file. With **versioning** switched on, overwriting keeps the old version. Deleting does not remove anything either. It puts a **delete marker** on top, and the file only looks deleted.
+
+That has saved many files. It also hides costs. A report of 200 MB is written again every ten minutes under the same name. You see one file of 200 MB. You pay for:
+
+```text
+per day:         144 versions × 0.2 GB  =     28.8 GB
+after a year:    28.8 GB × 365          =   10,512 GB
+```
+
+With a rule that removes old versions after 7 days, it stays at about 200 GB.
+
+## Rules that move and delete
+
+A **lifecycle rule** tells the object store what to do with objects as they get older: move them to a cheaper class, or delete them. Nobody has to remember it.
+
+Example: a service writes 60 GB of logs per day. You search the last month often. The law or your contract asks for one year. Assume that the cheap class costs a fifth of the normal one.
+
+| Plan                                | In the normal class | In the cheap class | Cost, in units of 1 GB in the normal class |
+| ----------------------------------- | ------------------: | -----------------: | -----------------------------------------: |
+| Keep everything, never delete       | 21,900 GB after a year, and growing | 0  | 21,900, then more each year                |
+| Delete after 365 days               |           21,900 GB |                  0 |                                     21,900 |
+| Move after 30 days, delete after 365 |           1,800 GB |          20,100 GB |                     1,800 + 4,020 = 5,820  |
+
+The last plan saves 73 percent. But moving and reading cost extra in the cheap classes, and many ask for a minimum time or size for each object. [Object storage](../system-design/object-storage.mdx) describes these conditions.
+
+Four things to check before you switch a rule on:
+
+1. **Does “delete” delete?** In a versioned bucket on S3, an expiration rule only adds a delete marker. The data stays, and so does the bill. You need a second rule for old versions.
+2. **Are the objects large enough?** Millions of tiny files are not worth moving. S3 does not move objects under 128 KB by default. Pack them into larger files first.
+3. **Who still needs it?** Ask before, not after. Try the rule on one folder.
+4. **Must it be deleted, or must it be kept?** Personal data often has a latest date, and invoices an earliest one. Write both down for each kind of data ([Data modeling and governance](./data-modeling-and-governance.mdx)).
+
+## Which one for which purpose?
+
+| You want to                                      | Use                                         | Keep it for               |
+| ------------------------------------------------ | ------------------------------------------- | ------------------------- |
+| Go back after a failed update                    | A snapshot right before it                  | Some days                 |
+| Create a test server with real structure         | A snapshot, with personal data removed      | Until the test is over    |
+| Undo an overwritten or deleted file              | Versioning                                  | 7 to 30 days              |
+| Survive an attack, or the loss of the account    | A [backup](../reliability-and-operations/backups.mdx) elsewhere | As long as you may need to notice |
+| Keep records for years                           | Object storage with a lifecycle rule        | As the law says           |
+
+### Common mistakes
+
+- **Snapshots that nobody deletes.** They are made by hand, before an update, and stay for years. Give each an end date when you create it.
+- **Snapshots that nobody makes.** They do not happen by themselves. Set up a schedule, and an alarm if one is missing.
+- **Two disks, two moments.** The data disk at 02:00:00 and the log disk at 02:00:07 do not fit together.
+- **Forgetting copies when you delete a customer.** Their data is also in snapshots and old versions. Know when the last of them expires.
+
+## Check yourself
+
+<Quiz
+  question="A PostgreSQL server has its data on one disk and its write-ahead log on another. You take a snapshot of the data disk, and a minute later one of the log disk. What is the problem?"
+  options={[
+    {text: 'None. The log is newer, so it contains everything.', why: 'It may, but old parts of the log are removed again, and the database relies on both belonging to one moment. The documentation asks for simultaneous snapshots.'},
+    {
+      text: 'The two do not show the same moment, so the restore may fail.',
+      correct: true,
+      why: 'Take one snapshot of both disks together, or use the backup tool of the database.',
+    },
+    {text: 'A snapshot of a running database is never usable.', why: 'It is, if it shows one moment and includes the log. The database then recovers as after a power cut.'},
+  ]}
+/>
+
+<Quiz
+  question="A versioned bucket has the rule “expire after 90 days”. After a year it is still growing. Why?"
+  options={[
+    {
+      text: 'The rule only hides objects. The old versions are still there.',
+      correct: true,
+      why: 'Add a rule that deletes versions some days after they were replaced or hidden.',
+    },
+    {text: 'Rules only start to work after one year.', why: 'They are applied regularly, once objects are old enough.'},
+    {text: 'Objects can no longer be deleted when versioning is on.', why: 'They can, if you delete the versions themselves. Only a lock prevents that.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The amounts and the price relation in the examples are assumptions.
+
+- Amazon EBS, [Snapshots](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-snapshots.html) and [Creating
+  snapshots](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html): changed blocks, deletion, data in memory, several disks at once.
+- PostgreSQL, [File system level backup](https://www.postgresql.org/docs/current/backup-file.html): snapshots of a running database, and the condition for several disks.
+- Amazon S3, [Lifecycle rules](https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html): delete markers, old versions and small objects.

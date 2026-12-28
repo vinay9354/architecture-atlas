@@ -1,0 +1,215 @@
+---
+title: Requirements
+description: Say what a system must do and how well it must do it, in sentences that somebody can test, and see how a single number changes the whole design.
+level: beginner
+minutes: 16
+checked: 2026-12-28
+---
+
+“Customers must be able to follow their parcels in real time. It has to be fast, reliable and secure.”
+
+Everybody in the meeting nods. Then they leave with different pictures. The developer thinks of a map with a moving truck. The head of
+support would be happy with news that is one hour old. The security team hears “secure” and expects a review. Nobody is wrong,
+because the sentence does not say anything that could be wrong.
+
+A **requirement** is a statement about a system that somebody can check. If two people can read it and disagree on whether it has been met, it is not
+finished.
+
+After this lesson you can:
+
+- separate what a system does from how well it does it;
+- turn words like “fast” into something you can measure;
+- explain why “how well” often decides the design, and the cost.
+
+You should know [the goal of the project and its number](./stakeholders-and-success-metrics.mdx). The shop in the examples is fictional, and its numbers
+are assumptions.
+
+## Four kinds of statements
+
+Think of ordering food for a party. “Forty pizzas” says what you want. “Hot, and at eight o'clock” says how well it must be done. “The
+kitchen has one oven” is a fact that you have to live with. And “our guests should have a good evening” is why you do it at all.
+
+| Kind                           | Answers                 | In the parcel project                                                    |
+| ------------------------------ | ----------------------- | ------------------------------------------------------------------------ |
+| **Business goal**              | Why do we do this?      | Calls about parcels fall from 9,000 to 5,400 a week                      |
+| **Functional requirement**     | What must it do?        | A customer sees the latest status of each parcel in an order             |
+| **Quality requirement**        | How well must it do it? | A new status is visible within 60 seconds in 99% of cases                |
+| **Constraint**                 | What is already fixed?  | Parcel news comes only through one supplier                              |
+
+Quality requirements are often called **non-functional requirements**. You will meet that name everywhere, but it
+sounds as if they were less important. The next section shows that the opposite is true. Constraints have [their own
+lesson](./constraints-risks-and-scope.mdx).
+
+## The same functions, two different systems
+
+Take one function: “A customer sees the latest status of each parcel.” Now change only how well it must work.
+
+| How well?                            | Version A               | Version B                                                                 |
+| ------------------------------------ | ----------------------- | ------------------------------------------------------------------------- |
+| How old may the status be?           | One day                 | 60 seconds                                                                |
+| How much of the month must it work?  | 99%, about 7 hours off  | 99.9%, about 43 minutes off                                               |
+| **What you need**                    | One server that reads a file every night | A connection that takes in each message at once, and several servers in different buildings |
+
+*(A month of 30 days has 43,200 minutes. One percent is 432 minutes, and 0.1% is 43.)*
+
+On a list of functions, the two versions look the same. But A is the work of a few days, and B is a project of months that also costs more every
+month after that. If nobody asks “how well?”, you find out which version was meant at the first failure or with the first bill.
+
+## From “fast” to a number
+
+Here is the sentence from the beginning again, word by word:
+
+| Somebody said     | The problem                                          | After asking                                                                       |
+| ----------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| “in real time”    | Seconds or hours?                                    | 99% of new messages are visible within 60 seconds                                  |
+| “fast”            | For whom, and when?                                  | 95 of 100 requests are answered within 300 ms, also on a sale day                  |
+| “reliable”        | Is the page always there, or is no message ever lost? | Both: the page works 99.9% of each month, and at most the last 5 minutes of messages may be lost in a disaster |
+| “secure”          | Against what?                                        | Customers see only their own parcels; every look by support staff is recorded      |
+
+Two things help to find the numbers.
+
+**Ask what happens if it is worse.** “What if the status is ten minutes old? One hour? A day?” At some point the answer changes from “nobody
+notices” to “then they call us”. Your number lies just before that point.
+
+**Say “95 of 100”, not “on average”.** Suppose nine people wait one second and the tenth waits 31. The average is four seconds, which
+nobody experienced, and it hides the person who gave up. More in [tail latency](../reliability-and-operations/tail-latency.mdx).
+
+### Six questions for the important ones
+
+For a requirement that will shape the design, one short sentence may still leave gaps. Architects then use a **quality attribute scenario**.
+The name is long, but it is only six questions:
+
+| Question                        | Answer                                                     |
+| ------------------------------- | ---------------------------------------------------------- |
+| Who or what starts it?          | The supplier                                               |
+| What happens?                   | It sends the message “parcel has arrived in the city”      |
+| Which part must react?          | The new parcel system                                      |
+| In which situation?             | On any day, also during the evening peak                   |
+| What should it do?              | Check the message, store it, show it to the customer       |
+| How do we measure success?      | Visible within 60 seconds for 99% of messages in a month   |
+
+The fourth question is the one that people forget. “Within 60 seconds” on a quiet Tuesday is easy. During a sale, it may need a different design.
+
+## Make functions testable too
+
+For functions, describe one example with a beginning, an action and a result. A common form is **given, when, then**:
+
+> **Given** an order with two parcels, \
+> **when** the customer opens the order, \
+> **then** the page shows the latest status of each parcel and its time.
+
+Such sentences are called **acceptance criteria**, because they decide whether the work is accepted. The best ones describe what happens when
+something is not as it should be:
+
+- **Given** an order of another customer, **when** I open its address, **then** I see “not found”.
+- **Given** the parcel system is down, **when** I open my order, **then** I still see the order, and a note that the parcel status is missing.
+
+The first is a security rule. The second says how the page behaves in a failure. Without them, both would be left to chance, and nobody
+would notice until it happens.
+
+## Which requirements are worth the effort?
+
+You do not need a hundred. Go once through this list for every project, and write “not important here” where that is true:
+
+- **Speed:** how long may an answer take?
+- **Size:** how many users and how much data, on average and [at the peak](../system-design/capacity-estimation.mdx)?
+- **Availability:** how long may it be down?
+- **Data loss:** how much may disappear after a disaster?
+- **Security and privacy:** who may see what, and what must be recorded?
+- **Change:** what will probably be different in a year?
+- **Cost:** what may it cost each month?
+
+Then choose the **three** that matter most, and write them as numbers. They often pull in different directions: more copies make a system safer and
+more expensive. [Quality attributes and trade-offs](./quality-attributes-and-trade-offs.mdx) shows how to choose, and [service
+levels](./service-levels-and-recovery-objectives.mdx) shows how to keep watching a number after the launch.
+
+Some requirements can wait, and some cannot. Making a page faster is often possible later. “Customer data must stay in Europe” is hard
+to add to a system that already runs somewhere else. Ask early about everything that would be hard to change.
+
+### Common mistakes
+
+- **A solution dressed as a requirement.** “It must use microservices.” Ask: “What would be better with it?” The answer is the
+  requirement. If a rule really demands the product, write it down as a constraint.
+- **“It must always work.”** Nothing always works. Offer two numbers with two prices, and let the person who pays choose.
+- **A number from nowhere.** “99.99%” sounds professional and can cost a fortune. If nobody can say what goes wrong below it, it is
+  too high.
+- **A number that nobody measures.** Write next to each requirement where the measurement will come from.
+- **A list from last year.** Goals change. Look at the three most important numbers again when they do.
+
+## Your turn
+
+Rewrite each sentence so that somebody could test it. Say which kind of statement it is, and invent sensible numbers.
+
+1. “The dashboard should load quickly.”
+2. “We must never lose a payment.”
+3. “It has to work with our existing login.”
+4. “Managers need reports.”
+5. “Downtime is not acceptable.”
+
+<details>
+<summary>Possible answers</summary>
+
+1. Quality: “When a manager opens the dashboard during working hours, the numbers are visible within 2 seconds in 95 of 100 cases.”
+2. Quality: “When we tell a customer that a payment was accepted, it is already stored in two separate buildings.” This is
+   stricter than it looks, and it makes each payment a little slower.
+3. Constraint: “Employees sign in with the company account. The system stores no passwords.”
+4. Function: “A manager can open the sales of last month for the own region.” It needs a partner: “A manager cannot open other
+   regions.”
+5. Quality: “Customers can pay during 99.95% of each month, about 22 minutes off. Planned maintenance counts as off.” Now the
+   conversation about the price can begin.
+
+</details>
+
+## Check yourself
+
+<Quiz
+  question="Two systems have exactly the same functions. Why can one cost many times as much as the other?"
+  options={[
+    {
+      text: 'Because one must answer faster, fail less often or serve more people.',
+      correct: true,
+      why: 'How well a system must work decides how many copies, connections and safety measures it needs. The list of functions does not show this.',
+    },
+    {text: 'Because one team works more slowly.', why: 'That can happen, but it explains neither a different design nor a higher bill every month.'},
+    {text: 'That is impossible: the same functions need the same system.', why: 'Compare a status that may be a day old with one that must be there within a minute. The function is the same.'},
+  ]}
+/>
+
+<Quiz
+  question="A department says: “We need an artificial intelligence chatbot.” What do you write down as the requirement?"
+  options={[
+    {text: '“The system has a chatbot.”', why: 'Then you may build a chatbot that helps nobody, and the requirement is met.'},
+    {
+      text: 'The answer to “What should become better?”',
+      correct: true,
+      why: 'Perhaps customers wait too long for simple answers. That can be measured, and a chatbot is one of several ways to improve it.',
+    },
+    {text: 'Nothing, because it is a solution and not a need.', why: 'The wish is a useful clue. Follow it to the need behind it.'},
+  ]}
+/>
+
+<Quiz
+  question="Which requirement can be tested?"
+  options={[
+    {text: '“The search must be reliable and user-friendly.”', why: 'Two people can test the same search and come to different results.'},
+    {text: '“The average search time should be good, even with many users.”', why: '“Good” and “many” are open, and an average hides the slow searches.'},
+    {
+      text: '“With 200 searches a second, 95 of 100 take less than 400 ms.”',
+      correct: true,
+      why: 'It names the situation, the limit and how many must stay below it. A test can answer yes or no.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, except the book, which was checked on 15 November 2026.
+
+- Software Engineering Institute, [Architecture Tradeoff Analysis
+  Method](https://www.sei.cmu.edu/library/architecture-tradeoff-analysis-method-collection/): quality goals written as scenarios with a
+  trigger and a response.
+- Len Bass, Paul Clements and Rick Kazman, [Software Architecture in Practice, 4th
+  edition](https://www.sei.cmu.edu/library/software-architecture-in-practice-fourth-edition/): the six parts of a scenario.
+- Google, [Service Level Objectives](https://sre.google/sre-book/service-level-objectives/): percentiles instead of averages, and why
+  100% is a poor target.
+- Cucumber, [Gherkin reference](https://cucumber.io/docs/gherkin/reference/): given, when and then.

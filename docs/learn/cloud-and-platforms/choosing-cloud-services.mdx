@@ -1,0 +1,207 @@
+---
+title: "Reading another cloud: AWS, Azure and Google Cloud side by side"
+description: Seven questions that open up any cloud, translation tables for the services of AWS, Azure and Google Cloud, and how to choose a provider without a points race.
+level: intermediate
+minutes: 17
+checked: 2026-12-28
+---
+
+A company that rents out bicycles buys a competitor. Its own systems run on AWS, the competitor's on Google Cloud. An engineer gets the task: “Have a look, and tell us on
+Friday whether it is well built.”
+
+She finds a table on the internet: SQS is Pub/Sub, IAM is IAM, VPC is VPC. On Wednesday she writes: “All as with us, only with other names.” On Friday it turns
+out that a trainee can delete every production database. She had looked at his permissions in the project, but his role had been given two levels higher.
+
+A **translation table** tells you which page of the documentation to open. It does not tell you that two services behave in the same way.
+
+After this lesson you can:
+
+- ask seven questions that open up any cloud;
+- find the matching service at AWS, Azure and Google Cloud, and know where the match ends;
+- choose a provider by first excluding, and only then comparing.
+
+You should know [the building blocks of a cloud](./cloud-building-blocks.mdx).
+
+## Seven questions for every cloud
+
+Every provider sells hundreds of services. But underneath, each has answered the same seven questions, and each answer is on a few pages of the documentation.
+
+1. **Boxes:** what is the unit that separates systems and bills, and how are units grouped?
+2. **Permissions:** where can a permission be given, and to what does it pass down?
+3. **Network:** how far does one network reach, and what is open at the start?
+4. **Places:** which things live in one zone, which in a region, which everywhere?
+5. **Shape:** do I rent a size, or do I pay for each request?
+6. **Limits:** how many may I have, and who can raise the number?
+7. **Bill:** what is counted: time, amount, requests, or data leaving?
+
+```mermaid title="From the need to a service, with the check in the middle"
+flowchart TB
+  N["What I need: work waits until someone has time"] -->|"look up"| T["Table: a possible service"]
+  T -->|"open its documentation"| Q["Go through the seven questions"]
+  Q -->|"differences matter"| C["Change the design"]
+  Q -->|"differences do not matter"| U["Use it"]
+  C -->|"check again"| Q
+```
+
+### The answers to the first three
+
+|                              | AWS                                     | Azure                                                | Google Cloud                                  |
+| ---------------------------- | --------------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| Unit that separates          | Account                                 | Subscription, with resource groups inside            | Project                                       |
+| Units are grouped in         | Organizational units                    | Management groups                                    | Folders                                       |
+| A permission from above      | Rules from above only *limit*. They give nothing | A role given above holds for everything below | A role given above holds for everything below |
+| One network reaches          | One region                              | One region                                           | All regions                                   |
+| One subnet reaches           | One zone                                | All zones of the region                              | All zones of the region                       |
+
+The third row is the engineer's story. At Google Cloud and Azure you must check the levels above too. Anyone who looks only at the project sees half of the
+permissions.
+
+The last two rows change network plans. An AWS plan needs at least one subnet for each zone. If you copy it to Google Cloud, you get three times as many subnets as
+you need.
+
+## The translation tables
+
+All names were checked on the providers' own pages on 28 December 2026.
+
+### Data
+
+| Need                         | AWS                    | Azure                          | Google Cloud             |
+| ---------------------------- | ---------------------- | ------------------------------ | ------------------------ |
+| Object storage               | Amazon S3              | Azure Blob Storage             | Cloud Storage            |
+| Managed PostgreSQL           | Amazon RDS             | Azure Database for PostgreSQL  | Cloud SQL                |
+| Document or key-value store  | Amazon DynamoDB        | Azure Cosmos DB                | Firestore                |
+| Cache in memory              | Amazon ElastiCache     | Azure Managed Redis            | Memorystore              |
+| Messages between services    | Amazon SQS             | Azure Service Bus              | Pub/Sub                  |
+| Content delivery network     | Amazon CloudFront      | Azure Front Door               | Cloud CDN                |
+
+### Security and operation
+
+| Need                          | AWS                           | Azure                          | Google Cloud             |
+| ----------------------------- | ----------------------------- | ------------------------------ | ------------------------ |
+| Sign-in for employees         | IAM Identity Center           | Microsoft Entra ID             | Cloud Identity           |
+| Encryption keys               | AWS KMS                       | Azure Key Vault                | Cloud KMS                |
+| Passwords and other secrets   | AWS Secrets Manager           | Azure Key Vault                | Secret Manager           |
+| Who changed what?             | AWS CloudTrail                | Activity log                   | Cloud Audit Logs         |
+| Measurements and alarms       | Amazon CloudWatch             | Azure Monitor                  | Cloud Monitoring         |
+| Describe systems as code      | CloudFormation                | Bicep                          | Infrastructure Manager, which runs Terraform |
+
+Machines, containers and functions are in [their own table](./compute-options.mdx#the-names). Which kind of store you need at all is in [choosing a data
+store](../system-design/choosing-a-data-store.mdx).
+
+## Same row, different behavior
+
+Take the row “Messages between services”. The three have the same purpose, but look at the limits:
+
+|                                   | Amazon SQS | Azure Service Bus                                      | Pub/Sub |
+| --------------------------------- | ---------- | ------------------------------------------------------ | ------- |
+| Largest message                   | 1 MiB      | 256 KB in the Standard tier, up to 100 MB in Premium   | 10 MB   |
+| A message is kept at most         | 14 days    | Depends on tier and settings                           | 31 days |
+
+Now suppose the bicycle company sends photos of damaged bikes, about 3 MB each, in the messages themselves. On Pub/Sub this works. After moving to SQS, every one of
+them is refused. The fix is a design change: the photo goes into object storage, and the message carries only its address.
+
+And one more: with SQS, a message goes to one of the workers, and then it is deleted. With Pub/Sub, every *subscription* gets its own copy. Whoever wants that at AWS puts a
+second service in front, Amazon SNS.
+
+Another row with a trap is “Who changed what?”. All three record by default when someone creates a machine or changes permissions. But who *read* a file or a secret is
+mostly not recorded until you turn it on. That costs extra, and you notice it on the day you need it.
+
+### Names change
+
+| Old name or service               | Now                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| Azure Active Directory            | Microsoft Entra ID                                                       |
+| AWS Single Sign-On                | AWS IAM Identity Center, since July 2022                                 |
+| Azure Cache for Redis             | Being retired. Microsoft recommends Azure Managed Redis                  |
+| Google Cloud Deployment Manager   | Support ended on 31 March 2026. Google recommends Infrastructure Manager |
+
+The first two are only new names. The last two mean work. So write the date of the check next to every comparison, and be suspicious of any table without one. Of
+this one too, in a year.
+
+## Choosing a provider: exclude first, then compare
+
+Comparisons with points for forty criteria have a weakness. A provider can win although it lacks something that you cannot do without, because it is
+strong everywhere else.
+
+**First the musts.** Each is a question with yes or no, and one no is the end:
+
+- Is there a region in the country where the data must stay, with enough zones?
+- Are the two or three services without which it does not work available *in that region*? Not every service is everywhere.
+- Does it have the certificates that your customers or authorities demand?
+- Can your employees sign in with their existing accounts?
+
+**Then compare what is left,** with few criteria. For most companies these weigh the most:
+
+- **What your people can already do.** A second cloud means learning everything twice: permissions, networks, alarms, bills.
+- **What already runs there,** and how much data would have to move.
+- **The one service that makes the difference,** tried out with your own data for two weeks.
+- **What leaving would cost.** See [portability and lock-in](./cloud-service-models.mdx#portability-and-lock-in).
+
+The method with weights and points is in [comparing costs and vendors](../architecture-practice/comparing-costs-and-vendors.mdx).
+
+For the bicycle company, the result is not “the better cloud”. Both work. The question is what costs less over three years: running two clouds, or moving one. Moving costs
+once, and running two costs every month.
+
+### Common mistakes
+
+- **Copying the design and only changing the names.** Limits, network ranges and permissions differ, and those are what the design was built around.
+- **Using only what exists everywhere,** so that you could move at any time. You then pay for a cloud and use it like a rented computer.
+- **Quoting limits from memory.** They change. Until August 2025, SQS accepted only 256 KB.
+- **Deciding after a presentation.** Two weeks with your own data show more than fifty slides.
+
+## Check yourself
+
+<Quiz
+  question="You know AWS and check a project at Google Cloud. Which people can delete the database?"
+  options={[
+    {text: 'Those with a suitable role in the project. A project is like an account.', why: 'Roles are inherited from above. You would miss everyone who has one on the folder or the organization.'},
+    {text: 'Only the owners of the database.', why: 'Permissions can also come from the project, the folder and the organization.'},
+    {
+      text: 'Those with a suitable role on the project, a folder above it or the organization.',
+      correct: true,
+      why: 'Roles pass down from every level. The list in the project alone is not enough.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A system sends messages of 5 MB through Pub/Sub. It should move to AWS. What do you plan?"
+  options={[
+    {
+      text: 'Put the content in Amazon S3 and send only its address through SQS.',
+      correct: true,
+      why: 'SQS accepts at most 1 MiB. This way the size no longer matters.',
+    },
+    {text: 'Replace Pub/Sub with SQS. According to the table they match.', why: 'SQS refuses messages of 5 MB.'},
+    {text: 'Ask AWS to raise the limit to 5 MB.', why: 'Do not build a plan on a limit that somebody else would have to change for you.'},
+  ]}
+/>
+
+<Quiz
+  question="Provider A has 87 points and no region in the required country. Provider B has 71 points and has one. The law demands the country. Which one do you take?"
+  options={[
+    {text: 'A, and you raise the weight of the region next time.', why: 'A legal duty is not a matter of points.'},
+    {text: 'B. A should not have been given points at all.', correct: true, why: 'A must is checked before comparing. Whoever fails is out.'},
+    {text: 'Both, to spread the risk.', why: 'The data still may not go to A, and you would have the work of two clouds.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Google Cloud, [Compare AWS and Azure services to Google Cloud](https://docs.cloud.google.com/docs/get-started/aws-azure-gcp-service-comparison), and Microsoft, [Azure for AWS
+  professionals](https://learn.microsoft.com/en-us/azure/architecture/aws-professional/): much longer translation tables.
+- Permissions: Google Cloud, [Resource hierarchy](https://docs.cloud.google.com/resource-manager/docs/cloud-platform-resource-hierarchy); Microsoft, [Scope for Azure
+  RBAC](https://learn.microsoft.com/en-us/azure/role-based-access-control/scope-overview); AWS, [Service control
+  policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
+- Messages: [Amazon SQS quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html), [Service Bus
+  quotas](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-quotas) and [Pub/Sub quotas](https://docs.cloud.google.com/pubsub/quotas). Copies for each
+  subscription: [Pub/Sub basics](https://docs.cloud.google.com/pubsub/docs/pubsub-basics). The change from 256 KB: [AWS, August
+  2025](https://aws.amazon.com/about-aws/whats-new/2025/08/amazon-sqs-max-payload-size-1mib/).
+- Logs: [CloudTrail data events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html), [Azure activity
+  log](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log) and [Cloud Audit Logs](https://docs.cloud.google.com/logging/docs/audit).
+- Changed names: [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/fundamentals/new-name), [IAM Identity
+  Center](https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html), [Azure Cache for
+  Redis](https://learn.microsoft.com/en-us/azure/azure-cache-for-redis/cache-overview) and [Deployment
+  Manager](https://docs.cloud.google.com/deployment-manager/docs/deprecations).

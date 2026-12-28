@@ -1,0 +1,219 @@
+---
+title: Online advertising and its auctions
+description: What happens between opening a web page and seeing an ad, how a bidder answers in a fraction of a second, and how thousands of servers share one budget.
+level: advanced
+minutes: 15
+checked: 2026-12-29
+---
+
+You open a news page. Before the empty box on the right is filled, several companies have received a message about it,
+decided whether it interests them, and offered a price. One has won. All of this took about as long as a blink.
+
+Nobody waits for a slow bidder. The page has to appear. So a hard rule shapes the entire system: **an answer that comes too
+late counts as no answer.** And because this happens for each box on each page, a bidder receives far more questions than it
+will ever win.
+
+This is called **real-time bidding**.
+
+After this lesson you can:
+
+- divide a deadline of 100 milliseconds between network, data and calculation;
+- keep a budget that thousands of servers spend at the same time;
+- say which event counts for the bill.
+
+You should know what [latency percentiles](../reliability-and-operations/tail-latency.mdx) are.
+
+## Who takes part
+
+```mermaid title="One ad, one auction"
+sequenceDiagram
+  participant P as Page in the browser
+  participant X as Exchange
+  participant B as Bidder A
+  participant C as Bidder B
+  P->>X: a box is free
+  X->>B: bid request, 100 ms
+  X->>C: bid request, 100 ms
+  B-->>X: 2.10 for a thousand
+  Note over C: too late, does not count
+  X-->>P: ad from bidder A
+  P->>B: ad was shown
+```
+
+The **publisher** owns the page. The **exchange** runs the auction. A **bidder** works for advertisers and decides for each
+request whether to bid. Prices are quoted per thousand ads shown, so a bid of 2.10 means 0.0021 for this one.
+
+Most of them speak a common language, **OpenRTB**. Its request contains the size of the box, the page, facts about the
+device, the lowest accepted price, signs of consent, and a field `tmax`: how many milliseconds the exchange waits,
+**including the way through the network**.
+
+How long is that? It depends. Google names 80 to 1,000 milliseconds, by type of ad and auction. A design for 100 is a
+sensible assumption. Whoever is late too often gets fewer requests: Google wants at least 85% of the answers in time.
+
+**Who pays how much?** In a **first-price** auction, the winner pays what it bid. In a **second-price** auction, it pays
+about as much as the second-highest bid. The request says which one applies. This matters for the bidder's program: with
+second price, you can bid what the ad is worth to you. With first price you would then always pay too much, so you have to
+estimate how little is enough. Google's Ad Manager moved to first price in 2019.
+
+## Spending 100 milliseconds
+
+An example budget for one bidder. The numbers are assumptions:
+
+| Step                                                  | Milliseconds |
+| ----------------------------------------------------- | -----------: |
+| Network, there and back, in the same region           |           20 |
+| Read the request, throw out what does not fit         |            5 |
+| Fetch what is known: interests, how often seen        |           10 |
+| Estimate the value of each ad that is left            |           25 |
+| Choose, check the budget, answer                      |            5 |
+| **Reserve**                                           |       **35** |
+
+The reserve is not waste. It is for the slow 1% of requests, and for pauses of the program.
+
+Four decisions follow from this table:
+
+- **Be near.** A trip across the Atlantic and back alone takes about 80 milliseconds. So there are bidders in each region,
+  next to the exchange.
+- **Say no early.** Most requests do not fit any campaign: wrong country, wrong size. Check the cheap rules first. If one
+  request in ten remains, the expensive estimate has a tenth of the work.
+- **Everything in memory.** Campaigns and prices are loaded in advance and refreshed in the background. At most one question
+  goes to a fast store nearby.
+- **Stop on time.** Each step knows how much time is left. If the store does not answer within 10 milliseconds, bid without
+  its data, or not at all. An answer after the deadline has cost work and brings nothing.
+
+If there is too much load, a bidder may simply answer “no bid” to a part of the requests. That is an unusual comfort: losing
+a request costs a chance, not a customer.
+
+## One budget, a thousand servers
+
+An advertiser pays 1,000 euros a day, and not a cent more. The bids come from 200 servers in three regions. How does each
+server know what is left?
+
+Asking a central counter before every bid is exact, but costs time and makes the counter a bottleneck. So **hand out small
+portions**:
+
+1. A central service knows the budget. It gives each server a portion, for example 0.50 euros.
+2. The server spends from its portion without asking anyone.
+3. When the portion is nearly used up, it fetches the next one. Unused portions go back after a few minutes.
+
+**How wrong can it be?** If the central service fails, the servers can still spend what they hold: at most 200 × 0.50 = 100
+euros, and all of it is inside the budget. The mistake goes the other way: up to 10% might lie unused in portions at the end
+of the day. So the portions get smaller as the budget runs low.
+
+There is a second difficulty. A server bids, and learns only seconds later whether the ad was shown. Money is **reserved**
+when bidding, and released or booked afterwards. It is the same pattern as the [hold on a
+seat](./other-industries.mdx#worked-example-holding-something-scarce).
+
+**Spread it over the day.** Without a brake, the budget is gone at 9 in the morning. This is called **pacing**. Every few
+minutes, a program compares what was spent with the plan, and changes the share of requests on which the campaign bids. Spent
+60% when 50% was planned? Bid on fewer for a while.
+
+## What goes on the bill
+
+Winning is not showing. The user may have closed the page. OpenRTB therefore has separate messages for “you won” and for
+“this is now billable”. Agree in the contract **which event counts**.
+
+These messages come from browsers and other companies over the open internet. So they arrive twice, late, or never, and some
+are forged.
+
+- Each auction has a number. Count each number [only once](../distributed-systems/idempotency-and-delivery.mdx).
+- Sign the address that the browser calls, so that nobody can invent a price.
+- Keep two calculations. A **fast** one, a few seconds old, steers the budget. A **slow** one on the next day removes
+  duplicates and robots, and is the one for the bill.
+- Compare your numbers with those of the exchange every day. Small differences are normal. Agree on the limit from which
+  somebody has to look into it. This is
+  [reconciliation](./banking-and-finance.mdx#reconciliation-compare-your-books-with-the-others), as in a bank.
+
+## The person in front of the screen
+
+A bid request can say where somebody is, what they read, and which device they use. It goes to many companies, also to those
+that do not win.
+
+In the EU, storing or reading identifiers on a device for advertising needs **consent**. The user's choice travels along in
+the request as a string of characters. The highest European court decided in 2024 that this string can itself be personal
+data, if it can be linked to a person, for example through the IP address.
+
+For your design this means:
+
+- **No valid consent, no profile.** Decide it in the first step, before any data is fetched. Then only the page counts: an ad
+  for hiking boots beside an article about the Alps.
+- **Throw away lost requests**, or keep only counts. They are the largest pile of data you have, and the most dangerous one.
+- **Prepare for deletion.** Keep all data about a person under one key and with an end date. More on this in [Privacy law in
+  a design](../networking-and-security/privacy-law-in-a-design.mdx).
+
+## Worked example: is it worth answering?
+
+An invented bidder gets 300,000 requests a second. It answers 10% of them with a bid, and wins 5% of those bids:
+
+- Bids: 30,000 a second. Won: 1,500 a second.
+- At 2 euros per thousand, it buys ads for 1,500 × 0.002 = 3 euros a second, about 259,000 euros a day.
+- With a commission of 10%, it earns about 25,900 euros a day.
+- Requests a day: 300,000 × 86,400 = 26 billion. So it earns **1 euro per million requests**.
+
+That is all the money there is for servers, network and people. At 2 kilobytes per request, a day brings 52 terabytes.
+Storing everything “because it may be useful” can eat the profit. So keep all wins, and one lost request in a hundred, chosen
+at random. That is enough to learn from.
+
+### Common mistakes
+
+- **Watching the average time.** At 40 milliseconds on average, 5% may still be late. Measure the share of answers that
+  arrived in time, as seen by the exchange.
+- **Trying again after an error.** There is no time for it. The next request is already there.
+- **One counter for how often somebody saw an ad, kept exact worldwide.** Counting per region is good enough. A fourth view
+  instead of three harms nobody.
+
+## Check yourself
+
+<Quiz
+  question="The store with the user's interests does not answer within its 10 milliseconds. What does the bidder do?"
+  options={[
+    {text: 'It waits. A good bid needs good data.', why: 'If the answer misses the deadline, the best bid is worth nothing.'},
+    {text: 'It asks a second time.', why: 'That uses up the reserve, and adds load to a store that is already slow.'},
+    {
+      text: 'It bids without the data, or answers “no bid”.',
+      correct: true,
+      why: 'Both arrive in time. Losing one chance is cheap.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="200 servers each hold a portion of 0.50 euros. The central budget service fails. What is the worst that can happen?"
+  options={[
+    {
+      text: 'They spend up to 100 euros more, all of it within the budget.',
+      correct: true,
+      why: 'The portions were already taken off the budget. When they are used up, the servers stop bidding.',
+    },
+    {text: 'They spend without a limit until the service is back.', why: 'Each server can only spend what it holds.'},
+    {text: 'All bids stop at once.', why: 'That would happen if each bid had to ask the central service.'},
+  ]}
+/>
+
+<Quiz
+  question="Your count says 1,000,000 ads, and the exchange wants money for 1,030,000. What comes first?"
+  options={[
+    {text: 'Pay. The exchange must know.', why: 'Perhaps, but you would never notice an error on their side.'},
+    {
+      text: 'Compare by auction number, and check that both count the same event.',
+      correct: true,
+      why: 'Often one side counts wins and the other counts ads shown. The numbers show which ones differ.',
+    },
+    {text: 'Refuse. Your own count is right.', why: 'Messages to you get lost as well. Neither side is right by definition.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IAB Tech Lab, [OpenRTB 2.6](https://github.com/InteractiveAdvertisingBureau/openrtb2.x/blob/main/2.6.md): `tmax`, kinds of
+  auction, consent, and separate messages for winning and billing.
+- Google, [Real-time bidding](https://developers.google.com/authorized-buyers/rtb/start): 80 to 1,000 milliseconds, and late
+  answers. [Peering guide](https://developers.google.com/authorized-buyers/rtb/peer-guide): 85% in time.
+- Google, [An update on first price
+  auctions](https://blog.google/products/admanager/update-first-price-auctions-google-ad-manager/), May 2019.
+- European Union, [Directive 2002/58/EC](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219),
+  Article 5(3): consent before storing or reading data on a device.
+- Court of Justice of the EU, [case C-604/22](https://eur-lex.europa.eu/eli/C/2024/2907/oj/eng), 7 March 2024: the string
+  with the user's choice.

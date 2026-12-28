@@ -1,0 +1,195 @@
+---
+title: Diagram tools
+description: Choose between drawing, writing and modeling a diagram, by asking who will keep it correct, and see the same picture in two languages.
+level: beginner
+minutes: 15
+checked: 2026-12-28
+---
+
+In the wiki, there is a beautiful diagram of the parcel system. It took a whole afternoon. It shows a queue that was removed a year ago.
+
+Why was it not changed? The developer who removed the queue changed the code, and a colleague looked at the change. The diagram was in another program,
+on another person's drive. Nobody thought of it.
+
+So the most important question about a diagram tool is not “How beautiful is it?” but **“What is the original, and who notices when it is wrong?”** There are three
+answers, and they lead to three kinds of tools.
+
+After this lesson you can:
+
+- choose a kind of tool for a purpose;
+- write a small diagram as text;
+- notice when a diagram no longer fits the system, and make it readable for everybody.
+
+What belongs in a diagram is explained in [Draw a system with the C4 model](./c4-model.mdx).
+
+## Three kinds of tools
+
+| Kind                 | The original is                      | Examples            | Strong                                                  | Weak                                                   |
+| -------------------- | ------------------------------------ | ------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
+| **Drawing**          | The picture                          | draw.io, Lucidchart | Everything can go where you want it; everybody can do it | Nobody sees what has changed; gets old unnoticed      |
+| **Diagram as code**  | A text for each picture              | Mermaid, PlantUML   | Lives next to the code; changes can be read line by line | The computer places the boxes; pictures can contradict each other |
+| **Model**            | A list of all parts and connections  | Structurizr, Archi  | Many pictures from one list, and they always agree      | More to learn; somebody has to look after the model    |
+
+Compare it with a train network. You can **draw** the map by hand. You can write down the stations of **one line**, and a program draws it. Or you
+keep **one timetable** for the whole network, and print maps, station signs and departure boards from it.
+
+## One picture as text
+
+This is Mermaid. The text on the left of each arrow is where it starts:
+
+```text title="Mermaid"
+flowchart TB
+  W["Tracking web page"] -->|"asks for the status"| A["Tracking API"]
+  A -->|"reads first"| K[("Status cache")]
+  A -->|"reads if not in the cache"| D[("Event store")]
+```
+
+And this is what a reader sees:
+
+```mermaid title="Drawn from these four lines"
+flowchart TB
+  W["Tracking web page"] -->|"asks for the status"| A["Tracking API"]
+  A -->|"reads first"| K[("Status cache")]
+  A -->|"reads if not in the cache"| D[("Event store")]
+```
+
+If somebody removes the cache, one line disappears from the text. In the review, everybody sees it, next to the changed code. GitHub, and many programs that
+publish documentation, draw Mermaid directly. That makes it the easiest way to begin.
+
+The price: you cannot say “this box goes to the top left”. With 8 boxes, that does not matter. With 25, the lines cross, and people spend an hour trying to
+trick the computer. Then make two diagrams.
+
+**PlantUML** works in the same way, and knows many more kinds of diagrams. With an addition, it also knows the terms of the C4 model, so that it draws persons, containers and the key
+by itself. For this, you need a program that turns the text into a picture.
+
+## One model, many pictures
+
+With Mermaid, each picture is a text of its own. If the tracking API appears in five diagrams and gets a new name, you have to change five texts. You will forget one.
+
+Structurizr, made by the author of the C4 model, separates the two. First comes the **model**: what exists, and what is connected with what. Then come the **views**: which part of it do I want to see?
+
+```text title="Structurizr: a model and two views"
+workspace {
+  model {
+    customer = person "Customer"
+    tracking = softwareSystem "Order tracking" {
+      web = container "Tracking web page"
+      api = container "Tracking API"
+      cache = container "Status cache"
+      store = container "Event store"
+    }
+    customer -> web "Looks at the parcel status"
+    web -> api "Asks for the status"
+    api -> cache "Reads first"
+    api -> store "Reads if not in the cache"
+  }
+  views {
+    systemContext tracking {
+      include *
+      autoLayout
+    }
+    container tracking {
+      include *
+      autoLayout
+    }
+  }
+}
+```
+
+For one picture, that is much more text than Mermaid. But the second picture costs only four lines, and so does the third. If the tracking API gets a new
+name, you change one line, and all pictures are right.
+
+Structurizr can also write its views as Mermaid or PlantUML. So a team can keep one model and still show the pictures where everybody already reads.
+
+**ArchiMate** is something different: a language for whole companies, from business goals to servers. It is not a tool. Various tools speak it, among them the free Archi. Version 4 was published in
+April 2026, but in December 2026, Archi's website still names version 3.2. So ask which version a tool supports before you choose it. What
+the language is for is explained in [Enterprise architecture frameworks](../enterprise-and-industry/enterprise-architecture-frameworks.mdx).
+
+## Which one for what?
+
+| Situation                                                  | A good fit                                         |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| Thinking together in a meeting                             | A whiteboard or a drawing tool, and a photo         |
+| One slide for the directors                                | A drawing tool: here the look counts               |
+| One system with two or three diagrams                      | Mermaid, next to the code                          |
+| Several systems, each with several diagrams                | A model with Structurizr                           |
+| “Which business processes depend on this server?”, for a whole company | A model in ArchiMate                    |
+
+Most companies end up with two: one for thinking, and one for keeping. The rule in between is what matters: **a picture from a meeting is either turned into the lasting form within a week, or
+thrown away.** Otherwise it lives on in the wiki as a half-truth.
+
+## How a diagram stays true
+
+No tool does this by itself. A text can be just as wrong as a drawing. Four habits help, and the first brings the most:
+
+1. **Keep it where the change happens.** The diagram of a system is in the same place as its code.
+2. **Ask in each review:** “Does the diagram still fit?” One line in the template for changes is enough.
+3. **Let the computer draw it at each change.** If the text has a mistake, the build stops, and not the reader.
+4. **Compare it with reality once a month.** Which programs really run, and which are in the picture? A small script can compare the two lists of names. What is in only one
+   of them is a question for the team.
+
+If you use a drawing tool, put the original file next to the code as well, not just the picture. Write on each diagram who looks after it, and when somebody last checked it.
+
+## Can everybody read it?
+
+A diagram is useless for somebody who cannot see it, and hard work for somebody who sees it badly.
+
+- **Write next to it what it shows**, in the same order. That helps people with a screen reader, and everybody else too. The World Wide Web Consortium (W3C), which writes the
+  standards of the web, recommends a short name and a longer description for diagrams.
+- **Never use only color.** “The red boxes belong to others” does not work for everybody. Add a word or a dashed line.
+- **Enough contrast.** The W3C asks for at least 4.5 to 1 for normal text, and 3 to 1 for lines and shapes that you need to understand the picture. Light gray arrows on white
+  usually fail.
+- **Large enough on a phone.** If you have to zoom, it is too much for one picture.
+
+### Where does your diagram go?
+
+A diagram shows an attacker what is worth attacking. Some websites draw a picture from your text. The public server of PlantUML, for example, packs the whole
+diagram into the web address, and its makers recommend a server of your own for confidential diagrams. So do not paste an internal system into any website. Draw it on your own
+computer or in your own build.
+
+### Common mistakes
+
+- **Choosing the tool before the purpose.** Then the directors get a text file, and the developers get slides.
+- **A model without an owner.** After half a year, all pictures agree with each other, and none with reality.
+- **Fighting with the layout.** If you want to move boxes for an hour, the diagram is too large, or you need a drawing tool.
+- **Only the picture is saved.** Nobody can change a screenshot. Keep the original.
+
+## Check yourself
+
+<Quiz
+  question="A team has one system with two diagrams. They get old again and again. What helps most?"
+  options={[
+    {text: 'A better drawing tool with more shapes.', why: 'The shapes are not the problem. Nobody thinks of the drawing when the code changes.'},
+    {text: 'A model of the whole company in ArchiMate.', why: 'Much more work for two pictures, and they are still far away from the code.'},
+    {
+      text: 'The diagrams as text next to the code, and a question in each review.',
+      correct: true,
+      why: 'Then the picture is there when the system changes, and a second person looks at both.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="When is a model with views worth more than single diagrams as text?"
+  options={[
+    {
+      text: 'When the same parts appear in several pictures.',
+      correct: true,
+      why: 'A new name or a removed connection is changed once, and all pictures follow. With only one picture, the model is just more text.',
+    },
+    {text: 'When the pictures should look especially beautiful.', why: 'The computer places the boxes here too. For looks, use a drawing tool.'},
+    {text: 'Always, because a model cannot be wrong.', why: 'It can, and then all pictures are wrong in the same way. That is even harder to notice.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- GitHub, [Creating diagrams](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams): Mermaid is drawn directly.
+- [PlantUML](https://plantuml.com/) and its [questions and answers](https://plantuml.com/faq): kinds of diagrams, the diagram inside the web address, and a server of your own.
+- [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML): the addition for the C4 model.
+- Structurizr, [Documentation](https://docs.structurizr.com/) and [language reference](https://docs.structurizr.com/dsl/language): model, views, and writing them in other formats.
+- The Open Group, [ArchiMate 4 Specification](https://publications.opengroup.org/standards/archimate/c260), and [Archi](https://www.archimatetool.com/): versions.
+- W3C, [Complex images](https://www.w3.org/WAI/tutorials/images/complex/) and [Web Content Accessibility Guidelines
+  2.2](https://www.w3.org/WAI/WCAG22/quickref/?versions=2.2): descriptions, color and contrast.

@@ -22,7 +22,7 @@ After this lesson you can:
 - say what a user can lose when a server fails in each of them;
 - choose one for your own system, and defend the choice.
 
-You should already know what a database transaction is ([Relational databases](../data/relational-databases.md)).
+You should already know what a database transaction is ([Relational databases](../data/relational-databases.mdx)).
 Replication is not the same as [partitioning](./partitioning-and-hot-partitions.mdx), which splits data into different
 parts. Large systems do both: they split the data, and copy every part.
 
@@ -159,7 +159,7 @@ can be merged. A shopping cart can. A bank balance cannot.
 ### Common mistakes
 
 - **Thinking that a replica is a backup.** A replica copies a mistaken delete within a second. You need both. See
-  [Disaster recovery](../reliability-and-operations/disaster-recovery.md).
+  [Disaster recovery](../reliability-and-operations/disaster-recovery.mdx).
 - **Reading your own change from a follower.** You save a new address, the next page reads from a follower that is behind,
   and the old address appears. Read from the leader for a while after a write.
 - **One synchronous follower.** When it stops, all writes stop. Have a second one that can take its place.

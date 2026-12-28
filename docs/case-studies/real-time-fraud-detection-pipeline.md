@@ -13,13 +13,13 @@ checked: 2026-11-27
 > after the decision.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md),
-[Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.md),
+[Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx),
+[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
+[Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx),
 [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
-and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md). Every number
+and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx). Every number
 is a labelled **Halvane assumption** or arithmetic from one; no rule, threshold, score, or rate comes
-from any real company. Machine learning is at definition depth only ([machine learning](../learn/ai-and-machine-learning/index.md) and [AI platforms](../learn/generative-ai/ai-platforms.md) go deeper).
+from any real company. Machine learning is at definition depth only ([machine learning](../learn/ai-and-machine-learning/index.md) and [AI platforms](../learn/generative-ai/index.md) go deeper).
 
 ## Business context and outcome
 
@@ -418,7 +418,7 @@ sources (analyst, chargeback, cardholder confirmation) at different times and ca
 Velocity features ("authorizations for this card in 5 minutes", "this merchant's last minute
 against its usual rate for the hour", "distinct cards on this device in an hour") are computed on
 **event time** (the authorization timestamp) with a 5 s watermark (assumption); see the
-[event streaming page](../learn/software-and-apis/event-streaming.md).
+[event streaming page](../learn/software-and-apis/event-streaming.mdx).
 Each card's state is a map of one-minute **tumbling-window buckets** (`minute → count, amount`);
 the scoring service sums the last five at read time, so "last 5 minutes" needs no sliding-window
 state and no decrements. The event log delivers at least once, the relay can publish twice, and
@@ -509,16 +509,16 @@ canary (see Deployment). Three properties of these labels shape the design:
   (they get merchant-scoped tokens). PCI DSS scope covers what stores, processes, or transmits card
   data **and what is connected to it**; the scoring call connects the segments, so whether the
   fraud segment is out of scope or "connected-to", and whether truncated card values may sit beside
-  the token, is for Halvane's assessor (see the [compliance page](../learn/networking-and-security/compliance.md)).
+  the token, is for Halvane's assessor (see the [compliance page](../learn/networking-and-security/compliance.mdx)).
 - **Personal data.** Device identifiers and IP prefixes are pseudonymized with a keyed hash before
-  Silver; retention follows C-2 (see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md)).
+  Silver; retention follows C-2 (see [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx)).
 - **Rules are an attack surface:** an allow-list rule written by a corrupt insider is a backdoor.
   Two approvers, an attached backtest, audit logging, and 30-day expiry for allow-lists
   (assumption).
 - **Decision records are evidence:** append-only archive tables with object-lock retention;
   every analyst view of a decision is logged.
 - **Explainability.** Each decision stores the rules that fired and the model's top feature
-  contributions (a per-prediction attribution method; [AI evaluation and safety](../learn/generative-ai/ai-evaluation-and-safety.md)). Analysts see all of it, merchants see
+  contributions (a per-prediction attribution method; [AI evaluation and safety](../learn/generative-ai/index.md)). Analysts see all of it, merchants see
   coarse codes, and nobody outside sees thresholds, which would teach fraudsters to stay under them.
 - **Workload identity and mTLS** everywhere; the scoring service cannot call the vault, and the
   stream processor can write only the online store and its own topics.
@@ -542,7 +542,7 @@ lakehouse.
 - **Stateless scoring and model servers** scale out; the online store is sharded by key; reads
   are one batched round trip and never scan.
 - **Merchant features are cached** in the scoring service for 1 s, since many requests a second
-  read the same merchant key (see [caching architecture](../learn/data/caching.md)).
+  read the same merchant key (see [caching architecture](../learn/data/caching.mdx)).
 - **At 10×** (6,000/s): 30,000 store reads/s and 24,000 writes/s, still a modest sharded store;
   the processor and log scale by partitions. The first limits are hot merchant keys and model CPU
   (6,000 × 10 ms = 60 vCPU busy): a smaller model or batched inference are the levers.
@@ -555,14 +555,14 @@ lakehouse.
 - **Paging alerts** (Halvane assumptions, tuned after launch): fallback rate > 1% for 5 minutes;
   any tier's decline rate above double its 7-day baseline for that hour; freshness p99 > 10 s;
   decision-record reconciliation gap > 0 after 1 hour. Runbooks map alerts to Figure 5's states
-  (see the [monitoring page](../learn/reliability-and-operations/monitoring-and-alerting.md)).
-- **Model monitoring** (definition depth; [AI evaluation and safety](../learn/generative-ai/ai-evaluation-and-safety.md)): score and feature distribution shift; detection
+  (see the [monitoring page](../learn/reliability-and-operations/monitoring-and-alerting.mdx)).
+- **Model monitoring** (definition depth; [AI evaluation and safety](../learn/generative-ai/index.md)): score and feature distribution shift; detection
   and false-positive rates on early labels weekly and on mature labels monthly.
 
 ## Deployment and release strategy
 
 - **Code** follows the platform pipeline: canary per zone, automatic rollback on latency or error
-  SLO burn (see [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md)).
+  SLO burn (see [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx)).
 - **Rules** are data: an analyst drafts, the backtest replays 7 days of decision records (how many
   payments the rule would stop, how many of those were labelled good), a second analyst approves,
   the bundle publishes, optionally in **monitor mode** ("would have fired") first. That meets
@@ -669,7 +669,7 @@ Buying wins when any of these holds:
 - **Volume is low enough** that the vendor's per-transaction price is below the build's fixed
   cost; at Halvane's compute of about 0.60 CU per 1,000 authorizations, people dominate the build
   cost, so the comparison is really people against the vendor's price (see
-  [build vs buy](../learn/architecture-practice/current-and-target-architecture.md)).
+  [build vs buy](../learn/architecture-practice/current-and-target-architecture.mdx)).
 
 A common middle path, which Halvane keeps open: **use a vendor score as one feature** of its own
 model, so cross-network signal is added while policy, explanation, and fallback stay in-house.
@@ -688,9 +688,9 @@ model, so cross-network signal is added while policy, explanation, and fallback 
 
 ## Related topics
 
-- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.md); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md).
-- **Alongside:** [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.md); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.md); [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.md); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.md); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md); [Case study 12: data lakehouse with batch and streaming ingestion](./data-lakehouse-with-batch-and-streaming-ingestion.md); [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md); [Exercise: real-time analytics](../practice/design-exercises/real-time-analytics.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.md).
-- **Next:** [ML lifecycle](../learn/ai-and-machine-learning/ml-lifecycle.md); [MLOps](../learn/ai-and-machine-learning/mlops.md); [Model serving and inference](../learn/generative-ai/model-serving.md); [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI observability](../learn/generative-ai/ai-observability.md); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.md).
+- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Alongside:** [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx); [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Case study 12: data lakehouse with batch and streaming ingestion](./data-lakehouse-with-batch-and-streaming-ingestion.md); [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md); [Exercise: real-time analytics](../practice/design-exercises/real-time-analytics.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx).
+- **Next:** [ML lifecycle](../learn/ai-and-machine-learning/ml-lifecycle.mdx); [MLOps](../learn/ai-and-machine-learning/mlops.mdx); [Model serving and inference](../learn/generative-ai/model-serving.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.mdx).
 
 ## References
 

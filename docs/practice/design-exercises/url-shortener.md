@@ -220,7 +220,7 @@ path. The only synchronous dependency of a cache-hit redirect is the cache.
 | Disable | `POST /v1/links/{code}/disable` (owner or trust and safety) | `200`; takes effect within NFR-5's minute |
 
 The idempotency key matters because a mobile client that retries a timed-out create would otherwise
-get two codes for one intent. See [API design](../../learn/software-and-apis/api-design.md)
+get two codes for one intent. See [API design](../../learn/software-and-apis/api-design.mdx)
 for the pattern.
 
 ### Data model
@@ -340,7 +340,7 @@ browsers that cached it.
 
 ### Read path and caching
 
-The Redirect Service uses cache-aside (see [Caching architecture](../../learn/data/caching.md)):
+The Redirect Service uses cache-aside (see [Caching architecture](../../learn/data/caching.mdx)):
 look up the code in the Link Cache; on a miss, read the read replica and populate the cache with a
 TTL no longer than the time remaining until the link expires. Because links are immutable (the
 clarifying question settled that), the only invalidations are expiry and disable. Disable writes the
@@ -488,15 +488,15 @@ hash of the code, which spreads load evenly because codes are random.
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Capacity estimation](../../learn/system-design/capacity-estimation.mdx) — its lab hint uses
   the same 10 million links a month.
-- [Caching architecture](../../learn/data/caching.md) — cache-aside, negative
+- [Caching architecture](../../learn/data/caching.mdx) — cache-aside, negative
   caching, hot keys.
-- [API design](../../learn/software-and-apis/api-design.md) —
+- [API design](../../learn/software-and-apis/api-design.mdx) —
   idempotency keys and status codes.
 - [Rate limiter exercise](./rate-limiter.md) — protects creation and the `404` path.
 - [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx)
   — partitioning by hashed key when the store outgrows one node.
 - **Next:** [application design exercises collection](./application-design-exercises.md);
-  [security architecture](../../learn/networking-and-security/security.md).
+  [security architecture](../../learn/networking-and-security/index.md).
 
 ## References
 

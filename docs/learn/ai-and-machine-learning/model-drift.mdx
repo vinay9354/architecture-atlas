@@ -1,0 +1,170 @@
+---
+title: When a model gets worse
+description: Why a model decays although nobody changed it, how to notice it before the customers do, and when to train again or fall back to the simple way.
+level: intermediate
+minutes: 15
+checked: 2026-11-29
+---
+
+A carrier opens a new depot. From one week to the next, its parcels take another route and an extra day. Your model has never seen this. It
+goes on predicting the old times. There is no error, no slow answer and no alarm. The first to notice are the customers.
+
+Normal software stays right until somebody changes it. A model is a picture of the past, and the world moves on without telling it. This
+slow or sudden loss of quality is called **drift**.
+
+After this lesson you can:
+
+- tell two kinds of drift apart, and say which one you can see early;
+- calculate whether the values of a feature have moved;
+- decide between training again and falling back.
+
+You should know how a new model is released ([Releasing a new model safely](./mlops.mdx)).
+
+## What can change
+
+| Kind              | What moves                                   | Example                                                    | Visible               |
+| ----------------- | -------------------------------------------- | ---------------------------------------------------------- | --------------------- |
+| **Data drift**    | The inputs look different                    | Many more parcels go abroad                                | At once               |
+| **Concept drift** | The same inputs now lead to another result   | “Scanned in the hub at night” meant tomorrow, now it means in two days | Only with real results |
+| Broken data       | Nothing in the world, but the feed is faulty | A carrier sends times in another time zone                 | At once, if you check |
+
+They ask for different answers. Data drift may be harmless, if the model knows such cases too. Concept drift usually hurts. Broken data needs
+a repair, and never a new training.
+
+## Four things to watch
+
+| Watch                          | Example                                          | You know it          |
+| ------------------------------ | ------------------------------------------------ | -------------------- |
+| The service                    | Errors, slow answers                             | At once              |
+| The inputs                     | Missing values, impossible values, moved values  | At once              |
+| The predictions                | Suddenly twice as many “late” answers            | At once              |
+| The real results               | Error of the last 7 days, for each carrier       | When the parcel arrives |
+
+The first three are early hints. Only the last one is proof. For parcels you have it after days. For a loan it takes years, and then the
+hints are all you have.
+
+## Has a feature moved? A calculation
+
+One feature is “hours from pickup to the first scan”. Sort the values into four ranges. Then compare the shares at training time with those of
+last week. The figures are invented.
+
+| Hours       | At training | Last week | Change in points | Term  |
+| ----------- | ----------: | --------: | ---------------: | ----: |
+| Under 6     |         40% |       20% |              −20 | 0.139 |
+| 6 to 12     |         35% |       30% |               −5 | 0.008 |
+| 12 to 24    |         20% |       30% |              +10 | 0.041 |
+| 24 and more |          5% |       20% |              +15 | 0.208 |
+| **Sum**     |        100% |      100% |            | **0.395** |
+
+Each term is the change, as a fraction, times the logarithm of “new divided by old”. For the last row: 0.15 × ln(0.20 ÷ 0.05) = 0.15 × 1.386 = 0.208. The sum
+is the **population stability index**, PSI. It is 0 if nothing moved, and it grows with every shift. A range that has become four times as common
+weighs more than one that changed a little.
+
+From which value on is it bad? Many teams look at 0.1 and act at 0.2. These are habits, not laws. Look at weeks in which your model really got
+worse, and see which values you had then.
+
+### Why the alarm must be patient
+
+Five features and twelve carriers make 60 checks a week. Some of them will cross a line by chance. In a simulation with only
+50 parcels in each sample, a carrier that had not changed at all still showed a PSI above 0.1 in about one case of five.
+
+- Ask for enough cases, or put small groups together.
+- Raise the alarm only if the value stays high two weeks in a row.
+- Send it to the team's list of work, not to the phone at night. Wake somebody only if customers get wrong answers.
+
+## What to do about it
+
+```mermaid title="The model of one carrier got worse"
+flowchart TB
+  A["Error of the last 7 days has grown"] --> B{"Is the data broken?"}
+  B -->|"yes"| C["Repair the feed"]
+  B -->|"no"| D{"Worse than the simple way?"}
+  D -->|"yes"| E["Use the simple way for this carrier"]
+  D -->|"no"| F["Keep using the model"]
+  E -->|"then"| G["Train again with newer data"]
+  F -->|"then"| G
+```
+
+**Fall back first.** Nobody should wait for a training while customers read wrong dates. If the model is worse than the carrier's promise, show
+the promise, for this carrier only. This switch can be automatic, because it leads to something that you know.
+
+**Then train again.** Do it on a schedule, for example every week, and also when an alarm asks for it. The new model takes the same way as every
+other one: check the data, compare, shadow, canary.
+
+### Why training again often helps so little
+
+Suppose that a carrier has been one day slower for six weeks. You train on 46 weeks. A model that weighs all weeks equally sees only 6 ÷ 46 = 13%
+of the change. It corrects itself by about three hours instead of 24.
+
+You can give recent weeks more weight or use a shorter period. Then you have fewer examples, and rare cases disappear. The best way is often a
+feature that explains the change. “Goes through the new depot” lets the model keep the old experience and learn the new.
+
+## When the model causes the change
+
+A shop shows ten recommended products. They are bought more often, because they are shown. The next model learns that they are popular, and shows
+them again. The numbers look excellent, and the shop becomes smaller.
+
+This is a **feedback loop**. The model learns from a world that it has shaped. You will not find it by looking at the error. Two habits help:
+store with each result what the model had shown, and leave a small random share without the model's influence. That share is also the only fair way
+to measure what the model is worth.
+
+### Common mistakes
+
+- **Automatic training on broken data.** The more automatic your pipeline is, the more important is the check of the data at its start.
+- **Watching only the inputs.** A calm PSI does not prove that the model is good. Concept drift does not have to show in it.
+- **One number for all.** One carrier in twelve can go wrong while the total hardly moves.
+- **An alarm without an answer.** For each alarm, write down who does what. If nobody knows, delete the alarm.
+
+## Check yourself
+
+<Quiz
+  question="The inputs look as they always do. The error of the last weeks has doubled. What is the likely reason?"
+  options={[
+    {text: 'Data drift.', why: 'Then the inputs would have moved. Here they look the same.'},
+    {
+      text: 'Concept drift.',
+      correct: true,
+      why: 'The same inputs now lead to other results. You can see that only by comparing with what really happened.',
+    },
+    {text: 'Overfitting that has grown over time.', why: 'A finished model does not change. Overfitting would have been there from the first day.'},
+  ]}
+/>
+
+<Quiz
+  question="A carrier's feed has sent all times in minutes instead of hours since Monday. The PSI alarm rings. What do you do?"
+  options={[
+    {
+      text: 'Stop the training and repair the feed.',
+      correct: true,
+      why: 'The world has not changed, only the data is wrong. Until then, use the simple way for this carrier.',
+    },
+    {text: 'Train at once, so that the model learns the new values.', why: 'It would learn a mistake, and be wrong again when the feed is repaired.'},
+    {text: 'Raise the limit of the alarm.', why: 'The alarm did its job. Without it, you would have found out from customers.'},
+  ]}
+/>
+
+<Quiz
+  question="For one of twelve carriers, the model is now worse than the carrier's promise. The total error is still fine. What is the best first step?"
+  options={[
+    {text: 'Nothing, because the total is what counts.', why: 'The customers of this carrier get worse dates than without any model.'},
+    {text: 'Go back to last week\'s model for all carriers.', why: 'The old model has never seen the change either, and the other eleven lose something.'},
+    {
+      text: 'Show the promise for this carrier, and train again.',
+      correct: true,
+      why: 'It limits the damage at once and only where it is needed. The new model then has to beat the promise before it returns.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026. The simulation was calculated for this lesson.
+
+- Google, Machine Learning Crash Course, [Monitoring
+  pipelines](https://developers.google.com/machine-learning/crash-course/production-ml-systems/monitoring): what to watch.
+- E. Breck and others, [The ML Test
+  Score](https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/), 2017: checks
+  in production.
+- D. Sculley and others, [Hidden Technical Debt in Machine Learning
+  Systems](https://papers.nips.cc/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html), 2015: feedback loops, and changes in the
+  outside world.

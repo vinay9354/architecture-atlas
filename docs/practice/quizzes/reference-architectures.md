@@ -29,7 +29,7 @@ pillars. Migration readiness: a cloud adoption framework, whose unit is the orga
 cloud operating model (who decides, builds, runs, secures, pays). The three-year fit: an
 enterprise architecture framework, whose unit is the whole portfolio. Picking the wrong unit gives
 the wrong questions: a workload review never asks who approves a migration wave.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.md))
+([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
 
 </details>
 
@@ -45,7 +45,7 @@ improvement plan with an owner and a date, and the milestone lets the next revie
 An accepted risk is a decision by a named owner that the business context justifies it, recorded
 in an ADR, as AtlasMart did for the idle replica floor that NFR-2 requires. Security and
 operational excellence are generally not traded away; an accepted security risk needs an end date.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md))
+([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
@@ -62,7 +62,7 @@ Frameworks of the same kind applied to the same question compete: two change pro
 registers produce two sets of artifacts and one is ignored. Notations are the nuance: C4 and
 ArchiMate coexist because they serve different audiences (system and enterprise views), not the
 same question twice.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -78,7 +78,7 @@ must ship with the first production account. Read as phases after migration, wor
 accounts without guardrails, tagging, the log archive, detective controls, or monitoring, and every
 one has to be retrofitted while teams are busy. The guardrails are cheapest when the landing zone
 is empty.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.md))
+([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
 
 </details>
 
@@ -96,7 +96,7 @@ about 50% more than the 40 MB/s that would be needed if the whole hour were avai
 knows whether the database service reaches either figure, because only a small copy was tested:
 that proves the procedure, not the duration. NFR-7 is a tier 1 commitment the evidence does not
 support, so the risk stays high until a timed, full-size rehearsal passes.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md))
+([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
@@ -112,7 +112,7 @@ cutover decision-rights ADR (gap 4) before the pilot wave; the missing owner tea
 applications (gap 2) escalated as a staffing decision; the private link (gap 7) tracked as a wave 5
 dependency. The other six are parked with owners and a review date at the end of wave 2. Each
 gap is a symptom with an owner and a closing artefact, not a maturity score.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.md))
+([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
 
 </details>
 
@@ -130,7 +130,7 @@ diagrams, threat model, SLOs, and ADRs. The alternative is the crosswalk: map ea
 one review to the CSF function and COBIT objective it evidences once, and hand auditors the
 mapped evidence. Keep design review and control evidence separate as activities while sharing the
 artifacts.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -146,7 +146,7 @@ procedure documented?" Map it to a quality attribute (security) and an NFR (NFR-
 verification with one secret per carrier and no overlap period, so the gap (S1) is a medium risk,
 low effort, closed next sprint by accepting two secrets during rotation. The finding names a
 capability gap, never a product to buy.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md))
+([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
@@ -166,7 +166,7 @@ format) that rarely change decisions but matter on the day, reviewed on game day
 survivors in writing with an owner and a yearly check, embed them in existing templates and
 pipelines, and crosswalk where two frameworks must both be served. Revisit when a regulator,
 auditor, or acquirer requires a specific framework.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -184,7 +184,7 @@ milestones, and, across the portfolio, the themes that recur (restores never reh
 cost, secrets rotated by hand) so the platform fixes them once for every team. Trade-off: no
 single number to compare teams. It changes only if the board needs a cross-team indicator, and
 then it should count closed risks, not scores.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md))
+([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
@@ -202,8 +202,8 @@ question bank, with provider-specific questions in separate sections, answers ke
 ADRs. Drivers: neutrality, comparability across providers, and frameworks that change structure
 often (cite page and date checked). Product suggestions still go through ADRs. Revisit if multi-cloud
 becomes the standard for many workloads.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.md) and
-[Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md))
+([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx) and
+[Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
@@ -220,7 +220,7 @@ copy the reasoning rather than the diagram where constraints differ, and record 
 an ADR. Wholesale adoption is right only when a regulator, contract, or acquirer requires that
 specific framework; otherwise tailor the smallest piece that improves a named decision. Trade-off:
 adapting costs design time up front, against inheriting a mismatch that surfaces in production.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md))
+([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
@@ -229,10 +229,10 @@ adapting costs design time up front, against inheriting a mismatch that surfaces
 - 10-12 explained without opening the answers: you are ready to run a review; try the
   [design method](../../learn/system-design/design-method.mdx) next.
 - 6-9: reread the pages linked in the answers you missed, then do the in-page labs: the
-  vendor-neutral review on [Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.md),
-  the one-hour gap review on [Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.md),
+  vendor-neutral review on [Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx),
+  the one-hour gap review on [Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx),
   and the theatre audit on
-  [Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.md).
-- Under 6: start from the [section overview](../../learn/architecture-practice/reference-architectures.md) and the
-  [trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.md)
+  [Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx).
+- Under 6: start from the [section overview](../../learn/architecture-practice/evaluating-an-architecture.mdx) and the
+  [trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.mdx)
   page, because every framework question here ends in an ADR.

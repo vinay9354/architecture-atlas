@@ -1,0 +1,210 @@
+---
+title: Choosing a protocol
+description: Which protocol fits which conversation, when the HTTP version matters, what gRPC gives and demands, and when plain HTTP is the better choice.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your team starts a new service. One person wants gRPC because it is fast. Another wants WebSocket, because the page should feel
+live. A partner asks for an FTP server. All three can be made to work, and at least two of them will cause trouble for years. How do
+you choose?
+
+A **protocol** is an agreement about how two programs talk: who speaks first, what a message looks like, and what happens when
+something goes missing. A protocol is cheap to adopt and expensive to leave, because both sides have to change together.
+
+After this lesson you can:
+
+- choose a protocol by looking at the conversation, not at a benchmark;
+- say when HTTP/2 or HTTP/3 helps, and where HTTP/1.1 is good enough;
+- name the one consequence that comes with each choice, such as proxies, load balancing or firewalls.
+
+You should know what a connection costs. [How TCP works](./how-tcp-works.mdx) and [TLS and QUIC](./tls-and-quic.mdx) explain that,
+and this lesson builds on both.
+
+## Look at the conversation first
+
+Three questions settle most cases: Who is on the other end? Must the answer come now? Who needs to speak without being asked?
+
+```mermaid title="From the conversation to a protocol"
+flowchart TB
+  Q1{"Must the answer<br/>come now?"}
+  Q1 -->|"no, later is fine"| M["Queue, or a webhook<br/>to another company"]
+  Q1 -->|yes| Q2{"Who is on the<br/>other end?"}
+  Q2 -->|"browser or app"| Q3{"Does the server speak<br/>without being asked?"}
+  Q2 -->|"another company"| H["HTTP with JSON"]
+  Q2 -->|"our own service"| G["HTTP with JSON,<br/>or gRPC"]
+  Q3 -->|no| H
+  Q3 -->|yes| L["Server-sent events<br/>or WebSocket"]
+```
+
+**HTTP with JSON is the default.** Every language, proxy, firewall and test tool understands it. You can read a request with your own
+eyes at three in the morning. Leave it only for a reason that you can name.
+
+**“Later is fine” is the question people forget.** If the caller does not need the result to go on, do not make it wait. Put a
+message in a [queue](../system-design/queues-and-logs.mdx). To tell another company about an event, call an address that they gave you.
+That is a **webhook**: an ordinary HTTP request, only in the other direction.
+
+**The server has news** and the browser should show it at once: [Real-time connections](../system-design/real-time-connections.mdx)
+compares polling, server-sent events and WebSocket.
+
+## Which version of HTTP?
+
+Methods, status codes and headers mean the same in all versions. Your code hardly notices. What changes is how requests share a
+connection.
+
+| | HTTP/1.1 | HTTP/2 | HTTP/3 |
+| --- | --- | --- | --- |
+| Runs over | TCP | TCP | QUIC, over UDP |
+| At the same time on one connection | One request | Many | Many |
+| Repeated headers | Sent in full each time | Compressed | Compressed |
+| One lost packet stops | That one request | Everything on the connection | Only the request it belongs to |
+| Best place | Between your own servers | Browsers, gRPC | Phones and visitors far away |
+
+So the choice depends on the two ends:
+
+- **Between visitors and your front door**, offer HTTP/2 and HTTP/3 side by side. A load balancer or content delivery network does it
+  for you, and each browser takes what works.
+- **Between your own servers**, round trips are short and packets rarely get lost. HTTP/1.1 with a pool of open connections is often
+  fine.
+
+### When does one request per connection hurt?
+
+A service calls another one 200 times per second, and each call takes 50 ms. On average 200 × 0.05 = **10 calls** are open at the same
+time. With HTTP/1.1 that needs about 10 connections, and some spare ones for peaks. No problem.
+
+Now the other service slows down to 2 seconds. That makes 200 × 2 = **400 calls** at the same time, so 400 connections. A pool limited
+to 50 is full after a quarter of a second, and everything else waits in line. With HTTP/2, the 400 calls fit into four or five
+connections, since the standard advises allowing at least 100 requests on each.
+
+HTTP/2 does not make the slow service faster. In both cases you also need a
+[timeout and a limit](../distributed-systems/timeouts-retries-and-backpressure.mdx) on waiting calls.
+
+One feature is history: the server push of HTTP/2, which sent files before the browser asked. Chrome switched it off with
+version 106.
+
+## gRPC: when both ends are yours
+
+**gRPC** is a way to call a function in another program over HTTP/2. You describe the functions and messages in a file. A tool
+generates the code for both sides from it, in many languages.
+
+You get three things:
+
+- **A contract that is checked.** A misspelled field is an error when you build, not a surprise at night.
+- **Small messages.** They are sent in a compact binary format, Protocol Buffers. The documentation has a simple example: a message with
+  the number 150 in one field takes 3 bytes. The same in JSON, `{"a":150}`, takes 9.
+- **Streams and deadlines.** Either side can send a series of messages. A caller can say how long it is willing to wait, and the server
+  can see how much of that time is left.
+
+And three demands:
+
+- **Your load balancer must understand HTTP/2.** A gRPC client keeps one connection open for a long time. A balancer that spreads
+  connections instead of requests sends everything from that client to one server. See
+  [Load balancing](../system-design/load-balancing.mdx).
+- **Browsers cannot speak it directly.** A variant called gRPC-Web works through a proxy, and only the server can stream.
+- **You cannot just look at it.** Without the contract file, a recorded message is a row of bytes. Your team needs new tools.
+
+Is it faster? The messages are smaller, and reading them takes less work. That matters for tens of thousands of small calls per second. If
+each call waits 40 ms for a database, nobody will notice the difference. Choose gRPC for the contract and the streams, and measure
+before you promise speed.
+
+## The others you will meet
+
+Each of these solves one problem, and has one consequence to plan for.
+
+| Protocol | For | What to plan for |
+| --- | --- | --- |
+| WebSocket | Messages in both directions, any time | Connections stay open for hours; plan for reconnecting |
+| WebTransport | The same over HTTP/3, also for data that may get lost | Works in all major browsers since March 2026; older ones need a fallback |
+| UDP | Speech, video and games, where late data is useless | You deal with loss yourself; some networks block it |
+| SFTP | Files with partners, over an encrypted SSH connection (port 22) | Keys must be stored and changed; plain FTP sends passwords unencrypted |
+| SMTP | Sending email (port 25 between servers) | Clouds block it: AWS does so for new machines by default. Use an email service |
+| NTP | The right time on every machine | If a clock is wrong, certificates and login tokens fail |
+| SNMP | Watching network devices | Use version 3; it can encrypt and check who asks |
+| ICMP | Error messages of the network itself | Blocking all of it makes large transfers hang; see [Connecting an office to the cloud](./hybrid-connectivity.mdx) |
+
+## A decision on one page
+
+A shop needs four conversations. Look at how few protocols are left in the end:
+
+| Conversation | Choice | Reason |
+| --- | --- | --- |
+| Browser loads products | HTTP with JSON; HTTP/2 and HTTP/3 at the front door | Many visitors on phones, answers can be cached |
+| Order service asks for the price, 3,000 times per second | gRPC | Both ends are ours, the contract changes often, many small calls |
+| The warehouse should pack an order | Queue | Nobody waits for it; the warehouse may be offline for an hour |
+| The carrier reports a delivery | Webhook over HTTPS, signed | Another company; it can send HTTP requests today |
+
+There is no WebSocket. The page shows the order status, and a question every 30 seconds is enough. The 3,000 calls are an assumption
+for this example. At 30 per second, plain HTTP with JSON would win, because then there is one protocol less to look after.
+
+### Common mistakes
+
+- **One protocol for everything.** gRPC to a partner who has never seen it, or HTTP calls for work that belongs in a queue.
+- **A new connection for each call.** Then every call pays for the handshakes. Check that your HTTP library keeps connections open.
+  Many do so only if you reuse the same client object.
+- **Opening UDP nowhere and expecting HTTP/3.** It needs UDP port 443 up to your front door. Without it, browsers quietly use HTTP/2.
+- **Writing your own protocol.** You will reinvent message limits, versions, timeouts and encryption, one incident at a time.
+- **Weakening security for one old partner.** If a partner supports only an outdated TLS version, give them a separate address with an end
+  date. Do not lower the minimum for everybody.
+
+What the messages themselves should look like is the subject of [API design](../software-and-apis/api-design.mdx).
+
+## Check yourself
+
+<Quiz
+  question="Your service calls a partner 100 times per second over HTTP/1.1. Each call normally takes 100 ms. Today it takes 3 seconds. How many connections are needed on average?"
+  options={[
+    {text: '10, because the number of calls has not changed.', why: 'That was right yesterday: 100 × 0.1. Now each call holds its connection 30 times longer.'},
+    {
+      text: '300.',
+      correct: true,
+      why: '100 calls per second × 3 seconds are open at the same time, and HTTP/1.1 handles one per connection. A pool of 50 would be full at once.',
+    },
+    {text: '100, one for each call in a second.', why: 'That would be true if a call took exactly one second.'},
+  ]}
+/>
+
+<Quiz
+  question="You switch from HTTP with JSON to gRPC behind an old layer 4 load balancer. Now one of ten servers is overloaded. Why?"
+  options={[
+    {text: 'Binary messages need more processing time.', why: 'They need less than text. And it would affect all ten servers.'},
+    {text: 'gRPC does not work with load balancers.', why: 'It does, if the balancer spreads single requests and understands HTTP/2.'},
+    {
+      text: 'A busy client keeps one connection, and the balancer spreads only connections.',
+      correct: true,
+      why: 'All requests on that connection reach the same server. Balance requests, or let the client pick a server for each call.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="After an order, the warehouse system must be told. It is sometimes down for maintenance. What fits best?"
+  options={[
+    {
+      text: 'A message in a queue.',
+      correct: true,
+      why: 'The customer does not have to wait for the warehouse, and the message stays until the warehouse is back.',
+    },
+    {text: 'A gRPC call with a long deadline.', why: 'The customer would wait for something they do not need, and the call still fails during maintenance.'},
+    {text: 'A WebSocket to the warehouse, so that it hears at once.', why: 'A connection does not store anything. What is sent while it is down is gone.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110),
+  [RFC 9112: HTTP/1.1](https://www.rfc-editor.org/rfc/rfc9112), [RFC 9113: HTTP/2](https://www.rfc-editor.org/rfc/rfc9113) and
+  [RFC 9114: HTTP/3](https://www.rfc-editor.org/rfc/rfc9114): what the versions share, and how they use connections. The advice of at
+  least 100 streams is in RFC 9113, section 6.5.2.
+- Chrome for Developers, [Remove HTTP/2 Server Push from Chrome](https://developer.chrome.com/blog/removing-push).
+- gRPC, [Core concepts](https://grpc.io/docs/what-is-grpc/core-concepts/): contract, streams and deadlines.
+- gRPC, [gRPC-Web](https://github.com/grpc/grpc-web): the proxy, and which streams work.
+- Protocol Buffers, [Encoding](https://protobuf.dev/programming-guides/encoding/): the message of 3 bytes.
+- MDN, [WebTransport API](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport_API): what it offers and where it works.
+- IETF, [RFC 6455: The WebSocket Protocol](https://www.rfc-editor.org/rfc/rfc6455) and
+  [RFC 768: UDP](https://www.rfc-editor.org/rfc/rfc768).
+- IETF, [RFC 959: FTP](https://www.rfc-editor.org/rfc/rfc959), [RFC 3411: SNMP](https://www.rfc-editor.org/rfc/rfc3411) and
+  [RFC 5905: NTP](https://www.rfc-editor.org/rfc/rfc5905): plain passwords, version 3 security, and time.
+- AWS, [Restriction on email sent using port 25](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-resource-limits.html).

@@ -1,0 +1,213 @@
+---
+title: Microservices
+description: What makes a service independent, how services should share data and talk to each other, what the split costs, and how to notice a distributed monolith.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A company splits its shop into 14 services. A year later, a new field on the invoice needs changes in five of them, in the
+right order, on one evening. If the stock service is slow, nobody can pay. There are now 14 programs to look after, and the
+teams still wait for each other.
+
+The company paid the price of services and did not get the benefit. The benefit is not having many small programs. It is
+**independence**.
+
+**Microservices** are a way to build one application from services that are released separately. Each one covers one area
+of the business, keeps its own data, and belongs to one team. “Micro” does not mean few lines of code. It means that one
+team can understand and run it.
+
+After this lesson you can:
+
+- test whether a service is really independent;
+- decide what a service should ask for and what it should be told;
+- calculate what a split costs, and recognize when it has failed.
+
+You should know [the difference between a monolith, a modular monolith and services](./architecture-styles.mdx).
+
+## Three conditions for independence
+
+**It can be released alone.** No other service must be released before it or together with it. That works only if changes
+do not break the callers: add new fields, and remove old ones only when nobody uses them any more. [Contract
+tests](../foundations/contract-tests.mdx) check this automatically.
+
+**Its data is private.** Other services use its interface or its messages, never its tables. Otherwise you cannot rename a
+column without asking everyone.
+
+**One team answers for it.** The team builds it, releases it and repairs it at night. A team may have several services. A
+service with two teams has none.
+
+One number tells you the most: **how many releases needed another service to be released too?** It should be close to zero.
+
+### How private must the data be?
+
+| Arrangement | What you get | What remains shared |
+| --- | --- | --- |
+| A database server for each service | Full independence | Nothing |
+| One server, with a schema and a user for each service | Independent tables, less to operate | A heavy query can slow down the others |
+| Shared tables, one service writes | Simple reading | Readers break if the table changes |
+| Shared tables, several services write | Nothing. It is a monolith with a network | Everything |
+
+The second line is a good start for small services. The separate database **user** matters most: without it, somebody will
+sooner or later read a table that is not theirs, because it is so easy.
+
+Private data has a price. You lose the transaction over everything, and need a
+[saga](../distributed-systems/transactions-and-sagas.mdx). You lose the join as well. For a page with data from three
+services you either ask all three at the same time, or [keep a copy made for
+reading](./cqrs-and-event-sourcing.mdx). If you ask, the slowest decides how long it takes, so set a time limit and decide which
+part the page can do without.
+
+## Ask or be told?
+
+If one service calls another and waits, both must work at the same moment. In a chain, all must work.
+
+Suppose each of three services works 99.9% of the time. If an order needs all three, it works 0.999 × 0.999 × 0.999, or
+about 99.7% of the time. In a month of 730 hours, that is more than two hours without orders, instead of 44 minutes.
+
+A message removes this link. The sender writes it down and goes on. The receiver reads it when it can.
+
+```mermaid title="Placing an order: two calls, then only messages"
+flowchart TB
+  C["Checkout"] -->|"asks: reserve stock"| S["Stock"]
+  C -->|"asks: authorize 40 euros"| P["Payments"]
+  C -->|"announces: order placed"| Q[("Message broker")]
+  Q --> O["Order management"]
+  Q --> N["Notifications"]
+  O -->|"announces: order shipped"| Q
+  Q --> T["Tracking"]
+```
+
+Only stock and payment are asked directly, because the customer waits for the answer. If tracking is down for ten minutes,
+its messages wait, and people can still buy.
+
+- **Ask** only if you cannot continue without the answer. Set a [time
+  limit](../distributed-systems/timeouts-retries-and-backpressure.mdx), and keep chains short: one or two calls in a row.
+- **Announce** what has happened if others may react to it. Use an [outbox](../distributed-systems/outbox-and-inbox.mdx),
+  so that no message is lost.
+- **Keep a copy** of data that you need often and that changes rarely, such as product names. The owner announces changes.
+  Then you do not have to ask for each request.
+
+The third point is the least known and often the best. In our example, tracking must know which customer owns a parcel. The
+message “order shipped” contains the customer number, and tracking stores it. It never has to ask order management.
+
+## What the split costs
+
+Take the order part of AtlasMart, our fictional shop, first as one program with modules, then as four services with two
+small back ends for its web pages and its support staff. It runs in three zones. All numbers are assumptions.
+
+| | One program with modules | Services |
+| --- | ---: | ---: |
+| Programs to release and watch | 1 | 6 |
+| Running copies, one in each zone | 3 | 18 |
+| Databases | 1 | 4 |
+| Network calls inside, for one order | 0 | 3 |
+| Added time for these calls, 5 ms each | 0 ms | 15 ms |
+| Ways to end up half done | None inside one transaction | Reserved but not paid, paid but not confirmed |
+
+The 15 ms do not matter if an order may take 300 ms. The other lines matter. Six programs need six pipelines, alarms and
+security updates. The half-done cases need code, tests and sometimes a person who sorts them out.
+
+You also need things that a single program does not: a way to [find the other
+services](../system-design/service-discovery-and-configuration.mdx), logs in one place, and
+[traces](../reliability-and-operations/logs-metrics-and-traces.mdx) that follow one request through all of them. Without
+traces, nobody can say which of five services was slow. Many companies add a [service
+mesh](../cloud-and-platforms/service-mesh.mdx), which encrypts and measures all calls between services.
+With a handful of services in one language, a shared library is usually enough.
+
+AtlasMart has about ten orders per second on its best day. It does not split to be faster or cheaper, and it will be
+neither. It splits so that four teams can release alone and a problem in stock does not stop payments.
+
+## When to leave it
+
+| Situation | Better |
+| --- | --- |
+| One team, or teams that release together anyway | One program. There is no independence to win |
+| You are still finding out what the product is | One program with modules. Its walls are cheap to move |
+| Nearly every action must change the same data at once | One program. Otherwise everything becomes a saga |
+| No automatic releases, no central logs, nobody on call | Build these first |
+| One part needs far more machines, or stricter security | Move out **this part**, and leave the rest |
+
+If you decide to split, two lessons help with the hard part: [finding the borders](./finding-service-boundaries.mdx) and
+[fitting them to the teams](./teams-and-architecture.mdx).
+
+## The distributed monolith
+
+Services that cannot change or run alone are called a **distributed monolith**. You need no opinion to find one. The data
+already exists:
+
+- **Releases:** more than a few of them include two or more services.
+- **Version history:** the same two repositories change again and again in the same week.
+- **Database users:** one user is used by several services, or a table has several writers.
+- **Traces:** a request of a customer goes through four or five services one after the other.
+- **Incidents:** one failed service stops most of the site.
+- **Tests:** nobody can release until the one shared test environment is free.
+
+Two services that always change together are one service. You may [merge them again](./merging-services.mdx).
+
+### Common mistakes
+
+- **One service for each table.** A “customer service” and an “address service” cannot do anything useful alone, so every
+  action calls all of them.
+- **A shared library with business classes.** A change there forces all services to update at once. Share technical helpers
+  such as logging, not the meaning of an order.
+- **Business rules in the gateway.** It is the one place that all teams share, so it becomes the new queue. See
+  [what belongs in the front door](../system-design/reverse-proxy-and-api-gateway.mdx).
+- **Trusting everything inside the network.** Each service checks who is calling and what the user may do. A plain header
+  with a user number can be written by anyone.
+- **The secret reader.** A report reads the tables of another service “just for now”. After a year, it decides what may be
+  changed.
+
+## Check yourself
+
+<Quiz
+  question="Tracking calls order management for each page view, to ask who owns the parcel. Order management is often slow. What is the best change?"
+  options={[
+    {text: 'Let tracking read the table of order management.', why: 'That is fast, but now neither service can change that table alone.'},
+    {
+      text: 'Put the owner into the message “order shipped”, and let tracking store it.',
+      correct: true,
+      why: 'The owner of a parcel hardly ever changes. With its own copy, tracking works even if order management is down.',
+    },
+    {text: 'Call it three times if the first call is slow.', why: 'That gives a slow service three times the work.'},
+  ]}
+/>
+
+<Quiz
+  question="Which number shows best that your services are independent?"
+  options={[
+    {
+      text: 'The share of releases that needed another service to be released too.',
+      correct: true,
+      why: 'Independent release is the purpose of the split. This share should be close to zero.',
+    },
+    {text: 'The number of services for each developer.', why: 'Many services may mean independence, or only many programs.'},
+    {text: 'The average number of lines in a service.', why: 'Size says nothing about whether it can change alone.'},
+  ]}
+/>
+
+<Quiz
+  question="One team of six wants to split its program into eight services, “to be ready for growth”. What do they gain now?"
+  options={[
+    {text: 'Faster requests, because each program is smaller.', why: 'Requests get slower, since function calls become network calls.'},
+    {text: 'Separate releases for each developer.', why: 'A team already works together. Eight pipelines slow it down.'},
+    {
+      text: 'Mostly cost: eight things to run, and no team that was waiting for another.',
+      correct: true,
+      why: 'Clean modules in one program prepare for growth as well, at a small part of the price.',
+    },
+  ]}
+/>
+
+## Sources
+
+All web pages were opened on 28 December 2026.
+
+- James Lewis and Martin Fowler, [Microservices](https://martinfowler.com/articles/microservices.html), 2014: the
+  definition, private data, teams that run what they build, and chains of calls.
+- Martin Fowler, [Microservice Premium](https://martinfowler.com/bliki/MicroservicePremium.html): the extra cost and when
+  to avoid it.
+- Chris Richardson, [Database per service](https://microservices.io/patterns/data/database-per-service.html): the ways to
+  keep data private, and a separate user for each service.
+- DORA, [Loosely coupled teams](https://dora.dev/capabilities/loosely-coupled-teams/): releasing and testing without
+  waiting for others, and what to measure.
+- Sam Newman, *Building Microservices*, 2nd edition (O'Reilly, 2021).

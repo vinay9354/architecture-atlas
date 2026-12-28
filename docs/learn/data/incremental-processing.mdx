@@ -1,0 +1,230 @@
+---
+title: Incremental processing, late data and backfills
+description: How to process only what is new without missing anything, decide when a day is finished, and repeat old periods without counting twice.
+level: advanced
+minutes: 20
+checked: 2026-12-28
+---
+
+A music app counts how often each song is played. Every night a job reads all plays since the beginning and calculates the
+totals again. That is simple and always right. After two years it reads 730 days to learn about one new day, and it no longer
+finishes before morning.
+
+So you read only the new plays. Now three questions appear that did not exist before. What exactly is “new”? What about a
+phone that was on a plane and sends Monday's plays on Wednesday? And how do you repeat March, after finding an error in
+the code?
+
+**Incremental processing** means calculating only the part of a result that has changed. It saves work, and in return you
+must know precisely which part that is.
+
+After this lesson you can:
+
+- pick up new data without gaps;
+- choose how long to wait for late data, and what to do with data that comes even later;
+- repeat any period safely.
+
+You should know the steps of a [data pipeline](./data-pipelines.mdx) and why [repeating must do no
+harm](../distributed-systems/idempotency-and-delivery.mdx).
+
+## “Everything since the last run” has a hole in it
+
+The obvious way is to remember the newest time you have seen, and to ask for everything after it. This stored value is often
+called the **high-water mark**. Look at what can happen:
+
+```mermaid title="A row that is never read"
+sequenceDiagram
+  participant A as Slow transaction
+  participant B as Fast transaction
+  participant D as Table
+  participant J as Your job
+  A->>D: insert play, time 10:00:01
+  B->>D: insert play, time 10:00:03
+  B->>D: commit
+  J->>D: what is new?
+  D-->>J: only 10:00:03
+  Note over J: remembers 10:00:03
+  A->>D: commit
+  J->>D: what is after 10:00:03?
+  D-->>J: nothing, 10:00:01 is missed
+```
+
+A row gets its time when it is written, but others see it only after the commit. No error appears, and one play is gone.
+
+There are two good repairs. **Read a little twice:** start ten minutes before the mark, and make the second time harmless by
+writing with a key. Choose an overlap longer than your longest transaction. Or **read the database's log**, which has one
+clear order and also shows deletes.
+
+## Two times for every event
+
+- **Event time** is when it happened: Monday 23:50, on the plane.
+- **Processing time** is when your system sees it: Wednesday 08:10.
+
+Count by processing time, and Monday's plays are added to Wednesday. A slow network then looks like a change in taste. So put
+each play into the period of its event time. The price is a new question: **when is Monday finished?**
+
+You can never be sure. You can only decide how long to wait.
+
+### A watermark says “probably complete up to here”
+
+In a stream, the usual answer is a **watermark**: a moving time that says “I no longer expect events older than this”. A
+common rule is the newest event time seen so far, minus a fixed delay. (It is a different thing from the high-water mark
+above, in spite of the name.)
+
+Take windows of one hour and a delay of 10 minutes:
+
+| Arrives | Event time | Newest so far | Watermark | What happens                                                        |
+| ------- | ---------- | ------------- | --------- | ------------------------------------------------------------------- |
+| 10:59   | 10:58      | 10:58         | 10:48     | Counted in the window from 10 to 11                                 |
+| 11:03   | 10:41      | 10:58         | 10:48     | Behind the watermark, but its window is still open, so it is counted |
+| 11:12   | 11:12      | 11:12         | 11:02     | The watermark has passed 11:00. The window is closed, and its result is written |
+| 11:20   | 10:55      | 11:12         | 11:02     | Too late. Its window is closed                                      |
+
+Three details to know:
+
+- **The promise goes one way.** Spark guarantees to count events that are less late than the delay. It does not guarantee to
+  drop later ones. Do not rely on either.
+- **The slowest part sets the pace.** With several partitions, the watermark follows the one that is furthest behind. If one
+  partition receives no events at all, all windows can stay open. Flink lets you mark such an input as idle.
+- **Some tools drop late data by default.** In Apache Beam, the permitted lateness is zero unless you set it.
+
+### How long should you wait?
+
+Measure it. Compare event time with arrival time for a few weeks. Assume you find this for the music app, with 10 million
+plays a day:
+
+| Arrived within | Share of plays | Still missing |
+| -------------- | -------------: | ------------: |
+| 10 minutes     |          98.0% |       200,000 |
+| 1 day          |          99.5% |        50,000 |
+| 3 days         |         99.95% |         5,000 |
+
+There is no single right delay, because different readers need different things. A chart of “popular now” can live with 98%
+after 10 minutes. The payment to the artists cannot. So use **two answers**: a quick one marked as provisional, and a
+corrected one later.
+
+For daily tables, the correction is simple. Every night, calculate the last few days again, not only yesterday. This is the
+**lookback**. With a lookback of three more days, the nightly job processes 4 days instead of 730. The 5,000 plays that come
+even later are 0.05%. Store them, count them, and decide with the business whether they go into the next payment.
+
+## Replace a whole period
+
+Recalculating is only safe if the second run replaces the first. Give the job a period as input, and let it do this:
+
+```sql
+BEGIN;
+DELETE FROM plays_per_day WHERE play_date = :day;
+INSERT INTO plays_per_day (play_date, song_id, plays)
+SELECT :day, song_id, count(DISTINCT play_id)
+FROM raw_plays
+WHERE event_time >= :day AND event_time < :day + INTERVAL '1 day'
+GROUP BY song_id;
+COMMIT;
+```
+
+Run it once or five times: the result is the same. Late plays are included, because the query asks for the event time.
+`DISTINCT` removes plays that the phone sent twice. Readers see the old day or the new day, never half of one. Add a unique
+key on day and song, so that two runs at the same moment cannot both insert. In a data lake, [table
+formats](./open-table-formats.mdx) can replace a partition in one step.
+
+| Way                         | Good for                                               | Weak point                                              |
+| --------------------------- | ------------------------------------------------------ | ------------------------------------------------------- |
+| Calculate everything again  | Small tables, and as a check on the other ways         | Grows with history                                      |
+| Replace a period            | Events and totals per day or hour                      | One late event means calculating the whole day again    |
+| Merge by key                | The current state, such as one row per customer        | Must ignore older changes, and must handle deletes      |
+| Add to the old total        | Very fast streams that save position and total together | A repeated run counts twice. See [precomputing results](../system-design/precomputing-results.mdx) |
+
+## A backfill repeats history
+
+A **backfill** runs a job for past periods: because the code was wrong, because a day is missing, or because a new report needs
+history. If your job replaces one period, a backfill is the same job, started for many days. These rules keep it harmless:
+
+1. **The period comes from outside.** A job that asks for `now()` or for “the latest data” cannot repeat March.
+2. **Check that the input still exists.** If raw data is kept for 90 days, you cannot repair day 120. This decides how long to
+   keep it.
+3. **Use the facts of that time.** To calculate March's prices, you need the price list of March. That is why some tables
+   [keep old versions](./analytics-and-dimensional-modeling.mdx).
+4. **Switch off side effects.** Nobody wants 31 emails about last March.
+5. **Try one day first,** and explain the difference before you do the rest.
+6. **Continue downstream.** Monthly totals that were built from the old days must be calculated again too.
+7. **Limit the speed.** Assume one day takes 64 processor hours. 30 days need 1,920. On 64 separate processors that is 30
+   hours. On the nightly machines it would also delay every night until it is done.
+
+## In practice: what the tools do for you
+
+- **dbt** can cut a table into batches per hour, day, month or year. Each batch replaces its own period. By default it also
+  repeats **one** earlier batch, and you can raise that number. A start and an end date turn the same command into a backfill.
+- **Apache Airflow** can create the runs for past days, and passes a date to each. Check which one you get. Since version 3, a simple daily
+  schedule no longer describes the day before: start and end of its interval are both the moment of the run. If your queries
+  need a full day, choose the schedule type with data intervals. Missed runs are not made up unless you switch that on.
+
+## When to use it, and what it costs
+
+| Situation                                           | Advice                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------- |
+| The full calculation takes minutes                  | Keep it. It repairs itself every night                          |
+| It takes hours, and most days no longer change      | Replace periods, with a lookback                                |
+| Results are needed within minutes                   | A stream with a watermark, plus a nightly correction            |
+| Any old row can change at any time                  | Read the log and merge by key                                   |
+
+Incremental results can drift away from the truth. Now and then, calculate one old period completely and compare.
+
+### Common mistakes
+
+- **Changing published numbers in silence.** Mark recent days as provisional.
+- **`INSERT` without replacing.** One retry, and the day counts double.
+
+## Check yourself
+
+<Quiz
+  question="A stream has a watermark delay of 10 minutes. The newest event is from 14:25. Is the window from 13:00 to 14:00 closed?"
+  options={[
+    {
+      text: 'No, because an event from 13:59 may still arrive.',
+      why: 'It may, but the watermark is the decision not to wait for it any longer.',
+    },
+    {
+      text: 'Yes, because the watermark is at 14:15.',
+      correct: true,
+      why: '14:25 minus 10 minutes is 14:15, which is after the end of the window. An event from 13:59 is now late.',
+    },
+    {
+      text: 'Yes, but only after 10 more minutes on the clock.',
+      why: 'The watermark follows the times in the events, not the clock on the wall. If no newer events come, it does not move.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your daily job selects “all rows since the last successful run” and adds them to the totals. An error in last week's code must be corrected. What is the problem?"
+  options={[
+    {
+      text: 'The job cannot be told to do last Tuesday again.',
+      correct: true,
+      why: 'Its input depends on when it ran, and its output is added. Give it a day as input and let it replace that day.',
+    },
+    {
+      text: 'The job will be too slow for a whole week.',
+      why: 'Speed can be bought. A job that adds the week a second time gives a wrong result at any speed.',
+    },
+    {
+      text: 'Nothing. Reset the stored time to last week and start it.',
+      why: 'It would read the right rows, but add them to totals that already contain them.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Apache Spark 4.3, [Structured Streaming: operations on event
+  time](https://spark.apache.org/docs/latest/streaming/apis-on-dataframes-and-datasets.html): how the watermark is calculated, and
+  the promise that goes one way.
+- Apache Flink, [Timely stream processing](https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/time/) and
+  [Generating watermarks](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/event-time/generating_watermarks/):
+  the two times, the slowest input, and idle inputs.
+- Apache Beam, [Programming guide](https://beam.apache.org/documentation/programming-guide/): late data is dropped by default.
+- dbt, [Microbatch models](https://docs.getdbt.com/docs/build/incremental-microbatch): batches, the lookback and backfills.
+- Apache Airflow, [Dag runs](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dag-run.html): data intervals,
+  missed runs and backfills; and [Best practices](https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html): why
+  `now()` does not belong in a task.

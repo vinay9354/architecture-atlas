@@ -128,7 +128,7 @@ nodes, and the size of the peak.
 
 Start with the cheapest measure that works.
 
-- **Start faster.** Smaller [images](./containers-and-images.md), less work at startup, and data loaded later. This helps
+- **Start faster.** Smaller [images](./containers-and-images.mdx), less work at startup, and data loaded later. This helps
   in every round, and costs no extra machines.
 - **Keep room free.** A lower target or a higher minimum serves the first minutes. In the simulator, a minimum of 12 pods
   refuses nothing, because 12 × 100 = 1,200. You pay for those pods day and night.
@@ -169,7 +169,7 @@ waiting for.
 - **No CPU request on the pod.** Use in percent of nothing is undefined, so the autoscaler takes no action.
 - **A maximum that nobody looks at.** The service stops growing in the middle of the peak. Alert when it stays at the
   maximum.
-- **More pods against a full database.** If the [database](../data/relational-databases.md) is the slow part, more pods only
+- **More pods against a full database.** If the [database](../data/relational-databases.mdx) is the slow part, more pods only
   add more connections to it. Find the bottleneck first.
 - **Reporting ready too early.** A pod that gets traffic before it has warmed up answers slowly, and its high CPU use can
   trigger yet more pods.

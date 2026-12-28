@@ -1,0 +1,164 @@
+---
+title: Connecting many networks
+description: When a direct link between two networks is enough, how a transit hub joins dozens of them, and how its route tables keep production and test apart.
+level: advanced
+minutes: 18
+checked: 2026-12-28
+---
+
+You start with one cloud network. Then each team gets its own, one each for production and test. Two years later there are 30. The order team needs
+the payment team, everybody needs the shared tools, and the office needs a bit of everything. Someone has linked networks wherever a link was missing. Now
+nobody can say who can reach the payment database.
+
+A **transit hub** is a router, run by the cloud provider, to which many networks are attached. Instead of a link between every pair, each network has one
+connection to the hub, and the hub's tables decide who may reach whom.
+
+After this lesson you can:
+
+- choose between direct links, a hub, and sharing just one service;
+- read the two settings of a hub that decide everything: association and propagation;
+- plan a central exit to the internet without breaking connections.
+
+You should know how a [route table](./ip-routing-and-dns.mdx) works, and have a [plan without overlapping ranges](./cloud-network-plan.mdx).
+
+## Direct links do not add up
+
+**Peering** is a direct link between two cloud networks. It is simple and fast, and there is no device in the middle. Two facts limit it.
+
+**It is not passed on.** If A is linked to B, and B to C, then A still cannot reach C through B. A also cannot use B's VPN to the office or B's way to
+the internet. That is a safety feature: a link gives away only what was agreed.
+
+**The number of links explodes.** Joining every pair of _n_ networks takes _n_ × (_n_ − 1) ÷ 2 links:
+
+| Networks | Links for every pair | Connections to a hub |
+| -------: | -------------------: | -------------------: |
+|        3 |                    3 |                    3 |
+|       10 |                   45 |                   10 |
+|       30 |                  435 |                   30 |
+
+Every link also needs routes on both sides. With 30 networks, nobody keeps that correct by hand.
+
+```mermaid title="The same four networks, joined through a hub"
+flowchart TB
+  A["Orders<br/>production"] -->|attached| H{"Transit hub<br/>with route tables"}
+  B["Payments<br/>production"] -->|attached| H
+  C["Test network"] -->|attached| H
+  O["Office VPN"] -->|attached| H
+  H -->|"everything that leaves"| F["Shared network<br/>firewall, NAT, DNS"]
+  F --> I["Internet"]
+```
+
+## How a hub decides who reaches whom
+
+A hub that simply joins everything is worse than no hub: test machines could reach production. So a hub can have several route tables. For each attached
+network you answer two questions:
+
+- **Association: which table do packets from this network use?** Exactly one. It decides where this network can go.
+- **Propagation: in which tables does this network appear?** As many as you like. It decides who can find this network.
+
+Take three attachments: production `10.10.0.0/16`, test `10.30.0.0/16`, and a shared network `10.0.0.0/16` with common tools.
+
+| Hub table | Used by packets from | Contains |
+| --- | --- | --- |
+| `production` | Production | `10.0.0.0/16` → shared |
+| `test` | Test | `10.0.0.0/16` → shared |
+| `shared` | Shared | `10.10.0.0/16` → production; `10.30.0.0/16` → test |
+
+Follow a packet from test to `10.10.5.5` in production. The hub looks in the table `test`. There is no matching line, so the packet is dropped. No firewall rule
+was needed, and no mistake in a firewall rule can open it.
+
+**Both directions must exist.** Shared tools can answer production only because production appears in the table `shared`. If you forget that propagation, the
+request arrives and the reply gets lost.
+
+**Now add a default route.** Suppose both tables also get `0.0.0.0/0` → shared, because the way to the internet is there. Suddenly a packet from test to
+`10.10.5.5` does match something. It goes to the shared network, whose table knows production, and test may reach production through the back door. Close it with a
+**blackhole route**: a line `10.10.0.0/16` → drop in the table `test`, and the reverse in `production`. It is more specific than the default route, so it wins.
+
+This is the classic surprise with hubs. Draw the tables on paper before you build them, and test the connections that must **not** work.
+
+## One exit to the internet
+
+With 30 networks you do not want 30 NAT gateways, and 30 lists of allowed destinations. So many companies send all outgoing traffic through one shared network. There
+a firewall checks which outside names each service may call, and logs the calls. Three things to get right:
+
+- **Each zone needs its own path.** Put a firewall and a NAT in every zone, or one zone takes all teams down.
+- **Request and reply must pass the same firewall.** A firewall that remembers connections drops a reply whose request it has never seen. If the request goes through
+  zone a and the reply through zone b, connections fail now and then, which is miserable to debug. AWS has a setting for this, _appliance mode_, which keeps a flow in one
+  zone. It must be switched on.
+- **Count the traffic.** Data that passes the hub and the firewall is charged at each step. Assume 0.02 per gigabyte at the hub, 0.06 at the firewall and 0.04 at NAT
+  (invented prices). A team that loads 50 terabytes a month from the internet costs 50,000 × 0.12 = 6,000 a month in transit alone.
+
+So keep large flows out. Give busy cloud services a [private endpoint](./cloud-network-plan.mdx) in the team's own network. And let visitors come in **directly** to each
+team's load balancer, not through the hub. Then a problem in the shared network stops outgoing calls, but the shop stays open.
+
+## Often you need less than a network
+
+Before you attach anything, ask what the other side really needs. If it is a single service, do not join two networks. Offer that one service through a private
+endpoint. The caller gets an address in its own network that leads to your load balancer, and to nothing else. The two networks may even use the same address
+ranges, which peering and hubs do not allow.
+
+| Need | Choice | Watch out for |
+| --- | --- | --- |
+| Two or three networks that talk a lot | Peering | Not passed on; no check in the middle |
+| Many networks, the office, a central exit | Transit hub | A charge per attachment and gigabyte; its tables need an owner |
+| One service for other teams or companies | Private endpoint | Only the caller can open connections |
+| The two sides use the same addresses | Private endpoint | Joining the networks would need new addresses or NAT |
+
+### Who owns the hub?
+
+One team, usually the platform team, owns the hub, its tables and the shared network, in an account of its own. Other teams ask for an attachment, but cannot change who
+reaches whom. Keep all of it in code, so that a new connection is a change that someone reviews. How accounts are organized around this is explained in [Cloud building
+blocks](../cloud-and-platforms/cloud-building-blocks.mdx), and a [case
+study](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md) shows a complete design.
+
+A hub belongs to one region. For a second region, build a second hub and link the two. Give each region its own block of addresses, so that one line per region is enough.
+
+### Common mistakes
+
+- **Leaving the default table on.** On AWS, a new hub by default puts every attachment into one table and lets all of them appear in it. Everybody reaches everybody. Switch
+  that off before the first network is attached.
+- **Treating a route as permission.** A route says that a packet *can* get there. The [firewall rules](./network-security.mdx) of the target still have to say that it *may*.
+- **One hub table per team.** You need as many tables as there are groups with different rights, often four or five: production, test, shared, office.
+
+## Check yourself
+
+<Quiz
+  question="Network A is peered with B, and B has a VPN to the office. Can A reach the office through B?"
+  options={[
+    {text: 'Yes, if A adds a route for the office that points to B.', why: 'You can write the route, but a peering link does not carry traffic on to a third place.'},
+    {
+      text: 'No, peering is not passed on.',
+      correct: true,
+      why: 'A needs its own connection to the office, or all three join a transit hub.',
+    },
+    {text: 'Yes, all networks behind a peering link are shared.', why: 'Only the two linked networks can reach each other.'},
+  ]}
+/>
+
+<Quiz
+  question="Requests from production reach a tool in the shared network, but the replies never arrive. What is most likely missing?"
+  options={[
+    {text: 'The association of production with a table.', why: 'Then the requests would not have reached the tool either.'},
+    {text: 'A blackhole route in the shared table.', why: 'A blackhole route drops traffic. It would not help a reply.'},
+    {
+      text: 'The propagation of production into the table that the shared network uses.',
+      correct: true,
+      why: 'The reply is looked up in the table of the shared network. If production does not appear there, the hub does not know where to send it.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [How VPC peering connections work](https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html): not passed on, no
+  overlapping ranges.
+- AWS, [How transit gateways work](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html): association, propagation, blackhole
+  routes, the default table, appliance mode and links between regions.
+- AWS, [Building a multi-VPC network:
+  PrivateLink](https://docs.aws.amazon.com/whitepapers/latest/building-scalable-secure-multi-vpc-network-infrastructure/aws-privatelink.html): one
+  service instead of a whole network, also with overlapping addresses.
+- Microsoft, [Hub-spoke network topology in Azure](https://learn.microsoft.com/en-us/azure/architecture/networking/architecture/hub-spoke), and
+  Google Cloud, [Network Connectivity Center](https://cloud.google.com/network-connectivity/docs/network-connectivity-center/concepts/overview): the same
+  idea at other providers.

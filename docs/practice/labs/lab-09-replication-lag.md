@@ -27,13 +27,13 @@ leader.
   ([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx)).
 - Session guarantees: read-your-writes and monotonic reads, and why they are separate properties.
 - Log positions (log sequence numbers) as the token that makes read-your-writes checkable, as in a
-  write-ahead log ([Relational databases and SQL internals](../../learn/data/relational-databases.md)).
+  write-ahead log ([Relational databases and SQL internals](../../learn/data/relational-databases.mdx)).
 - Reading cost columns as well as correctness columns: leader load, added wait, and fallbacks.
 
 ## Prerequisites
 
 - Knowledge: leader-follower replication at the level of the
-  [relational databases page](../../learn/data/relational-databases.md);
+  [relational databases page](../../learn/data/relational-databases.mdx);
   percentiles (p50, p99); how to run a Python script.
 - Completed labs: none required. [Lab 08](./lab-08-sharding-and-consistent-hashing.md) covers the
   partitioning half of "partition and replicate".

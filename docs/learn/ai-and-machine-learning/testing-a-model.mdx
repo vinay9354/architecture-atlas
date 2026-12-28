@@ -1,0 +1,200 @@
+---
+title: Testing a model honestly
+description: How to find out whether a model will work on new cases, and the four mistakes that make a useless model look excellent.
+level: beginner
+minutes: 20
+checked: 2026-11-29
+---
+
+A team shows you a model that predicts how many hours a parcel still needs. It was wrong by less than 2 hours on average.
+The carrier's own promise is wrong by 14. Everybody is pleased. In production, the model turns out to be worse than the
+promise.
+
+What went wrong? One of its columns was “hours between the first and the last scan”. For delivered parcels, the last scan
+is the delivery. The column contained the answer. For a parcel that is still on its way, that column cannot exist.
+
+A model is only worth something on cases it has **not** seen. This is called **generalization**, and this lesson is about
+measuring it without fooling yourself.
+
+After this lesson you can:
+
+- split data so that the test resembles real use;
+- recognize overfitting and leaked answers;
+- read an average error and ask the right questions about it.
+
+You should know how a model learns from a table ([Learning from tables](./classical-machine-learning.mdx)).
+
+## A good memory is not knowledge
+
+Here is a small experiment with invented flats. The true price is 2 × size + 50, plus chance: buyers in a hurry, a nice
+view. That chance has a typical spread of 40 thousand euros. A tree learns from 100 flats and is tested on 1,000 others.
+We let it ask more and more questions in a row.
+
+| Questions in a row | Average error on the 100 it learned from | Average error on new flats |
+| -----------------: | ---------------------------------------: | -------------------------: |
+|                  1 |                                     49.6 |                       51.0 |
+|                  2 |                                     33.7 |                       40.1 |
+|                  4 |                                     25.5 |                   **35.7** |
+|                  6 |                                     12.7 |                       40.5 |
+|                  8 |                                      1.9 |                       43.7 |
+
+Read the middle column alone, and the last tree is nearly perfect. Read the right one, and it is worse than the tree with
+two questions. It learned the chance in the 100 prices by heart.
+
+- **Underfitting**: too simple. Both errors are high, as in the first row.
+- **Overfitting**: too flexible. The error on known cases keeps falling while the error on new ones rises.
+
+Notice that even the best tree is wrong by 35.7. Somebody who knew the true formula would still be wrong by about 33, because
+nobody can predict chance. When a model gets below what seems possible, be suspicious.
+
+The cures for overfitting are more data, a simpler model, a penalty for complexity, or **early stopping**: stop adding trees
+when the error on held-back cases no longer falls.
+
+## Three piles of data
+
+You compare many settings, and choose the best. That choice is a kind of learning too: among a hundred settings, one looks
+good by luck. So you need three piles.
+
+| Pile           | What it is for                                | How often you look      |
+| -------------- | --------------------------------------------- | ----------------------- |
+| **Training**   | The model learns from it                      | All the time            |
+| **Validation** | You compare models and settings               | Often                   |
+| **Test**       | You estimate how good the chosen one is       | Once for each release   |
+
+If data is short, use **cross-validation**: cut the training data into five parts, train on four and check on the fifth, and
+rotate. You get five results and see how much they vary. It costs time: 3 learning rates × 4 tree depths × 5 parts are 60
+training runs.
+
+### Cut by time if you predict the future
+
+Shuffling the rows and dealing them into piles seems fair. For parcels it is not. A storm in March delays thousands of
+parcels. With shuffled rows, some of them are in training and some in the test. The model “predicts” a storm it has already
+seen.
+
+```mermaid title="Twelve months of parcels, cut by time"
+flowchart TB
+  A["Months 1 to 10: training"] -->|"then"| B["Month 11: validation"]
+  B -->|"then"| C["Month 12: test, used once"]
+  C -->|"then"| D["Next month: real use"]
+```
+
+The rule behind it: **make the test resemble real use.** If the model will meet new customers, no customer may be in two
+piles. If it will work next month, the test comes after the training.
+
+## When the answer leaks into the question
+
+The story at the start is called **leakage**: the model gets information in training that it will not have in real use. It
+has several forms.
+
+| Form                          | Example                                                      | Way out                                               |
+| ----------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| A column filled in afterwards | “Delivery attempted” as a feature for the delivery time      | For each column, ask when its value is known          |
+| A statistic over the future   | The carrier's punctuality over the whole year                | Calculate it as of the day of the prediction          |
+| Preparation on all data       | An average for scaling that includes the test month          | Calculate it from the training pile only              |
+| The same case twice           | One customer's orders in training and in the test            | Split by customer                                     |
+
+The sign is nearly always the same: the result is too good. If one new column cuts the error from 9 hours to 1.5, look for
+the leak before you celebrate.
+
+## What does “wrong by 9 hours” mean?
+
+Four predictions were off by +2, −4, +1 and +9 hours.
+
+- The **mean absolute error** ignores the signs and takes the average: (2 + 4 + 1 + 9) ÷ 4 = 4 hours. It is easy to explain.
+- The **root mean squared error** squares first: √((4 + 16 + 1 + 81) ÷ 4) ≈ 5.0 hours. The one large miss pulls it up.
+
+If the second number is much larger than the first, a few cases go badly wrong. Look at them one by one. Which number you
+choose depends on the damage: is one parcel that is nine hours off as bad as nine parcels that are one hour off, or worse?
+And does the direction matter? Customers seldom complain about a parcel that comes early.
+
+For “late or not”, you need other measures. They have [a lesson of their own](./precision-and-recall.mdx).
+
+### First question: compared with what?
+
+An error means nothing alone. You need a **baseline**: the simplest thing that somebody could do instead. That may be the
+rule of today, the average, or last week's value. Measure it on the same cases.
+
+### Second question: for whom?
+
+Here is a test month of a parcel model. The figures are invented. The baseline is the carrier's promise.
+
+| Carrier     | Parcels   | Promise wrong by (h) | Model wrong by (h) |
+| ----------- | --------: | -------------------: | -----------------: |
+| A           |   600,000 |                   12 |                  7 |
+| B           |   450,000 |                   15 |                  9 |
+| C           |   300,000 |                   18 |                 11 |
+| K           |    90,000 |                   11 |             **15** |
+| Eight others |  360,000 |                   16 |                 10 |
+| **All**     | 1,800,000 |                 14.5 |                9.2 |
+
+The model cuts the error by 37%. For carrier K it makes things worse. K brings 5% of the parcels, so it disappears in the
+total. The customers of K do not disappear.
+
+The reason was that K had opened a new depot in month 11, after the training data ended. You can still use the model: keep
+the promise for K, use the model for the others, and train again when there is enough new data for K. But you can only do that
+if you looked. Always split the result by the groups that matter: carrier, region, language, new and old customers.
+
+## A test on the past is not the end
+
+A test on old data is cheap and repeatable. It cannot tell you how people react. So the last step is a trial in real use,
+first without showing the result, then for a small share of cases. [Releasing a new model safely](./mlops.mdx) explains how.
+
+### Common mistakes
+
+- **Using the test pile again and again.** After twenty looks, you have chosen the model that fits this pile. Take a fresh
+  month.
+- **Reporting one number.** Show the baseline, the model, the largest errors and the important groups side by side.
+- **Percentages near zero.** A 2-hour delivery that was predicted as 4 hours is “100% wrong”, and a 50-hour one predicted as
+  52 is “4% wrong”. Both are two hours off.
+
+## Check yourself
+
+<Quiz
+  question="A model scores far better on validation data after somebody added one column. What do you do first?"
+  options={[
+    {text: 'Release it, because validation data was not used for training.', why: 'A leaked answer helps on validation data too, because the column is filled there as well.'},
+    {
+      text: 'Ask when the value of that column is known.',
+      correct: true,
+      why: 'If it is filled in after the event, it will be missing or different in real use. Rebuild it as of the moment of prediction and test again.',
+    },
+    {text: 'Remove other columns to make the model simpler.', why: 'That does not tell you whether the new one gives the answer away.'},
+  ]}
+/>
+
+<Quiz
+  question="The error on training data is 3 and on new data 20. A simpler model has 11 and 13. Which do you take?"
+  options={[
+    {text: 'The first, because 3 is the lowest number.', why: 'That is the error on cases it has already seen. Nobody needs predictions for those.'},
+    {text: 'Neither, because both are worse on new data.', why: 'Nearly every model is a little worse on new data. The size of the gap matters.'},
+    {
+      text: 'The simpler one.',
+      correct: true,
+      why: 'On new cases it is wrong by 13 instead of 20. The other one learned its examples by heart.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You predict next week's sales. How do you choose the test data?"
+  options={[
+    {
+      text: 'The most recent weeks, kept out of the training.',
+      correct: true,
+      why: 'In real use the model also knows only the past. This is the closest imitation.',
+    },
+    {text: 'A random tenth of all days.', why: 'Then the model has seen the day before and the day after each test day, and knows about holidays and storms.'},
+    {text: 'The oldest weeks, because their numbers are final.', why: 'You would test how well it predicts the past from the future.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026. The experiment with the tree was calculated for this lesson.
+
+- scikit-learn, [Cross-validation](https://scikit-learn.org/stable/modules/cross_validation.html), with splits by time and by
+  group, and [Tuning](https://scikit-learn.org/stable/modules/grid_search.html).
+- R. J. Hyndman and G. Athanasopoulos, Forecasting: Principles and Practice, [measuring
+  accuracy](https://otexts.com/fpp3/accuracy.html) and [testing over time](https://otexts.com/fpp3/tscv.html).
+- Google for Developers, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml):
+  begin with a simple comparison.

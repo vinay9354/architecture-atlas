@@ -30,18 +30,18 @@ behaving well.
 ## Concepts practiced
 
 - Tool schemas, argument validation, read versus write tools, allowlists, timeouts, output handling,
-  and audit from [Tools and actions](../../learn/generative-ai/tools-and-actions.md).
+  and audit from [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx).
 - The agent loop, tool registry, and execution limits from
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.md) and
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md).
+  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) and
+  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
 - Function calling and indirect prompt injection from
-  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.md#function-and-tool-calling).
+  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx).
 - Timeouts and bounded retries from
   [Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 
 ## Prerequisites
 
-- Knowledge: what tool calling is ([Tools and actions](../../learn/generative-ai/tools-and-actions.md)); reading a
+- Knowledge: what tool calling is ([Tools and actions](../../learn/generative-ai/tools-and-actions.mdx)); reading a
   short Python program.
 - Completed labs: none required. [Lab 20](./lab-20-citations-and-access-filters.md) shows a planted
   instruction in a retrieved document; this lab shows one in a tool result.
@@ -209,7 +209,7 @@ The loop waits 0.25 s, retries once (reads are safe to retry), gives up, and the
 
 Question: why does the loop retry `get_tracking` but would have to treat a timed-out
 `create_refund_request` differently? (See the idempotency discussion on
-[Tools and actions](../../learn/generative-ai/tools-and-actions.md#idempotency-and-compensation).)
+[Tools and actions](../../learn/generative-ai/agent-identity-and-approvals.mdx#when-the-answer-to-a-change-gets-lost).)
 
 ### Step 6 — Change something
 

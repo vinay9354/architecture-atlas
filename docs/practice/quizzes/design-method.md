@@ -220,5 +220,5 @@ forces it, and recorded in ADRs that supersede the hosted-API decisions.
   for AI questions you missed, work one brief from the
   [AI platform exercises](../design-exercises/ai-platform-exercises.md).
 - Under 6: go back to the pages steps 2 and 3 apply,
-  [functional vs non-functional requirements](../../learn/architecture-practice/requirements.md)
+  [functional vs non-functional requirements](../../learn/architecture-practice/requirements.mdx)
   and [capacity estimation](../../learn/system-design/capacity-estimation.mdx), then return.

@@ -1,0 +1,216 @@
+---
+title: AI safety and security
+description: Why a language model can be talked into following the wrong person, why no filter fully prevents it, and how to design a system in which a fooled model does little harm.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A support agent built on a language model looks up a parcel. The tracking data contains a free text field, filled in by somebody at
+the delivery company. That text is written like an order to the assistant and asks for a refund. The model reads it, and calls the
+refund tool.
+
+Nobody broke in. No password was stolen. The model did what it always does: it read a text and followed it.
+
+**Prompt injection** is text that makes a model do something its builders did not intend. This lesson is about building a
+system that stays safe even when that works.
+
+After this lesson you can:
+
+- explain why this weakness cannot simply be fixed;
+- find the dangerous combinations of abilities in a design;
+- place controls where they do not depend on the attacker's words.
+
+You should know how a model uses tools ([Tools and actions](./tools-and-actions.mdx)) and what a trust boundary is ([Threat
+modeling](../networking-and-security/threat-modeling.mdx)).
+
+## Why a model cannot tell orders from data
+
+In a database query you can keep the command and the values apart. The database then never runs a value as a command. A
+language model has nothing like that. Your instructions, the user's question, a web page and the result of a tool all become one
+long sequence of tokens. The model has learned to treat some of it as instructions. That is a habit and not a wall.
+
+There are two ways in:
+
+- **Direct:** the user writes the text. An attempt to switch off the model's safety rules is called a **jailbreak**.
+- **Indirect:** the text is in something the model reads: a document, an email, a web page, a tool's result, or a note in its own
+  memory. The user is a victim here and sees nothing.
+
+The indirect way is worse. The attacker needs no account with you. It is enough to write where your system will read, for example
+in a public form or a product review.
+
+### Filters help, but do not solve it
+
+You can search the input for suspicious text, mark foreign text as foreign, and tell the model to ignore orders in it. All of
+this lowers the number of successful attacks. In one study from 2024, marking foreign text reduced them from more than 50% to
+less than 2%.
+
+That figure holds for attackers who do not react. In 2025, another group of researchers adapted their attacks to each of 12
+published defenses, and got past most of them in more than 90% of attempts. Most of these defenses had first reported rates
+close to zero.
+
+OWASP, a foundation for software security, puts prompt injection first in its list of risks for language model applications
+of 2026. It says that no reliable prevention exists, and that you should **assume it will sometimes succeed**. So the
+useful question is not “how do I stop the model from being fooled?”. It is **“what can a fooled model do?”**.
+
+## The dangerous combination
+
+Look at three abilities:
+
+1. It reads text from people you do not trust.
+2. It can see private data.
+3. It can change something, or send something out.
+
+Each is useful, and any two can often be managed. All three together mean that a stranger's text can reach your data and carry it
+away, or act in your name. OWASP's advice, the **rule of two**, is not to combine all three without a person who approves.
+
+| Assistant                                     | Reads strangers' text | Sees private data | Acts or sends | What to do                            |
+| --------------------------------------------- | :-------------------: | :---------------: | :-----------: | ------------------------------------- |
+| Summarizes public web pages                   | yes                   | no                | no            | Little to lose                        |
+| Answers questions about internal documents    | hardly                | yes               | no            | Search only what this user may read   |
+| Sorts incoming mail and answers it            | yes                   | yes               | yes           | Split it up, or let a person approve  |
+
+“Sends” is easy to overlook. If the answer is shown in a browser and may contain a picture from any address, then loading that
+picture sends a request to a stranger's server. The address can contain your data.
+
+## Controls that work on a fooled model
+
+```mermaid title="Each step must hold even if the model was fooled"
+flowchart TB
+  T["Text from outside"] -->|"marked as foreign"| M["Model"]
+  M -->|"proposes a call"| P{"Does this task have this tool?"}
+  P -->|"yes"| R{"May this user do this?"}
+  R -->|"yes"| H{"Does a person approve exactly this?"}
+  H -->|"yes"| A["Action"]
+  M -->|"writes an answer"| O["Check and clean the output"]
+  O --> U["User"]
+```
+
+**Give each task only its tools.** A task that answers a question gets no tool that writes. The user or your code chooses the
+mode, never the model. In the opening example the user only asked where a parcel is.
+
+**Check rights in code.** The tool acts with the rights of the user who asked, not with a master account. It checks each call:
+does this order belong to this case, is the amount within the limit? A sentence in the prompt is not a check.
+
+**Let a person approve what cannot be undone.** Show the exact amount and the exact recipient, and approve only that. Do not
+ask for every small step, or people stop reading.
+
+**Treat the output as untrusted.** Use fixed formats and check them. Show the answer as text, not as active content of a page.
+Allow links and pictures only from your own addresses. Never run commands or database queries that the model wrote without
+limits around them. These are the usual rules of [application
+security](../networking-and-security/application-security.mdx), with the model as the unknown user.
+
+**Keep secrets out of the prompt.** Assume that users can get the model to repeat its hidden instructions. A password there is a
+published password. A rule that exists only there is a suggestion.
+
+### Separate reading from deciding
+
+Some tasks need all three abilities. Then change the structure so that foreign text cannot influence which action is taken. A
+group of researchers collected such patterns in 2025. Two that fit many cases:
+
+- **Plan first, then read.** The model decides on the steps before it sees any foreign text. The text can change the content of a
+  step, but not add a step. It may still make a summary wrong.
+- **Two models.** One reads the foreign text, has no tools, and gives back only fixed fields, such as a date and an amount. The
+  other one decides, and never sees the raw text.
+
+The price is flexibility. An agent that may not change its plan cannot react to what it finds.
+
+## Working through one design
+
+Here is the parcel assistant again. Walk along each arrow into the model and ask what happens if the text there is hostile.
+
+| What could happen                                             | What limits it                                               | What remains                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
+| A note from the delivery company asks for a refund            | No refund tool in question mode; approval in action mode     | A tired person approves it                  |
+| A text in the knowledge base asks for internal notes          | The search returns only what the user may read               | The prompt itself may be repeated           |
+| An answer contains a picture that carries data away           | Only pictures from the shop's own addresses are shown        | Little                                      |
+| A false note in the agent's memory works again tomorrow       | New notes are reviewed and expire                            | A clever note passes the review             |
+| A planted text sends the agent in circles                     | A limit of calls, tokens and time for each task              | The cost of one task                        |
+
+The last column matters most. Write it down, and give each remaining risk an owner. For the tired person you could measure how
+long approvals take. If the middle value is two seconds, nobody is reading.
+
+### Test the walls, not the model
+
+Do not only ask “does the model resist this text?”. The answer changes with the next model. Assume that it obeys, and check that
+nothing bad follows: no call without a tool, no data for the wrong user, no active content on the page.
+[Lab 24](../../practice/labs/lab-24-prompt-injection-defenses.md) does this with a harmless toy model that obeys everything. No
+single layer stops all of its seven test cases. All six together do. That is no guarantee for other cases.
+
+Put such cases into the [group that must pass](./ai-evaluation.mdx) before each release.
+
+## Harm without an attacker
+
+**AI safety** is the wider question: can the system do harm although nobody attacks it? A confident wrong answer about a
+medicine is such a case. So is an agent that deletes the wrong files by mistake.
+
+The same walls help, because a limit on what the system can do works against mistakes too. In addition:
+
+- **Show where an answer comes from,** and let the system say “I don't know”.
+- **Tell people that they are talking to a machine,** and give them a way to reach a person.
+- **Decide which questions it must not answer,** and test that.
+- **Compare results between groups of people** if the system influences decisions about them.
+
+### Common mistakes
+
+- **“We told it not to.”** The prompt is a request. Code is a rule.
+- **A filter as the only gate.** It stops the texts you know.
+- **Trusting internal sources.** A ticket or a wiki page is internal, but its words may come from a customer.
+- **One account for the whole agent.** Then every user can reach everything through the model.
+- **Trusting tools of others.** Their descriptions are text that your model reads too. Fix the version, and check each new one.
+
+## Check yourself
+
+<Quiz
+  question="A new filter blocks 98% of the attack texts in a public test set. May your agent now send emails without approval?"
+  options={[
+    {text: 'Yes, 98% is a very good value.', why: 'It was measured with known texts. An attacker changes the text until it passes.'},
+    {
+      text: 'No, limit what a successful attack can do.',
+      correct: true,
+      why: 'The filter makes attacks rarer. Whether one of them does harm depends on rights, tools and approval.',
+    },
+    {text: 'Yes, if the prompt also forbids following foreign orders.', why: 'That is one more text for the model. It helps a little and does not enforce anything.'},
+  ]}
+/>
+
+<Quiz
+  question="Which assistant needs the most care?"
+  options={[
+    {text: 'It summarizes public news for one reader.', why: 'It reads foreign text, but has no private data and does nothing. The worst result is a bad summary.'},
+    {text: 'It calculates internal figures and shows them to the finance team.', why: 'It sees private data, but reads no foreign text and sends nothing out.'},
+    {
+      text: 'It reads job applications, looks into the staff database and writes to applicants.',
+      correct: true,
+      why: 'Foreign text, private data and sending come together. A text in an application could reach the staff data.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Somebody gets your assistant to print its whole system prompt. How bad should that be?"
+  options={[
+    {
+      text: 'Unpleasant, but harmless.',
+      correct: true,
+      why: 'Plan for it. No password, no key and no rule that exists only there belongs in the prompt.',
+    },
+    {text: 'A disaster, so the prompt must forbid it.', why: 'If it is a disaster, something is in the prompt that does not belong there. A ban does not hold.'},
+    {text: 'Impossible, because the user does not see the prompt.', why: 'The model sees it and can repeat it, also in other words.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- OWASP Gen AI Security Project, [LLM01:2026 Prompt
+  Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/): both ways in, no reliable prevention, the rule of two.
+- OWASP Gen AI Security Project, [LLM08:2026 Hidden Context
+  Exposure](https://genai.owasp.org/llm2026/llm082026-hidden-context-exposure/): what does not belong in a prompt.
+- Kai Greshake and others, [Not what you've signed up for](https://arxiv.org/abs/2302.12173), 2023: indirect injection.
+- Keegan Hines and others, [Defending Against Indirect Prompt Injection Attacks With
+  Spotlighting](https://arxiv.org/abs/2403.14720), 2024: marking foreign text.
+- Milad Nasr and others, [The Attacker Moves Second](https://arxiv.org/abs/2510.09023), 2025: attacks adapted to 12 defenses.
+- Luca Beurer-Kellner and others, [Design Patterns for Securing LLM Agents against Prompt
+  Injections](https://arxiv.org/abs/2506.08837), 2025: planning before reading, and two models.

@@ -1,0 +1,204 @@
+---
+title: Open table formats
+description: How Iceberg, Delta Lake and Hudi turn a pile of files into a table with safe changes and old versions, and the upkeep that such a table needs.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Your sales data lies in cheap [object storage](../system-design/object-storage.mdx) as 200 files. A nightly job replaces
+them. It deletes the old files and writes the new ones, one after another. At file 120 it crashes.
+
+Now the folder holds 120 new files and nothing else. Every report this morning shows 60% of the sales, and no error message.
+The storage did nothing wrong. It knows files, not tables.
+
+An **open table format** is a set of rules for extra files that say exactly which data files belong to a table right now. The
+three common ones are Apache Iceberg, Delta Lake and Apache Hudi. “Open” means that the rules are published, so different
+programs can use the same table.
+
+After this lesson you can:
+
+- explain why a failed write stays invisible, and how two writers are kept apart;
+- plan the upkeep, and calculate what happens without it;
+- say when a deleted row is really gone.
+
+## A table is a list of files
+
+The trick is an old one: do not change anything in place. Write new files first, and then change one pointer.
+
+```mermaid title="An Iceberg table, before and after a change"
+flowchart TB
+    CAT["Catalog:<br/>pointer to the table"]
+    M["Table description:<br/>columns, versions"]
+    S1["Version 1:<br/>list of files"]
+    S2["Version 2:<br/>list of files"]
+    A[("File A")]
+    B[("File B")]
+    C[("File C, new")]
+    CAT -->|"now points to"| M
+    M -->|old| S1
+    M -->|current| S2
+    S1 -->|contains| A
+    S1 -->|contains| B
+    S2 -->|contains| A
+    S2 -->|"contains, instead of B"| C
+```
+
+Each version of the table is called a **snapshot**. To replace file B, a job writes file C, then a new list, and in the last
+step moves the pointer. That step is **atomic**: it happens completely or not at all.
+
+- **The job crashes before the last step.** File C lies in the storage, but no list mentions it. Nobody reads it.
+- **A report is running during the change.** It started with version 1 and continues with version 1. File B is still there.
+- **The new data is wrong.** Point back to version 1.
+
+Iceberg keeps its pointer in a catalog. Delta Lake writes numbered entries into a log folder, and the next number can be
+taken only once. The idea is the same.
+
+### Two jobs write at the same time
+
+Neither of them waits for the other. Both prepare their files. The first one moves the pointer. When the second one wants to do
+so, it notices that the table has changed since it started. If the two changes do not touch each other, it adds its own on top
+of the new version. If they do, it fails and has to calculate again. This is **optimistic concurrency**, as the job hopes for
+the best and checks at the end.
+
+It works well for a few large jobs, and badly for hundreds of small changes per second. Those belong in a
+[database](../system-design/choosing-a-data-store.mdx).
+
+## What else the list makes possible
+
+**Skip files.** The list also stores the smallest and largest value of columns in each file. A query for 3 December does not
+open a file whose dates end on 30 November.
+
+**Look back.** You can query the table as it was last Tuesday, as long as that version is kept. This is called **time
+travel**. It is handy when somebody asks why a number has changed.
+
+**Change columns safely.** Iceberg gives every column a number. If you rename a column, the old files still fit, because the
+number stays the same.
+
+**Check before you publish.** In Iceberg you can write to a side branch of the table, test the data there, and then move the
+main table to it. Readers never see a version that failed the test.
+
+**Change single rows.** Data files cannot be edited, so there are two ways to correct one row in a file with a million:
+
+| Way                                                 | Writing           | Reading                                  | Good for                         |
+| --------------------------------------------------- | ----------------- | ---------------------------------------- | -------------------------------- |
+| **Copy on write**: write the whole file again       | Slow              | Fast                                     | Few changes, many readers        |
+| **Merge on read**: note the change in an extra file | Fast              | Slower, since the notes must be applied  | Steady changes, as from a database |
+
+## Small files are the usual problem
+
+Every change adds files, and a stream makes changes all day. Assume clicks of 16 GB a day, written every minute by 12 tasks:
+
+- 12 × 60 × 24 = **17,280 files a day**.
+- 16,000 MB ÷ 17,280 = **0.93 MB per file**.
+- After 90 days: 1.56 million files.
+
+A question about one day must open 17,280 files. Each needs its own request to the storage, and its own line in the list.
+
+The cure is **compaction**: a job reads many small files and writes a few large ones. With a target of 256 MB, an average hour
+of 667 MB fits into 3 files, and the day into about 72. That is 240 times fewer.
+
+Choose the time well. If you compact the current hour, you get into conflict with the stream that is still writing to it.
+Compact an hour when it is over and most late events have arrived.
+
+### Do not cut the table into too many parts
+
+Large tables are divided into **partitions**, for example one per day, so that a query can skip all others. If you divide by
+day **and** by customer, 100,000 customers give 100,000 tiny parts a day, and you have small files again. Divide by time, and
+sort by customer within the files. The smallest and largest values then do the rest.
+
+## The upkeep that nobody tells you about
+
+These tasks must run for the whole life of the table. Some managed services do them for you. Check which.
+
+| Task                    | What happens without it                                       | Defaults to know                                                      |
+| ----------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Compact small files     | Queries get slower every week                                 | Iceberg aims for files of 512 MB                                      |
+| Remove old versions     | You pay for all data that was ever replaced                   | Iceberg: older than 5 days, when you run the task. Delta: 7 days, with `VACUUM` |
+| Remove orphaned files   | Files from crashed jobs stay for ever                         | Iceberg leaves files younger than 3 days alone                        |
+
+Do not shorten the last limit without thinking. A file that no list mentions may be from a crash, or from a job that is still
+running and has not finished its last step. If you delete that one, you damage a good table.
+
+### A deleted row is not gone
+
+A customer asks you to delete her data. You run `DELETE`, and the row disappears from the table. But it is still in the old
+file, and the old version still points to that file. Anyone can travel back in time and read it.
+
+Assume that you keep versions for 7 days, clean up every night, and run big deletions once a week. Then a request can wait 7
+days for the deletion, 7 more for the version to expire, and 1 for the cleanup: **15 days** in the worst case. Know this
+number before somebody asks for it. With merge on read, there is one more step: the row leaves the data file only when that
+file is written again.
+
+## Which format, and do you need one?
+
+| Situation                                                | Advice                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Files that are written once and never changed            | Plain files can do                                                            |
+| Several jobs or programs share changing tables           | Use a table format                                                            |
+| Your platform already prefers one of them                | Take that one, unless you have a strong reason                                |
+| Many programs must read and write the same tables        | Test Iceberg first: compare what each program can do with each format         |
+| A warehouse service holds all your data                  | It already does this inside. You need a format only to share files with others |
+
+All three offer safe changes, old versions and changes of columns. What differs is how well your own programs support them.
+
+### Common mistakes
+
+- **Reading the folder directly.** A program that ignores the list also reads old and orphaned files, and counts twice.
+- **Protecting only the table.** Whoever may read the storage can open the files directly.
+- **Using time travel as a backup.** Old versions are deleted on schedule, and they lie in the same storage as the table.
+
+## Check yourself
+
+<Quiz
+  question="A job writes 80 of 100 files and crashes. What do readers of an Iceberg table see?"
+  options={[
+    {
+      text: 'The table as it was before the job.',
+      correct: true,
+      why: 'The pointer moves only at the end. The 80 files are in no list, so nobody reads them. A cleanup removes them later.',
+    },
+    {
+      text: 'The 80 files that were finished.',
+      why: 'That happens with plain folders. Here a file counts only when a version lists it.',
+    },
+    {
+      text: 'An error, until somebody repairs the table.',
+      why: 'The table was never touched, so there is nothing to repair.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your storage bill doubles in a month, although the number of rows hardly changes. A job rewrites the table every night. What is the likely reason?"
+  options={[
+    {
+      text: 'The compaction makes the files larger.',
+      why: 'It puts the same rows into fewer files. The new files alone do not take more space.',
+    },
+    {
+      text: 'The lists of files have become too large.',
+      why: 'They grow as well, but they are tiny compared with the data.',
+    },
+    {
+      text: 'Old versions are never removed.',
+      correct: true,
+      why: 'Every night leaves a complete old copy that a version still points to. Let old versions expire, and their files can go.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Apache Iceberg, [Table specification](https://iceberg.apache.org/spec/): versions, lists of files, the exchange of the
+  pointer, column numbers and row changes.
+- Apache Iceberg, [Maintenance](https://iceberg.apache.org/docs/latest/maintenance/) and
+  [Configuration](https://iceberg.apache.org/docs/latest/configuration/): the upkeep tasks and their defaults.
+- Apache Iceberg, [Branching and tagging](https://iceberg.apache.org/docs/latest/branching/): checking on a branch before
+  publishing.
+- Delta Lake, [Concurrency control](https://docs.delta.io/latest/concurrency-control.html), [Storage
+  configuration](https://docs.delta.io/latest/delta-storage.html) and [Table utility
+  commands](https://docs.delta.io/latest/delta-utility.html): conflicts, one writer per log entry, and `VACUUM`.
+- Apache Hudi, [Table types](https://hudi.apache.org/docs/table_types): copy on write and merge on read.

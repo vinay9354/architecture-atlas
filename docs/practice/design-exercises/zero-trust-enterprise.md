@@ -449,19 +449,19 @@ change, so check each provider's current documentation.
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
 - [Case study 15: Zero-trust application architecture](../../case-studies/zero-trust-application-architecture.md)
   — one application's internals rather than the whole workforce.
-- [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md)
+- [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx)
   — Zero Trust tenets and logical components.
-- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md) —
+- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) —
   federation, lifecycle, JIT, break-glass.
-- [Network security architecture](../../learn/networking-and-security/network-security.md) — VPN
+- [Network security architecture](../../learn/networking-and-security/network-security.mdx) — VPN
   versus ZTNA, NAC, endpoint protection.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md) — classification
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) — classification
   and DLP.
-- [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.md) — what the VPN does
+- [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx) — what the VPN does
   today.
 - [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md) — the [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
   collection this exercise belongs to.
-- **Next:** [enterprise architecture and modernization](../../learn/enterprise-and-industry/enterprise.md).
+- **Next:** [enterprise architecture and modernization](../../learn/enterprise-and-industry/index.md).
 
 ## References
 

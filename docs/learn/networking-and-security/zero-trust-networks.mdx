@@ -1,0 +1,169 @@
+---
+title: Zero trust networks
+description: Why being inside the company network should prove nothing, how an access service checks person and device for each application, and how to move there step by step.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A salesperson opens a bad attachment on her laptop. In the evening she connects to the company by VPN, as always. Now her laptop has an address inside the network, and so does the
+attacker's program on it. It can try every server that the VPN reaches. The VPN did its job perfectly: it checked her password and let the machine in.
+
+**Zero trust** is a way to design access in which the network you are on proves nothing. Each request to each application is checked: who is asking, from which device, for what. The name
+is a little unlucky. It does not mean “trust nobody”. It means that trust is never a side effect of where you are.
+
+After this lesson you can:
+
+- explain what an access service decides, and with which facts;
+- say what zero trust replaces and what it does not;
+- plan the first steps without rebuilding everything.
+
+You should know what [firewalls and segmentation](./network-security.mdx) do.
+
+## From “inside” to “allowed for this”
+
+```mermaid title="The VPN lets you into a network, the access service into one application"
+flowchart TB
+  L1["Laptop"] -->|"VPN: one login"| N["Company network"]
+  N --> A1["Wiki"]
+  N --> A2["Payroll"]
+  N --> A3["Old servers,<br/>printers, ..."]
+  L2["Laptop"] -->|"each request"| P{"Access service<br/>person? device? rule?"}
+  P -->|allowed| B1["Wiki"]
+  P -.->|refused| B2["Payroll"]
+```
+
+The upper half asks one question, once, at the door. The lower half asks for each application, and what you may not use you cannot even reach.
+
+Make it concrete with assumed numbers. Through the VPN, the laptop reaches 400 machines. Through the access service, the same salesperson reaches 6 applications, over HTTPS only. The attacker's
+program on her laptop has lost 394 targets, and it cannot look around, because there is no network to look around in.
+
+NIST, the US standards institute, describes the idea in a widely used document. Three of its principles do most of the work:
+
+- **Where a request comes from is no reason to trust it.** A request from the office is treated like one from a café.
+- **Access is given for one session and one resource.** Being allowed into the wiki says nothing about payroll.
+- **The decision uses the current state:** the person, the device, the time, unusual behavior.
+
+Google was an early example. In 2014 it described how it was moving its internal applications onto the internet, so that its own office network would no longer be special. The project is called BeyondCorp.
+
+## Inside the access service
+
+Two jobs belong together, and it helps to keep them apart in your head. One part **decides**: it knows the rules and the facts. Another part **enforces**: every request passes through it, and it lets nothing
+through without a decision. The enforcing part is usually a proxy in front of your applications, called an **identity-aware proxy**.
+
+A request to the payroll page goes like this:
+
+1. The proxy finds no valid session and sends the browser to the company's login service.
+2. She logs in, best with a [passkey](./passkeys.mdx), which a fake page cannot steal.
+3. The proxy asks for facts about the device: does the company manage it? Is the disk encrypted? Is the system up to date?
+4. It checks the rule for this application: “group _payroll_, managed device”. She is in the group _sales_. Refused, and logged.
+
+For the wiki, the rule is only “any employee, any device with a screen lock”. Rules follow the value of what is behind them.
+
+### Close the side entrance
+
+The proxy protects only what cannot be reached without it. If payroll also has an address in the office network, everybody there can go around the check. So the application must accept connections **only from the
+proxy**. It should also verify the signed note that the proxy adds to each request, which says who the user is. A plain header such as `X-User: anna` can be written by anyone. Google's own documentation
+warns about exactly this: whoever reaches the port of the machine directly bypasses the check.
+
+## The same idea between services
+
+Services, too, often trust each other because they are neighbors. “The call comes from our network, so it must be the order service.” A hacked newsletter service is also in your network.
+
+With **mutual TLS (mTLS)**, both sides show a certificate, not only the server. The payment service then knows that the caller really is the order service, and applies a rule: “order service may create payments, nothing
+else may.” Nobody can do this by hand for hundreds of services, so a platform must hand out certificates and renew them, often every few hours or days. A [service mesh](../cloud-and-platforms/service-mesh.mdx)
+does that. How a service gets an identity in the first place is explained in [Identity and access management](./identity-and-access-management.mdx).
+
+## What stays
+
+Zero trust does not remove the network. It takes one job away from it: deciding whom to trust.
+
+| Still needed | Because |
+| --- | --- |
+| [Protection against floods](./ddos-defense.mdx) | Your proxy now stands on the internet |
+| Segmentation | If a rule is wrong, the damage must stay small |
+| Control of outgoing traffic | An allowed program can still be hacked |
+| Checks inside the application | The proxy knows that she may use payroll, not which salaries she may see |
+
+It also has a price. The access service is now in front of everything. If it fails, nobody works, and if someone takes over its administration, everything is open. Run it in several zones, give few people access to it,
+and keep an emergency way in that does not depend on it: sealed, watched, and tested.
+
+## Getting there in steps
+
+No product turns a company into zero trust over a weekend. NIST expects a long time in which old and new exist side by side. A sensible order:
+
+1. **One login for everything,** with a second factor or passkeys. Without knowing who asks, no rule makes sense.
+2. **A list** of applications, owners and users. This is the boring step, and the one that decides the result.
+3. **Web applications first,** beginning with one that many people use and nobody will miss for an hour. Put it behind the proxy, and switch off its address in the VPN. Only the second half makes you safer.
+4. **Then the administrators.** Their access can do the most damage. Give rights for an hour, not forever.
+5. **Then services** among themselves, beginning with payments and personal data.
+6. **Shrink the VPN** to the few old programs that speak neither HTTP nor SSH.
+
+After each step, count the machines that a normal laptop can reach. If that number does not fall, you have bought a product and changed nothing.
+
+| Situation | A good choice |
+| --- | --- |
+| Many web tools, people at home, external staff | Access service |
+| One old program with its own protocol | A VPN that reaches only this one machine |
+| Ten people, only rented web applications | One login with passkeys; you need nothing else |
+| Machines in a factory that cannot log in | Strict segmentation around them |
+
+### Common mistakes
+
+- **Checking at login and never again.** The laptop was healthy on Monday. Keep sessions short for important applications, and end them when the device or the person changes.
+- **Rules so strict that people avoid them.** If the check fails ten times a day, documents travel by private email.
+- **Leaving out the partners.** External staff on their own laptops are the best reason for an access service, and are often put back into the VPN “for now”.
+
+## Check yourself
+
+<Quiz
+  question="Your company puts its wiki behind an identity-aware proxy. The wiki's old address in the office network still works. What have you gained?"
+  options={[
+    {text: 'The wiki is now protected everywhere.', why: 'Only the new way is checked. The old way is as open as before.'},
+    {
+      text: 'Little: anyone in the office network goes around the proxy.',
+      correct: true,
+      why: 'The wiki must accept connections only from the proxy. Then the check cannot be avoided.',
+    },
+    {text: 'Nothing changes for attackers, because they need a password anyway.', why: 'Someone on the office network may not need the proxy login at all.'},
+  ]}
+/>
+
+<Quiz
+  question="An employee is allowed to use payroll through the access service. Who makes sure that she sees only the salaries of her own team?"
+  options={[
+    {
+      text: 'The payroll application.',
+      correct: true,
+      why: 'The access service decides about the application as a whole. Only payroll knows which salary belongs to which team.',
+    },
+    {text: 'The access service, through its rules.', why: 'It sees addresses of pages, not the meaning of the data.'},
+    {text: 'The network segment in which payroll runs.', why: 'A segment limits which machines may connect. It knows nothing about salaries.'},
+  ]}
+/>
+
+<Quiz
+  question="What is the best first step for a company with 30 internal tools and a separate password for each?"
+  options={[
+    {text: 'Mutual TLS between all services.', why: 'That is useful later. It does not answer who the people are.'},
+    {text: 'Switch off the VPN.', why: 'Then nobody can work, and the tools still do not know who is asking.'},
+    {
+      text: 'One login for all tools.',
+      correct: true,
+      why: 'Every rule starts with “who is it?”. One strong login answers that for all 30, and can be blocked in one place.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- NIST, [SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final), 2020: the principles (section 2.1), deciding and enforcing
+  (section 3), risks (section 5) and moving step by step (section 7).
+- Rory Ward and Betsy Beyer, [BeyondCorp: A New Approach to Enterprise
+  Security](https://research.google/pubs/beyondcorp-a-new-approach-to-enterprise-security/), 2014.
+- Google Cloud, [Identity-Aware Proxy overview](https://cloud.google.com/iap/docs/concepts-overview): how direct access bypasses the check, and
+  signed headers.
+- AWS, [How Verified Access works](https://docs.aws.amazon.com/verified-access/latest/ug/how-it-works.html): rules about person and device for each
+  application request.

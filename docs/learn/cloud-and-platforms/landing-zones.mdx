@@ -1,0 +1,183 @@
+---
+title: "Landing zones: a new account that is safe from the first day"
+description: How a prepared foundation, three kinds of guardrails and an automatic way to create accounts replace weeks of tickets, and how to introduce a rule without stopping everyone.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+A team needs a new cloud account. It writes a ticket. The network team answers after four days, security after nine. After three weeks the account is there. Six months later, an
+audit finds that logging was never switched on in it. The colleague who always did that had been on vacation that week.
+
+So the company gets the worst of both: it is slow, and still not safe.
+
+A **landing zone** is a prepared environment in the cloud: accounts, network, sign-in, logging and rules are ready *before* the first system moves in, and every new account gets
+them automatically.
+
+After this lesson you can:
+
+- say what belongs in every account from the beginning;
+- choose between preventing, checking before and finding afterward;
+- introduce a new rule without stopping the teams.
+
+You should know [why there are several accounts](./multi-account-strategy.mdx).
+
+## What every account gets
+
+The list of what must be in place in each new account is called the **baseline**. Keep it short. Everything on it must be maintained in all accounts, forever.
+
+| In the baseline                                | Why from the first day                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| Recording of all management actions, sent to the log archive | What was not recorded cannot be found out later            |
+| Sign-in through the company's login            | People who leave lose access everywhere at once                         |
+| A network with an address range from the plan  | Overlapping addresses are very hard to correct later                    |
+| Encryption of storage, no public access        | The most common accident is an open storage bucket                      |
+| A budget with an alarm                         | A forgotten test machine shows up after days, not at the end of the year |
+| Labels: owner, environment, cost center        | At three in the morning, somebody must know whom to call                |
+
+Databases, clusters and pipelines do *not* belong there. The teams decide on those themselves.
+
+## Creating an account becomes a pipeline
+
+If the baseline is described as [code](./infrastructure-as-code.mdx), a computer can carry it out. This is called **account vending**, like a vending machine: request in, finished account
+out.
+
+```mermaid title="From the request to a finished account"
+flowchart TB
+  R["Request: team, purpose, environment, budget"] -->|"a person approves"| C["Account is created"]
+  C -->|"at once"| G["Moved into its group: the group's rules hold"]
+  G -->|"pipeline runs"| B["Baseline is set up"]
+  B -->|"automatic checks"| K{"Everything in place?"}
+  K -->|"no"| B
+  K -->|"yes"| H["Handed over to the team"]
+```
+
+The order is important. The rules of the group hold *before* anything is built, and the team gets access *after* the checks. If you hand over first and check later, you
+have the account from the beginning of this page.
+
+The largest gain comes afterward. When the baseline changes, the pipeline runs again over all accounts. The account from two years ago is then as good as the one from
+yesterday.
+
+**Accounts also need an end.** An account that nobody uses still costs money, and nobody watches it. So: ask the owner, take away access, keep the logs, wait a few weeks, close. AWS
+keeps a closed account for up to 90 days before it is gone for good.
+
+## Three kinds of guardrails
+
+Rules that hold for all accounts in a group are called **guardrails**. They can act at three moments:
+
+| Kind           | Acts                              | Example                                                  | Strength                                    | Weakness                                      |
+| -------------- | --------------------------------- | -------------------------------------------------------- | ------------------------------------------- | --------------------------------------------- |
+| **Preventive** | When somebody tries               | “Nobody may switch off the recording.”                   | It cannot happen                            | Also blocks the exception you need at night   |
+| **Proactive**  | Before it is built                | “This plan contains a database without encryption.”      | Early, with an explanation, for the author  | Sees only what goes through the pipeline      |
+| **Detective**  | Afterward                         | “This storage has been public since ten minutes ago.”    | Sees everything, however it came about      | For ten minutes it was public                 |
+
+How to choose:
+
+- **Preventive** for the few things that are never right. Five to ten rules, no more. Typical: switching off the logs, leaving the organization, using regions where you may not
+  store data.
+- **Proactive** for most things. The developer sees the mistake while the change is still a proposal, together with the correct solution.
+- **Detective** for everything again, as a net. It also finds what was changed by hand.
+
+### Why not simply forbid everything?
+
+Suppose a rule forbids machines outside of Frankfurt. One night, Frankfurt fails. The plan says: start in Ireland. The rule says no. The one person who may change it is
+asleep.
+
+So test your guardrails together with the [emergency plan](../reliability-and-operations/disaster-recovery.mdx). And agree in advance who may lift a rule, how it is recorded, and when it comes
+back by itself.
+
+## Introducing a new rule
+
+You have 32 accounts and want to forbid public storage. If you switch it on today, you find out tomorrow who needed it. Better in four steps:
+
+1. **Only watch.** The rule reports but blocks nothing. Say it finds 14 cases in 9 accounts.
+2. **Clean up.** 11 are forgotten and get closed. 3 are intended: a public website, a download page, a data set for partners.
+3. **Provide a way.** Public files go through a separate account made for that. The 3 cases move there.
+4. **Block,** first in the test group and two weeks later in production.
+
+Watch the difference between new and old: a rule that blocks is often only applied to new changes. Google writes that new organization policies are usually not retroactive. What was
+already wrong stays wrong until somebody corrects it. For that you need the detective kind.
+
+## What the providers offer
+
+| Task                              | AWS                                                       | Azure                                       | Google Cloud                              |
+| --------------------------------- | --------------------------------------------------------- | ------------------------------------------- | ----------------------------------------- |
+| Prepared foundation               | AWS Control Tower, plus Landing Zone Accelerator for strict requirements | Azure landing zone, with accelerators | Enterprise foundations blueprint |
+| Creating accounts                 | Account Factory, also for Terraform                       | Subscription vending                        | Project pipelines in the blueprint        |
+| Preventing                        | Service control policies and resource control policies    | Azure Policy with the effect “deny”         | Organization Policy                       |
+| Finding                           | AWS Config rules                                          | Azure Policy with the effect “audit”        | Security Command Center                   |
+
+Two hints on the words. AWS now says *control* more often than guardrail. And Microsoft distinguishes the *platform landing zone*, which is the shared foundation, from the
+*workload landing zones* for the teams. Until October 2026 the second were called application landing zones, so you will still meet the old name.
+
+**Build it yourself or take it ready-made?** Take the provider's, unless you have a strong reason. Your rules are special, but the foundation is not. Plan people for it in
+any case: a landing zone is a product with users, not a project with an end.
+
+| You have              | Start with                                                                             |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| 1 to 5 accounts       | A checklist, central logs, backups in their own account, three preventive rules         |
+| 6 to 20               | The provider's ready-made solution                                                     |
+| More                  | The same, plus account vending with a team that looks after it                          |
+
+You can go through a complete example in the [case study on a landing zone](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md), or design one yourself in the
+[exercise](../../practice/design-exercises/multi-account-landing-zone.md).
+
+### Common mistakes
+
+- **Building the perfect landing zone for a year** while the teams wait, or go ahead with a credit card. Start with the baseline and three rules, and let one real team move in.
+- **Everything preventive.** Then the platform team becomes the ticket office that you wanted to abolish.
+- **Findings without an owner.** A list with 4,000 findings protects nobody. Each needs a team and a date.
+- **Changing the baseline by hand in one account.** At the next run the change is gone, or it stops the run.
+
+## Check yourself
+
+<Quiz
+  question="Which rule should be preventive?"
+  options={[
+    {text: '“Every machine should have the right size.”', why: 'What is right depends on the case. That is a hint in a report, not a lock.'},
+    {
+      text: '“Nobody may delete the central recording of actions.”',
+      correct: true,
+      why: 'It is never right, and afterward it would be too late, because the evidence would be gone.',
+    },
+    {text: '“Every service should have a description.”', why: 'Useful, but no reason to stop somebody at night. Check it before building.'},
+  ]}
+/>
+
+<Quiz
+  question="A proactive check in the pipeline finds open storage. Why do you still need a detective one?"
+  options={[
+    {text: 'Because the pipeline check is too slow.', why: 'It is the earliest of the three.'},
+    {text: 'Because auditors always demand two.', why: 'Perhaps they do, but there is a technical reason.'},
+    {
+      text: 'Because someone can change something by hand, past the pipeline.',
+      correct: true,
+      why: 'The proactive check sees only what passes through it. The detective one looks at what really exists.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You want to block public storage in all accounts. What comes first?"
+  options={[
+    {text: 'Let the rule only report, and look at what it finds.', correct: true, why: 'Then you know who would be affected, and can offer them another way before you block.'},
+    {text: 'Block in production first, because the danger is greatest there.', why: 'That is also where the damage is greatest if somebody needed it.'},
+    {text: 'Write to all teams that it is forbidden.', why: 'A mail changes nothing in the accounts, and you still do not know where the cases are.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Control behavior and guidance](https://docs.aws.amazon.com/controltower/latest/controlreference/control-behavior.html): the three kinds, and what they are built with. [What is AWS Control
+  Tower?](https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html), [Account Factory for
+  Terraform](https://docs.aws.amazon.com/controltower/latest/userguide/aft-overview.html) and [Landing Zone
+  Accelerator](https://docs.aws.amazon.com/solutions/latest/landing-zone-accelerator-on-aws/solution-overview.html).
+- AWS, [Closing a member account](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_close.html): 90 days.
+- Microsoft, [What is an Azure landing zone?](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/), [Subscription
+  vending](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/subscription-vending) and the [list of
+  changes](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/get-started/whats-new) with the new name.
+- Microsoft, [Azure Policy](https://learn.microsoft.com/en-us/azure/governance/policy/overview): starting with “audit” before “deny”.
+- Google Cloud, [Enterprise foundations blueprint](https://docs.cloud.google.com/architecture/blueprints/security-foundations) and [Organization
+  Policy](https://docs.cloud.google.com/organization-policy/overview): usually not retroactive.

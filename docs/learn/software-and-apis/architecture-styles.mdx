@@ -1,0 +1,207 @@
+---
+title: Architecture styles
+description: How to describe any system with four separate choices, and how to decide between a monolith, a modular monolith and services.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+Four teams work on the program behind an online shop. It is one program with one database. Last year a slow job for the
+stock team used up all database connections, and customers could not pay. Every two weeks all teams release together, and
+it takes two days to agree on what goes in.
+
+In the meeting, one person wants microservices. Another wants hexagonal architecture. A third says events. They argue for
+an hour, but they are answering different questions.
+
+An **architecture style** is a well-known shape for a whole system: which parts it has, how they are connected, and what
+is not allowed. You know in advance what each shape is good at and what it costs.
+
+After this lesson you can:
+
+- take a system apart into four choices that you can make one at a time;
+- choose between a monolith, a modular monolith and services;
+- show how much your choice depends on what you find important.
+
+You should know what a server, a database and a [transaction](../data/relational-databases.mdx) are.
+
+## Four questions, not one
+
+| Question | Answers you will meet |
+| --- | --- |
+| How is the code arranged inside one program? | Layers, [ports and adapters](./ports-and-adapters.mdx), a core with plug-ins, a chain of processing steps |
+| How many parts are released separately? | Monolith, modular monolith, services, functions |
+| How do the parts talk? | They call and wait, or they [announce events](./event-driven-architecture.mdx) |
+| Where does it run, and who shares it? | One region or [several](../system-design/multi-region-reads-and-writes.mdx), [cells](../system-design/cell-based-architecture.mdx), [shared between customers](./saas-tenancy.mdx) |
+
+A real system has one answer in each row. “A modular monolith, with ports and adapters inside each module, and events
+between modules, in one region” is a complete and sensible description. So “hexagonal or microservices?” is not a choice.
+The first is about code inside a program, the second about how many programs there are. You can have both.
+
+The second question is the most expensive one to change later. The rest of this lesson is about it.
+
+## Monolith, modular monolith, services
+
+A **monolith** is one program that is released as a whole, usually with one database. Parts call each other as functions,
+which is fast and cannot get lost on a network. One transaction can cover everything. Its problem is not its size. Its
+problem is that any code can call any other code and read any table, so after some years everything depends on everything.
+
+A **modular monolith** is still one program, but with walls inside. Each module has a small public part that others may
+use. The rest is hidden, and so are its tables.
+
+With **services**, often called [microservices](./microservices.mdx), each wall becomes a network. Every service is a
+program of its own, with its own data, and is released on its own.
+
+```mermaid title="A modular monolith: one program, walls inside"
+flowchart TB
+  subgraph APP["One program, released as a whole"]
+    A["Checkout module"]
+    B["Stock module"]
+    C["Orders module"]
+  end
+  A -->|"asks through its public part"| B
+  A -->|"announces: order placed"| C
+  A -->|"writes"| S1[("Checkout tables")]
+  B -->|"writes"| S2[("Stock tables")]
+  C -->|"writes"| S3[("Order tables")]
+```
+
+There is no arrow from Checkout to the stock tables. That missing arrow is the whole idea.
+
+| | Monolith | Modular monolith | Services |
+| --- | --- | --- | --- |
+| A call between parts | Function call | Function call, only to the public part | Network call or message |
+| Data | Everybody uses all tables | Tables belong to a module | A database for each service |
+| A change over several parts | One transaction | One transaction is possible, but avoid it | Separate steps that may need [undoing](../distributed-systems/transactions-and-sagas.mdx) |
+| Release | All together | All together, with fewer conflicts | Each on its own |
+| One part uses up all memory | All parts stop | All parts stop | The others can continue, if they are prepared |
+| Work to operate it | Lowest | Low | Highest |
+
+### Walls need a guard
+
+A rule that lives only in a document is broken within months, usually by someone in a hurry. Let machines guard the walls:
+
+- A test in the build reads the imports of each module. It fails if one module uses the hidden part of another.
+- Each module signs in to the database with its own user, and that user can write only its own tables.
+
+Such an automatic check that the design still holds is called a **fitness function**. The walls also prepare the future.
+To turn a module into a service later, you replace its public part by a network call and move its tables. If the walls are
+missing, the network will not create them.
+
+## How to choose
+
+```mermaid title="From one team to services"
+flowchart TB
+  Q1{"Do several teams change it?"} -->|"no"| M["Monolith"]
+  Q1 -->|"yes"| Q2{"Must parts scale, fail or be released separately?"}
+  Q2 -->|"no"| MM["Modular monolith"]
+  Q2 -->|"yes"| Q3{"Can each team build, watch and repair its own service?"}
+  Q3 -->|"not yet"| MM
+  Q3 -->|"yes"| S["Services for those parts"]
+```
+
+Start on the left side of the table and move right only for a reason that you can measure. Martin Fowler, who has written
+about many such projects, reports that nearly all successful systems of services he knew began as a monolith that grew too
+big. Those that started with services often got into serious trouble. He also says that this is an impression, not a study.
+
+One reason is easy to understand. At the start you do not know where the parts really are. Moving a wall inside one program
+takes an afternoon. Moving it between two services, with two databases and two teams, can take months.
+
+“Services” is also not all or nothing. Many good designs have one modular monolith and two or three services beside it,
+each with a clear reason.
+
+## An example with weights
+
+The shop from the beginning is AtlasMart, our fictional retailer. All numbers here are assumptions. It gets 60,000 orders
+a day, which is about 0.7 per second, and perhaps 10 per second on the busiest day. One server can do that. **Load is no
+reason to split anything.** The reasons are the joint releases and the day when a stock job stopped the payments.
+
+The teams first agree on weights, then give each option 1 to 5 points for each line, and multiply.
+
+| What counts | Weight | Monolith | Modular monolith | One service per area |
+| --- | ---: | ---: | ---: | ---: |
+| Teams can release alone | 20 | 1 | 3 | 5 |
+| Checkout survives failures elsewhere | 20 | 1 | 2 | 4 |
+| Placing an order is fast | 15 | 5 | 5 | 4 |
+| Order, payment and stock agree | 15 | 5 | 4 | 3 |
+| Little work to operate | 20 | 5 | 4 | 3 |
+| Low risk on the way there | 10 | 5 | 4 | 3 |
+| **Sum** | **100** | **340** | **355** | **375** |
+
+Services win. But look what happens if operating work is a little more important, and separate releases a little less, 30
+and 10 instead of 20 and 20. Then the monolith has 380 points, the modular monolith 365 and services 355. The order is
+turned around.
+
+So the table did not find the truth. It showed what the decision depends on. AtlasMart decides to build the modular
+monolith **first**, because it is on the way to services and brings part of the benefit early. Then it moves out one part
+at a time, and it stops if the joint release takes less than half a day and no failure spreads for half a year.
+
+### When you read about other styles
+
+| Style | The idea | Fits | Be careful |
+| --- | --- | --- | --- |
+| Core with plug-ins | A small stable core, and extras through a fixed contract | Editors, tax or shipping rules for each country | The contract is hard to change once others use it |
+| Processing chain | Independent steps, each passing its result on | Converting video, preparing data | Bad for conversations with a user |
+| Functions on demand | The provider starts your code for each event | Rare or very uneven work | Time limits, slow first starts, price under steady load |
+| Data in memory first | Many servers hold the data in memory, a database is written later | Extreme rushes such as ticket sales | Complex, and a crash can lose recent changes |
+
+### Common mistakes
+
+- **Copying a famous company.** It has thousands of engineers and other problems. Write down *your* reasons. If none of
+  them names your own system, stop.
+- **Splitting a program without walls.** You get services that must be released together. This is a **distributed
+  monolith**, with the disadvantages of both.
+- **Splitting for speed.** A network call is far slower than a function call. Splitting helps parts that need very
+  different amounts of machines, not single requests.
+- **Weights chosen after the points.** Then the table only decorates a decision that was already made.
+
+## Check yourself
+
+<Quiz
+  question="Somebody asks: “Should we use hexagonal architecture or microservices?” What is the best answer?"
+  options={[
+    {
+      text: 'They answer different questions, so you may use both, one, or neither.',
+      correct: true,
+      why: 'Hexagonal is about the code inside one program. Microservices are about how many programs are released separately.',
+    },
+    {text: 'Microservices, because they are more modern.', why: 'Age is no reason. And the two do not exclude each other.'},
+    {text: 'Hexagonal first, because every service needs it.', why: 'A small service that only copies data gains little from it.'},
+  ]}
+/>
+
+<Quiz
+  question="What makes a modular monolith different from a monolith?"
+  options={[
+    {text: 'It runs on several servers.', why: 'A plain monolith can also run as many copies behind a load balancer.'},
+    {text: 'Each module is released separately.', why: 'It is still one program with one release. Separate releases need services.'},
+    {
+      text: 'Other modules cannot reach the hidden code and tables of a module.',
+      correct: true,
+      why: 'And something automatic checks it: a test on the imports, and separate database users.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="One team of five builds a new product. They expect millions of users one day. Where should they start?"
+  options={[
+    {text: 'With services, so that they need not split later.', why: 'They do not know the right borders yet, and would pay for operating many services from the first day.'},
+    {
+      text: 'With one program that has clean modules.',
+      correct: true,
+      why: 'One team gains nothing from separate releases. Clean modules keep the way to services open.',
+    },
+    {text: 'With one program and no rules, to be fast.', why: 'That is fast for some months. Without walls, later splitting becomes very hard.'},
+  ]}
+/>
+
+## Sources
+
+All web pages were opened on 28 December 2026.
+
+- Martin Fowler, [Monolith First](https://martinfowler.com/bliki/MonolithFirst.html): how successful systems of services
+  began, and the arguments against his view.
+- Martin Fowler, [Microservice Premium](https://martinfowler.com/bliki/MicroservicePremium.html): what services cost, and
+  why most systems should be one program with good modules.
+- Mark Richards and Neal Ford, *Fundamentals of Software Architecture* (O'Reilly, 2020), part II: the styles in the last
+  table.

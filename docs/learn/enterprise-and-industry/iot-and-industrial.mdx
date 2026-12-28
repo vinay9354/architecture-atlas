@@ -1,0 +1,209 @@
+---
+title: Connected devices
+description: How to run thousands of small devices that nobody can log in to, give each its own identity, survive long periods offline, and update them without destroying them.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+Your company has sold 50,000 smart water meters. They hang in cellars. The radio signal is weak, the battery must last ten
+years, and nobody will ever plug in a keyboard. Today you learn that their software has a security hole.
+
+A server you can restart, replace or repair. A device in a cellar you can only **ask**, and it will hear you when it happens
+to be awake. If your update breaks it, a technician has to drive there. Fifty thousand times.
+
+This is what is special about the **Internet of Things** (IoT): computers that are cheap, far away, often offline, and in
+someone else's hands. Three questions follow. Who is this device? What happens to its data while it is offline? And how do
+you change it safely?
+
+After this lesson you can:
+
+- give each device an identity that you can take away again;
+- calculate how large a buffer must be, and how long it takes to empty;
+- plan an update that a power cut cannot turn into a disaster.
+
+You should know [message queues](../software-and-apis/message-queues-and-brokers.mdx). Machines in factories have extra
+rules, which are the topic of [Connecting a factory](./connecting-a-factory.mdx).
+
+## From sensor to cloud
+
+```mermaid title="The way of a measurement"
+flowchart TB
+  S["Sensor or meter"] -->|"radio or cable"| G["Gateway on site:<br/>writes to disk first"]
+  G -->|"MQTT, when the line works"| B["Broker<br/>in the cloud"]
+  R[("Device register")] -->|"who may do what"| B
+  B --> P["Processing<br/>and storage"]
+  R -->|"wanted settings,<br/>new software"| G
+```
+
+A **gateway** collects from many small devices, translates and buffers. Devices with their own mobile connection can also
+talk to the broker directly. The **device register** knows each one: owner, place, software version, and state, such as new,
+active, or out of service.
+
+## Each device is somebody
+
+The easiest way is one password in all 50,000 devices. Somebody opens one, reads the password, and can now pretend to be any
+of them. If you block it, you lose the entire fleet.
+
+So each device has its **own key**, created inside the device and never copied out, ideally in a chip made for this. A
+certificate says to whom the key belongs. If a device is stolen, you block that single one. And it may only write under its
+own name: meter 17 cannot report values for meter 18.
+
+How does the certificate get in? There are two ways:
+
+- **In the factory.** The device leaves it with its final identity. This suits you if you control the production.
+- **When it is installed.** The device arrives with a temporary identity that can do one thing only: ask for a real one. It
+  gets it after a technician has scanned the code on the case and thereby said “this is ours”.
+
+Think of the certificate's end, too. A device that lay in a warehouse for two years with a certificate for one year cannot
+log in to renew it. It needs the way through the temporary identity again.
+
+## MQTT: small messages over bad connections
+
+**MQTT** is the most common protocol for this. A device sends to a **topic**, such as `plant2/line4/machine17/temperature`,
+and a broker passes the message to everyone who has subscribed to it. The current version is 5.0. Some of its functions are
+made for devices that come and go:
+
+| Function               | What it does                                                          | Good for                                     | Trap                                                         |
+| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
+| **Quality level** 0, 1, 2 | At most once, at least once, exactly once                          | 1 for nearly everything                      | Level 2 ends at the broker, not in your database            |
+| **Retained message**   | The broker keeps the last message and gives it to new subscribers     | The current state: “running”, “offline”      | An old measurement looks like a new one                      |
+| **Will**               | The broker sends it if the device disappears without a goodbye         | Noticing a lost connection                   | Set a delay, or every hiccup becomes an alarm                |
+| **Session expiry**     | How long the broker keeps messages for a device that is away          | Interruptions of some minutes                | If you do not set it, the session ends with the connection   |
+| **Message expiry**     | After this time, the message is thrown away                           | Commands                                     | Without it, “open the door” may arrive hours later           |
+
+Level 1 means that messages can arrive twice. So give each message a number and [ignore
+repeats](../distributed-systems/idempotency-and-delivery.mdx).
+
+And let the **device** stamp the time of the measurement. The time of arrival tells you only when the connection came back.
+
+## Offline is normal
+
+What happens to the data while the line is down? The gateway writes each message to its own disk **before** sending it. It
+deletes it only when the broker has confirmed it. This is called **store and forward**. Two calculations belong to it.
+
+**How large is the buffer?** Tarnhollow, an invented maker of plastic parts, has plants that each send 6.67 messages a
+second, at 1 kilobyte each. That is 576,000 a day, 576 megabytes. The plant wants to survive 72 hours without a line: **1.73
+gigabytes**. Disk space is no problem.
+
+**How long does it take to catch up?** New messages keep coming while the old ones are being sent:
+
+> time = waiting messages ÷ (sending speed − new messages)
+
+After one day offline, 576,000 messages are waiting. Tarnhollow limits itself to 100 a second, so 93.3 are left for the pile:
+6,171 seconds, or **1.7 hours**. If it allowed only 20 a second, it would take 12 hours.
+
+Why limit it at all? After a large outage all plants come back at the same moment. Without a limit they would flood the
+broker together.
+
+Decide the order, too. Tarnhollow sends the records about quality first. They are complete after 20 minutes, and the
+temperatures can wait. If the disk ever becomes full, the least important data goes first, and the gateway counts what it
+threw away.
+
+If a site must also **decide** things while it is offline, more is needed: see [A site that works without the
+cloud](./sites-that-work-offline.mdx).
+
+## Updating what you cannot touch
+
+An **update over the air** is the most dangerous thing you do to a fleet. It is also a duty: in the EU, the Cyber Resilience
+Act demands security updates for as long as the product is supported, in general at least five years. It applies from 11
+December 2027.
+
+```mermaid title="An update that can fail safely"
+stateDiagram-v2
+  [*] --> Running
+  Running --> Loading: new version offered
+  Loading --> Running: signature is wrong
+  Loading --> Trial: restart from the second slot
+  Trial --> Running: works, so keep it
+  Trial --> OldVersion: no sign of life
+  OldVersion --> Running: report the failure
+```
+
+- **Signed.** The device installs only what carries your signature. Otherwise whoever controls the update channel owns every
+  device.
+- **Two slots.** The new version is written next to the old one, not over it. If the power fails halfway, the old one still
+  starts.
+- **On trial.** After the restart, the device must reach the broker. If it does not manage that within some minutes, it goes
+  back by itself. Nobody else can help it.
+- **In waves.** First 1%, then 10%, then all. Wait between them, and stop automatically if too many devices do not come back.
+
+Do the calculation for the meters: if an update breaks 1 device in 100, a first wave of 500 costs you 5 visits. Everything at
+once costs you 500.
+
+Settings work in a similar way. The register stores what you **want**. The device reports what it **has**. Whenever it is
+online, the difference is removed. So it does not matter that it was asleep when you clicked.
+
+### Commands are different from measurements
+
+A lost temperature is replaced by the next one. A lost or late command can do harm. So a command needs an expiry time, a
+confirmation, and a check of who may give it. If nobody needs commands, do not build them. A channel that does not exist
+cannot be misused.
+
+## What it costs
+
+| Decision                               | You gain                               | You pay                                              |
+| -------------------------------------- | -------------------------------------- | ---------------------------------------------------- |
+| A gateway instead of direct connections | A buffer, less traffic, one place to protect | One more device per site to look after          |
+| A key per device                       | Block one without losing the others    | A certificate authority and renewals for years       |
+| Two slots for software                 | Updates that can fail                  | Twice the memory in every device                     |
+| Less data from the device              | Longer battery life, lower bills       | You cannot ask later for what you did not send       |
+
+### Common mistakes
+
+- **Alarming only on wrong values.** A dead sensor sends none. Alarm when a device has been silent for too long.
+- **Relying on the broker for long outages.** It keeps messages for minutes or hours. The disk on site is the real buffer.
+- **No plan for the end.** A sold or scrapped device must lose its certificate and its keys. Otherwise it can still log in.
+
+## Check yourself
+
+<Quiz
+  question="A plant was offline for a day, and 576,000 messages are waiting. It sends 10 a second and produces 6.67 new ones. How long does catching up take?"
+  options={[
+    {text: '16 hours: 576,000 ÷ 10.', why: 'That forgets the new messages, which arrive all the time.'},
+    {
+      text: 'About two days.',
+      correct: true,
+      why: 'Only 3.33 a second are left for the pile: 576,000 ÷ 3.33 is 173,000 seconds, or 48 hours. Allow a higher speed.',
+    },
+    {text: 'It never catches up.', why: 'That would be true if it sent less than 6.67 a second.'},
+  ]}
+/>
+
+<Quiz
+  question="Which message should the broker retain for new subscribers?"
+  options={[
+    {
+      text: 'The state of the machine: “running” or “offline”.',
+      correct: true,
+      why: 'Whoever opens the dashboard needs it at once, and it is true until the next change.',
+    },
+    {text: 'The temperature, sent every second.', why: 'If the sensor dies, new subscribers see an old value and think it is current.'},
+    {text: 'The command “open the valve”.', why: 'A device that reconnects would receive it again and open the valve once more.'},
+  ]}
+/>
+
+<Quiz
+  question="The power fails in the middle of an update. What saves the device?"
+  options={[
+    {text: 'The signature on the new version.', why: 'It protects against forged software. It does not help with a half-written one.'},
+    {text: 'MQTT, because the broker sends the update again.', why: 'A device that does not start cannot receive anything.'},
+    {text: 'The old version, untouched in the other slot.', correct: true, why: 'The device starts from the old slot and tries again later.'},
+  ]}
+/>
+
+## Sources
+
+Checked on 29 December 2026:
+
+- OASIS, [MQTT Version 5.0](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html): quality levels, retained
+  messages, will, and expiry.
+- IETF, [RFC 9019](https://www.rfc-editor.org/rfc/rfc9019): signed updates for small devices, and interruptions during an
+  update.
+- European Union, [Regulation 2024/2847, the Cyber Resilience Act](https://eur-lex.europa.eu/eli/reg/2024/2847/oj): Article
+  13 on the five years, Article 71 on the date.
+
+Checked on 12 December 2026:
+
+- IETF, [RFC 8995](https://www.rfc-editor.org/rfc/rfc8995.html): how a new device gets its identity.
+- NIST, [IR 8259](https://csrc.nist.gov/pubs/ir/8259/final): what makers of connected devices should provide.

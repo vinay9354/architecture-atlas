@@ -16,10 +16,10 @@ checked: 2026-12-04
 **MCP revision:** 2026-07-28 (checked 2026-12-04)
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md),
-[Tools and actions](../learn/generative-ai/tools-and-actions.md),
-[Identity and access management](../learn/networking-and-security/identity-and-access-management.md),
-[Application security](../learn/networking-and-security/application-security.md), and
+[MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.mdx),
+[Tools and actions](../learn/generative-ai/tools-and-actions.mdx),
+[Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx),
+[Application security](../learn/networking-and-security/application-security.mdx), and
 [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 Every protocol statement below comes from the **MCP specification revision 2026-07-28**, read on
 2026-12-04 (transports, authorization, server features, caching, and the security best practices
@@ -511,7 +511,7 @@ client's trace, the gateway, the server, and the source system call join into on
   as the specification recommends, which keeps the hash stable and helps client prompt caching.
 - **Server review checklist:** read-only verified twice (code review and write-incapable downstream
   scopes); schema bounds; output allowlists; description wording; SBOM and signed images (see
-  [Infrastructure and supply-chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.md));
+  [Infrastructure and supply-chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx));
   toy injected text in canary tickets must come back labelled and unchanged.
 - **Transport hygiene:** `Origin` validated on every request (403 when present and invalid), TLS
   everywhere, no public endpoint, egress allowlist. **Excessive agency (OWASP LLM03)** is designed
@@ -551,14 +551,14 @@ The servers hold no data of record, so recovery is a redeploy; only the audit st
   result tokens, truncations; a spike in mismatches from one client version is a bug or an attack.
 - **Per user:** page reads per hour against the user's baseline; Figure 5's rule alerts at 8×
   (assumption) and throttles. **Traces** join spans by `traceparent`, with ids and sizes, never
-  result text (GenAI trace attributes: [AI observability](../learn/generative-ai/ai-observability.md)).
+  result text (GenAI trace attributes: [AI observability](../learn/generative-ai/ai-observability.mdx)).
 - **Runbooks:** block a user or client; revoke a server version; add a restricted space in an
   emergency (policy change effective within 5 minutes, no redeploy).
 
 ## Deployment and release strategy
 
 - **Pipeline:** the platform's GitOps flow (see
-  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md)):
+  [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx)):
   signed image, contract tests against recorded `tools/list` output, injection and canary suites
   in staging, then the approved manifest is published. Security review signs off any change to
   names, descriptions, schemas, output allowlists, or downstream scopes.
@@ -693,11 +693,11 @@ specification says stdio servers take credentials from the environment rather th
 
 ## Related topics
 
-- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.md); [Application security](../learn/networking-and-security/application-security.md); [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.md); [API design](../learn/software-and-apis/api-design.md).
-- **Alongside:** [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.md); [Tools and actions](../learn/generative-ai/tools-and-actions.md); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.md); [Lab 21: tool-calling agent](../practice/labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../practice/design-exercises/mcp-server-platform.md); [Case study 20: cloud operations agent](./cloud-operations-agent-with-least-privilege.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md).
-- **Next:** [AI platform and gateways](../learn/generative-ai/ai-platforms.md);
-  [AI observability](../learn/generative-ai/ai-observability.md);
-  [AI safety and security](../learn/generative-ai/ai-safety-and-security.md).
+- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx); [API design](../learn/software-and-apis/api-design.mdx).
+- **Alongside:** [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.mdx); [Tools and actions](../learn/generative-ai/tools-and-actions.mdx); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Lab 21: tool-calling agent](../practice/labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../practice/design-exercises/mcp-server-platform.md); [Case study 20: cloud operations agent](./cloud-operations-agent-with-least-privilege.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
+- **Next:** [AI platform and gateways](../learn/generative-ai/index.md);
+  [AI observability](../learn/generative-ai/ai-observability.mdx);
+  [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx).
 
 ## References
 

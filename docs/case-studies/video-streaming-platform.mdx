@@ -1,0 +1,672 @@
+---
+title: Video streaming platform
+description: How a fictional service takes in videos, cuts them into segments, delivers them through two networks, survives a slow one, and keeps a bill in check that is mostly traffic.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseVideoStreaming} from '@site/src/viz/scenarios/case-video-streaming';
+
+A sewing teacher uploads a lesson of ten minutes. Soon after, people want to watch it: on a phone in a train, where the
+connection changes at every tunnel, and on a large television at home. The picture should appear at once and never stop.
+
+This case study designs that service. The company, **Loomhall**, is fictional. It publishes instruction videos on sewing,
+cooking and repairs for viewers in Europe. Its numbers are assumptions unless a source is named, and everything else is
+calculated from them.
+
+## Where to find what
+
+| Question                                | Section                                                                                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Business, requirements                  | [Who pays](#loomhall-pays-for-every-minute-that-is-watched), [targets](#two-numbers-decide-whether-people-stay)                                                               |
+| Scale                                   | [The arithmetic](#60000-viewers-at-once-need-150-gbits)                                                                                                                      |
+| Selection, components                   | [Three candidates](#three-candidates-and-the-one-that-wins), [the parts](#the-parts-and-their-jobs)                                                                          |
+| APIs and flows                          | [Upload](#an-upload-that-survives-a-lost-connection), [processing](#one-file-becomes-segments-in-six-qualities), [playback](#the-player-chooses-the-quality)                  |
+| Performance                             | [Start time](#from-tap-to-first-picture-in-one-second), [ten times the load](#what-breaks-first-at-ten-times-the-load)                                                       |
+| Data                                    | [Stores](#big-files-in-a-bucket-small-facts-in-a-database), [storage classes](#where-to-keep-a-video-that-nobody-watches)                                                    |
+| Infrastructure, networking, security    | [What runs where](#what-runs-where-and-how-a-request-travels), [threats](#threats-that-cost-money-or-trust)                                                                 |
+| Failure and recovery                    | [A slow network](#one-delivery-network-slows-down-on-a-sunday-evening), [other failures](#other-failures-and-what-the-viewer-notices)                                        |
+| Operations                              | [Signals](#watch-the-viewers-not-the-servers), [changes](#changing-things-without-emptying-the-caches)                                                                       |
+| Cost, trade-offs                        | [The bill](#the-bill-85-cents-of-each-dollar-pay-for-traffic), [decisions](#decisions-and-when-to-think-again)                                                                   |
+
+## Loomhall pays for every minute that is watched
+
+Loomhall has 2.4 million viewers a month. Of these, 200,000 are members and pay 6 dollars, which makes 1.2 million dollars a
+month. Half goes to the creators. The other 600,000 dollars must pay for everything else: technology, people, support.
+
+In most web applications, one more page view costs almost nothing. Here, one more hour of video is more than a gigabyte that
+somebody must deliver. **The bill grows as fast as the audience.** So the company sets a target that engineers can work with:
+at most 2.5 cents of technical cost for each hour watched. At 12 million hours a month this is 300,000 dollars, half of what
+is left.
+
+Three things hurt today, with one server that hands out whole files:
+
+- Viewers on phones wait, or the picture stops in the middle.
+- Creators lose long uploads when the connection drops, and give up.
+- One provider delivers everything. When it has a bad evening, so has Loomhall.
+
+## Two numbers decide whether people stay
+
+**Start time** is the time from the tap to the first picture. **Rebuffering** is when playback stops because the next piece
+has not arrived; we measure it as a share of the time watched.
+
+An analysis of 23 million views in the network of Akamai found that viewers start to leave when a video needs more than 2
+seconds to begin. Each further second raised the rate of leaving by 5.8%. Viewers who waited for 1% of the video's length or
+more watched 5% less of it than similar viewers without a wait.
+
+| Requirement                                        | Target                         | Reason                                                       |
+| -------------------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| Start time                                         | 90% within 2 seconds           | After that, people leave                                     |
+| Rebuffering                                        | Below 0.4% of the time watched | 40 minutes a day then contain less than 10 seconds of waiting |
+| Starting a video works                             | 99.9% of attempts              | About 43 minutes of complete outage a month would use it up   |
+| A video of 10 minutes is ready after the upload    | 95% within 5 minutes           | Creators wait for it before they share the link              |
+| An interrupted upload continues                    | At most one part is sent again | Home connections drop                                        |
+| A confirmed upload is never lost                   | Two regions                    | The creator may have deleted the original                    |
+| Cost                                               | 2.5 cents for each hour watched | See above                                                   |
+
+**The service must** accept uploads of up to 4 hours or 50 GB, play them on phones, browsers and televisions, restrict some
+videos to members, and delete on request.
+
+**Left out on purpose:** live streams (see the [outlook](#outlook-live-video)), 4K, downloads for offline viewing, and copy
+protection by encryption. Creators want these videos to be seen, so the rules of film studios do not apply. Search and
+recommendations are systems of their own.
+
+## 60,000 viewers at once need 150 Gbit/s
+
+**Watching.** On a day, 600,000 people watch for 40 minutes on average.
+
+- 600,000 × 40 min = 400,000 hours a day, or 12 million hours in 30 days.
+- The busiest hour has 10% of the day: 40,000 hours in one hour, so 40,000 people watch at the same time.
+- A rainy Sunday is worse. We design for 1.5 times that: **60,000 viewers at once**.
+
+**Traffic.** We assume an average of 2.5 Mbit/s for picture and sound, over all devices.
+
+- 60,000 × 2.5 Mbit/s = **150 Gbit/s** at the peak.
+- One hour is 2.5 × 3,600 / 8 = 1,125 MB, so about 1.1 GB.
+- 12 million hours × 1.125 GB = **13.5 PB a month** (13,500 TB).
+
+**Requests.** A viewer needs one piece of picture and one piece of sound for every 6 seconds: 60,000 × 2 / 6 = 20,000 a
+second. An average visit lasts 8 minutes, so there are 3 million starts a day and 125 a second at the peak.
+
+**Uploads.** Creators send 3,000 videos a day, 10 minutes long on average, at 12 Mbit/s.
+
+- That is 500 hours of new video a day, and a typical file has 12 × 600 / 8 = 900 MB.
+- The library holds 300,000 hours, or 1.8 million videos.
+
+**What the numbers say.** 125 starts a second is a small web application. 150 Gbit/s is not small. The hard part of this
+system is not the logic but the bytes. [Capacity estimation](../learn/system-design/capacity-estimation.mdx) explains the
+method.
+
+## Three candidates, and the one that wins
+
+| Candidate                                        | Good                                                        | Why it wins or loses here                                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **One file for each quality**, one delivery network | Very simple. Any storage can do it                          | The quality is fixed for the whole video. In the tunnel the picture stops. This is close to what hurts today                  |
+| **A managed video platform**                     | Upload, encoding, player and delivery from one supplier     | Best for a small service. At 13.5 PB a month the price of delivery decides, and one supplier sets it. Its outage is our outage |
+| **Own processing, two delivery networks**        | Control over quality and price, and a second way to viewers | More to build and run. **Chosen**, because 85% of the bill and both quality targets depend on delivery                         |
+
+Loomhall still rents everything: containers, a bucket, and two **content delivery networks** (CDNs). A
+[CDN](../learn/system-design/content-delivery-network.mdx) keeps copies in many places near the viewers.
+
+## The parts and their jobs
+
+```mermaid title="The way in and the way out"
+flowchart TB
+  C["Creator"] -->|"file in parts"| O["Bucket: originals"]
+  C -->|"start, finish"| API["API and database"]
+  API -->|"new video"| Q["Queue of pieces"]
+  Q --> W["Encoding workers"]
+  O -->|"read"| W
+  W -->|"write"| R["Bucket: finished tracks"]
+  R -->|"on a miss"| S["Shield"]
+  S --> A["CDN A"]
+  S --> B["CDN B"]
+  A --> V["Viewer"]
+  B --> V
+```
+
+- **API and database** know who may do what, and which videos exist. No video bytes pass through them.
+- **The originals bucket** keeps what the creator sent, unchanged.
+- **The queue** holds the work, so that a busy hour means waiting and not failing. **The workers** turn each original into
+  six qualities.
+- **The shield** is a layer of cache servers between the bucket and both networks. A piece that both networks lack is fetched
+  once.
+- **Two CDNs** deliver. A carries 70% and B carries 30%.
+- **The steering service**, not in the picture, tells players which network to prefer. The players report to it how playback
+  goes.
+
+## An upload that survives a lost connection
+
+With a home connection of 10 Mbit/s, a file of 900 MB takes 12 minutes. Somebody will close the laptop. So the app sends the
+file [in parts](../learn/system-design/object-storage.mdx#send-large-files-in-parts) of 10 MB, directly to the bucket. The
+API only signs a link for each part.
+
+```http
+POST /v1/uploads
+Idempotency-Key: 5b1c0e0a
+
+{"title": "Hem a curtain", "size": 900000000, "type": "video/mp4"}
+```
+
+```json
+{
+  "upload": "up_81f2",
+  "video": "v_7k2m",
+  "part_size": 10000000,
+  "parts": 90,
+  "links": "/v1/uploads/up_81f2/links?from=1&count=20",
+  "expires": "2027-01-05T18:00:00Z"
+}
+```
+
+Four rules make this safe:
+
+- **After a break, the app asks what has arrived.** `GET /v1/uploads/up_81f2` lists the parts that the bucket has. The app
+  sends only the missing ones.
+- **A repeat changes nothing.** The [key](../learn/distributed-systems/idempotency-and-delivery.mdx) in the header names the
+  intention. The same key returns the same upload. The same key with other content gets status 422.
+- **“Finish” is a request, too.** `POST /v1/uploads/up_81f2/finish` lets the bucket put the parts together. Then one database
+  transaction marks the upload as finished and creates the jobs. If parts are missing, the answer is 409 with their numbers.
+- **What nobody finishes disappears.** After 7 days a rule deletes the parts, because the bucket charges for them.
+
+The largest file, 50 GB, needs 5,000 parts. Amazon S3, as an example, allows 10,000. The internet standards body IETF is
+working on a general way to resume uploads over HTTP. In December 2026 it is still a draft, so the design uses parts.
+
+## One file becomes segments in six qualities
+
+The file of the creator is too large for a train, and perhaps in a format that a television does not know. So the pipeline
+makes a **ladder**: the same video in several qualities, cut into **segments** of a few seconds. [Media and
+streaming](../learn/enterprise-and-industry/media-and-streaming.mdx) explains the idea. Loomhall takes six rungs from the
+table that Apple publishes as a possible set for the format H.264, and segments of 6 seconds, as Apple recommends.
+
+| Rung       | Picture (kbit/s) | One segment of 6 s | Typical use                 |
+| ---------- | ---------------: | -----------------: | --------------------------- |
+| 416 × 234  |              145 |             109 kB | Very weak mobile connection |
+| 640 × 360  |              365 |             274 kB | Weak connection             |
+| 768 × 432  |              730 |             548 kB | Phone, start                |
+| 960 × 540  |            2,000 |             1.5 MB | Phone or laptop             |
+| 1280 × 720 |            3,000 |            2.25 MB | Laptop, television          |
+| 1920 × 1080 |           6,000 |             4.5 MB | Television                  |
+
+The smallest rung is there because Apple requires a version of at most 192 kbit/s at its peak for mobile networks. The sound
+is separate, at 32 and 128 kbit/s. Together, all tracks have 12,400 kbit/s, which is 12.4 × 3,600 / 8 = **5.58 GB for each
+hour of video**. The original has 5.4 GB.
+
+### Thirty seconds at a time
+
+Encoding is slow. We assume 12 hours of one processor core for one hour of video, all rungs together. A video of
+10 minutes then needs 2 core hours. One worker with 4 cores would take 30 minutes, and the target is 5.
+
+So the work is divided. Each job covers 30 seconds, which is exactly five segments. It reads its part of the original,
+decodes it once, and writes all six rungs. That takes 1.5 minutes. For 10 minutes of video there are 20 jobs, and they run at
+the same time. Google describes the same two ideas for its video platform: pieces in parallel, and one decoding for all
+outputs.
+
+```mermaid title="Three minutes from upload to ready"
+flowchart TB
+  U["Upload finished"] --> C["Check the file: 20 s"]
+  C --> P["Plan the pieces: 15 s"]
+  P -->|"wait in the queue: 30 s"| E["Encode 20 pieces<br/>side by side: 90 s"]
+  E --> J["Join the tracks,<br/>write the playlists: 15 s"]
+  J --> T["Test: length, sound,<br/>every rung present: 10 s"]
+  T --> R["Ready"]
+```
+
+The sum is 180 seconds, which leaves 2 minutes for busy moments. Three rules matter:
+
+- **All rungs are cut at the same places.** Every segment starts with a **key frame**, a picture that can be shown without
+  knowing the ones before it. Otherwise a player could not change the quality between two segments.
+- **A job can run twice without harm.** The name of the output follows from video, version and piece. A second run writes the
+  same file again. After three failures, a piece goes [to a separate queue](../learn/system-design/queues-and-logs.mdx) and a
+  person looks at it.
+- **One creator cannot block the others.** At most 40 pieces of one creator run at once. A video of 4 hours has 480 pieces
+  and takes 480 / 40 × 1.5 = 18 minutes.
+
+## The player chooses the quality
+
+The finished tracks need a table of contents. Some devices expect **HLS** (HTTP Live Streaming, from Apple), others **DASH**
+(Dynamic Adaptive Streaming over HTTP, an ISO standard). Both can point to the same segments if these are in the common
+format **CMAF**. So Loomhall stores each video once and writes two small text files.
+
+**Adaptive bitrate** means that the player decides before each segment which rung to load. Take a phone with 30 seconds in
+its buffer, playing the rung of 3,000 kbit/s. With sound this is 3,128. In the tunnel, the speed falls to 1 Mbit/s:
+
+| Next segment              | Time to load                | Buffer afterwards            |
+| ------------------------- | --------------------------- | ---------------------------- |
+| Still 3,000               | 6 × 3.128 / 1 = 18.8 s      | 30 − 18.8 + 6 = 17.2 s       |
+| Then 730 (858 with sound) | 6 × 0.858 / 1 = 5.1 s       | 17.2 − 5.1 + 6 = 18.1 s      |
+| If it stayed at 3,000     | 18.8 s, but only 17.2 s left | The picture stops for 1.5 s |
+
+The rule looks at the speed of the last segments and at the buffer. It matters: in a study with Netflix, a rule based mostly
+on the buffer led to 10 to 20% fewer stops than the rule used there before. Loomhall takes an existing player library and
+tests its settings.
+
+## From tap to first picture in one second
+
+Before it plays, the app asks for permission and an address:
+
+```http
+POST /v1/playbacks
+{"video": "v_7k2m", "formats": ["hls"], "network": "mobile"}
+```
+
+```json
+{
+  "playback": "p_c94e",
+  "manifest": "https://a.video.loomhall.example/v/v_7k2m/3/main.m3u8",
+  "access": {"cookie_for": "/v/v_7k2m/", "expires_in": 21600},
+  "report_every": 30
+}
+```
+
+Without a valid membership, a video for members returns 403 with a reason. A video that is not ready returns 409 and its
+state.
+
+Here is the time for a phone with 8 Mbit/s. We assume 20 ms to the nearest CDN location and 50 ms to the API, over a
+connection that is already open. For simplicity the player waits for the whole first segment, and the slow start of a new
+connection is left out.
+
+| Step                                          | Calculation                          |         Time |
+| --------------------------------------------- | ------------------------------------ | -----------: |
+| Ask the API                                   | 50 ms travel + 50 ms work            |       100 ms |
+| Find and reach the CDN, main playlist         | DNS, TCP, TLS, request: 4 × 20       |        80 ms |
+| Playlists of the tracks                       | 20 ms travel + 10 ms                 |        30 ms |
+| First segment, rung 730, and sound            | 20 ms + (548 + 96) kB × 8 / 8 Mbit/s |       664 ms |
+| Decode and show                               | assumption                           |       150 ms |
+| **Sum**                                       |                                      | **1,024 ms** |
+
+The first segment takes most of the time, so **the rung for the start is the strongest lever**. With the rung of 2,000
+kbit/s, that line alone would be 1.6 seconds, and the sum 2.0. Apple's recommendations agree: start with 730 on mobile
+networks and with 2,000 otherwise.
+
+If a CDN location has no copy, the way to the shield and the bucket adds about 130 ms (assumption) to each request. That is
+still within the target.
+
+## Big files in a bucket, small facts in a database
+
+| Data                               | Amount                         | Store                                       | Kept                                     |
+| ---------------------------------- | ------------------------------ | ------------------------------------------- | ---------------------------------------- |
+| Originals                          | 1,620 TB                       | Bucket                                      | As long as the video exists              |
+| Finished tracks                    | 1,674 TB, plus 2.8 TB a day    | Bucket                                      | As long as the video exists              |
+| Videos, versions, uploads, members | 1.8 million videos             | Relational database                         | Until deleted, then 30 days in the trash |
+| Encoding jobs                      | 60,000 a day                   | Same database                               | 30 days                                  |
+| Reports from players               | 48 million a day, about 14 GB  | [Column storage](../learn/data/column-storage.mdx) | 30 days, then only daily sums     |
+
+The database answers simple questions: one video by its number, the videos of one creator by date, the open jobs of a video.
+And a finished upload must change three tables together. At a few hundred requests a second, one [relational
+database](../learn/data/relational-databases.mdx) with a standby is enough.
+
+**A version is never changed.** When a video is encoded again, the result gets a new number, as in `/v/v_7k2m/3/`. The
+database says which version is current. So every segment can stay in every cache for as long as it likes.
+
+**The bucket holds one object per track, not one per segment.** An hour of video has 600 segments in 8 tracks. As separate
+files that would be 4,800 objects, and 1.4 billion for the library. Instead, a track is one object, and the shield cuts the
+segment out of it by reading a range of bytes. Viewers and CDNs still see small files with simple addresses.
+
+## Where to keep a video that nobody watches
+
+Popularity is uneven. Loomhall assumes:
+
+| Group                 | Hours in the library | Share of viewing | Hours watched per hour of video, a month |
+| --------------------- | -------------------: | ---------------: | --------------------------: |
+| Popular (5%)          |               15,000 |              80% |                         640 |
+| Middle (15%)          |               45,000 |              18% |                          48 |
+| Rarely watched (80%)  |              240,000 |               2% |                           1 |
+
+A **storage class** is a choice between a low price for keeping and a low price for reading. These are list prices of Amazon
+S3 in Frankfurt, from the price file of 14 December 2026. We count 1 TB as 1,000 GB on this page.
+
+| Class                             | Keep 1 hour of video (5.58 GB), a month | One complete view that reads it |
+| --------------------------------- | --------------------------------------: | ----------------------: |
+| Standard ($0.0235 per GB)         |                                  $0.131 |             almost zero |
+| Infrequent Access ($0.0135)       |                                  $0.075 |                  $0.011 |
+| Glacier Instant Retrieval ($0.005) |                                 $0.028 |                  $0.036 |
+
+For a rarely watched video, nearly every view reads from the bucket, since no cache still has it. The third class saves
+$0.103 a month and costs $0.036 a view. So **below about three views a month it is cheaper than the first**. All three answer
+within milliseconds, so the viewer notices nothing.
+
+The middle class would win only between two and five views a month. That is a narrow range, and every rule needs an owner. So
+the design uses two classes. A nightly job moves videos older than 60 days that had fewer than 3 views in the last 30. For
+the 240,000 rare hours, the bill falls from $30,300 to $15,400, reading included. A video that becomes popular again moves
+back.
+
+Large objects help here as well, because each move costs a fee per object. For one hour in 4,800 pieces, the move alone would
+cost $0.096, almost a month of savings. Reading is charged per request, so the shield reads rare videos in blocks of 30 seconds.
+
+**Originals** are needed again only to encode anew. They stay in the first class for 30 days and then go to the deepest
+archive, at $0.0018 per GB. Reading them there takes hours, which is fine for a job that nobody waits for.
+
+## What runs where, and how a request travels
+
+| Part                | Size                                                                 | It follows from                                                                       |
+| ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| API and steering    | 6 containers in 3 zones                                              | 125 starts + 1,000 steering requests a second; 500 for each container (assumption); one zone may fail |
+| Encoding workers    | 0 to 200, with 4 cores each                                          | 300 uploads in the peak hour (10% of the day) × 20 pieces × 1.5 min = 150 busy workers, at 75% use      |
+| Shield              | 6 servers in 3 zones, each with 15 TB of fast disk and 25 Gbit/s     | 90 TB hold the popular tracks (84 TB); 150 Gbit/s is far above the normal 9            |
+| Database            | 1 main server, 1 standby in another zone                             | A few hundred small requests a second                                                 |
+
+A **zone** is a separate data center of the cloud region. The encoding workers can use cheap machines that the provider may
+take back at any time, since a lost piece simply runs again.
+
+```mermaid title="Where the bytes of the peak come from"
+flowchart TB
+  V["60,000 viewers"] <-->|"150 Gbit/s"| E["Edges of CDN A and B<br/>94% answered here"]
+  E <-->|"9 Gbit/s"| S["Shield<br/>two thirds answered here"]
+  S <-->|"3 Gbit/s"| R["Bucket"]
+  V -.->|"permission, steering, reports"| API["API<br/>no video"]
+```
+
+Both shares are assumptions to be measured. The last 2% that reach the bucket are mostly the rare videos, which no cache
+keeps.
+
+**Public** are the two CDNs, the API, the steering service and the upload address of the bucket. **Private** are the finished
+tracks, the shield, the database and the workers. The shield accepts only the two CDNs, which prove who they are with a
+certificate. Otherwise anybody could read videos without permission.
+
+## Threats that cost money or trust
+
+- **Others embed our videos.** A foreign site that sends 10,000 hours a day through our CDNs costs 11,250 GB, about 240
+  dollars a day. The answer: a signed cookie for each playback that opens one video for 6 hours. Both CDNs check it at the
+  edge. It is not part of the [cache key](../learn/system-design/content-delivery-network.mdx#choosing-the-cache-key), so all
+  viewers still share one copy.
+- **A video that attacks the decoder.** Decoders are complicated programs that read files from strangers. Each piece runs in
+  its own container without internet access, with a limit on time and memory. It can read one object and write under one
+  name.
+- **Illegal or stolen content.** New videos pass an automatic check before others can see them. In the European Union,
+  services that store content for users must offer an easy way to report illegal content. A confirmed report stops new
+  playbacks at once and removes the copies from both CDNs.
+- **A stolen creator account.** A thief could delete the work of years. Deleting needs a fresh login, and the video stays in
+  the trash for 30 days.
+- **Viewing history is private.** Reports carry the number of the playback, not of the person, and members can clear their
+  history. See [privacy law in a design](../learn/networking-and-security/privacy-law-in-a-design.mdx).
+
+## One delivery network slows down on a Sunday evening
+
+It is 20:00 on the busiest day, with 60,000 viewers. Of these, 40% live in the region we call South: 24,000 people who need
+60 Gbit/s. Then CDN A gets into trouble there, for example because its connection to a large internet provider is full.
+Nothing is “down”. Requests succeed, only much too slowly.
+
+<FlowPlayer scenario={caseVideoStreaming} />
+
+**The damage.** A carried 70% of the 24,000 viewers, so 16,800 people were affected. If all of them had waited from 20:03 to
+20:08, 1,400 hours would have been lost. That is 0.35% of the 400,000 hours of the day, nearly the whole 0.4% that the target
+allows.
+
+**The danger after the rescue.** 42 Gbit/s move to caches that were not prepared for them. We assume that B at first lacks a
+quarter of what these viewers ask for. The other 108 Gbit/s miss as usual, 6% of the time.
+
+| Design                                                       | Load on the shield        | Load on the bucket |
+| ------------------------------------------------------------ | ------------------------- | ------------------ |
+| Normal evening                                               | 9 Gbit/s                  | 3 Gbit/s           |
+| B carries 30% every day, shared shield                       | 42 × 25% + 108 × 6% = 17  | a third of it: 6   |
+| B is an unused spare with a shield of its own, all of it empty | no help from it          | 42 + 108 × 2% = 44 |
+
+The last line is the first minute of a design that looks fine on paper: fifteen times the normal load on the bucket. A bucket
+scales, but gradually, and may answer “slow down” until then.
+
+### What the design changed because of it
+
+1. **B is never idle.** The steering names B first for 30% of the viewers, every day. At list prices, this costs $34,800 more
+   a month than giving everything to A, because the volume discount shrinks. Its traffic from the shield adds $16,000.
+   Together that is 11% of the bill.
+2. **The shield belongs to neither CDN.** Some CDNs offer a shield as a product. If B fetched through the shield of A, a
+   failure of A could take both. A shared one of our own also knows what viewers of A have been watching.
+3. **Players ask for directions every 60 seconds.** The specification recommends 300. A player must wait that long before it
+   asks again, so viewers could have been stuck for 5 minutes instead of 1. The price is 1,000 small requests a second
+   instead of 200.
+4. **Viewers move in steps.** Each step lets the caches fill before the next wave.
+5. **The contract with B names the reserve.** B must be able to carry 60 Gbit/s in each region, not only its usual 18.
+
+The technique is called **content steering**. The main playlist names both networks and the address of the steering service.
+Its answer is short:
+
+```json
+{
+  "VERSION": 1,
+  "TTL": 60,
+  "RELOAD-URI": "https://steer.loomhall.example/s?group=17",
+  "PATHWAY-PRIORITY": ["CDN-B", "CDN-A"]
+}
+```
+
+The first answer puts the player into one of 100 groups. To move a quarter of the viewers, the service changes the order for
+a quarter of the groups. So the main playlist contains nothing personal and can be cached.
+
+Content steering exists for HLS and DASH, with the same answer format. But players do not have to support it. For old
+televisions, the API chooses the network when a video starts.
+
+If the steering service fails, players keep the last order.
+
+### Other failures, and what the viewer notices
+
+| What fails                          | What people notice                                            | What limits it                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| One shield server                   | Nothing. A sixth of its cache is empty                        | [Consistent hashing](../learn/system-design/consistent-hashing.mdx): the others keep their share. 125 Gbit/s remain |
+| Main database                       | No new videos start for about a minute. Running ones continue | The standby [takes over](../learn/reliability-and-operations/failover.mdx). Cookies stay valid without the database  |
+| Encoding workers                    | New videos appear later                                       | The queue keeps the work. Watching does not depend on it                                                |
+| A bad encoder version               | Some new videos flicker or lose sound                         | Automatic test, small first group, old version still there                                              |
+| The whole cloud region              | Starts fail, running videos stop when an edge misses          | A second region, see below                                                                              |
+
+**Losing the region.** The second region holds a copy of the database, all originals, and the 60,000 hours that make up 98%
+of viewing. The recovery time objective (**RTO**, how long it may take) is 30 minutes for playback. The recovery point
+objective (**RPO**, how much may be lost) is 1 minute for the database and 15 minutes for files. An app keeps its local file
+until the second copy exists, and can send it again. The shield there starts empty, but the edges still answer most requests.
+Encoding may wait a day. [Disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx) explains the choice.
+
+## What breaks first at ten times the load
+
+Ten times the viewers means 600,000 at once and 1.5 Tbit/s.
+
+1. **The shield, but only on a bad day.** Normally it would carry 90 of its 150 Gbit/s. In the failure above it would need
+   170. So it grows first, with a second shield in another region.
+2. **The reserve of CDN B.** Taking over 420 Gbit/s in one region needs an agreement, and probably a third network.
+3. **Encoding** needs 2,000 workers at the peak if uploads grow as well. It can also wait longer.
+
+The API gets 1,250 starts and 10,000 steering requests a second. It keeps no state, so more containers are enough. The
+database is not on the list, because video bytes and reports stay away from it.
+
+## Watch the viewers, not the servers
+
+In the failure above, every server of Loomhall was healthy. Only the players knew. So their reports carry the start time,
+seconds of waiting, rung, network, region and type of device.
+
+| Signal                                                   | Target or alarm                 | What it tells                                    |
+| -------------------------------------------------------- | ------------------------------- | ------------------------------------------------ |
+| Rebuffering, for each region and network                 | Below 0.4%, alarm at 1%         | Viewers suffer now, and where                    |
+| Start time, 90th percentile, by device                   | 2 s                             | A player version or an API became slow           |
+| Failed starts                                            | Below 0.1%                      | Permission, playlists, a broken video            |
+| Time from upload to ready, 95th percentile               | 5 min                           | The queue is growing                             |
+| Traffic from shield to bucket                            | Usual 3 Gbit/s, warning at 10   | Caches are empty, or somebody goes around them   |
+
+**The first alarm** is the first line: more than 1% rebuffering in one combination of region and network, for two minutes,
+with at least 500 viewers. The steering acts by itself, and a [person is
+called](../learn/reliability-and-operations/monitoring-and-alerting.mdx) to watch it. It may move viewers only if the other
+network is clearly better. If both are bad, the cause is ours, and moving viewers makes it worse.
+
+## Changing things without emptying the caches
+
+The API and the steering go out to a [small share of traffic first](../learn/cloud-and-platforms/releasing-safely.mdx).
+
+**The app on televisions** can take weeks to reach everybody. So settings such as the first rung or the size of the buffer
+come from the server with each playback.
+
+**A new encoder** is compared before anyone sees it: 1% of new videos are encoded twice, and a program compares size and
+picture quality. Then new videos use it, and old versions remain for 14 days. Going back means pointing to the old version
+again.
+
+**The risky migration: new versions of the existing library.** Suppose a better setting saves 10% of the bytes.
+
+- *The work.* The workers use 250 of their 800 cores on average, so 550 are free. For all 300,000 hours at 12 core hours
+  each, that takes 273 days. For the 60,000 hours that make up 98% of viewing, it takes 55. Only these are done.
+- *The trap.* A new version has new addresses, and no cache knows them. If all switched at once, 98% of 150 Gbit/s would
+  arrive at the shield, which can carry 150 at most. So 5% of the videos switch each day, outside the evening.
+
+## The bill: 85 cents of each dollar pay for traffic
+
+List prices of Amazon Web Services for Europe and Frankfurt, from its price files of 10 to 18 December 2026. We use the price
+of its CDN for both networks, as an example. All figures are for a month and rounded.
+
+| Item                                              | Calculation                                                        |     Dollars |    Share |
+| ------------------------------------------------- | ------------------------------------------------------------------ | ----------: | -------: |
+| CDN A, 9.45 PB                                    | $0.085 per GB falling to $0.020                                    |     229,700 |      51% |
+| CDN B, 4.05 PB                                    | The same steps, less volume                                        |     115,800 |      26% |
+| 14.4 billion requests                             | 12 million h × 1,200 × $0.0000012                                  |      17,300 |       4% |
+| Shield to CDN B                                   | 6% of 4.05 PB, leaves the cloud                                    |      16,000 |       4% |
+| Finished tracks                                   | $7,900 for popular and middle, $15,400 for rare videos              |      23,300 |       5% |
+| Second region: tracks                             | A copy of 335 TB, and the transfer of new files                    |      11,200 |       3% |
+| Originals                                         | 30 days in the first class, then two archive copies                |       7,700 |       2% |
+| Encoding                                          | 15,000 h × 12 / 75% = 240,000 core hours, $0.045 each with 2 GB memory |      10,900 |       2% |
+| Servers, database, reports                        | Assumption                                                         |      15,000 |       3% |
+| **Sum**                                           |                                                                    | **447,000** | **100%** |
+
+The traffic from the shield to CDN A is free here, because both belong to the same provider. For the second region we assume
+Frankfurt prices.
+
+447,000 / 12 million = **3.7 cents for each hour. The target is 2.5.** The design, as it stands, is too expensive. What
+helps?
+
+| Lever                                          | Effect on the month       | Remark                                                                                  |
+| ---------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| Newer format for popular videos                | −$23,800                  | See below                                                                               |
+| Rare videos in the cheap class                 | −$14,900, already included | Good, but only 3%                                                                      |
+| Halve all encoding costs                       | −$5,500                   | Only 1%                                                                                 |
+| Contract for the traffic instead of list price | About −$123,000 needed    | 37% below list. Volume is the argument, and so is a second supplier                       |
+
+**The newer format.** Apple's tables give 20 to 25% less for the format HEVC than for H.264 on the three large rungs. We
+count 20%. Popular videos are 80% of viewing, and we assume that 60% of it happens on devices that can play it: 0.8 × 0.6 ×
+0.2 = 9.6% of all traffic, or $27,900. Encoding costs five times as much (assumption), $3.63 for an hour of video. An hour
+watched saves $0.0029. So it pays off after 1,250 hours watched for each hour of video, and Loomhall does it automatically from 1,500. The table already subtracts the encoding of 750 hours a month and the
+storage.
+
+The result: the newer format brings the cost from 3.7 to 3.5 cents. The rest must come from the contract, and a second
+network is a good argument there. [Unit costs](../learn/reliability-and-operations/unit-cost-and-allocation.mdx) make such
+discussions possible.
+
+## Decisions, and when to think again
+
+| Decision                                   | Rejected                             | Why                                                       | Think again when                                               |
+| ------------------------------------------ | ------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------- |
+| Parts sent directly to the bucket          | Upload through the API               | 900 MB files must not pass our servers                    | The HTTP standard for resuming is finished and widely supported |
+| All rungs made in advance                  | Encoding at the first view           | The first viewer would wait, and storage is 5% of the bill | Most videos are never watched at all                          |
+| Segments of 6 seconds                      | 2 seconds                            | A third of the requests                                   | Live video with a short delay                                  |
+| One set of segments for HLS and DASH       | Two sets                             | Half the storage, fuller caches                           | An important old device cannot read them                       |
+| Two CDNs, 70 to 30                         | One, or a cold spare                 | Warm caches, a tested way out, a better contract          | The audience is small                                          |
+| Own shared shield                          | The shield of a CDN                  | Independent of both                                       | Nobody can look after six servers                              |
+| HEVC only for popular videos               | For all, or for none                 | Pays off from 1,250 hours watched                         | Encoding gets much cheaper                                     |
+
+## An alternative for a small team
+
+Imagine the same product with one hundredth of the viewers: 6,000 a day, 135 TB a month. At the same list prices, delivery
+costs about $9,200 and encoding $110. A shield, a second network and steering would save little and need people to run them.
+We assume that a single engineer costs more than the whole delivery.
+
+```mermaid title="The small version: rent the middle"
+flowchart TB
+  C["Creator"] -->|"upload in parts"| M["Managed video service:<br/>storage, encoding, playlists"]
+  C --> W["Web application<br/>and database"]
+  M -->|"video is ready"| W
+  M --> D["Its delivery network"]
+  D --> V["Viewer, with a<br/>ready-made player"]
+  W -->|"signed permission"| V
+```
+
+The team writes a web application and rents the rest. Two precautions keep the way open: keep the originals in a bucket of
+your own, and let the app get every address from your API. Then you can change the supplier later.
+
+**This is the better choice** as long as delivery costs less than the people who would replace it, and a bad evening of one
+supplier is no threat. The second supplier for delivery is then the first thing to add.
+
+## Outlook: live video
+
+A live lesson could use the same ladder, shield and steering. But a segment must be finished before anyone can load it, and
+everyone wants the same one in the same second. With segments of 6 seconds, viewers are [about 26 seconds
+late](../learn/enterprise-and-industry/media-and-streaming.mdx#why-live-is-late). Shorter pieces reduce the delay and
+multiply the requests. And encoding cannot be repeated later, so two encoders have to run at the same time.
+
+## Your turn
+
+**1. Loomhall wants to offer 4K.** Use Apple's highest HEVC rung for it, 16,800 kbit/s, and assume that 10% of the hours are
+watched in 4K. What happens to traffic, and what would you do?
+
+<details>
+<summary>Answer</summary>
+
+The new average is 0.9 × 2.5 + 0.1 × 16.9 = 3.94 Mbit/s, 58% more. The peak rises from 150 to 237 Gbit/s, and the bill nearly
+as much. Offer it only to members and only on large screens, and agree on the volume with both CDNs first.
+
+</details>
+
+**2. The finance department wants to cancel CDN B and save $50,800 a month.** What else changes, and what do you answer?
+
+<details>
+<summary>Answer</summary>
+
+On the evening of the failure, 16,800 viewers have nowhere to go. After three hours, 16,800 × 3 = 50,400 hours are lost, or
+0.42% of the month, so the target is missed. The company also loses an argument in its negotiation, where $123,000 are at
+stake.
+
+</details>
+
+**3. A court orders that a video must be gone within one minute, everywhere.** Which parts of the design prevent this, and
+what would you change?
+
+<details>
+<summary>Answer</summary>
+
+New playbacks stop at once. But a cookie is valid for 6 hours, and the segments are in the caches of both CDNs. Give cookies
+a life of about a minute and renew them during playback, or keep a list of blocked videos at the edge. Remove the copies
+from both CDNs and from the shield, and measure how long this takes. What a viewer has recorded is out of reach.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IETF, [RFC 8216: HTTP Live Streaming](https://www.rfc-editor.org/rfc/rfc8216): playlists, versions with the same times, and
+  the distance of three segments. The [draft of the second
+  edition](https://datatracker.ietf.org/doc/html/draft-pantos-hls-rfc8216bis) adds content steering and the pause of two
+  minutes.
+- R. Pantos and M. Vershen, [Pathway-based Content
+  Steering](https://datatracker.ietf.org/doc/html/draft-pantos-content-steering-04), draft of May 2026: the answer format,
+  300 seconds as the recommended time, and what players do if a network or the steering fails.
+- ETSI, [TS 103 998: DASH content
+  steering](https://www.etsi.org/deliver/etsi_ts/103900_103999/103998/01.01.01_60/ts_103998v010101p.pdf): the same answer
+  format for DASH.
+- DASH Industry Forum, [Timing model](https://dashif.org/Guidelines-TimingModel/): the MPD and its segments. The standard
+  itself is ISO/IEC 23009-1.
+- CTA, [CTA-5005-B: DASH-HLS
+  interoperability](https://cdn.cta.tech/cta/media/media/resources/standards/cta-5005-b-final.pdf): one set of CMAF segments
+  for both.
+- Apple, [HLS authoring
+  specification](https://developer.apple.com/documentation/http-live-streaming/hls-authoring-specification-for-apple-devices):
+  the bitrates, 6 seconds, the rung for the start, and the limit of 192 kbit/s.
+- S. Krishnan and R. Sitaraman, [Video Stream Quality Impacts Viewer
+  Behavior](https://groups.cs.umass.edu/ramesh/wp-content/uploads/sites/3/2019/12/Video-stream-quality-impacts-viewer-behavior-inferring-causality-using-quasi-experimental-designs.pdf):
+  start time and rebuffering.
+- T. Huang and others, [A Buffer-Based Approach to Rate
+  Adaptation](https://web.stanford.edu/class/cs244/papers/sigcomm2014-video.pdf), 2014: 10 to 20% fewer stops.
+- P. Ranganathan and others, [Warehouse-Scale Video
+  Acceleration](https://research.google/pubs/warehouse-scale-video-acceleration-co-design-and-deployment-in-the-wild/), 2021:
+  encoding in pieces, one decoding for all outputs, and effort by popularity.
+- IETF, [Resumable Uploads for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/): the state of the
+  draft.
+- Amazon S3, [Multipart upload limits](https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html), [Storage
+  classes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) and
+  [Performance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html): parts, the shortest time that is charged, and gradual scaling.
+- Amazon CloudFront, [Origin Shield](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/origin-shield.html)
+  and [signed
+  cookies](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-choosing-signed-urls-cookies.html):
+  merged requests, several CDNs behind one shield, and access to all files of a video.
+- Amazon Web Services, prices for [CloudFront](https://aws.amazon.com/cloudfront/pricing/),
+  [S3](https://aws.amazon.com/s3/pricing/) and [Fargate](https://aws.amazon.com/fargate/pricing/). The numbers come from its
+  public price files for
+  [CloudFront](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudFront/current/index.json),
+  [S3](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.json), [data
+  transfer](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/eu-central-1/index.json) and
+  containers.
+- European Union, [Regulation 2022/2065 (Digital Services
+  Act)](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32022R2065), Article 16: reports of illegal content.

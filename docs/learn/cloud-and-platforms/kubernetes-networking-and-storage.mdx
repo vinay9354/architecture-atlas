@@ -1,0 +1,233 @@
+---
+title: Networking and storage in Kubernetes
+description: How a request finds a pod, how to open a service to the internet, how to forbid all other traffic, and what happens to a disk when its pod moves.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+Your shop runs in [pods](./kubernetes.mdx). A pod lives for days or minutes, and each new one has a new address. Yet customers must
+reach the shop, the shop must reach its database, and a test program of another team should reach neither. And if a pod with
+a database moves to another machine, what happens to its data?
+
+Kubernetes defines the rules for this and leaves the work to **plugins**. That is why the same files can behave differently in two
+clusters. It pays to know which promise comes from Kubernetes, and which from your plugin.
+
+After this lesson you can:
+
+- follow a request from the internet to a pod, and choose the right kind of service;
+- forbid all traffic that you did not allow, without breaking name lookup;
+- predict where a pod with a disk can start again.
+
+You should know [pods and services](./kubernetes.mdx) and what a [load balancer](../system-design/load-balancing.mdx) does.
+
+## One flat network
+
+Every pod gets its own address, and **every pod can reach every other pod directly**, on any node. Without further rules, that also
+holds for pods of other teams.
+
+A network plugin makes this work. There are two designs:
+
+| Design                      | Where pod addresses come from           | Good                                             | Watch out                                       |
+| --------------------------- | --------------------------------------- | ------------------------------------------------ | ----------------------------------------------- |
+| Separate network (overlay)  | A range that exists only in the cluster | Uses few addresses of your cloud network         | Systems outside usually see the node, not the pod |
+| Part of your cloud network  | The same range as your machines         | Firewalls and logs outside see the real pod      | Uses many addresses                             |
+
+With the second design, calculate before you choose the size of the network. Assume 20 nodes per zone, and a plugin that gives each node 32
+addresses for pods and one for itself. That is 20 × 33 = 660 addresses. A network with 256 addresses is full at the eighth node, and then
+new pods do not start. How to plan ranges is in [A network plan for the cloud](../networking-and-security/cloud-network-plan.mdx).
+
+## Three kinds of service
+
+A **service** gives changing pods one fixed name and address. How the list of ready pods stays current is explained in [Service
+discovery](../system-design/service-discovery-and-configuration.mdx). Here is what you choose:
+
+| Kind           | What you get                                               | Use it for                                  |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------- |
+| `ClusterIP`    | An address that works only inside the cluster. The default | Calls between services                      |
+| `LoadBalancer` | A load balancer of the cloud provider in front of it       | One entry from outside                      |
+| Headless       | No shared address. DNS returns the addresses of the pods   | Databases and clients that choose a pod themselves |
+
+There is also `NodePort`, which opens a port on every node. It is mostly a building block for load balancers.
+
+The short name `payments` works inside the same namespace. From another namespace, write `payments.shop`, where `shop` is the
+namespace. For outside names there is a small trap. By default, a name with fewer than five dots is first tried with the endings of the
+cluster. `api.partner.example` can cause several useless lookups before the right one. A dot at the end, `api.partner.example.`, avoids them. It
+is worth it only for names that you look up very often.
+
+## The way in from outside
+
+One cloud load balancer for each service gets expensive, and every team has to look after its own certificates. So clusters usually have
+one shared entrance that looks at the host name and the path, and passes the request to the right service.
+
+```mermaid title="From the internet to a pod"
+flowchart TB
+  U["Customer"] -->|"HTTPS"| L["Cloud load balancer"]
+  L -->|"passes on"| G["Gateway: shared entrance"]
+  G -->|"shop.example/cart"| S1["Service cart"]
+  G -->|"shop.example/search"| S2["Service search"]
+  S1 -->|"only ready pods"| P1["Pods of cart"]
+  S2 -->|"only ready pods"| P2["Pods of search"]
+```
+
+The current way to describe this is the **Gateway API**. It divides the work between two groups:
+
+- The platform team writes a **Gateway**: which ports are open, which certificates are used, who may attach routes.
+- Each product team writes an **HTTPRoute**: which host and path lead to its service.
+
+```yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: cart
+spec:
+  parentRefs:
+    - {name: public, namespace: gateways}
+  hostnames: [shop.example]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /cart}
+      backendRefs:
+        - {name: cart, port: 80, weight: 95}
+        - {name: cart-next, port: 80, weight: 5}
+```
+
+The weights send 5% of the requests to a new version, so you can compare before you go on.
+
+You will also meet the older **Ingress**. It still works, but it is frozen and gets no new features, and the Kubernetes project
+recommends the Gateway API. Both are only descriptions. A program in the cluster, the controller, has to carry them out. The
+popular controller Ingress NGINX was retired in March 2026 and gets no more security fixes. If you still run it, plan the move.
+
+What else belongs at this entrance is in [Reverse proxy and API gateway](../system-design/reverse-proxy-and-api-gateway.mdx).
+
+## Close everything, then open what you need
+
+If one pod is taken over by an attacker, the flat network shows him all the others. A **NetworkPolicy** limits who may talk to whom. The
+rules are simple, but different from an ordinary firewall:
+
+- As long as no policy selects a pod, everything is allowed.
+- As soon as one policy selects it for a direction, only what some policy allows passes in that direction.
+- Policies only add permissions. There is no “deny” rule, and order does not matter.
+- Both ends must agree: the sender may send, **and** the receiver may receive.
+
+So begin with a policy that selects all pods of the namespace and allows nothing. Then open single paths:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: deny-all}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-dns}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+```
+
+The second one is easily forgotten. Without it no pod can look up a name, and everything looks broken at once.
+
+**The biggest trap: a policy works only if your network plugin enforces it.** If it does not, Kubernetes stores the policy without a warning, and all
+traffic still passes. So test it. From a pod that must not have access, try to connect. If it succeeds, you have a text file and
+not a wall.
+
+A policy knows addresses, ports and labels. It cannot allow “the website of our partner” by name, and it encrypts nothing. For encryption and proven identity
+between services, see [Do you need a service mesh?](./service-mesh.mdx)
+
+## Disks: the pod can move, can the disk?
+
+What a container writes is lost with the container. For data that must stay, a pod asks for a disk with a **PersistentVolumeClaim**: “10 GiB,
+of the fast kind”. A storage plugin creates the disk and connects it to the node on which the pod runs.
+
+The most important question is **where the disk can be used**. The usual cloud disk belongs to one zone and is attached to one node.
+
+| Event                              | What happens to a pod with such a disk                                    |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| The container crashes              | It starts again on the same node, with its data                           |
+| The node fails                     | A new pod in the **same zone** can take over the disk, after some minutes |
+| The zone fails                     | The pod waits. No other zone can reach the disk                           |
+
+So the third row needs copies of the data in other zones. The database itself has to make them, or a managed service does it for you.
+
+Three settings to look up in your cluster:
+
+- **Deleting.** For disks that are created on demand, the default is that the disk is deleted with the claim. For important data choose `Retain`.
+- **When the disk is created.** With `WaitForFirstConsumer`, Kubernetes first chooses the node and then creates the disk in that zone. With
+  `Immediate`, the disk may appear in a zone where the pod finds no room.
+- **How many may write.** `ReadWriteOnce` means one **node**, not one pod. Two pods on the same node can both write. Only `ReadWriteOncePod`
+  guarantees a single one.
+
+A database cluster inside Kubernetes uses a **StatefulSet**, which gives each pod a fixed name and its own disk. Running one well is
+work for an [operator](./kubernetes-controllers-and-operators.mdx) and a team that knows the database.
+
+## What to choose
+
+| You need                                | A good start                                          | What it costs                                  |
+| --------------------------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| Calls inside the cluster                | `ClusterIP`                                           | Nothing                                        |
+| Several websites and APIs outside       | One gateway, with a route for each team               | A shared part that must not fail               |
+| Protection between teams                | Deny all, then allow. Test it                         | Each new connection needs a rule               |
+| A relational database                   | A managed database outside the cluster                | A price per hour, and less freedom             |
+| Temporary files                         | An `emptyDir` volume                                  | The files are gone with the pod                |
+
+### Common mistakes
+
+- **Trusting a policy that nobody tested.** Put the forbidden connection into your automatic tests.
+- **A rolling update with one disk.** The new pod waits for the disk, and the old pod waits for the new one. Use the strategy `Recreate`
+  or a StatefulSet.
+- **Treating copies of a pod as copies of the data.** Three pods with three empty disks are not a database with three copies.
+
+[Lab 12](../../practice/labs/lab-12-local-kubernetes-deployment.md) includes a policy that denies everything, and a test that proves it.
+
+## Check yourself
+
+<Quiz
+  question="You apply a policy that denies everything. A pod from another team can still reach your service. What is the most likely reason?"
+  options={[
+    {text: 'Another policy with a higher priority allows it.', why: 'These policies have no priority. If your team wrote no policy that allows it, nothing does.'},
+    {
+      text: 'The network plugin does not enforce policies.',
+      correct: true,
+      why: 'Kubernetes accepts and stores the policy anyway. Only a test shows whether anything carries it out.',
+    },
+    {text: 'Policies work only between nodes, not between namespaces.', why: 'They work on pods, and can select them by namespace as well as by label.'},
+  ]}
+/>
+
+<Quiz
+  question="A pod uses a disk in zone A. Zone A loses power for three hours. Zones B and C work. What happens to the pod?"
+  options={[
+    {text: 'It starts in zone B, and the disk is attached there.', why: 'The usual cloud disk exists in one zone only.'},
+    {text: 'It starts in zone B with an empty disk.', why: 'Kubernetes does not replace a disk with an empty one. The pod is tied to its claim.'},
+    {
+      text: 'It cannot start again until zone A is back.',
+      correct: true,
+      why: 'The disk is there, so the pod has to be there too. To go on, you need a second copy of the data in another zone.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, when the newest Kubernetes version was 1.38.
+
+- Kubernetes, [Services, load balancing and networking](https://kubernetes.io/docs/concepts/services-networking/): the network model.
+- Kubernetes, [Service](https://kubernetes.io/docs/concepts/services-networking/service/) and [DNS for services and
+  pods](https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/): kinds of service, names, five dots.
+- Gateway API, [API overview](https://gateway-api.sigs.k8s.io/docs/concepts/api-overview/): roles and routes. Kubernetes,
+  [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/): frozen.
+- Kubernetes, [Ingress NGINX retirement](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/).
+- Kubernetes, [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/): how rules add up, and what
+  they cannot do.
+- Kubernetes, [Persistent volumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) and [Storage
+  classes](https://kubernetes.io/docs/concepts/storage/storage-classes/): writing modes, deletion and the time of creation.

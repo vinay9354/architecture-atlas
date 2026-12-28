@@ -9,7 +9,7 @@ checked: 2026-12-18
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
 Event Queue for carrier scans, the `order.dispatched` integration event, and the clickstream event log as the
-[messaging](../../learn/software-and-apis/messaging.md) pages build them.
+[messaging](../../learn/software-and-apis/index.md) pages build them.
 
 **Questions:** 12 (4 per level)
 
@@ -26,7 +26,7 @@ the consumer: if the consumer does its work and the ack is lost, the broker rede
 message. The consumer must detect repeats itself, using an idempotency key that identifies the
 operation, recorded in the same transaction as the side effect (a unique constraint in the same
 database is simplest); otherwise the gap between the two reintroduces the duplicate.
-([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md))
+([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx))
 
 </details>
 
@@ -43,7 +43,7 @@ couples every consumer to the producer's internals, so any refactoring breaks st
 Translating at the boundary (often in the same transaction that writes the outbox row) keeps the
 internal model free to change. Domain events may be many and short-lived; integration events
 should be few, coarse, and long-lived.
-([Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md))
+([Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx))
 
 </details>
 
@@ -58,7 +58,7 @@ processing: at-least-once, because a crash between processing and commit reproce
 so the sink must be idempotent. In the same transaction as the output: exactly-once, but only when
 the output is the same log (a read-process-write step with transactions) or a store that can hold
 the offsets atomically with the data.
-([Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md))
+([Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx))
 
 </details>
 
@@ -75,7 +75,7 @@ partitions kept for a retention period; the consumer tracks an offset per partit
 topic: a copy per subscription, each behaving like a queue; per-subscription state. Event bus:
 routes events to targets by rules on content; usually nothing tracked. Products borrow each
 other's features, so classify by primary model, then check what is borrowed.
-([Messaging technologies compared](../../learn/software-and-apis/messaging-technologies-compared.md))
+([Messaging technologies compared](../../learn/software-and-apis/messaging-technologies-compared.mdx))
 
 </details>
 
@@ -95,7 +95,7 @@ evenly by 3 zones and by group sizes 1, 2, 3, 4, 6, 8, 12, and 24. A 1-hour outa
 740 × 3,600 = 2,664,000 events; 24 × 100 = 2,400/s against 740/s still arriving drains 1,660/s,
 so about 2,664,000 ÷ 1,660 ≈ 1,600 s, roughly 27 minutes (the page's 30-minute case drains in
 about 13 minutes).
-([Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md))
+([Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx))
 
 </details>
 
@@ -112,7 +112,7 @@ absorb the burst; the design adds processors when the oldest message is older th
 to a ceiling the database can absorb, and alerts on lag. Slowing the ingestor would make the
 carrier retry and amplify the burst. One such backlog a month pushes about 0.35% of events past
 NFR-1's 60 seconds, within its 1% allowance.
-([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md))
+([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx))
 
 </details>
 
@@ -129,7 +129,7 @@ applies state precedence: a cancellation with a higher version was seen, so the 
 message is suppressed. Bronze appends the event as received, with log position and ingestion time;
 Silver later deduplicates on `(source, id)` and orders by `(order_id, order_version)`. The rules
 differ because the side effects differ: a database row, a message to a person, an append-only file.
-([Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md))
+([Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx))
 
 </details>
 
@@ -147,7 +147,7 @@ history and a new consumer must replay retained events, which a queue cannot do 
 deleted them. Moving tracking onto the log would rebuild per-message retries, receive limits, and
 a DLQ on top of offsets, a poison scan would block its partition, and a working system would be
 rewritten for no requirement.
-([Messaging technologies compared](../../learn/software-and-apis/messaging-technologies-compared.md))
+([Messaging technologies compared](../../learn/software-and-apis/messaging-technologies-compared.mdx))
 
 </details>
 
@@ -166,7 +166,7 @@ length with expiry, because a newer price supersedes an older one. Email sends: 
 limiting and prioritization, with load shedding of low-value sends under a large backlog and a DLQ
 for failures. Trade-off accepted: some loss or delay where it is cheap. What would change it: the
 downstream becoming the bottleneck, where scaling consumers only moves the pile-up.
-([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md))
+([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx))
 
 </details>
 
@@ -184,7 +184,7 @@ subscriptions, so a missing compensation is easy to miss and stuck returns need 
 Trade-off accepted: an orchestrator to build and run, and services that receive commands. Keep
 choreography for fan-out: the orchestrator publishes integration events (return completed) that
 other teams consume. Revisit if the flow shrinks to two or three independent steps.
-([Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md))
+([Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx))
 
 </details>
 
@@ -202,7 +202,7 @@ click becomes two records), so the collector must set an event ID and downstream
 on it. The lakehouse write is outside the transaction: make it an upsert keyed by event ID or store
 offsets atomically with the rows. The email is a side effect: emit a record and send from a
 consumer that deduplicates on an idempotency key. Cost accepted: commit interval adds latency.
-([Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md))
+([Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx))
 
 </details>
 
@@ -219,7 +219,7 @@ Kafka protocol already keeps clients and connectors portable. Trade-off accepted
 quotas and any features in preview. What would change the decision: managed quotas or features
 blocking a requirement, dedicated platform staff, or a large steady volume with a cost case made
 in the team's own numbers. Record it as a new ADR.
-([Messaging technologies compared](../../learn/software-and-apis/messaging-technologies-compared.md))
+([Messaging technologies compared](../../learn/software-and-apis/messaging-technologies-compared.mdx))
 
 </details>
 
@@ -230,6 +230,6 @@ in the team's own numbers. Record it as a new ADR.
 - 6-9: reread the pages linked in the answers you missed, then do
   [Lab 03](../labs/lab-03-queue-retries-and-dead-letter.md) (queue with retries and a dead-letter
   queue) and [Lab 04](../labs/lab-04-idempotency-and-duplicates.md) (idempotency and duplicates).
-- Under 6: start again from [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md)
+- Under 6: start again from [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx)
   and build the choreographed saga in [Lab 16](../labs/lab-16-event-driven-workflow.md) rather than
   reading only.

@@ -46,9 +46,9 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   data. (2) Where and how customer identifiers are pseudonymized, and how erasure reaches every
   layer and every old snapshot. (3) Commit interval, compaction, and snapshot expiry, which decide
   whether the platform drowns in small files.
-- **Read first.** [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md);
-  [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md);
+- **Read first.** [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx);
+  [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
   [Case study 12](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md).
 - **Status.** Full exercise: [Design an analytics data lake](./data-lake.md).
 
@@ -94,9 +94,9 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
        and who decided that?
     2. A customer is erased: which warehouse rows, snapshots, and extracts change, and how do you
        prove it?
-- **Read first.** [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.md);
-  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md);
-  [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md);
+- **Read first.** [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx);
+  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx);
+  [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx);
   [Data lake exercise](./data-lake.md) (the Gold layer this warehouse builds on).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
@@ -110,9 +110,9 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   micro-batches. (2) The serving store for fresh aggregates and how dashboards query it. (3) Late and
   duplicate events: exact counts with exactly-once processing, or approximate counts reconciled
   later against the lakehouse.
-- **Read first.** [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md);
-  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md);
-  [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md).
+- **Read first.** [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx);
+  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx);
+  [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx).
 - **Status.** Full exercise: [Design real-time analytics](./real-time-analytics.md).
 
 ### Log aggregation
@@ -160,10 +160,10 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
        4.3 GB wait?
     2. Which field lets an engineer find every line of one customer's failed checkout without logging
        the customer's name?
-- **Read first.** [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.md);
-  [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md);
+- **Read first.** [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
+  [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx);
   [Lab 11: tracing and structured logging](../labs/lab-11-tracing-and-structured-logging.md);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
   [Case study 07](../../case-studies/centralized-logging-and-security-monitoring.md).
 - **Status.** Guided exercise (this page). A buffered, tiered logging pipeline is worked end to end
   for a different company in
@@ -206,9 +206,9 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
 - **Self-check.**
     1. Supplier 17 resends a corrected Tuesday file on Thursday: what does each layer hold afterwards?
     2. How does carrier finance learn that one of the 12 invoice files did not arrive?
-- **Read first.** [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md);
-  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.md);
-  [Storage architecture](../../learn/data/storage.md);
+- **Read first.** [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx);
+  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx);
+  [Storage architecture](../../learn/data/storage.mdx);
   [Job scheduler exercise](./job-scheduler.md).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
@@ -221,8 +221,8 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
 - **Decisions that dominate.** (1) The initial snapshot and the handover to streaming without gaps
   or duplicates. (2) Ordering, deletes, and schema changes as they reach consumers. (3) Replication
   slot safety: what happens to the OMS disk when the pipeline stops.
-- **Read first.** [Relational databases and SQL internals](../../learn/data/relational-databases.md);
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md);
+- **Read first.** [Relational databases and SQL internals](../../learn/data/relational-databases.mdx);
+  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx);
   [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md)
   (logical replication during a migration).
 - **Status.** Full exercise: [Design a CDC pipeline](./cdc-pipeline.md).
@@ -267,10 +267,10 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
     1. The feature store's reads slow to 300 ms: what do authorizations experience in the first
        minute, and in the second?
     2. What evidence shows why one payment was declined six months ago?
-- **Read first.** [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md);
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.md);
+- **Read first.** [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx);
+  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx);
   [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.md#fraud-and-financial-crime-controls)
+  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx)
   (fraud and financial-crime controls).
 - **Status.** Guided exercise (this page). Worked end to end in
   [Case study 13: real-time fraud detection pipeline](../../case-studies/real-time-fraud-detection-pipeline.md).
@@ -286,10 +286,10 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
   fresh "recently viewed" must be. (2) Training data from pseudonymized Silver tables, and how erasure
   and retention reach features and models. (3) Cold start, feedback loops, and evaluation offline
   versus with controlled experiments.
-- **Read first.** [Data lake exercise](./data-lake.md); [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.md);
-  [Caching architecture](../../learn/data/caching.md);
-  [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.md);
-  [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.md).
+- **Read first.** [Data lake exercise](./data-lake.md); [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx);
+  [Caching architecture](../../learn/data/caching.mdx);
+  [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx);
+  [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx).
 - **Status.** Full exercise: [Design a recommendation engine](./recommendation-engine.md).
 
 ### Search platform
@@ -338,15 +338,15 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
        each, and check the total against one minute.
     2. Merchandising boosts a brand for a weekend: how is the change reviewed, measured, and
        reverted?
-- **Read first.** [NoSQL databases](../../learn/data/nosql-databases.md) (search stores);
-  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.md);
-  [Caching architecture](../../learn/data/caching.md);
-  [Search architecture](../../learn/enterprise-and-industry/search-architecture.md);
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md);
-  [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.md) (search versus the catalogue
+- **Read first.** [NoSQL databases](../../learn/data/nosql-databases.mdx) (search stores);
+  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx);
+  [Caching architecture](../../learn/data/caching.mdx);
+  [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx);
+  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx);
+  [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx) (search versus the catalogue
   store).
 - **Status.** Guided exercise (this page); full write-up not planned. The
-  [search architecture](../../learn/enterprise-and-industry/search-architecture.md) page works AtlasMart
+  [search architecture](../../learn/enterprise-and-industry/search-architecture.mdx) page works AtlasMart
   product search end to end with sale-day numbers.
 
 ### Big-data processing
@@ -390,10 +390,10 @@ Bronze, Silver, and Gold. New figures introduced in a brief are marked "assumpti
 - **Self-check.**
     1. The job fails in month 9: what reruns, and what do dashboards show meanwhile?
     2. How do you show analytics that v2 differs from v1 only because of the 20-minute rule?
-- **Read first.** [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.md);
-  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.md);
+- **Read first.** [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx);
+  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.md).
+  [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ## How to grade your answer

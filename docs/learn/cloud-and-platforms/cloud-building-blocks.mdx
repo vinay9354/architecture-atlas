@@ -1,0 +1,228 @@
+---
+title: The building blocks of a cloud
+description: Region, zone, network, identity and account explained with one small system, and what the three large providers call them.
+level: beginner
+minutes: 18
+checked: 2026-12-28
+---
+
+A library wants an online registration for its courses. You open a cloud account and see more than a hundred services. Before you can
+start the first server, you are asked for a region, a network, a subnet, a security group and a role. Most people click “next”. A
+year later they discover that these five answers were the design.
+
+Every large cloud is built from the same few parts. They answer four questions:
+**where** does it stand, **who can reach it** over the network, **who may do what**, and **whose account** is it in?
+
+After this lesson you can:
+
+- place a small system in a region, zones and a network, and say why each part stands where it does;
+- give a program access to a service without storing a password;
+- translate the basic words between Amazon Web Services (AWS), Microsoft Azure and Google Cloud.
+
+It helps to know what an [IP address and a route](../networking-and-security/ip-routing-and-dns.mdx) are, and [who does what in the
+cloud](./cloud-service-models.mdx).
+
+## Where: regions and zones
+
+A **region** is an area of the world in which a provider has data centers, such as Frankfurt or Ohio. You choose it. Three things
+decide:
+
+- **Your users.** Distance costs time, on every request.
+- **The law and your contracts.** Some data must stay in a country or in the European Union.
+- **What is offered.** Not every service exists in every region, and prices differ.
+
+A **zone** is one of several separate places inside a region, with its own power, cooling and network. If one zone fails, the others are built
+to go on working. Microsoft says that its zones are usually within 100 kilometers of each other, and aims at less than about 2
+milliseconds there and back.
+
+At AWS, each region has at least three zones. At Azure, many regions have zones, but some have none. Check that before you choose.
+
+### What falls down together with a zone?
+
+This is the most useful question about any cloud service. Each one has a **scope**:
+
+| Scope        | If a zone fails                                      | Examples                                                         |
+| ------------ | ---------------------------------------------------- | ---------------------------------------------------------------- |
+| **Zonal**    | It is gone. You need a second one in another zone    | A virtual machine and its disk                                   |
+| **Regional** | The provider goes on in the other zones              | Amazon's standard object storage, many managed services          |
+| **Global**   | Nothing, but a mistake in it affects all regions     | Google's virtual networks and their firewall rules               |
+
+The provider does not spread your virtual machines over zones by itself. Two servers in one zone are two servers without power. How
+many copies you need is calculated in [High availability in numbers](../reliability-and-operations/high-availability.mdx).
+
+Nothing is copied to another **region** by itself either, unless you choose a service that does it. That is a separate and more expensive
+decision, see [reading and writing in several regions](../system-design/multi-region-reads-and-writes.mdx).
+
+## Who can reach it: the network
+
+A **virtual network** is your private piece of the provider's network. Machines inside have private addresses. Other customers cannot see
+them. You divide it into **subnets**, smaller ranges of addresses that each have their own rules for where traffic may go.
+
+For the library, two kinds are enough:
+
+- a **public** subnet, with a way in from the internet, for the load balancer only;
+- a **private** subnet, without a way in, for servers and database.
+
+Then there are **firewall rules**. They say who may talk to whom, and on which port. Good rules name a role, not an address: “the
+database accepts connections from the registration servers”. When a server is replaced, the rule still fits.
+
+```mermaid title="The library's registration in one region"
+flowchart TB
+  U["Visitor"] -->|"HTTPS"| LB["Load balancer, public subnets"]
+  subgraph NET["Virtual network"]
+    LB -->|"allowed"| A1["Server, zone a"]
+    LB -->|"allowed"| A2["Server, zone b"]
+    A1 -->|"database port only"| DB[("Database: main copy in zone a, standby in zone b")]
+    A2 -->|"database port only"| DB
+  end
+  A1 -->|"with a role"| O["Object storage, regional"]
+  A2 -->|"with a role"| O
+```
+
+If zone a fails, the load balancer sends everybody to the server in zone b, and the standby becomes the main database.
+
+**Beware of the ready-made network.** AWS gives each account a default network in each region. Every subnet in it is public, and each server that
+you start there gets a public address. Never put a database there. How to divide a real one is
+shown in [Planning a cloud network](../networking-and-security/cloud-network-plan.mdx).
+
+## Who may do what: identity
+
+The registration server must store course photos in object storage. The quick way: create an access key, a kind of user name and password for
+programs, and copy it into the configuration. Six months later the configuration is in a public code repository, and somebody else
+uses the key.
+
+The better way needs no key at all. You give the **server itself** an identity:
+
+1. Create an identity for this one job, for example `course-photos-writer`.
+2. Allow it exactly what is needed: write objects into the bucket `course-photos`. Nothing else.
+3. Attach it to the servers.
+4. When the program calls the storage service, it gets temporary credentials from the cloud. They expire on their own.
+
+This matters more than the network. A firewall rule decides whether a packet arrives. An identity decides whether somebody can **delete the
+firewall rule**. In the cloud, everything can be changed through one interface, so whoever has the rights has everything. People should
+therefore sign in with their normal company account and a second factor. More in [Identity and access
+management](../networking-and-security/identity-and-access-management.mdx).
+
+## Whose is it: the account
+
+An **account** is the container for everything above: the resources, the rights, the bill and the limits. By default, nobody in one account can
+touch anything in another. That makes it the strongest wall you can build yourself.
+
+The library should have two from the first day: one for trying things out, one for the real system. A test script that “deletes all
+databases” then cannot reach the real one. When there are more, read [One account is not enough](./multi-account-strategy.mdx).
+
+### The provider sets limits, and they surprise you on the busiest day
+
+A **quota** is the largest amount of something that an account may use, for example processors in one region. Many can be raised if you ask.
+Others are fixed, because the service is built that way.
+
+The library calculates, with assumed numbers:
+
+```text
+normal day:            2 servers × 4 processors =  8
+start of registration: 10 servers × 4           = 40
+a release on that day: old and new ones at once = 80
+```
+
+Suppose the quota is 64. Everything goes well in the test and on the first morning. Then somebody corrects a mistake at noon, and half of the new servers do
+not start. So calculate with the **largest moment**, not with the normal day. Ask early, because raising a quota is a request that
+somebody or something has to approve. And never copy a quota from an old document or a blog. Look it up in your own account.
+
+## The same parts, three languages
+
+| Part                       | AWS                               | Azure                                        | Google Cloud                                   |
+| -------------------------- | --------------------------------- | -------------------------------------------- | ---------------------------------------------- |
+| Account                    | Account                           | Subscription                                 | Project                                        |
+| Virtual network            | Virtual private cloud (VPC), in one region | Virtual network, in one region      | VPC network, **across all regions**            |
+| Subnet                     | In **one zone**                   | Across all zones of the region               | Across all zones of the region                 |
+| Firewall rules             | Security group                    | Network security group                       | VPC firewall rules                             |
+| Traffic between your own machines, if you set nothing | A new security group lets nothing in | Allowed inside the virtual network | Not allowed in a network you create |
+| Identity of a program      | IAM role                          | Managed identity                             | Service account                                |
+| Where you see your quotas  | Service Quotas                    | Quotas in the portal                         | Cloud Quotas                                   |
+
+A plan with one subnet for each zone comes from AWS. At Azure and Google it is not necessary. The row about traffic matters even
+more: the same drawing is closed at one provider and open at the next.
+
+## The other parts, and where to read on
+
+| Part                              | The question to ask                                  | Lesson                                                                         |
+| --------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Running code                      | Machine, container or function?                      | [Compute options](./compute-options.mdx)                                       |
+| Files and photos                  | Who may read them, and how long do they stay?        | [Object storage](../system-design/object-storage.mdx)                          |
+| Data                              | How will it be read?                                 | [Choosing a data store](../system-design/choosing-a-data-store.mdx)            |
+| Spreading requests                | What happens to a slow server?                       | [Load balancing](../system-design/load-balancing.mdx)                          |
+| Logs and measurements             | Can an intruder delete them?                         | [Logs, metrics and traces](../reliability-and-operations/logs-metrics-and-traces.mdx) |
+| Backups                           | Have we ever restored one?                           | [Disaster recovery](../reliability-and-operations/disaster-recovery.mdx)       |
+
+### Common mistakes
+
+- **Choosing the region that was preset.** Moving later means copying all data and building everything again.
+- **Everything in one zone**, because the first example in the documentation did so.
+- **One identity for all programs**, with all rights. Then every hole in one program opens everything.
+- **Building by hand in the web interface.** It is good for learning. For the real system, [describe the parts as
+  code](./infrastructure-as-code.mdx), so that you can build them a second time.
+
+## Check yourself
+
+<Quiz
+  question="You start two virtual machines in the same zone, behind a regional load balancer. The zone fails. What do visitors see?"
+  options={[
+    {text: 'Nothing unusual, because the load balancer is regional.', why: 'The load balancer survives, but it has no healthy server left to send visitors to.'},
+    {text: 'Slower pages, until the provider moves the machines.', why: 'Virtual machines are zonal. You have to start others in another zone, yourself or by a rule you set up.'},
+    {
+      text: 'An error, because both servers are gone.',
+      correct: true,
+      why: 'The scope of a virtual machine is its zone. Put the second one in another zone.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A program on a cloud server must write files to object storage. What is the best way to give it access?"
+  options={[
+    {
+      text: 'Attach an identity to the server that may write to this bucket.',
+      correct: true,
+      why: 'The program gets temporary credentials. There is no secret that could be copied, and the right covers one job.',
+    },
+    {text: 'Store an access key in the configuration, and change it every year.', why: 'For up to a year, everybody who sees the configuration has the key.'},
+    {text: 'Make the bucket public, but keep its name secret.', why: 'Names appear in links and logs. A secret name is not an access rule.'},
+  ]}
+/>
+
+<Quiz
+  question="A quota of 64 processors is enough for your busiest hour, which needs 40. When can it still fail?"
+  options={[
+    {text: 'Never, because 40 is less than 64.', why: 'The busiest hour is not always the largest moment.'},
+    {
+      text: 'During a release that starts the new servers before it stops the old ones.',
+      correct: true,
+      why: 'For some minutes you need 2 × 40 = 80 processors. Include such moments when you ask for a quota.',
+    },
+    {text: 'When a visitor opens the page from another region.', why: 'The quota counts what you run, not where visitors come from.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- AWS, [Regions and Zones](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html) and [AWS
+  Availability Zones](https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-availability-zones.html): regions are isolated and
+  copy nothing by themselves; at least three zones.
+- Microsoft, [What are Azure availability zones?](https://learn.microsoft.com/en-us/azure/reliability/availability-zones-overview):
+  definition, distance, delay, and regions without zones.
+- Google Cloud, [Regions and zones](https://docs.cloud.google.com/compute/docs/regions-zones): zonal, regional and global resources.
+- Networks: AWS, [How Amazon VPC works](https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html) (the default network) and
+  [Subnets](https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html) (one zone each); Microsoft, [What is Azure Virtual
+  Network?](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-overview); Google Cloud, [VPC
+  networks](https://docs.cloud.google.com/vpc/docs/vpc) (global networks, regional subnets, implied rules).
+- Firewall rules: AWS, [Create a security group](https://docs.aws.amazon.com/vpc/latest/userguide/creating-security-groups.html); Microsoft, [Network
+  security groups](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview) (default rules).
+- Identity: AWS, [IAM roles](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html); Microsoft, [Managed
+  identities](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview); Google Cloud, [Service
+  accounts](https://docs.cloud.google.com/iam/docs/service-account-overview).
+- AWS, [Data protection in Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html): storage over three zones.
+- Quotas: AWS, [What is Service Quotas?](https://docs.aws.amazon.com/servicequotas/latest/userguide/intro.html); Microsoft, [Quotas
+  overview](https://learn.microsoft.com/en-us/azure/quotas/quotas-overview); Google Cloud, [Cloud Quotas
+  overview](https://docs.cloud.google.com/docs/quotas/overview).

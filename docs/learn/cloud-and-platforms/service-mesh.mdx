@@ -1,0 +1,182 @@
+---
+title: Do you need a service mesh?
+description: What a service mesh adds between your services, how it does this with or without a proxy in each pod, what it costs, and when simpler means are enough.
+level: advanced
+minutes: 18
+checked: 2026-12-29
+---
+
+A new rule arrives: all traffic between your services must be encrypted, and each service must prove who it is. You have 40 services in
+four languages. You could change every one of them, hand out certificates, and renew them in time. Or you could take
+this work out of the services.
+
+A **service mesh** is a layer of proxies that carries the traffic between your services. A **proxy** here is a small program that
+receives a call and passes it on. A central part, the **control plane**, gives the proxies certificates and rules. Your code
+still makes a plain call, and the proxies do the rest.
+
+After this lesson you can:
+
+- say what a mesh gives you that Kubernetes alone does not;
+- compare a proxy in each pod with shared proxies, and estimate the cost;
+- decide against a mesh when something simpler is enough.
+
+You should know [services and network policies](./kubernetes-networking-and-storage.mdx) in Kubernetes.
+
+## What it adds
+
+| Ability                | With Kubernetes alone                         | With a mesh                                             |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------- |
+| Who may call whom      | By address and label, in a network policy     | By proven identity: “checkout may call payments”        |
+| Encryption             | Each service does it itself                   | Between all pods of the mesh, with certificates that renew themselves |
+| Balancing              | For each connection                           | Also for each request, which matters for [gRPC](../system-design/load-balancing.mdx#balancing-connections-or-requests) |
+| Retries and time limits | In the code of each service                  | One rule for all callers                                |
+| Sending 5% to a new version | At the entrance, with the Gateway API    | Also between two services inside                         |
+| Measurements           | What each service reports                     | Requests, errors and delay for each pair of services, in one form |
+
+The first two together are called **mutual TLS**: both sides show a certificate. The identity comes from the service account of the pod, which is its
+name badge in Kubernetes. The idea behind it is explained in [Zero trust networks](../networking-and-security/zero-trust-networks.mdx).
+
+## Where the proxies sit
+
+There are two designs. Istio, a widely used mesh, offers both.
+
+```mermaid title="A proxy in each pod, or one for each node"
+flowchart TB
+  subgraph S["Sidecar: one proxy in each pod"]
+    A1["Checkout"] -->|"plain, inside the pod"| X1["Proxy"]
+    X1 -->|"encrypted"| X2["Proxy"]
+    X2 -->|"plain, inside the pod"| B1["Payments"]
+  end
+  subgraph M["Ambient: one proxy on each node"]
+    A2["Checkout"] -->|"redirected"| N1["Node proxy"]
+    N1 -->|"encrypted"| N2["Node proxy"]
+    N2 -->|"delivered"| B2["Payments"]
+  end
+  S ~~~ M
+```
+
+**A sidecar** is a second container beside your program in the same pod. It understands every request, so it can do everything in the table. The
+price: each pod carries its own proxy, and when you update the mesh, all pods must restart.
+
+**Ambient mode** puts one small proxy on each node. It encrypts, and checks which service may connect to which. It does not look into the requests. If a service needs more, such
+as retries or rules for single paths, you add a **waypoint**, a shared proxy for this service or namespace. You pay for that part only where you
+use it.
+
+### What it costs, in numbers
+
+The Istio project publishes measurements for version 1.24, at 1,000 small requests per second for each proxy. A sidecar used about 0.20 processor cores and 60 MB of memory. A
+node proxy used 0.06 cores and 12 MB. A waypoint used 0.25 cores and 60 MB.
+
+Assume a cluster with 300 pods on 15 nodes, and take only the memory:
+
+- Sidecars: 300 × 60 MB = 18,000 MB, or 18 GB.
+- Node proxies: 15 × 12 MB = 180 MB. With 10 waypoints of 60 MB, it is 180 + 600 = 780 MB.
+
+These numbers are for one test. The memory grows with the number of services that a proxy knows. Measure in your own cluster.
+
+Delay is the smaller problem. Istio reports less than 1 millisecond for a call through two sidecars, even among the slowest 1%. But count the steps. If one page needs a chain of eight
+calls, the page pays eight times.
+
+The largest cost is not in any table: **people.** The mesh is on the path of every call. Somebody must update it, understand it at night, and
+answer the question “is it the mesh?” in every incident.
+
+## Three surprises
+
+**Retries multiply.** By default, Istio tries a failed HTTP request again up to two times. If your code also makes three attempts, one click can become 3 × 3
+= 9 requests, and they arrive when the called service is already in trouble. Decide on one place that repeats. A mesh also does not know if a repeat is
+safe. That depends on [whether your operation is idempotent](../distributed-systems/idempotency-and-delivery.mdx).
+
+**Encryption may be optional.** Istio starts in a mode that accepts both encrypted and plain connections, so that you can move service by service. That is
+useful for the move and wrong as the final state. Switch to the strict mode at the end, and test that a plain call is refused.
+
+**Identity is not permission for users.** The mesh proves that the call comes from checkout. Whether Anna may see order 1234 must still be decided by your
+application.
+
+## Simpler means
+
+Ask first which problem you have. Often one part is enough.
+
+```mermaid title="From the problem to the smallest solution"
+flowchart TB
+  Q{"What do you need inside the cluster?"}
+  Q -->|"block unwanted connections"| A["Network policies"]
+  Q -->|"only encryption between nodes"| B["Encryption by the network plugin"]
+  Q -->|"a canary for outside traffic"| C["Weights at the gateway"]
+  Q -->|"traces and measurements"| D["OpenTelemetry in the services"]
+  Q -->|"identity for each call, many services"| E["A service mesh"]
+```
+
+Suppose your system has six services. The entrance calls three of them, and all of them talk mainly to a managed database. The mesh would protect three short
+paths in the cluster. The path to the database leaves it, and needs its own encryption anyway. Network policies and TLS at the entrance do
+the same job here with far less to operate.
+
+Now suppose 40 services of eight teams call each other, and an auditor asks for encryption and identity on every path. Then a mesh saves work, because the
+alternative is to build the same thing in 40 places.
+
+| Situation                                                       | A good start                                      |
+| --------------------------------------------------------------- | ------------------------------------------------- |
+| A few services, one team                                        | No mesh                                           |
+| Encryption and identity are required between many services       | A mesh, with node proxies first                   |
+| Rules for single requests, for many services                    | Sidecars, or waypoints where they are needed      |
+| One mesh over several clusters, or with virtual machines        | Sidecars. At the end of 2026, Istio does not list ambient mode as ready for this |
+| Nobody has time to look after it                                | No mesh, whatever the wish list says              |
+
+### Common mistakes
+
+- **Introducing it everywhere on one day.** Begin with two services that can bear a failure, and add a namespace at a time.
+- **Installing a mesh to repair slow services.** It shows you where the time goes. It does not make the code faster.
+- **Forgetting the certificates.** If the control plane is down for long, pods cannot renew them, and calls begin to fail. Monitor the remaining lifetime.
+- **Counting only on the mesh for safety.** Keep the network policies. They also hold for pods that are not part of the mesh.
+
+## Check yourself
+
+<Quiz
+  question="Your code makes up to three attempts for each call. You add a mesh that also makes up to three. The called service is down. How many requests can one user action cause?"
+  options={[
+    {text: 'Three, because the mesh sees that the code already repeats.', why: 'The proxy cannot know that. For it, each attempt of your code is a new call.'},
+    {text: 'Six.', why: 'The attempts multiply. Each of the three attempts of the code becomes three in the proxy.'},
+    {
+      text: 'Nine.',
+      correct: true,
+      why: '3 × 3 = 9. Let only one place repeat, and limit how much may be repeated in total.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A team wants a mesh, because pods of other teams can reach its service. What do you suggest first?"
+  options={[
+    {
+      text: 'A network policy that allows only the known callers.',
+      correct: true,
+      why: 'That is exactly its job, and it needs no new layer. Check that your network plugin enforces it.',
+    },
+    {text: 'Ambient mode, because it needs less memory.', why: 'It would work, but it is a large tool for this problem. Somebody has to run it for years.'},
+    {text: 'Retries with a time limit.', why: 'They help with failures. They do not keep anybody out.'},
+  ]}
+/>
+
+<Quiz
+  question="All services are in the mesh, and Istio still has its first settings for mutual TLS. A pod outside the mesh sends a plain request. What happens?"
+  options={[
+    {text: 'It is refused, because the mesh encrypts everything.', why: 'Traffic between members is encrypted. Refusing others is a separate setting.'},
+    {
+      text: 'It is accepted, unless you switched to strict mode.',
+      correct: true,
+      why: 'The first setting accepts both kinds, to make the move easier. Strict mode closes the gap.',
+    },
+    {text: 'The mesh gives the pod a certificate.', why: 'Only members of the mesh receive an identity.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, when the newest Istio version was 1.32.
+
+- Istio, [Sidecar or ambient?](https://istio.io/latest/docs/overview/dataplane-modes/): both designs, delay, and what ambient mode does not
+  support yet.
+- Istio, [Performance and scalability](https://istio.io/latest/docs/ops/deployment/performance-and-scalability/): processor time and memory of
+  the proxies.
+- Istio, [Traffic management](https://istio.io/latest/docs/concepts/traffic-management/): retries by default.
+- Istio, [Security](https://istio.io/latest/docs/concepts/security/): identity, and the mode that accepts both kinds of connection.
+- Kubernetes, [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/): what they can and cannot do.

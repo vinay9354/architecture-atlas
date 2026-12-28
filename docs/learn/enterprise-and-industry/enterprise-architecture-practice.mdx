@@ -1,0 +1,190 @@
+---
+title: Know what the company runs
+description: How to make a list of all programs that people can trust, decide for each one whether to keep, replace or switch it off, and find out who would notice.
+level: intermediate
+minutes: 18
+checked: 2026-12-29
+---
+
+A customer writes to an online shop: “Please stop sending me text messages.” The support team switches them off. The next day, another
+message arrives.
+
+Nobody made a mistake. The shop has **four** programs that send messages to customers, and each has its own list of people who do not
+want any. The support team knew about one of them.
+
+No single project caused this. Each team built something sensible for its own problem. What is missing is somebody who looks at all
+programs together. **Enterprise architecture** is that work: knowing what the whole company runs, agreeing on a few common rules, and
+deciding what changes in which order, over years.
+
+After this lesson you can:
+
+- build a list of programs that stays true;
+- sort programs into keep, improve, replace and switch off;
+- find out who depends on a program before you touch it.
+
+You should know what [current and target state](../architecture-practice/current-and-target-architecture.mdx) mean for a single system.
+Here the same question is asked for a hundred. The shop is AtlasMart, our fictional example, and its numbers are assumptions.
+
+## What an enterprise architect does, and does not do
+
+A [solutions architect](../architecture-practice/the-solutions-architect-role.mdx) asks, “What should this system look like?” An enterprise
+architect asks, “Of everything we run, what should we change next?” Sometimes the answer makes one system a little worse, so that the whole gets
+better. A team may have to give up its favorite tool because the company cannot look after five of the same kind.
+
+Three things are easily confused with this work:
+
+- **Drawing pictures.** A picture that changes no decision is decoration.
+- **Approving every design.** If each change waits for one group, that group becomes the traffic jam. How to share out decisions is shown in [Record and
+  review decisions](../architecture-practice/decisions-and-governance.mdx).
+- **Introducing a method from a book.** Methods can help. [Enterprise architecture frameworks](./enterprise-architecture-frameworks.mdx) shows how to
+  take only what you need.
+
+## Start with a list
+
+The list of all programs is called the **application portfolio**. Seven facts for each program are enough to begin:
+
+| Fact                                         | What you need it for                                    |
+| -------------------------------------------- | ------------------------------------------------------- |
+| What is it for?                              | So that you notice when two do the same                 |
+| Who decides about it, and who looks after it? | Without a name, nothing ever happens                    |
+| Who and what depends on it?                  | To see what breaks                                      |
+| What data does it hold?                      | Personal data needs more protection, and must be deleted |
+| What does it run on, supported until when?   | To plan before the support ends                         |
+| What does it cost each month?                | To see what switching it off would bring                |
+| How well does it fit?                        | See the next section                                    |
+
+The hard part is not writing the list. It is keeping it true. If you ask everybody by email, you have a nice table after half a year, and it is
+already wrong.
+
+So let machines fill in whatever they can:
+
+- **Labels on cloud resources** give the owner, the cost and the kind of data. Refuse to start anything without an owner label.
+- **Network records** show which program really talks to which.
+- **Bills** show programs that nobody mentioned. Somebody pays for them each month.
+
+People add only what no machine knows: how useful a program is, and what should become of it.
+
+## Sort: four boxes
+
+Now give each program two marks from 1 to 5. The people who work with it judge how well it **fits the work**. The people who run it judge its
+**technical condition**: can it be repaired, is it secure, does the maker still support it?
+
+The two marks lead to one of four boxes. The method is called **TIME**, after the first letters. It is attributed to the research company Gartner.
+
+| Fits the work | Technical condition | Box           | Meaning                                                   |
+| ------------- | ------------------- | ------------- | --------------------------------------------------------- |
+| Good          | Good                | **Invest**    | Put your money here                                       |
+| Poor          | Good                | **Tolerate**  | Leave it, spend nothing, look again next year             |
+| Good          | Poor                | **Migrate**   | The work matters, but this program is the wrong tool for it |
+| Poor          | Poor                | **Eliminate** | Switch it off                                             |
+
+AtlasMart did this for 120 programs in its old data center. A mark of 3 or more counts as good.
+
+| Box       | Programs | Share |
+| --------- | -------: | ----: |
+| Invest    |       34 |  28 % |
+| Tolerate  |       60 |  50 % |
+| Migrate   |       12 |  10 % |
+| Eliminate |       14 |  12 % |
+
+Look at the last row. If one of these programs costs 25 cost units a month, all 14 cost 14 × 25 = 350 a month, or 4,200 a year. Switching off is work too. At
+10 working days each, it takes 140 days, and somebody has to plan them. But these programs never have to be moved, tested or repaired again.
+
+### The box is a first guess
+
+The warehouse program gets a 4 for its work and a 2 for its condition. That says “migrate”: buy another one. But why is the condition poor? Only because the
+**computers** under it are old. The program itself does what the warehouse needs. So AtlasMart keeps it and gives it new computers.
+
+Be careful with the word “migrate”. Here it means “replace this program”. In a cloud project, it means “move it somewhere else”.
+That is a separate decision, and it comes later: [What to do with an old system](./legacy-modernization.mdx).
+
+## Who would notice?
+
+One of the 14 programs sends text messages. It gets a 2 and a 1, and the shop has a newer service that does the same. So switch it off?
+
+```mermaid title="Two programs still need the old message sender"
+flowchart TB
+  O["Order system"] -->|"order confirmed"| S["Old message sender: switch off?"]
+  R["Reminder tool, also to be switched off"] -->|"parcel comes today"| S
+  S -->|"text message"| C["Customers"]
+  N["New message service"] -->|"text message"| C
+  O -.->|"must move here first"| N
+```
+
+On the day it is switched off, customers would get no order confirmations. No alarm would ring, because a message that nobody sends causes no error.
+
+Count for each program how many others depend on it. The order system has 11, the warehouse program 6, the message sender 2, and the program for
+travel expenses none. This number tells you three things:
+
+- **What comes first.** A program that nobody depends on can go tomorrow. One with 11 is changed in small steps, behind an interface that stays the same.
+- **What needs the best protection.** If 11 others stop with it, it matters more than its own users say.
+- **When you may switch off.** At zero, and not before.
+
+“Nobody uses it” is a guess until the network records agree. Go in this order:
+
+1. Move everyone who depends on it.
+2. Watch the network for 30 days. Is there really no more traffic? Think of work that is done only once a year.
+3. Switch it off, but do not delete it. If somebody calls, switch it on again.
+4. Then delete it for good: accounts, passwords, firewall rules, and data that you no longer have to keep.
+
+Leave out the fourth step, and an open door remains into an empty house.
+
+## A few rules for everybody
+
+Six kinds of database need six kinds of knowledge. So most companies keep a short list of technologies, with one word for each. A
+well-known model is the Technology Radar of the company Thoughtworks. Its words are **adopt**, **trial**, **assess** and **caution**. (The last one used to be “hold”, and you will still see that in many
+companies.)
+
+A rule needs exceptions, and an exception needs an **end date**. “This team may use another database until June, then we look again.” Without the date,
+the exception becomes a second rule. And if everybody asks for the same exception, change the rule.
+
+### Who does this work?
+
+One central team is far away from the work, and everybody waits for it. With nobody in the middle, nobody sees that four programs send messages. So with
+several teams, a small group in the middle and one person in each team usually fits best. AtlasMart has two people in the middle and one in each of its eight teams.
+With 20 programs, one person with a table is enough.
+
+### Common mistakes
+
+- **Perfection first.** Begin with the 20 most expensive programs.
+- **“Switch off” without a date and a name.** Then the program still runs next year.
+- **The list lies open for everybody.** It shows all weak spots of the company. Protect it accordingly.
+
+You know now what exists. Where should the money go first? That is the subject of [Plan by what the business must be able to do](./capability-maps-and-roadmaps.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A program fits the work very well, but its technical condition is poor. The reason is an operating system that is no longer supported. What do you do?"
+  options={[
+    {text: 'Buy another program, because the box says “migrate”.', why: 'The box is a first guess. Here you would give up a program that people like, only because of what lies under it.'},
+    {
+      text: 'Keep it, renew what is under it, and note the reason.',
+      correct: true,
+      why: 'The poor mark comes from the operating system and not from the program. Repair the cause, and the mark improves.',
+    },
+    {text: 'Tolerate it, because people are happy with it.', why: 'A system without security updates gets more dangerous each month. “Tolerate” is for programs in good condition.'},
+  ]}
+/>
+
+<Quiz
+  question="You want to switch off an old program. Its owner says that nobody uses it. The network records show one connection, on the first of each month. What does that mean?"
+  options={[
+    {
+      text: 'Something depends on it, perhaps the monthly closing.',
+      correct: true,
+      why: 'A rare connection is often an important one. Find out who it is, move them, and then watch again for at least a month.',
+    },
+    {text: 'One connection a month is too little to matter.', why: 'The salaries are paid once a month too. How often something happens says nothing about how important it is.'},
+    {text: 'The records are wrong, because the owner knows best.', why: 'The owner knows the people who use it. Other programs do not call the owner.'},
+  ]}
+/>
+
+## Sources
+
+- SAP, [Introducing the application rationalization use
+  case](https://learning.sap.com/courses/mastering-advanced-sap-leanix-knowledge-for-enterprise-architecture-success/introducing-the-application-rationalization-use-case_f2dfe424-3951-477a-bfa7-116e59f1d86c):
+  the four boxes of TIME, attributed to Gartner. Gartner's own text is only for paying customers. Checked on 29 December 2026.
+- Thoughtworks, [Technology Radar: questions and answers](https://www.thoughtworks.com/radar/faq): the four words and their meaning. Checked on 29 December
+  2026.
+- The Open Group, [The TOGAF Standard](https://www.opengroup.org/togaf): enterprise architecture as a discipline. Checked on 29 December 2026.

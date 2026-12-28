@@ -11,7 +11,7 @@ checked: 2026-12-05
 
 ## Goal and expected result
 
-You will run a miniature of the evaluation pipeline from [AI evaluation](../../learn/generative-ai/ai-evaluation.md)
+You will run a miniature of the evaluation pipeline from [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx)
 for the **AtlasMart support knowledge assistant** (answers support agents' questions from
 the knowledge base and cites chunks). The lab ships a small **versioned evaluation dataset**: version
 v1 with 32 fictional support questions and version v2 with 37, each a JSONL file listed in a
@@ -31,19 +31,19 @@ answer fails a release on its own.
 ## Concepts practiced
 
 - Golden datasets, versioning, stratification, release gates, and small-sample statistics from
-  [AI evaluation](../../learn/generative-ai/ai-evaluation.md).
+  [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx).
 - RAG answer metrics (correctness, citations, groundedness) from
-  [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md) and
-  [retrieval evaluation](../../learn/generative-ai/retrieval-and-reranking.md#retrieval-evaluation).
-- Hallucination and grounding from [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.md).
-- Quality gates and champion/challenger comparison from [MLOps](../../learn/ai-and-machine-learning/mlops.md).
+  [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx) and
+  [retrieval evaluation](../../learn/generative-ai/measuring-retrieval.mdx).
+- Hallucination and grounding from [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx).
+- Quality gates and champion/challenger comparison from [MLOps](../../learn/ai-and-machine-learning/mlops.mdx).
 - Content hashing for integrity, as in [Lab 22](./lab-22-human-approval-for-agent-actions.md)'s audit
   log.
 
 ## Prerequisites
 
 - Knowledge: what a RAG answer with citations is
-  ([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md)); what a confidence interval is
+  ([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx)); what a confidence interval is
   in one sentence; reading a short Python program.
 - Completed labs: none required. [Lab 17](./lab-17-basic-rag-pipeline.md) and
   [Lab 20](./lab-20-citations-and-access-filters.md) build the kind of pipeline whose answers are scored

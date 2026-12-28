@@ -1,0 +1,207 @@
+---
+title: Choosing a language model and where it runs
+description: Hosted, reserved or self-hosted, open weights or not, how to pick a model with your own test, where your data is processed, and how to survive a model's retirement.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+An insurance company receives 8,000 claim letters a day. A developer connects a language model that writes a three-line summary of
+each letter. It took an afternoon, and everyone loves it. Then the questions come. Legal: in which country are these letters
+read? Finance: why this model and not the one at a twentieth of the price? Operations: what does this email mean, “the model will be retired
+in 60 days”?
+
+The afternoon made four decisions without anyone noticing: **where the model runs, which model it is, where the data goes, and
+what happens when the model disappears**. This lesson makes them on purpose.
+
+After this lesson you can:
+
+- choose between a hosted model, reserved capacity and your own servers, with numbers;
+- pick a model with a test of your own instead of a public ranking;
+- write down where data is processed, and plan for the day the model is switched off.
+
+You should know what tokens are ([How a language model works](./llm-fundamentals.mdx)).
+
+## Three ways to run a model
+
+|                         | Hosted, paid by token           | Reserved capacity at a provider       | Your own servers                             |
+| ----------------------- | ------------------------------- | ------------------------------------- | -------------------------------------------- |
+| You pay for             | What you use                    | Capacity for each hour, used or not   | Machines for each hour, used or not, and people |
+| Models                  | Everything the provider offers  | A part of that                        | Only models with open weights                |
+| Under load              | Shared limits, some requests refused | Guaranteed up to what you bought | What you built                               |
+| A new model version     | The provider decides when the old one ends | The same                   | You decide                                   |
+| Who gets up at night    | The provider                    | The provider                          | You                                          |
+
+Ask the hard questions first. Money comes last.
+
+```mermaid title="Where should the model run?"
+flowchart TB
+  A{"Does a hosted model meet your<br/>rules on data and region?"} -->|"no"| S["Your own servers"]
+  A -->|"yes"| B{"Must you own the weights?<br/>Offline, or your own training"}
+  B -->|"yes"| S
+  B -->|"no"| C{"High load, day and night?"}
+  C -->|"no"| H["Hosted, paid by token"]
+  C -->|"yes"| D["Compare reserved capacity and<br/>own servers, with staff costs"]
+```
+
+### When do your own servers pay?
+
+Assume that a letter has 3,000 tokens and a summary 300, and that the hosted model costs 2 euros for a million input tokens and 10 euros for a
+million output tokens.
+
+- Input: 8,000 × 3,000 = 24 million tokens, 48 euros a day.
+- Output: 8,000 × 300 = 2.4 million tokens, 24 euros a day.
+- **Hosted: 72 euros a day.**
+
+For your own service you need at least two servers, so that one can fail. Assume 8 euros an hour for each:
+
+- **Own servers: 2 × 24 × 8 = 384 euros a day**, before anyone is paid to run them.
+
+You would need more than five times as many letters to break even, and only if two servers can handle that many. The insurer stays with the hosted
+model. The result turns around with steady, very high load. Servers cost the same at three in the morning, so what counts is how
+busy they are on average.
+
+## Open weights or closed
+
+The **weights** are the numbers that a model learned. With an **open-weight** model you can download them, run them anywhere, train them
+further and keep them for as long as you like. A **closed** model is only reachable as a service.
+
+“Open weights” does not mean “open source”. The definition of the Open Source Initiative also asks for the code and for enough information about the training
+data. And the license of an open-weight model may limit who can use it and for what. Read it before you build on it, as you would with
+any other component.
+
+Many open-weight models are also offered as hosted services. So “open” and “on my own servers” are two separate decisions.
+
+## Pick the model with your own test
+
+Public rankings are good for a short list of three or four. They cannot make the choice:
+
+- They test other tasks than yours, with other instructions.
+- Some measure what people **like**. In Chatbot Arena, visitors vote for the better of two answers. A pleasant answer can be wrong.
+- Test questions find their way into training text. Then the score measures memory.
+
+So build an **evaluation set**: some 200 real letters, chosen to include rare and nasty ones, each with a good summary and the facts
+that must appear in it. Run each candidate over the same set, and note errors, time and price ([AI evaluation](./ai-evaluation.mdx)).
+
+Suppose the result is this (invented):
+
+| Model  | Summaries with an error | Price a day |
+| ------ | ----------------------: | ----------: |
+| Large  |                     2 % |  72.00 euros |
+| Small  |                     5 % |   3.60 euros |
+
+The small one costs a twentieth. But 3 percent more errors are 240 letters a day. If a clerk needs 2 minutes to notice and correct one,
+that is 8 hours of work. At 35 euros an hour, the cheap model costs 280 euros more in work and saves 68 euros in tokens.
+
+**The price of a model includes the price of its mistakes.** For a task where a mistake costs nothing, such as sorting letters
+that a person opens anyway, the small model would win. You can also use both: the small one first, the large one when a check
+fails. [Model gateway](./model-gateway.mdx) shows how.
+
+## Where is the data processed?
+
+A server address in Frankfurt does not prove that the work is done in Frankfurt. Large providers move requests to where they have free capacity,
+and you choose how far they may go. The names on 28 December 2026:
+
+| Provider                         | May go anywhere                    | Stays in a larger area                     | More local                              |
+| -------------------------------- | ---------------------------------- | ------------------------------------------ | --------------------------------------- |
+| Amazon Bedrock                   | Global inference profile           | Geographic profile, such as the EU         | See the regions listed for each model   |
+| Microsoft Foundry                | Global deployment                  | Data Zone: US, EU or Asia Pacific          | Standard: one Azure geography           |
+| Google Cloud, Gemini platform    | Global endpoint                    | Multi-region endpoint, such as the EU      | Its documentation warns that an endpoint alone does not guarantee processing in the region |
+
+The wide option is often cheaper or gets new models first. That makes it the tempting default. So write into the decision: where
+requests are **processed**, where anything is **stored** (logs, caches, checks for misuse), and whether your text may be used for training.
+A private network connection answers none of these. It protects the way there, not what happens at the end.
+
+## Every hosted model ends
+
+Providers switch off old versions. After that date, requests fail. How much warning you get depends on where you buy. Anthropic
+promises at least 60 days for its public models. Amazon Bedrock gives most new models six months, and some 45 days. The same model can end
+on different dates in different places.
+
+```mermaid title="The life of a model version in your system"
+stateDiagram-v2
+  direction TB
+  [*] --> Tested: on your short list
+  Tested --> InUse: passes your evaluation set
+  InUse --> Replacing: notice of retirement, or a better model
+  Replacing --> InUse: new version passes and is switched
+  Replacing --> Broken: the date passes first
+```
+
+Three habits keep you out of the last state:
+
+- **Name the exact version** in your configuration, never “latest”. Otherwise the answers change on a day that you did not choose.
+- **Keep a list** of each version in use, with its owner and end date.
+- **Test the successor at once** with the same evaluation set. Instructions often need small changes for a new model, and that takes days, not
+  minutes.
+
+### Common mistakes
+
+- **Deciding by the demo.** Ten nice examples say nothing about the 200 difficult ones.
+- **A spare model in the wrong region.** The main model stays in the EU, and the one that takes over in an outage does not. The rules apply to both.
+- **Buying servers to be independent.** You then depend on your own ability to run them at night. For many teams a second provider,
+  tested and ready, is the cheaper insurance.
+- **Training a model to teach it facts.** Give it the facts in the prompt instead. [RAG](./rag-fundamentals.mdx) compares the two.
+
+## Check yourself
+
+<Quiz
+  question="Your hosted model costs 72 euros a day. Two servers of your own would cost 384. The team says: our load will double next year, so let us buy. What do you answer?"
+  options={[
+    {
+      text: 'Yes, doubling makes it cheaper.',
+      why: 'Double the load costs 144 euros a day. That is still far below 384, and the people who run the servers come on top.',
+    },
+    {
+      text: 'Not for the price. Is there a rule that hosted models cannot meet?',
+      correct: true,
+      why: 'At double the load the hosted model is still cheaper. Data rules or a need for your own weights could be good reasons, but then those are the reasons.',
+    },
+    {text: 'Never run your own model.', why: 'With a high, steady load, or strict rules on data, your own servers can be right.'},
+  ]}
+/>
+
+<Quiz
+  question="Your contract says that data must be processed in the EU. You call an address in an EU region. Is that enough?"
+  options={[
+    {text: 'Yes, the address decides.', why: 'Providers offer options that accept a request in one region and process it in another.'},
+    {text: 'Yes, if the connection is private.', why: 'A private connection protects the way. It does not say where the model runs.'},
+    {
+      text: 'No, you must also choose and record an option that keeps processing there.',
+      correct: true,
+      why: 'Look for the setting that limits processing to the EU, and check that logs and the spare model follow the same rule.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A provider announces that your model version ends in 60 days. What do you do first?"
+  options={[
+    {
+      text: 'Run your evaluation set on the successor.',
+      correct: true,
+      why: 'The result tells you how much work the change is. Differences can then be fixed while the old version still runs.',
+    },
+    {text: 'Switch to the alias “latest”.', why: 'Then this change and all later ones happen without a test.'},
+    {text: 'Wait for the last week, because the successor may improve.', why: 'If the new version needs other instructions, a week can be too short. After the date, requests fail.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Amazon Bedrock, [Cross-Region
+  inference](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html): geographic and global profiles, and the
+  lower price of the global one. [Model lifecycle](https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html): notice periods for
+  models launched since 7 September 2026.
+- Microsoft, [Deployment types for Foundry
+  Models](https://learn.microsoft.com/en-us/azure/foundry/foundry-models/concepts/deployment-types): where each type processes data, and the order in
+  which new models arrive.
+- Google Cloud, [Deployments and
+  endpoints](https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/locations): what endpoints do and do not guarantee.
+- Anthropic, [Model deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations): states of a model and 60 days'
+  notice.
+- Wei-Lin Chiang and others, [Chatbot Arena](https://arxiv.org/abs/2403.04132), 2024: ranking by votes.
+- Open Source Initiative, [The Open Source AI Definition](https://opensource.org/ai/open-source-ai-definition): what “open source”
+  asks for.

@@ -1,0 +1,234 @@
+---
+title: When a computer should learn from examples
+description: What machine learning is, the kinds of learning, and how to decide between a written rule, a small table, a trained model and a ready-made one.
+level: beginner
+minutes: 20
+checked: 2026-11-29
+---
+
+A web shop tells its customers when a parcel will arrive. The carrier promises two days, so the page says “in two days”.
+Many parcels sent on a Friday come later than that. You could write a rule: “sent on Friday, add two days”. Then
+somebody notices that the north is slower, except with one carrier, except before holidays. After a year you have two
+hundred rules, and nobody dares to change one.
+
+There is another way. The shop knows when every past parcel was sent and when it arrived. A program can work out the
+pattern from those examples. That is **machine learning**: the behavior of the program comes from data, not from rules
+that a person wrote.
+
+After this lesson you can:
+
+- explain what a model, a feature and a label are;
+- name the kind of learning that fits the data you have;
+- decide whether a problem needs machine learning at all.
+
+You need no mathematics and no earlier lesson.
+
+## Learning, small enough to do by hand
+
+Here are six parcels of one carrier that promises two days.
+
+| Parcel | Sent on   | Took (days) |
+| ------ | --------- | ----------: |
+| 1      | Monday    |           2 |
+| 2      | Wednesday |           1 |
+| 3      | Thursday  |           3 |
+| 4      | Friday    |           4 |
+| 5      | Friday    |           3 |
+| 6      | Friday    |           5 |
+
+Take the average for each group. Monday to Thursday: (2 + 1 + 3) ÷ 3 = 2 days. Friday: (4 + 3 + 5) ÷ 3 = 4 days. You now
+have a tiny **model**: it takes the day and returns the expected time.
+
+Test it with two parcels that it has not seen. One was sent on a Tuesday and took 2 days. The other was sent on a Friday
+and took 5.
+
+| New parcel      | Promise says | Wrong by | Model says | Wrong by |
+| --------------- | -----------: | -------: | ---------: | -------: |
+| Tuesday, took 2 |            2 |        0 |          2 |        0 |
+| Friday, took 5  |            2 |        3 |          4 |        1 |
+
+Nobody wrote “Fridays are slow”. The table found it. The words that people use for this are:
+
+- **Feature**: something you know before you answer. Here it is the day.
+- **Label**: the right answer, known afterwards. Here it is the number of days.
+- **Training**: working out the model from examples with labels.
+- **Inference**: using the finished model on something new.
+
+```mermaid title="A rule is written, a model is trained"
+flowchart TB
+  P["A person"] -->|"writes"| R["Rule"]
+  E["Past parcels with their real times"] -->|"training"| M["Model"]
+  N["New parcel"] -->|"goes into"| R
+  N -->|"goes into"| M
+  R --> A["Expected days"]
+  M --> A
+```
+
+A model is therefore something that you build from data. It needs a version, a test and a way back, like any other thing
+that you build. It also gets old: when the carrier changes its routes, the table keeps giving last year's answer, with no
+sign of doubt.
+
+## Four names that sit inside each other
+
+- **Artificial intelligence** is the widest word. It includes everything from written rules and route planners to chatbots.
+- **Machine learning** is the part that learns from data.
+- **Deep learning** is the part of machine learning that uses [neural networks with many layers](./deep-learning.mdx).
+- **Generative AI** makes new text, images or code. Today it is nearly always deep learning.
+
+A **foundation model** is a large model that somebody has already trained on very broad data, and that you adapt to your
+own task. The [lesson on language models](../generative-ai/llm-fundamentals.mdx) explains the best-known kind.
+
+## What tells the model that it is right?
+
+The kinds of learning differ in one point: where the feedback comes from.
+
+| Kind                | What the data offers                             | Example                                            |
+| ------------------- | ------------------------------------------------ | -------------------------------------------------- |
+| **Supervised**      | The right answer for each past case              | Delivery time, learned from delivered parcels      |
+| **Unsupervised**    | No answers; look for groups or odd cases         | Customers who shop alike                           |
+| **Semi-supervised** | Answers for a few cases, and many without        | 2,000 sorted support messages and 100,000 unsorted |
+| **Self-supervised** | The data hides a part of itself and guesses it   | Fill in the missing word in a sentence             |
+| **Reinforcement**   | A reward after a series of actions               | A program that learns a game by playing it         |
+
+Most business models are supervised, because many processes record the answer anyway: the parcel arrived, the item came
+back, the message went to the payments team. Ask two things about those answers. Are they recorded reliably? How long do
+they take to arrive? A delivery time is known after days. Whether a payment was fraud may be known only after months, so
+[a fraud model](../../case-studies/real-time-fraud-detection-pipeline.md) always learns from an older world.
+
+Self-supervised learning needs nobody to write labels, so it can use enormous amounts of text or images. That is how
+foundation models are made. You can then adapt one with far fewer examples of your own, which is called **transfer
+learning**.
+
+Reinforcement learning has to try bad actions to find good ones. Without a simulator, your customers pay for those
+attempts. It is seldom the first choice in a business system.
+
+One more name is about where the data is, not about feedback. In **federated learning**, phones or companies train on
+their own data and share only the changes to the model. That helps when data may not be put together. It is not a promise
+of privacy, because the changes can still reveal something.
+
+## Do you need a model?
+
+Start with the cheapest thing that could work, and stop as soon as something is good enough.
+
+```mermaid title="From the problem to the kind of solution"
+flowchart TB
+  A{"Can someone write down the logic?"}
+  A -->|"yes, and it is stable"| R["Write a rule"]
+  A -->|"no"| B{"Is it a plan with known limits?"}
+  B -->|"yes"| O["Use an optimizer"]
+  B -->|"no"| C{"Do you have many past answers?"}
+  C -->|"yes, in a table"| T["Average table, then a trained model"]
+  C -->|"yes, text or images"| D["Adapt a ready-made network"]
+  C -->|"few or none"| F["Try a foundation model, or collect answers"]
+```
+
+An **optimizer** is a program that searches for the best plan under limits that you state: which product goes on which
+shelf, so that people walk the least. There is no “right answer” in the past to learn from, only the shelves that somebody
+happened to choose.
+
+Here is the same decision for five ideas of a web shop.
+
+| Idea                                   | What is available                              | Choice                                         |
+| -------------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
+| Expected delivery date                 | Millions of delivered parcels, answers in days | Average table first, then a trained model      |
+| Warn when a carrier has a breakdown    | A handful of cases a year                      | A rule: “no scans for 30 minutes”              |
+| “Customers also bought”                | Clicks and orders                              | Count what is bought together, then a model    |
+| Send a message to the right team       | Text, and the team that solved it              | A text model, with a person for unclear cases  |
+| Where to put products in the warehouse | Known sizes and distances                      | An optimizer                                   |
+
+Two of the five need no machine learning, and two more begin with plain averages or counting. Google's guide for its
+engineers starts with the same advice: do not be afraid to launch without machine learning.
+
+## What a model costs that a rule does not
+
+| Question                       | Rule                       | Trained model                                    |
+| ------------------------------ | -------------------------- | ------------------------------------------------ |
+| Why did it decide this?        | Point to the rule          | Needs extra tools, and the answer is approximate |
+| How do I change one case?      | Edit it, at once           | Change the data and train again                  |
+| What happens when the world changes? | Someone notices and edits | It goes on answering until you measure the error |
+| Who looks after it?            | The team that owns the code | The same, plus data, training and monitoring    |
+
+In practice the two work together. Rules stand around the model: a date is never in the past, a carrier without history
+gets its own promise, and an unclear case goes to a person.
+
+### Common mistakes
+
+- **No comparison with the simple way.** A model that is wrong by 9 hours sounds good, until you learn that the carrier's
+  promise is wrong by 8. Measure the simple way first, on the same cases.
+- **A model for a known rule.** “We do not deliver to these countries” is a list. A model would only get it nearly right.
+- **Learning from its own advice.** A shop that recommends ten products gets clicks on those ten, and concludes that they
+  are popular. Keep a small share of visitors who see something else.
+- **Choosing the method first.** “We want reinforcement learning” is not a problem. Ask what feedback exists.
+
+## Check yourself
+
+<Quiz
+  question="A shop must refuse orders to a list of blocked countries. Somebody suggests training a model on past refusals. What do you say?"
+  options={[
+    {
+      text: 'Good idea, there are plenty of labels.',
+      why: 'There are, but they only repeat a list that already exists. A model would copy it with mistakes.',
+    },
+    {
+      text: 'Keep the list. The logic is known and must be exact.',
+      correct: true,
+      why: 'A rule is exact, can be explained, and changes the moment you edit it. Learning helps when nobody can write the logic down.',
+    },
+    {
+      text: 'Use unsupervised learning, because no labels are needed.',
+      why: 'Finding groups does not tell you which countries are blocked.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="You have 3,000 support messages that people sorted into teams, and 200,000 unsorted ones. What is the most promising start?"
+  options={[
+    {
+      text: 'Adapt a ready-made language model with the sorted messages.',
+      correct: true,
+      why: 'It already knows a lot about language, so a few thousand examples may be enough. Measure it against the current way of sorting.',
+    },
+    {
+      text: 'Sort the other 200,000 by hand first.',
+      why: 'That is expensive, and you do not know yet whether you need them.',
+    },
+    {
+      text: 'Reinforcement learning, with a reward for each correct team.',
+      why: 'You already have correct answers. Learning from them directly is simpler than learning by trial.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your average table says 4 days for Fridays. The carrier starts to work on Saturdays. What does the table say next week?"
+  options={[
+    {
+      text: '3 days, because it notices the change.',
+      why: 'A finished model does not learn while it is used. It changes only when you train it again.',
+    },
+    {text: 'Nothing, because the case is new.', why: 'It has no idea that anything is new. That is what makes old models dangerous.'},
+    {
+      text: 'Still 4 days.',
+      correct: true,
+      why: 'It repeats the past until you train it with newer parcels. Only a comparison with real delivery times shows the problem.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 November 2026.
+
+- Google for Developers, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml):
+  start without machine learning, and measure first.
+- D. Sculley and others, [Hidden Technical Debt in Machine Learning
+  Systems](https://papers.nips.cc/paper_files/paper/2015/hash/86df7dcfd896fcaf2674f757a2463eba-Abstract.html), 2015: the
+  running costs of models, and models that influence their own data.
+- R. Bommasani and others, [On the Opportunities and Risks of Foundation Models](https://arxiv.org/abs/2108.07258), 2021.
+- Richard S. Sutton and Andrew G. Barto, [Reinforcement Learning: An
+  Introduction](http://incompleteideas.net/book/the-book-2nd.html), second edition: reward, and trying against using.
+- H. B. McMahan and others, [Communication-Efficient Learning of Deep Networks from Decentralized
+  Data](https://arxiv.org/abs/1602.05629), 2016: federated learning.
+- J. Devlin and others, [BERT](https://arxiv.org/abs/1810.04805), 2018: learning from hidden words, then adapting.
+- scikit-learn, [Semi-supervised learning](https://scikit-learn.org/stable/modules/semi_supervised.html).

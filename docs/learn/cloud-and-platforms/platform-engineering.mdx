@@ -1,0 +1,178 @@
+---
+title: Platform engineering
+description: How an internal platform saves product teams from building the same tools again and again, what a golden path contains, and when a platform team is worth its cost.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A team has an idea for a small new service. The code takes three days. Then the work begins: a pipeline, a place in the cluster, a database, passwords,
+logs, alarms. For each of these there is a ticket with another team. After three weeks, the service is live. Down the hall, another team is doing exactly the same,
+only slightly differently.
+
+An **internal developer platform** offers these things ready to use, so that a team can get them without asking anybody. **Platform engineering** means building and
+running such a platform **as a product**. The customers are the developers in your own company.
+
+After this lesson you can:
+
+- describe what a golden path contains, and where it should end;
+- tell a platform from a portal, and decide which to build first;
+- calculate when a platform team pays off, and measure whether it helps.
+
+You should know what a [delivery pipeline](./delivery-pipelines.mdx) is. Why teams need less to look after is explained in [Teams and
+architecture](../software-and-apis/teams-and-architecture.mdx).
+
+## The golden path
+
+A **golden path** is a prepared and supported way to do one common job. The best first one is usually “create a new service”. The developer fills in a few lines:
+
+```yaml
+name: gift-cards
+team: checkout
+size: small
+data: contains personal data
+```
+
+A colleague approves, and the rest happens by itself:
+
+| The path creates                                            | Which rule is already fulfilled                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------- |
+| A repository with a small working program and a test         | Changes need a second person                                  |
+| The connection to the shared pipeline                       | [Checks and signatures](./secure-delivery.mdx) are included   |
+| A place in the cluster, with limits                         | [Teams cannot disturb each other](./sharing-a-cluster.mdx)    |
+| Access to secrets, without a stored key                     | No password in the code                                       |
+| Logs, a dashboard, and an alarm that reaches the team       | Nothing runs without an owner                                 |
+
+```mermaid title="From a request to a running service"
+flowchart TB
+  D["Developer writes a short request"] --> V{"Automatic check: name free? owner known?"}
+  V -->|"no, with a reason"| D
+  V -->|"yes, colleague approves"| P["Platform creates everything from templates"]
+  P --> R["Repository with a working program"]
+  P --> C["Settings for each environment in Git"]
+  R -->|"first change passes the pipeline"| L["Service is live, with an alarm"]
+  C --> L
+```
+
+Four properties make it golden:
+
+- **It goes to the end.** It stops at “runs in production and is watched”, and not at “repository created”. The hard part comes last, and a half path leaves exactly this to the team.
+- **It needs no person in between.** If a button opens a ticket, it is a prettier ticket.
+- **It is the easiest way.** Security and order come along without extra work.
+- **You may leave it.** A team with special needs can go its own way, and then looks after it. If you force everyone, you build what DORA calls a “golden cage”.
+
+### What is copied, and what stays connected?
+
+This decision shows its effect only after two years. If the template **copies** the pipeline into each repository, you soon have 60 slightly different pipelines. A security repair
+then needs 60 changes. If the repositories only **refer** to a shared pipeline with a version number, one change is enough.
+
+The rule: copy what the team will change, such as the program itself. Connect what it should not have to think about, such as the pipeline, the base image and the rules.
+
+## Platform or portal?
+
+A **portal** is a website that shows which services exist, who owns them, and which templates there are. Backstage is a well-known open-source framework for it. The platform is what works behind it.
+
+A platform works without a portal. A file in Git or a command is enough to use it. A portal without a platform is a list of links and forms, and behind each form a person still does the work by hand.
+
+So begin with **one** golden path. A portal is worth it when people can no longer find out who owns what. Until then, a small file in each repository with the owner, the purpose and the links is
+enough, and later the portal can read it.
+
+And do not build what you can get ready-made. The white paper of the Cloud Native Computing Foundation (CNCF) advises the thinnest reasonable layer. The database, the cluster and the
+monitoring come from providers. Your work is to connect them, so that they feel like one thing.
+
+## The platform is a product
+
+A platform team that only works through requests becomes the next queue. These habits prevent that:
+
+1. **Watch before you build.** Sit beside two teams while they create a service. Write down where they wait.
+2. **Start small.** One path, one team, some weeks. Then the next one.
+3. **Win your users.** An order from above brings obedience, and secret detours. A path that is better needs no order.
+4. **Announce changes like a provider.** With version numbers, a notice before something ends, and help for moving.
+5. **Be dependable.** If the platform is down, nobody can release. It needs its own [service
+   levels](../architecture-practice/service-levels-and-recovery-objectives.mdx) and an emergency way.
+
+There is one exception to “voluntary”. Some rules are not optional, such as a record of every production change. Demand the **result**, and offer the path as the easiest way to get there.
+
+## When does a platform team pay off?
+
+A calculation with assumptions. Put in your own numbers.
+
+- Each product team starts 3 services a year. The path saves 7 days of work for each: 21 days.
+- Each team has 4 services. Shared parts save 4 days of upkeep a year for each: 16 days.
+- That makes 37 days for each team in a year.
+- A platform team of 3 people costs about 3 × 220 = 660 working days a year.
+
+660 ÷ 37 = 17.8. In this example, the team pays for itself from **18 product teams** on. With 6 teams, it saves 222 days and costs 660.
+
+The calculation leaves out something important: waiting. If a service is live two weeks earlier, that may be worth more than all days of work. But it shows why a small company should not copy a large one. With 6
+teams, a ready-made platform service, a good template and one responsible person go a long way.
+
+## How you know that it helps
+
+| Question                      | Measure                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| Is it faster?                 | Time from the request to the first change in production                           |
+| Do people choose it?          | Share of new services on the path, although they are free to do otherwise         |
+| Does it work without people?  | Share of requests that nobody had to touch                                        |
+| Are users satisfied?          | A short survey every few months, and conversations                                |
+| Is delivery getting better?   | The [five delivery measures](./delivery-metrics.mdx), for each service            |
+
+Look at them together. If use is compulsory, the share of users says nothing. And never use such numbers to judge single developers. They would then work for the number.
+
+Expect a dip. DORA reports that performance often improves at first, falls as the platform grows more complex, and then rises above the old level. Tell your management this **before** you
+begin.
+
+## Short-lived environments, a good second path
+
+An environment for each proposed change lets people try it before it is merged. It is popular, and it gets expensive quietly. An example with assumptions: an environment costs 0.40 euros an hour. Forgotten for a month, that is 0.40 × 730 = 292
+euros. Deleted after 8 hours, it is 3.20 euros.
+
+So the path should set an end date by itself, use invented data and no copies of real customers, and limit the number for each team.
+
+### Common mistakes
+
+- **Two years of building before the first user.** By then you have solved problems that nobody had.
+- **Beginning with the portal.** It looks good in a presentation, and changes nothing about the waiting.
+- **Checking requests too little.** A request is input from outside. A name such as `../payments` must not end up in a foreign folder.
+- **All power in one place, without protection.** The platform can create and change everything. So its own code needs the strictest reviews.
+
+## Check yourself
+
+<Quiz
+  question="Your new portal has a button “create database”. It opens a ticket, and a colleague creates the database by hand. What do you improve first?"
+  options={[
+    {text: 'More buttons, so that the portal is complete.', why: 'Then more tickets arrive, and the queue grows.'},
+    {
+      text: 'The work behind the button, so that it happens automatically.',
+      correct: true,
+      why: 'The benefit comes from the automation. The button is only one way to start it.',
+    },
+    {text: 'The design of the page, so that more teams use it.', why: 'They are not missing a nicer page. They are waiting for a person.'},
+  ]}
+/>
+
+<Quiz
+  question="A team needs special hardware for video. The golden path does not support it. What is a good answer?"
+  options={[
+    {
+      text: 'The team goes its own way, takes over the upkeep, and still fulfills the security rules.',
+      correct: true,
+      why: 'The path is an offer. If several teams need the same, it is a candidate for the next path.',
+    },
+    {text: 'The team has to use the path, so that everything stays uniform.', why: 'This is the golden cage. The team will look for a detour that you do not know about.'},
+    {text: 'The platform team extends the path at once for this case.', why: 'One special case makes the path more complicated for everyone else.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- DORA, [Platform engineering](https://dora.dev/capabilities/platform-engineering/): the platform as a product, the first path, the dip, and the golden cage.
+- CNCF, [Platforms White Paper](https://tag-app-delivery.cncf.io/whitepapers/platforms/): what a platform is, the thinnest reasonable layer, voluntary use, and
+  measures.
+
+Checked on 27 November 2026:
+
+- Backstage, [What is Backstage?](https://backstage.io/docs/overview/what-is-backstage) and [Software
+  Templates](https://backstage.io/docs/features/software-templates/).

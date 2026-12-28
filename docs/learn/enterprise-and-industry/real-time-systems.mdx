@@ -1,0 +1,178 @@
+---
+title: Real-time systems
+description: What "real time" means when a deadline has consequences, why fast on average is not enough, and how to design for hard, firm and soft deadlines.
+level: intermediate
+minutes: 15
+checked: 2026-12-29
+---
+
+Two sentences from one requirements document for a parcel center:
+
+- "When someone opens the safety gate, the conveyor belt must stop in real time."
+- "Customers can follow their parcel in real time."
+
+If the first one is late, a person loses a hand. If the second one is late, somebody sees an old map for a few seconds.
+The words are the same, and the systems have almost nothing in common.
+
+A **real-time system** is a system in which a correct result that comes too late is a wrong result. So the first
+question is never "how fast?". It is **"what happens when it is late?"**
+
+After this lesson you can:
+
+- sort a requirement into hard, firm or soft real time;
+- explain why a system that is fast on average can still fail a deadline;
+- turn "real time" into a number, a budget and a plan for the late case.
+
+You should know what a percentile such as p99 is. [Tail latency](../reliability-and-operations/tail-latency.mdx) explains
+it.
+
+## Three kinds of deadline
+
+| Kind     | A late result is              | Example                                           | What you promise                       |
+| -------- | ----------------------------- | ------------------------------------------------- | -------------------------------------- |
+| **Hard** | a failure, perhaps dangerous  | Safety stop, airbag, brake control                | Every single time, in the worst case   |
+| **Firm** | worthless, but harmless       | A fraud check that arrives after the payment      | A deadline, and a decision without it  |
+| **Soft** | still useful, only less so    | Parcel map, chat, stock display, shared documents | "Within 2 seconds for 99 of 100 events" |
+
+Most business wishes for "real time" are soft. Ordinary servers, queues and networks can meet them.
+
+```mermaid title="Ask what happens when the answer is late"
+flowchart TB
+    Q1{"Can a late answer<br/>hurt people or<br/>break a machine?"} -->|yes| H["Hard: a controller on site,<br/>no network in the loop"]
+    Q1 -->|no| Q2{"Is a late answer<br/>still worth something?"}
+    Q2 -->|no| F["Firm: a time limit<br/>and a default decision"]
+    Q2 -->|yes| S["Soft: a percentile target,<br/>older data under load"]
+```
+
+## Fast is not the same as real time
+
+Compare two controllers for a brake that must react within 10 ms. The numbers are assumptions.
+
+| Controller | Usual time | Worst time                   | In time?                   |
+| ---------- | ---------: | ---------------------------- | -------------------------- |
+| A          |       2 ms | 400 ms, once in 10,000 runs  | No                         |
+| B          |       8 ms | 9 ms                         | Yes                        |
+
+A is four times as fast, and useless. If the brake is checked 100 times a second, A is late about once every 100 seconds.
+B is slow and always in time. **Real time means predictable, not fast.**
+
+An ordinary server behaves like A. Now and then something else gets the processor, the program pauses to clean up its
+memory, or a packet waits in a queue. You can make such pauses rare, but not impossible.
+
+Hard real-time systems remove the causes. They run on their own controller, with an operating system that lets the urgent
+task interrupt nearly everything else. Linux has an option for this, called `PREEMPT_RT`. Engineers prove the worst case
+for each task, and no shared network is part of the loop. **The safety stop is wired to the belt. It never asks a cloud
+service.**
+
+## A firm deadline: the parcel sorter
+
+A scanner reads the label of each parcel. One meter further, a gate pushes the parcel to the right truck. The belt moves
+at 2 meters per second, so there are 1 ÷ 2 = 0.5 seconds between the scanner and the gate. After that, the answer is
+worthless: the parcel is gone.
+
+Divide the 500 ms among the steps. This is a **latency budget**. All times are assumptions.
+
+| Step                            | Allowed time |
+| ------------------------------- | -----------: |
+| Read the label                  |       100 ms |
+| Look up the truck               |        50 ms |
+| Move the gate                   |       200 ms |
+| Reserve                         |       150 ms |
+| **Total**                       |   **500 ms** |
+
+Could the lookup ask a cloud service? The usual round trip may take 40 ms, which fits. But suppose that one call in 1,000
+takes longer than a second. At 10,000 parcels an hour, that is 10 missed parcels every hour, and all of them when the line
+is down. So the center downloads the plan for the day in advance, and the lookup happens on site.
+[Edge computing](./edge-and-distributed-cloud.mdx) is about designs like this.
+
+What if there is still no answer after 50 ms? A firm deadline needs a **default decision**. Here the gate stays closed,
+and the parcel travels round the loop to be scanned again. In a [fraud
+check](../../case-studies/real-time-fraud-detection-pipeline.md), the default may be to accept small payments and refuse
+large ones. The business must choose it in advance.
+
+## A soft deadline: 100,000 screens
+
+A shop shows how many pieces of a sale item are left. During the sale the number changes 10 times a second, and 100,000
+people are watching. Each message is 100 bytes long. These numbers are assumptions too.
+
+- **Send every change:** 100,000 × 10 = 1,000,000 messages a second, or 800 megabits per second.
+- **Send the latest number at most twice a second:** 100,000 × 2 = 200,000 messages a second, or 160 megabits.
+
+Nobody can read a number that changes ten times a second, so the second design loses nothing and does a fifth of the work.
+Replacing waiting updates with the newest one is called **coalescing**. It is right where only the latest value counts,
+and wrong for a chat.
+
+This is the freedom of a soft deadline: under load, the data may become **a little older instead of the system slower**.
+Decide how old is acceptable, and measure it. The number on the screen is only a hint. Who gets the last piece is decided
+at the checkout, in the database.
+
+[Real-time connections](../system-design/real-time-connections.mdx) explains how the messages reach the browsers. Two
+special cases have their own lessons: [voice and video
+calls](./voice-and-video-calls.mdx) and [editing together](./collaborative-editing.mdx).
+
+## What each kind costs
+
+|                    | Hard                              | Firm                                 | Soft                                 |
+| ------------------ | --------------------------------- | ------------------------------------ | ------------------------------------ |
+| Runs on            | Its own controller, on site       | Servers with reserved capacity       | Shared servers, queues, caches       |
+| How you check it   | Worst-case analysis               | Tests at the deadline; count defaults | Percentiles over days               |
+| Under overload     | Must not happen, by design        | Use the default decision             | Show older data, skip extras         |
+
+### Common mistakes
+
+- **Writing "real time" without a number.** Ask for three things: how late is acceptable, how often may it be later, and
+  what happens then.
+- **Making a budget from averages.** The averages of five steps may add up to 200 ms while one request in ten needs a
+  second. Use the same percentile for the steps as for the goal.
+- **Treating hard as soft.** A safety function that depends on Wi-Fi works in every demonstration.
+- **No default for a firm deadline.** Then the code waits, the queue grows, and the next requests are late as well.
+
+## Check yourself
+
+<Quiz
+  question="A payment terminal waits at most 300 ms for a fraud score. After that, the payment is decided without it. Which kind of deadline is this?"
+  options={[
+    {
+      text: 'Hard, because money is involved.',
+      why: 'Hard means that a miss is a failure which the design must exclude. Here a late score is allowed for, and nothing breaks.',
+    },
+    {
+      text: 'Firm, because a late score is worthless but harmless.',
+      correct: true,
+      why: 'After 300 ms nobody uses the score. That is why the design needs a default decision.',
+    },
+    {
+      text: 'Soft, because the payment still goes through.',
+      why: 'With a soft deadline, the late result would still be used. This one is thrown away.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A supplier offers a motor controller with an average reaction of 1 ms. Your limit is 5 ms, every time. What do you ask?"
+  options={[
+    {
+      text: 'What is the longest reaction time, and how was it proved?',
+      correct: true,
+      why: 'Only the worst case matters for a hard deadline. The average says nothing about it.',
+    },
+    {
+      text: 'What is the 99th percentile?',
+      why: 'That allows one late reaction in 100. At 100 reactions a second, it would be one every second.',
+    },
+    {
+      text: 'Nothing. It is five times faster than needed.',
+      why: 'The average can hide a pause of 400 ms.',
+    },
+  ]}
+/>
+
+## Sources
+
+- Hermann Kopetz and Wilfried Steiner, [Real-Time Systems](https://doi.org/10.1007/978-3-031-11992-7), 2022: hard, firm and
+  soft deadlines, and the worst case. Checked on 17 December 2026.
+- Linux kernel documentation, [Theory of operation of
+  PREEMPT_RT](https://docs.kernel.org/core-api/real-time/theory.html): what the real-time option changes. Checked on
+  29 December 2026.
+- Jeffrey Dean and Luiz André Barroso, [The Tail at Scale](https://research.google/pubs/the-tail-at-scale/), 2013: why
+  shared servers have rare, long delays. Checked on 17 December 2026.

@@ -1,0 +1,185 @@
+---
+title: Approximate nearest neighbor search
+description: How a graph, lists and compressed vectors find the nearest vectors without looking at all of them, what they miss, and why filters make it harder.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+A photo service stores 10 million pictures. Each has a vector with 1,536 numbers, so that people can search for “dog on a beach”. Comparing a question
+with all of them means reading 61 GB for each search. On one processor core that takes 12 seconds. Nobody waits that long.
+
+**Approximate nearest neighbor search (ANN)** looks at a small, well-chosen part of the vectors. It is a hundred times faster or more. The price is in the
+word “approximate”: sometimes the best picture is not in the part that it looked at. **You are not told when that happens.**
+
+After this lesson you can:
+
+- explain how a graph index and a list index choose where to look;
+- set the balance between speed, memory and missed results, and measure it;
+- avoid empty results when a search has a filter.
+
+You should know what a vector is and what exact search costs ([Embeddings and vector search](./embeddings-and-vector-indexes.mdx)).
+
+## The number to watch: recall
+
+**Recall@10** is the share of the true ten nearest that the index also found. If exact search returns ten pictures and the index finds nine of them, recall is 0.9.
+
+Every method here has a dial. Turn it up, and it looks at more vectors: recall rises, and so does the time. There is no right setting in general. There is only
+the recall that you need, and what it costs.
+
+## HNSW: from the motorway to the side street
+
+How do you drive to a house in a strange city? Motorway first, then main roads, then side streets. **HNSW** (Hierarchical Navigable Small World) does the
+same with vectors.
+
+Each vector is a point, linked to some of its near neighbors. This gives a net of short roads. Walking from one end to the other on short roads takes many
+steps, so there are layers above it. Each higher layer has far fewer points and longer links.
+
+```mermaid title="A search goes down the layers"
+flowchart TB
+  Q["Question"] --> T["Top layer: a few points.<br/>Jump to the nearest one"]
+  T -->|"go down at this point"| M["Middle layer: more points.<br/>Jump on, as long as it gets nearer"]
+  M -->|"go down at this point"| B["Bottom layer: all points.<br/>Explore the surroundings"]
+  B -->|"the best 10 of<br/>40 candidates"| R["Results"]
+```
+
+At each step the search asks: is one of the linked points nearer to the question? If so, it goes there. If not, it goes down one layer. At the bottom it is more
+careful. It keeps a list of the best candidates and also looks at their neighbors, so that it does not get stuck in a dead end.
+
+With ten times as many points, the search needs only a few steps more. Three settings matter. The names and defaults are those of pgvector, an
+extension for PostgreSQL:
+
+| Setting           | Default | What a higher value does                                                        |
+| ----------------- | ------: | ------------------------------------------------------------------------------- |
+| `m`               |      16 | More links for each point: higher recall, more memory                           |
+| `ef_construction` |      64 | Looks longer for good links: better net, slower to build                        |
+| `ef_search`       |      40 | Keeps more candidates in each search: higher recall, slower. Can be changed at any time |
+
+The links cost little memory: with 16 links, about 128 bytes for each point, or 1.3 GB for all the photos. But the vectors themselves, 61 GB, should be in memory
+too, because the search jumps around. And building the net takes long.
+
+## IVF: open only the nearest drawers
+
+**IVF** (inverted file) sorts the vectors into drawers beforehand. A program finds a few thousand centers, and each vector goes into the drawer of its nearest center. A
+search compares the question with the centers and opens only the nearest drawers.
+
+For 10 million vectors, pgvector suggests starting with the square root: about 3,162 drawers. It opens the square root of that, about 56. So the search reads
+56 of 3,162 drawers, or 1.8 percent: some 177,000 vectors instead of 10 million.
+
+What does it miss? A picture just behind the wall of a drawer that stayed closed. Opening more drawers is the dial here.
+
+IVF is quicker to build than HNSW and needs less memory for the index. For the same recall it usually has to look at more vectors. And the centers fit the
+data from the day they were made. If a service for animal photos starts to collect cars, all cars end up in a few overfull drawers. Then the index must be built again.
+
+## Product quantization: a short code for each vector
+
+Both methods still need the vectors. **Product quantization (PQ)** makes them small. Cut each vector of 1,536 numbers into 96 pieces of 16 numbers. For each piece,
+a program has prepared 256 typical patterns. Instead of 16 numbers, store only which pattern is the most similar. That fits into one byte.
+
+- Before: 1,536 × 4 = 6,144 bytes for each vector, 61 GB in total.
+- After: 96 bytes for each vector, **0.96 GB** in total, 64 times less.
+
+A comparison is now quick as well: look up 96 values in a small table and add them. But it is rough, because each piece is only “about like pattern 17”. So PQ is
+used for the first round. The best few hundred are then compared again with their full vectors, which can stay on disk. IVF and PQ are often used together.
+
+## Which one?
+
+| Situation                                         | Good start                         | Because                                                         |
+| ------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------- |
+| Exact search is fast enough                       | No index                           | It misses nothing                                               |
+| Millions of vectors that fit into memory          | HNSW                               | High recall at high speed                                       |
+| The data is replaced completely every night       | IVF, or exact on several machines  | Building HNSW may take longer than the night                    |
+| Vectors do not fit into memory                    | IVF with PQ, then a second round   | The codes fit, and the disk is only read for the finalists     |
+
+## Filters: the trap in daily use
+
+Someone searches for “dog on a beach”, but **only in her own photos**. The index was built over the photos of all people. What now?
+
+**Search first, filter after.** The index returns 40 candidates. If one photo in ten passes the filter, about four are left, and the page
+looks empty. If one in 10,000 passes, there is nothing left, although she has a hundred such photos.
+
+**Filter first, then search.** Only her photos are compared, with exact search. For 5,000 photos this takes milliseconds and misses nothing. For a filter that
+lets millions pass, it is too slow.
+
+**Search on until there are enough.** The index delivers more candidates until ten have passed. pgvector does this by default for HNSW since version 1.0, of
+December 2026, up to a limit (20,000 visited rows). Older versions need a setting for it.
+
+```mermaid title="A search with a filter"
+flowchart TB
+  A{"How many rows<br/>pass the filter?"}
+  A -->|"some thousands"| B["Filter first,<br/>then exact search"]
+  A -->|"many, and always the same<br/>few groups"| C["One index for each group"]
+  A -->|"many, all kinds of filters"| D["Search on until enough,<br/>and measure the recall"]
+```
+
+If the filter is about **access rights**, it must be part of the search itself. Showing a photo and hoping that the page hides it is not a filter. For customers who must be
+strictly separate, use an index or partition for each one. This has a second benefit: in a shared index, the vectors of one customer influence the recall and speed of another.
+
+## Know what you miss
+
+The index will not report a miss. So you check it yourself:
+
+1. Take 200 real searches, **with their filters**.
+2. Run each one with exact search. It may take long. This is the truth.
+3. Run each one through the index, and compute recall@10.
+4. Turn the dial up until the recall is good enough. Write down recall and time together.
+5. Repeat this each night with a sample, and after each rebuild.
+
+A possible result, with invented numbers:
+
+| `ef_search` | Recall@10 | Slowest 5 % take longer than |
+| ----------: | --------: | ---------------------------: |
+|          40 |      0.91 |                         6 ms |
+|         100 |      0.97 |                        11 ms |
+|         200 |      0.99 |                        20 ms |
+|         400 |     0.995 |                        38 ms |
+
+From 100 to 400, the time more than triples for 2.5 percentage points. For holiday photos, 100 is plenty. For a search that must find every copy of a forbidden picture, even 400 may
+be too little, and exact search on many machines is the honest answer.
+
+### Common mistakes
+
+- **Adding the index and not measuring.** The page is faster, and nobody knows that every tenth result is missing.
+- **Measuring without filters.** Recall can be 0.98 without a filter and 0.4 with one.
+- **Tuning the index when the embeddings are the problem.** Recall compares with exact search. If exact search finds the wrong pictures too, the index is not to
+  blame. [Measuring retrieval](./measuring-retrieval.mdx) tests the whole search.
+
+## Check yourself
+
+<Quiz
+  question="After you add an HNSW index, the search is 50 times faster. A user says that a photo she always found is gone. What is the likely reason?"
+  options={[
+    {text: 'The index is broken and must be rebuilt.', why: 'Missing some results is normal for an approximate index, even in perfect condition.'},
+    {
+      text: 'The search did not look at the part of the net with this photo.',
+      correct: true,
+      why: 'Raise ef_search and measure the recall. Then decide how much you are willing to miss.',
+    },
+    {text: 'The photo was removed from the table when the index was made.', why: 'The index is an additional structure. The table is not changed.'},
+  ]}
+/>
+
+<Quiz
+  question="Each customer of your service has 3,000 documents, and searches only in his own. There are 10,000 customers. What do you try first?"
+  options={[
+    {
+      text: 'Filter by customer, then compare with all his vectors.',
+      correct: true,
+      why: 'Comparing 3,000 vectors takes milliseconds and misses nothing. The total of 30 million does not matter if you never search in all of them.',
+    },
+    {text: 'One HNSW index over all 30 million, and filter the results.', why: 'Only one candidate in 10,000 belongs to this customer. Most searches would come back empty.'},
+    {text: 'IVF with PQ, because 30 million is a lot.', why: 'Each search needs only 3,000 of them. The filter solves the problem of size.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 and 29 December 2026.
+
+- Yury Malkov and Dmitry Yashunin, [the paper that introduced HNSW](https://arxiv.org/abs/1603.09320), 2016: layers, links, and how the number of steps grows.
+- Hervé Jégou, Matthijs Douze and Cordelia Schmid, [Product Quantization for Nearest Neighbor
+  Search](https://doi.org/10.1109/TPAMI.2010.57), 2011: short codes, and their use with lists.
+- Faiss, [Faiss indexes](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes): memory for links and codes.
+- pgvector, [README](https://github.com/pgvector/pgvector) and
+  [changelog](https://github.com/pgvector/pgvector/blob/master/CHANGELOG.md): defaults, suggested numbers of lists, filters, separate customers, and the
+  changes in version 1.0.0 of 8 December 2026.

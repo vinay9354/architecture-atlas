@@ -24,17 +24,17 @@ failing dependency, and why a visibility timeout shorter than the processing tim
 
 - Visibility timeouts, acknowledgments (deletes), competing consumers, poison messages, and
   dead-letter queues
-  ([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md)).
+  ([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx)).
 - Retries with exponential backoff and full jitter, retry synchronization, and retry amplification
   ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - At-least-once delivery and why a handler can run twice for one message (Lab 04 shows how to make
   that harmless).
-- Percentiles of time-to-process, from [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.md).
+- Percentiles of time-to-process, from [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
 
 ## Prerequisites
 
 - Knowledge: how to run a Python script from a terminal; what a message queue is (the first sections
-  of [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.md) are enough).
+  of [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx) are enough).
 - Completed labs: none required. [Lab 01](./lab-01-latency-and-throughput.md) helps with percentiles.
 
 ## Tools and versions

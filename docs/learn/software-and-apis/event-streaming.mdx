@@ -1,0 +1,209 @@
+---
+title: Event streaming with a log
+description: How a partitioned log keeps events in order, how many partitions you need, how long events stay, and when a written event is really safe.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A shop records every click: searches, product pages, items put in the cart. The statistics team wants all clicks. So does the
+team for recommendations. Next year, someone will want last week's clicks to train a fraud model. If each of them builds a pipe from
+the website, you soon have dozens of pipes, and none of them can deliver the past.
+
+**Event streaming** puts one shared, lasting record in the middle. The website writes each event once to the end of a **log**. Everyone
+who is interested reads from it, at their own speed, and can go back.
+
+After this lesson you can:
+
+- choose a key, so that events that belong together stay in order;
+- calculate the number of partitions and the storage;
+- say when a written event survives the loss of a server.
+
+You should know the difference between [a queue and a log](../system-design/queues-and-logs.mdx). The details here are from Apache Kafka 4.4.
+
+## The key decides what stays in order
+
+A stream of events of one kind is called a **topic**. It is split into **partitions**, so that several servers can share the work. In each
+partition, the events have consecutive numbers, called **offsets**. A reader only has to remember one number for each partition:
+“I have finished up to here”.
+
+```mermaid title="From the key to the reader"
+flowchart TB
+  W["Website"] -->|"event with key: session 17"| H{"Hash of the key"}
+  H --> P0["Partition 0"]
+  H -->|"session 17 always lands here"| P1["Partition 1"]
+  H --> P2["Partition 2"]
+  P1 -->|"has read up to 9,410"| A["Statistics"]
+  P1 -->|"reads again from 0"| B["Fraud model"]
+```
+
+Events with the same **key** go to the same partition, and there they stay in the order in which they were written. Between
+partitions there is no order. So ask: which events must not overtake each other? Their common feature is the key.
+
+| Key          | What stays in order                | Risk                                                               |
+| ------------ | ---------------------------------- | ------------------------------------------------------------------ |
+| Session      | All clicks of one visit            | Small. There are many sessions, and each is short                  |
+| Product      | All clicks on one product          | One popular product fills one partition                            |
+| Customer     | All clicks of one customer         | Visitors without an account have none, and it is personal data     |
+
+For clicks, the session fits. If one key gets too much traffic, its partition falls behind while the others are idle. [Hot
+partitions](../system-design/partitioning-and-hot-partitions.mdx) shows what to do.
+
+## How many partitions?
+
+Within a normal group of readers, each partition has one reader at a time. So the number of partitions is the **largest number of readers that
+can share the work**. Calculate from there. These are assumptions for the shop:
+
+- At the busiest time, 740 events arrive per second. In two years it may be twice as many.
+- One reader handles 100 events per second.
+- Today, readers should be busy only half of the time, so that they can catch up after a failure. In two years, 75% is acceptable.
+
+| When         | Calculation               | Partitions |
+| ------------ | ------------------------- | ---------: |
+| Today        | 740 ÷ (100 × 0.5) = 14.8  |         15 |
+| In two years | 1,480 ÷ (100 × 0.75) = 19.7 |       20 |
+
+Take 24. It covers both, and can be divided evenly among 2, 3, 4, 6, 8, 12 or 24 readers.
+
+Why not start with 15 and add more later? Kafka chooses the partition as the hash of the key **modulo** the number of partitions. If that number
+changes from 4 to 5, four of five keys move to another partition. The old events stay where they are. For a while, one
+session is in two partitions, and its order is lost. So plan for growth. But do not take 1,000 “to be safe”: each partition
+has files, copies and management work.
+
+## How long do events stay?
+
+Reading removes nothing. A rule decides when events disappear.
+
+**By age or size.** Kafka's default is 7 days. The time is a promise to the readers: it is the longest failure that they can survive without
+a loss, and the farthest they can go back.
+
+**By key.** With **compaction**, at least the newest event of each key stays, and older ones are removed at some point. The topic then works
+like a table: whoever reads it from the start knows the current state of everything. That suits product data or the latest address of
+a customer. To delete a key, you write an event with this key and an empty value.
+
+**Storage.** Assume 16 million events a day of 1 KB each. That is 16 GB a day, 112 GB for 7 days, and 336 GB with three copies.
+
+### A trap for readers who were away too long
+
+A reader comes back after nine days. Its position no longer exists. In Kafka, a setting decides what happens, and its default is `latest`:
+continue with the **new** events. The events of two days are gone, and those of the other seven are skipped, without an error. For data that matters, choose `earliest` or `none`, which stops with an error. And raise an alarm long before the
+lag reaches the storage time.
+
+## When is an event safe?
+
+Each partition has several copies on different servers. One copy is the **leader**, which accepts the events. The others follow. Those that
+are up to date are called **in sync**.
+
+```mermaid title="Writing with three copies"
+sequenceDiagram
+  participant W as Website
+  participant L as Leader
+  participant A as Copy A
+  participant B as Copy B
+  W->>L: event
+  A->>L: anything new?
+  L-->>A: event
+  B->>L: anything new?
+  L-->>B: event
+  Note over L,B: all copies in sync have it
+  L-->>W: saved
+```
+
+An event counts as **committed** when all copies that are in sync have it. Readers only ever see committed events. The sender decides
+what it waits for:
+
+| Setting    | The sender waits for            | Can a confirmed event be lost?                    |
+| ---------- | ------------------------------- | ------------------------------------------------- |
+| `acks=0`   | Nothing                         | Yes, you would not even notice                    |
+| `acks=1`   | The leader                      | Yes, if the leader fails before the copies have it |
+| `acks=all` | All copies that are in sync     | Not as long as one of these copies survives       |
+
+`acks=all` has a gap that many overlook. If two of three copies fail, **one** copy is “all copies in sync”. It confirms alone, and if it dies,
+the event is gone. So also set `min.insync.replicas` to 2. Its default is 1. With 2, Kafka refuses to write when only one copy
+is left. 
+
+With three copies and a minimum of two, one server can fail and everything goes on. If two fail, writing stops.
+
+## Calculating while events arrive
+
+You can count and join a stream while it runs, for example “views per product, every five minutes”. Two things make that hard:
+
+- **Events of one product are spread.** They were split by session. To count by product, the program writes them again
+  with the product as the key. That costs a second topic.
+- **Events come late.** A phone was offline and sends its clicks ten minutes later. [Incremental
+  processing](../data/incremental-processing.mdx) explains when a five-minute window may be closed.
+
+To add product names to the clicks, do not ask the product service for each event, or its speed limits yours. Keep a local copy of the
+products, filled from a compacted topic.
+
+**Repeats.** Kafka recognizes when a sender repeats an event because of a lost confirmation. It does not recognize a browser that sends the
+same click twice, because for Kafka those are two events. Give each event a number at its source. What “exactly once” does and does not
+cover is explained in [Idempotency and delivery guarantees](../distributed-systems/idempotency-and-delivery.mdx).
+
+## When to use it, and what it costs
+
+| Situation                                                | A good fit                                                                  |
+| -------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Several teams read the same events, or read them again   | A log                                                                       |
+| Jobs that are done once, each with its own retries       | [A queue](./message-queues-and-brokers.mdx)                                 |
+| A few hundred events a day for one receiver              | A table or a queue. A log would be too much                                 |
+
+### Common mistakes
+
+- **Personal data in the events.** You cannot change a single event in the log. Write a neutral number, and keep names elsewhere.
+- **One lag number for the whole topic.** One bad partition disappears in the total. Measure [lag in
+  time](../system-design/queues-and-logs.mdx), for each partition.
+
+How readers share the partitions, and what happens when one of them fails, is the next lesson: [Consumer groups and
+rebalancing](./consumer-groups-and-rebalancing.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A topic has 24 partitions. A normal group has 30 readers and is still too slow. What helps?"
+  options={[
+    {text: 'Ten more readers', why: 'Six readers already do nothing. Each partition has only one reader in the group.'},
+    {
+      text: 'Faster processing of each event',
+      correct: true,
+      why: 'With one reader per partition, only the time per event is left. More partitions would also help, but then keys move.',
+    },
+    {text: 'A second group with the same task', why: 'It would read all events again, and do all the work twice.'},
+  ]}
+/>
+
+<Quiz
+  question="Three copies, `acks=all`, and `min.insync.replicas` has its default of 1. Two servers fail. What happens to new events?"
+  options={[
+    {
+      text: 'They are confirmed, with a single copy.',
+      correct: true,
+      why: 'The only copy left is “all copies in sync”. If its disk fails too, the confirmed events are lost. A minimum of 2 prevents that.',
+    },
+    {text: 'They are refused, because two copies are missing.', why: 'That would happen with a minimum of 2. With 1, a single copy is enough.'},
+    {text: 'They wait until the others are back.', why: 'Servers that have failed are no longer in sync, so nobody waits for them.'},
+  ]}
+/>
+
+<Quiz
+  question="A new service needs the current price of all products, and nothing about the past. Which topic suits it?"
+  options={[
+    {text: 'Price changes, stored for 7 days', why: 'A product whose price has not changed for a month would be missing.'},
+    {text: 'Price changes, stored forever', why: 'It works, but the service has to read years of old prices to find the current ones.'},
+    {
+      text: 'Price changes, compacted by product',
+      correct: true,
+      why: 'At least the latest price of each product stays, however old it is.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026, for Apache Kafka 4.4.
+
+- [Design](https://kafka.apache.org/44/design/design/): copies in sync, committed events, compaction, and repeats by the sender.
+- [Topic settings](https://kafka.apache.org/44/configuration/topic-configs/): 7 days, `cleanup.policy` and `min.insync.replicas`.
+- [Producer settings](https://kafka.apache.org/44/configuration/producer-configs/): `acks`.
+- [Consumer settings](https://kafka.apache.org/44/configuration/consumer-configs/): `auto.offset.reset`.
+- [Basic operations](https://kafka.apache.org/44/operations/basic-kafka-operations/): adding partitions moves keys.

@@ -15,11 +15,11 @@ checked: 2026-12-05
 
 **OpenTelemetry GenAI conventions:** Development status, `semantic-conventions-genai` v0.1.0 (checked 2026-12-05)
 
-The case applies [AI evaluation](../learn/generative-ai/ai-evaluation.md),
-[AI observability](../learn/generative-ai/ai-observability.md),
-[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md),
-[RAG platform components](../learn/generative-ai/rag-platform-components.md), and
-[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md), following the
+The case applies [AI evaluation](../learn/generative-ai/ai-evaluation.mdx),
+[AI observability](../learn/generative-ai/ai-observability.mdx),
+[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx),
+[RAG platform components](../learn/generative-ai/rag-platform-components.mdx), and
+[Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx), following the
 [design method](../learn/system-design/design-method.mdx). Every number is a labelled
 **Quillmark assumption** (Q-n) or arithmetic from one; token rates and cost units are illustrative,
 never prices. No product is named.
@@ -456,7 +456,7 @@ replay after the page changes needs the page version, which the workspace keeps 
 - **Evaluation data:** synthetic workspaces only; production-derived cases are rebuilt, de-identified,
   and second-reviewed; dataset commits are scanned like code.
 - **Judge and gateway:** same provider terms, regions, and no-retention settings as production (C-3).
-- Deeper threat coverage: [AI safety and security](../learn/generative-ai/ai-safety-and-security.md).
+- Deeper threat coverage: [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx).
 
 ## Reliability, failover, and disaster recovery
 
@@ -495,7 +495,7 @@ The platform observes itself with the same conventions:
   from production; must-pass count.
 - **Privacy:** canary-tenant scans (NFR-4), content-store reads per role, retention-job results,
   deletion backlog.
-- **Feature SLOs** follow [AI observability](../learn/generative-ai/ai-observability.md#three-slos-for-the-support-assistants):
+- **Feature SLOs** follow [AI observability](../learn/generative-ai/ai-observability.mdx#targets-for-an-ai-feature):
   success and time-to-first-token SLOs page; quality SLOs (sampled groundedness, Triage correction
   rate) open tickets and freeze releases for that feature.
 - **Runbooks:** judge migration, content purge, tenant deletion, gate override (two approvers,
@@ -634,9 +634,9 @@ sparse, delayed, and partly unavailable for opted-out tenants, and Draft assist 
 
 ## Related topics
 
-- **Before:** [AI evaluation](../learn/generative-ai/ai-evaluation.md); [AI observability](../learn/generative-ai/ai-observability.md); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.md); [MLOps](../learn/ai-and-machine-learning/mlops.md).
-- **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.md); [AI safety and security](../learn/generative-ai/ai-safety-and-security.md); [Lab 23](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Lab 25](../practice/labs/lab-25-versioned-evaluation-dataset.md); [Case study 16: enterprise document RAG](./enterprise-document-rag-with-access-control.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.md).
-- **Next:** [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.md);
+- **Before:** [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [MLOps](../learn/ai-and-machine-learning/mlops.mdx).
+- **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Lab 23](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Lab 25](../practice/labs/lab-25-versioned-evaluation-dataset.md); [Case study 16: enterprise document RAG](./enterprise-document-rag-with-access-control.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx).
+- **Next:** [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx);
   [AI platform exercises, including the LLM evaluation platform](../practice/design-exercises/ai-platform-exercises.md).
 
 ## References

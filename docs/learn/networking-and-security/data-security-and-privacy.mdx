@@ -1,0 +1,203 @@
+---
+title: Data security and privacy
+description: How to find every copy of personal data, keep less of it, make it less revealing, and delete it so that it stays deleted.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+A customer closes her account and asks an online shop to delete her data. Somebody removes the rows from the database and answers:
+“Done.” Her address is still in last night's backup, in a file that an analyst exported in March, in the test system, and in a log
+that a developer switched on to find a bug.
+
+Nobody lied. Nobody knew. Data copies itself in every normal system, and the copies are not in the architecture diagram.
+
+**Data security** keeps data from being read, changed or lost by the wrong people. **Privacy** asks an earlier question: should
+you have this data at all, for this purpose, for so long? A perfectly encrypted database full of data that nobody needs is secure,
+and still a privacy problem.
+
+After this lesson you can:
+
+- give data a level of protection, and find its copies;
+- choose between masking, pseudonyms and anonymous data without fooling yourself;
+- design deletion that also works for backups.
+
+You should know what encryption does in general. How keys are managed is the subject of [Encryption and
+keys](./encryption-and-keys.mdx).
+
+## Start with labels that have consequences
+
+You cannot protect everything equally well. So sort data into a few levels, and give each level rules. A label without a rule is
+decoration.
+
+| Level        | Examples                                    | Rules                                                                   |
+| ------------ | ------------------------------------------- | ----------------------------------------------------------------------- |
+| Public       | Prices, help pages                          | Protect against changes                                                 |
+| Internal     | Design documents, totals without persons    | Employees only                                                          |
+| Confidential | Names, orders, delivery events              | Only who needs it, access is logged, a date for deletion, no copies for tests |
+| Restricted   | Passwords, keys, card numbers, health data  | Own storage, own keys, every movement raises an alert                   |
+
+Label single fields, not whole systems. A table, a log or a backup then gets the highest level of anything inside it.
+
+Watch free text. A field called “location” sounds harmless until a driver types “left with the neighbor at number 12”. Now you
+store an address without having planned it.
+
+## The best protected data is the data you do not have
+
+Before you protect a field, try to get rid of it. These are the ways, from the strongest to the weakest:
+
+1. **Do not collect it.** Does the parcel tracking need the address? No, the order number is enough.
+2. **Let somebody else hold it.** A payment company keeps the card number and gives you a **token**, a random value that is
+   useless elsewhere. This is **tokenization**.
+3. **Keep only totals.** “4,200 parcels were late in May” needs no names.
+4. **Replace the names by codes** and lock the list of codes away. This is **pseudonymization**.
+5. **Hide a part when showing it**, as in `**** 1234`. This is **masking**. The full value is still stored.
+
+### Pseudonyms are not anonymity
+
+With pseudonyms, somebody can find the person again with extra information, such as the list
+of codes. The General Data Protection Regulation (GDPR), the data protection law of the European Union, therefore treats such data as
+personal data for whoever can make that link. It praises pseudonyms as a protective measure. It does not let you off.
+
+What about a partner who gets the codes and has no way to find the persons? In September 2025 the Court of Justice of the European Union
+decided that such data is not personal data “in all cases and for every person”. It depends on what the receiver can really find
+out. That is a question for a lawyer, with facts from you.
+
+**Anonymous** means that nobody can find the person by any means that are reasonably likely to be used. That is hard to reach. Leave out
+the name, and the combination of postcode, date and a rare product can still point to one person.
+
+And here is a popular mistake: replacing e-mail addresses by their hash. A **hash** is a fingerprint of a value, always the same for the
+same value. Anyone with a list of addresses can compute the fingerprints and compare. Use a hash with a secret key at least, and
+treat the result as a pseudonym.
+
+For analysis across several companies there are stronger methods. See [Privacy-preserving
+computing](../enterprise-and-industry/privacy-preserving-computing.mdx).
+
+## Where data leaves
+
+An attacker with an account that may read a lot can copy it all somewhere else. So design the exits:
+
+- **No bulk access where single records are enough.** A service that shows one parcel needs no right to export all of them.
+- **No public path to storage.** Refuse access from outside your own networks and identities, for the whole organization.
+- **Few targets for outgoing connections.** A program that can reach only three hosts cannot upload to a fourth ([Network
+  security](./network-security.mdx)).
+- **Look for what should not be there.** Tools for **data loss prevention** (DLP) search storage and logs for patterns such as card
+  numbers. A hit in a log is a mistake to repair, even if nobody saw it.
+
+Send the logs of these accesses to the people who watch for attacks ([Security operations](./security-operations.mdx)). One person
+who reads 50,000 records on a Sunday is worth a question.
+
+## Deleting, and staying deleted
+
+The GDPR says that personal data may be kept in a form that identifies people only as long as its purpose needs it. For the
+architecture this means that every store has a **period, a reason, and a mechanism** that runs without a person remembering it.
+
+Backups are the hard part. They are often made so that nobody can change them, which is exactly what protects you from
+[ransomware](./security-operations.mdx). So you cannot pick single customers out of them. What works:
+
+```mermaid title="What happens to one record after a request for deletion"
+flowchart TB
+  A["Record in use"] -->|"deletion request,<br/>or the period ends"| B["Deleted in the database"]
+  B -->|"number is noted in a<br/>list of deletions"| C["Still in old backups"]
+  C -->|"last backup expires"| D["Gone everywhere"]
+  C -->|"a backup must be restored"| E["Restored database,<br/>not open yet"]
+  E -->|"apply the list again"| B
+```
+
+1. Keep backups for a short, written period. Then the data grows out of them.
+2. Write each deleted number into a **list of deletions**. After a restore, apply the list before the system opens. Otherwise the
+   restore brings the customer back.
+3. Or encrypt each customer's data with an own key and destroy the key. All copies become unreadable at once. This is called
+   **crypto-shredding**. It costs you key management for every read and write, so few systems do it for each person.
+
+### A worked example
+
+[AtlasMart](../../case-studies/atlasmart.md), a fictional shop, tracks parcels. All periods are assumptions.
+
+| Data                                | Kept for                      | How it goes away                    |
+| ----------------------------------- | ----------------------------- | ----------------------------------- |
+| Tracking events                     | 180 days after delivery       | Old weekly partitions are dropped   |
+| Copy in the cache                   | 30 seconds                    | Expires                             |
+| Messages that failed                | 7 days                        | Setting of the queue                |
+| Application logs                    | 30 days                       | Setting of the log store; numbers only, no content |
+| Log of who looked at which order    | 13 months                     | Setting of the archive              |
+| Daily backups                       | 35 days                       | Backup plan                         |
+
+When is an event really gone? On day 180 it leaves the database. The last backup that contains it expires 35 days later: **day
+215**. If a customer asks for deletion today, the rows go today and the last copy goes in 35 days. Whether that is
+quick enough is a legal question.
+
+## Where the data is, and whose law applies
+
+Two words are often mixed up:
+
+- **Residency** is the place where data is stored and processed. You can build and check this: regions, copies, backups, logs, the
+  support staff of your provider.
+- **Sovereignty** is the question whose courts and authorities can demand the data. It can depend on where the provider's parent company
+  sits, not only on the server. Architecture can influence it, for example with keys outside the provider's control, but not answer it.
+
+If a requirement says “the data must stay in Europe”, ask which of the two is meant. Then look at the copies that are easy to forget:
+the central log store, the e-mail service, the error tracker, the analytics tool.
+
+## Common mistakes
+
+- **“It is encrypted, so it is safe.”** Every program with the right to read gets readable data. So does an attacker who uses that
+  program.
+- **Real customers in the test system.** Tests are less protected and have more visitors. Generate data, or replace the values
+  before the copy leaves.
+- **No period means forever.** Decide the period before the system goes live. Later nobody dares to delete.
+- **Never practicing the restore with the list of deletions.** Do it in the next [recovery
+  exercise](../reliability-and-operations/disaster-recovery.mdx).
+
+## Check yourself
+
+<Quiz
+  question="A team replaces e-mail addresses by their SHA-256 hash and calls the export anonymous. What is right?"
+  options={[
+    {text: 'It is anonymous, because a hash cannot be reversed.', why: 'It need not be reversed. One can hash known addresses and compare.'},
+    {
+      text: 'It is weakly pseudonymized, and the same person can still be found.',
+      correct: true,
+      why: 'Anyone with a list of addresses can compute the same values. A secret key makes it better, but still a pseudonym.',
+    },
+    {text: 'It is anonymous if the names are removed too.', why: 'The hash still works as a name, and other fields can point to a person as well.'},
+  ]}
+/>
+
+<Quiz
+  question="Events are deleted 90 days after delivery. Backups are kept for 30 days. After how many days is an event gone everywhere?"
+  options={[
+    {
+      text: 'After 120 days.',
+      correct: true,
+      why: 'The last backup that contains the event was made just before day 90 and lives 30 days longer.',
+    },
+    {text: 'After 90 days.', why: 'It leaves the database then. The backups still have it.'},
+    {text: 'Never, backups cannot be changed.', why: 'They need not be changed. They expire.'},
+  ]}
+/>
+
+<Quiz
+  question="After a failure you restore the backup of yesterday. What must happen before customers can use the system?"
+  options={[
+    {text: 'Nothing special, the backup is complete.', why: 'It is complete, and that includes people who were deleted since.'},
+    {text: 'All customers must confirm their data.', why: 'That moves your task to the customers, and deleted customers would have to answer as well.'},
+    {
+      text: 'The list of deletions is applied again.',
+      correct: true,
+      why: 'Otherwise the restore brings back data that you promised to delete.',
+    },
+  ]}
+/>
+
+## Sources
+
+This lesson explains architecture and is not legal advice. All sources were checked on 28 December 2026.
+
+- European Union, [General Data Protection Regulation](https://eur-lex.europa.eu/eli/reg/2016/679/oj): pseudonyms (Article 4 and
+  recital 26), limited storage (Article 5), the right to deletion (Article 17), protection by design (Article 25).
+- Court of Justice of the European Union, [case C-413/23 P](https://eur-lex.europa.eu/case/EN/C_413_23_P), 4 September 2025: when
+  data with pseudonyms is personal data for a receiver (paragraph 86).
+- IAPP, [EU member states finalize digital omnibus negotiating
+  stance](https://iapp.org/news/a/eu-member-states-finalize-digital-omnibus-negotiating-stance): changes to the GDPR are being
+  negotiated. In October 2026 the Council decided to keep the definition of personal data. Nothing has been adopted yet.

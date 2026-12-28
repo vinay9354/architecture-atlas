@@ -1,0 +1,202 @@
+---
+title: Caching
+description: How to keep copies of answers close at hand, how long to trust them, how to replace them when the data changes, and when a cache does not help at all.
+level: beginner
+minutes: 20
+checked: 2026-12-28
+---
+
+An app shows train departures. In the morning it gets 3,000 requests per second, nearly all for the same 500 stations. For each one,
+the database looks up the same trains again. It could answer 1,000 per second. So the app is slow every morning, although it does the
+same work over and over.
+
+A **cache** keeps a copy of an answer in a place that is faster to reach, often the memory of a server such as Redis. If the copy is there,
+that is a **hit**. If not, it is a **miss**, and the real source must answer. The source stays the truth. You must be able to lose the
+whole cache and only become slower.
+
+After this lesson you can:
+
+- calculate whether a cache will help, before you build it;
+- choose how entries get in, and how they get out when the data changes;
+- say how old an answer can be in the worst case.
+
+You need no special knowledge. A “key” here is just the name under which a value is stored.
+
+## Does it help? Calculate first
+
+Every entry gets a **time to live** (TTL). After that time it counts as gone. Give the departures a TTL of 10 seconds. Each station is then
+loaded at most once every 10 seconds:
+
+```text
+misses:        500 stations ÷ 10 seconds   =    50 per second
+hits:          3,000 − 50                  = 2,950 per second
+hit ratio:     2,950 ÷ 3,000               =  98.3 %
+```
+
+The database now gets 50 requests per second instead of 3,000. (This assumes that only one request loads each expired entry. [Cache tiers
+and hot keys](../system-design/cache-tiers-and-hot-keys.mdx) shows what happens otherwise.)
+
+Now the opposite. A page shows the status of one parcel. Its owner looks four times a day. With a TTL of 30 seconds, the entry has
+expired long before the next look. The hit ratio is close to zero, although the site is busy. **What counts is how often the same key is
+read within its time to live**, not the total number of reads.
+
+The hit ratio can mislead in one more way. From 98 to 99 percent sounds like nothing, but it halves the misses, and with them the load on
+the database.
+
+## How an entry gets into the cache
+
+The most common way is **cache-aside**. The application asks the cache first, and does the rest itself:
+
+```mermaid title="Cache-aside: a miss, a hit, and a change"
+sequenceDiagram
+  participant A as Application
+  participant C as Cache
+  participant D as Database
+  A->>C: departures for Bern?
+  C-->>A: miss
+  A->>D: load them
+  D-->>A: trains
+  A->>C: store, 10 seconds
+  A->>C: departures for Bern?
+  C-->>A: hit
+  Note over A,D: A train is late
+  A->>D: save the delay
+  A->>C: delete the entry for Bern
+```
+
+There are three other ways. They differ in who talks to the database, and when.
+
+| Pattern           | How it works                                                     | Good for                                    | Watch out for                                            |
+| ----------------- | ---------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| **Cache-aside**   | The application loads after a miss                               | Most cases; only what is asked for is stored | Each place that changes data must delete the entry      |
+| **Read-through**  | The cache itself loads after a miss                              | The same, with less code in each application | The cache must know how to load                         |
+| **Write-through** | Each change goes to the database and to the cache at once        | Data that is read right after it is written | Slower writes, and entries that nobody ever reads        |
+| **Write-behind**  | The cache confirms at once and writes to the database later      | Very many small changes, such as counters   | If the cache dies, confirmed changes are lost            |
+
+Look at the last row again. With write-behind, the cache is for a short time the **only** place that has the data. Do not use it for orders
+or money.
+
+## How an old entry gets out
+
+When the data changes, the copy is **stale**: it was right once. There are two tools, and you normally use both.
+
+**1. Let it expire.** The TTL is a promise: never older than 10 seconds. It needs no cooperation from anybody. Do not ask “how long may we
+cache this?” but “how old may this be, before it hurts someone?”
+
+| Data                                  | How old may it be?     | TTL                                      |
+| ------------------------------------- | ---------------------- | ---------------------------------------- |
+| List of countries                     | A day                  | Hours                                    |
+| Description of a product              | Some minutes           | 5 minutes, and delete on change          |
+| Departures                            | Some seconds           | 10 seconds                               |
+| Balance of an account, before a payment | Not at all           | Read the database                        |
+
+**2. Delete it when the data changes.** This is called **invalidation**. It makes the copy fresh much sooner than the TTL would. But it only
+works if **every** way to change the data does it: the app, the nightly import, and the colleague who repairs a row by hand. One will be
+forgotten. Then the TTL is your safety net. So give every entry one, even if it is long.
+
+### Delete, do not update
+
+Why not put the new value into the cache right away? Because two changes can overtake each other.
+
+1. Change A saves “5 minutes late”. Change B saves “12 minutes late”. The database now says 12.
+2. B writes 12 to the cache. A was slower and writes 5 after it.
+3. The cache says 5 until the entry expires.
+
+If both delete, the order does not matter. The next reader loads what the database says now.
+
+A small gap remains even so. A reader loads the old value, then a change is saved and the entry deleted, and only then does the reader store
+its old value. This is rare, and the TTL limits the damage. Facebook described how its cache closes the gap: after a miss, the reader gets a
+token, and a deletion makes that token invalid, so the late value is refused.
+
+**Order matters too.** Save to the database first, then delete the entry. The other way round, a reader can load the old value between the
+two steps.
+
+## When the cache is full
+
+A cache is smaller than the database. When it is full, something must go. This is **eviction**.
+
+| Policy                      | Removes                                          | Fits                                                       |
+| --------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
+| Least recently used (LRU)   | What nobody has read for the longest time        | Most applications; start here                              |
+| Least frequently used (LFU) | What is read least often                         | A stable group of favorites, disturbed by one-time reads  |
+| Shortest time left          | What would expire soon anyway                    | If your TTLs say how important an entry is                 |
+| Random                      | Anything                                         | All keys equally popular                                   |
+
+Redis does not keep an exact order. It looks at a few random entries and removes the best candidate among them, which is nearly as good and
+saves memory. By default it has **no** memory limit on 64-bit systems. Set a limit and a policy yourself. With the policy `noeviction`, a
+full cache does not make room but refuses to store new data.
+
+How large must it be? It should hold the keys that are read again within their TTL. More does not help. Try it in the [cache
+explorer](../../visuals/cache-hit-miss-explorer.mdx): make the cache larger step by step and predict where the hit ratio stops growing.
+Then compare LRU and LFU in a small cache.
+
+## What belongs in the key
+
+The key must contain **everything** that changes the answer. If departures come in three languages, the language is part of the key:
+`departures:v2:bern:de`. If you forget it, a traveler sees the page in the language of whoever came before.
+
+With personal data, the same mistake shows one customer the data of another. Either the user is part of the key, or you store only what is
+the same for all. Check who may see something **before** you answer from the cache.
+
+The `v2` is the version of the format. When a release changes the fields, count it up. The new program then never reads entries of the old one.
+
+## Should you add one?
+
+| Situation                                                  | Cache?                                                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The same answers are read again and again, and may be a little old | Yes                                                                       |
+| One query is slow because an index is missing              | No, [fix the query](./indexes-and-query-plans.mdx) first                          |
+| Every key is read once                                     | No, there is nothing to repeat                                                    |
+| Files and pages that are the same for everybody            | Yes, close to the users: a [content delivery network](../system-design/content-delivery-network.mdx) |
+| Heavy totals over much data                                | Perhaps better [calculated in advance](../system-design/precomputing-results.mdx) |
+
+The price is a second copy of the truth, one more system to run, and errors that are hard to repeat, because they vanish when the entry
+expires.
+
+### Common mistakes
+
+- **Storing errors.** The database is down for a second, and the empty answer is served for an hour. Store only good answers.
+- **Data that exists only in the cache.** One day it restarts empty. Keep the original somewhere else.
+- **Waiting too long for the cache.** If it hangs, each request hangs. Give up after some milliseconds, and treat that as a miss.
+- **Never testing without it.** A database that was relieved for a year may not survive the full load.
+
+You can build and measure a small one in the [lab on cache hits and misses](../../practice/labs/lab-02-cache-hit-and-miss.md).
+
+## Check yourself
+
+<Quiz
+  question="1,000 products are read 200 times a second in total, evenly spread. The TTL is 60 seconds. About how many reads per second still reach the database?"
+  options={[
+    {text: 'About 3, because each product is loaded once a minute.', why: '1,000 ÷ 60 is about 17, not 3. Three would fit about 200 products.'},
+    {
+      text: 'About 17 at most.',
+      correct: true,
+      why: '1,000 products ÷ 60 seconds = 16.7 per second. The hit ratio is about 92 percent.',
+    },
+    {text: 'About 100, because half of them have expired.', why: 'Each product is read 12 times a minute. Only the first read after it expires is a miss.'},
+  ]}
+/>
+
+<Quiz
+  question="A price is changed in the database. Your code should then …"
+  options={[
+    {
+      text: 'delete the cache entry, so that the next reader loads it.',
+      correct: true,
+      why: 'Deleting is safe in any order. The next reader gets what the database says at that moment.',
+    },
+    {text: 'write the new price into the cache.', why: 'If two changes overtake each other, the older price can win and stay until it expires.'},
+    {text: 'do nothing, the TTL takes care of it.', why: 'That is possible if an old price is harmless for that long. For a price it rarely is.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026. The rates in the examples are assumptions.
+
+- Amazon ElastiCache, [Caching strategies](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html): loading after a miss,
+  write-through and TTL.
+- Redis, [Key eviction](https://redis.io/docs/latest/develop/reference/eviction/): policies, random samples, and the memory limit.
+- Rajesh Nishtala and others, [Scaling Memcache at
+  Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf), 2013: why entries are deleted and not
+  updated, and the token against late values (section 3.2.1).

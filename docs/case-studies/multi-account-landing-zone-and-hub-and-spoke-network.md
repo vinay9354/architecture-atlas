@@ -524,7 +524,7 @@ events, including route or firewall changes made by anything other than the pipe
 | Transit router | Regional managed service | Everything inter-network stops | Provider-managed and multi-zone; per-zone attachment subnets; static stability (no control-plane calls needed to keep routing) | Provider SLA; check it |
 | VPN tunnel or DC router | One path lost | BGP withdraws the routes, the other connection carries traffic | 2 connections from 2 DC routers, 4 tunnels, BGP | Under 1 minute; NFR-7 |
 | Workforce IdP | Outage | Humans cannot sign in; running workloads unaffected | Break-glass identities | 15 minutes to emergency access |
-| Region | Regional disaster | All region-1 workloads down | Out of scope for the landing zone itself: region 2 has reserved addresses, and the landing-zone code is region-parameterized, so a region-2 foundation can be applied in days; workload DR is [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.md) | Defined per workload |
+| Region | Regional disaster | All region-1 workloads down | Out of scope for the landing zone itself: region 2 has reserved addresses, and the landing-zone code is region-parameterized, so a region-2 foundation can be applied in days; workload DR is [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx) | Defined per workload |
 
 The hub's target (99.95%) is stricter than the workloads' (99.9%) because a hub outage takes down
 every workload's outbound path at once: the shared dependency must be more available than the
@@ -641,7 +641,7 @@ undone, so retention values need compliance sign-off before enabling.
 would take about 28 days at 200 Mbit/s. *Decision:* Move the VPN into the hub in month 3 with two
 connections and BGP; order a dedicated connection to be live by month 6, keeping the VPN as backup.
 *Consequences:* Bulk migration takes about a week; BGP preference must favour the dedicated path
-with the same advertised prefixes ([Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.md)); circuit lead time becomes a schedule risk.
+with the same advertised prefixes ([Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx)); circuit lead time becomes a schedule risk.
 
 ## Alternative designs and why they were rejected
 
@@ -678,21 +678,21 @@ exception.
 
 ## Related topics
 
-- **Before:** [Cloud building blocks and landing zones](../learn/cloud-and-platforms/cloud-building-blocks.md);
-  [Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.md);
-  [Networking fundamentals: IP, CIDR, routing, and DNS](../learn/networking-and-security/ip-routing-and-dns.md)
-- **Alongside:** [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.md);
-  [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.md);
-  [Identity and access management](../learn/networking-and-security/identity-and-access-management.md);
-  [Security operations](../learn/networking-and-security/security-operations.md);
-  [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.md);
+- **Before:** [Cloud building blocks and landing zones](../learn/cloud-and-platforms/cloud-building-blocks.mdx);
+  [Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  [Networking fundamentals: IP, CIDR, routing, and DNS](../learn/networking-and-security/ip-routing-and-dns.mdx)
+- **Alongside:** [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
+  [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx);
+  [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx);
+  [Security operations](../learn/networking-and-security/security-operations.mdx);
+  [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx);
   [Exercise: multi-account landing zone](../practice/design-exercises/multi-account-landing-zone.md)
 - **Next:** [case study 09, hybrid migration with private connectivity](./hybrid-migration-with-private-connectivity.md);
-  [disaster recovery](../learn/reliability-and-operations/disaster-recovery.md);
-  [IaC and platform engineering](../learn/cloud-and-platforms/devops.md);
-  [FinOps](../learn/reliability-and-operations/cost-and-sustainability.md);
-  [Well-Architected](../learn/cloud-and-platforms/well-architected-frameworks.md) and
-  [adoption frameworks](../learn/cloud-and-platforms/cloud-adoption-frameworks.md).
+  [disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx);
+  [IaC and platform engineering](../learn/cloud-and-platforms/index.md);
+  [FinOps](../learn/reliability-and-operations/index.md);
+  [Well-Architected](../learn/cloud-and-platforms/well-architected-frameworks.mdx) and
+  [adoption frameworks](../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx).
 
 ## References
 

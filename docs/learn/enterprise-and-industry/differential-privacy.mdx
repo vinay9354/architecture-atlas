@@ -1,0 +1,196 @@
+---
+title: Statistics that protect each person
+description: Why even totals and averages can reveal a single person, how differential privacy adds just enough noise, and how to spend a privacy budget.
+level: advanced
+minutes: 20
+checked: 2026-12-29
+---
+
+A company publishes the average salary of each department. No names, no single salaries.
+
+- In March: 50 people, average 52,000 euros.
+- In April: 49 people, average 51,500 euros. Only Ben has left.
+
+Now calculate: 50 × 52,000 − 49 × 51,500 = 2,600,000 − 2,523,500 = **76,500**. That was Ben's salary. Each number alone was
+harmless. The two together were not.
+
+**Differential privacy** is a promise about published numbers: they look almost the same, whether or not any one person is
+in the data. So nobody can learn much about you from them, whatever else he knows. The promise is kept by adding a little
+randomness.
+
+After this lesson you can:
+
+- explain how random answers protect people and still give useful totals;
+- calculate the size of the noise for a count;
+- plan a privacy budget, and say when a question is too fine to answer.
+
+[Computing on data that nobody may see](./privacy-preserving-computing.mdx) protects the rows during the calculation. This
+lesson is about what the **result** gives away.
+
+## It starts with a coin
+
+You want to know how many of 1,000 employees have ever taken something from the office. Nobody will admit it. So everyone tosses a
+coin in secret:
+
+- **Heads:** answer honestly.
+- **Tails:** toss again, and say "yes" for heads and "no" for tails, whatever the truth is.
+
+A "yes" now proves nothing. It may have been the coin. But the total still speaks. Suppose that 340 people say yes. About 250 of
+these came from the coin alone: a quarter of 1,000. The other 90 come from the half that answered honestly. So about
+90 ÷ 500 = **18 percent** have taken something.
+
+You learned something about the group, and nothing certain about any person.
+
+## Noise of the right size
+
+Usually one trusted place has the data, and publishes counts. Then it can count exactly and add a random number before
+publishing. How large must it be? Large enough to hide **one person**. If somebody joins or leaves, a count changes by at most 1.
+
+The strength of the protection is a number called **epsilon**, written ε. Smaller means more protection and more noise. The
+usual noise for a count follows the so-called Laplace distribution. In 95 of 100 cases it is smaller than 3 ÷ ε.
+
+|    ε | 95 of 100 results are within | With or without you, a result is at most this much more likely |
+| ---: | ---------------------------: | -------------------------------------------------------------: |
+|  0.1 |                         ± 30 |                                                     1.11 times |
+|  0.5 |                          ± 6 |                                                     1.65 times |
+|    1 |                          ± 3 |                                                     2.72 times |
+|    2 |                        ± 1.5 |                                                     7.39 times |
+
+**Example.** 620 new customers bought cereal after an advertisement. With ε = 0.5, you publish perhaps 623. That is an error of
+half a percent, and no decision depends on it. For a group of 12 people, ±6 makes the number useless. **That is the point: the
+group is too small to talk about without talking about people.**
+
+The noise does not grow with the size of the data. Large groups give good numbers, small ones do not.
+
+### Limit what one person can do
+
+"At most 1" holds only if each person counts once. If one customer can appear in 12 categories, he changes 12 numbers, and the noise
+must be 12 times as large. So limit it before you count: each person belongs to one category, for example the one with the highest
+spending. For sums of money, cap the amounts. One customer who spent 100,000 euros would need enormous noise to hide.
+
+## The budget: every answer costs
+
+Ask the same question 100 times, and each answer has new noise. The average of all answers is within about 0.6 of the
+truth. The noise is averaged away, and the protection with it.
+
+So each answer costs something. **The epsilons of all answers about the same people add up.** 100 answers with ε = 0.5 make ε = 50, which
+protects nobody. Decide in advance on a total, the **privacy budget**, and let a program refuse questions when it is used up.
+
+```mermaid title="Every question must pass the budget"
+flowchart TB
+    Q["Question: buyers<br/>per category, costs 0.5"] --> B{"Is enough budget left<br/>for this group of people?"}
+    B -->|"no"| N["Refuse"]
+    B -->|"yes: write down 0.5"| C["Count exactly,<br/>each person once"]
+    C --> R["Add noise"]
+    R --> T["Hide results below 50"]
+    T --> P["Publish"]
+```
+
+**Example.** A brand gets a report about a campaign. The budget for the quarter is ε = 1.
+
+| Report                               | Costs | Result within |
+| ------------------------------------ | ----: | ------------: |
+| Interim report after two weeks       |  0.25 |          ± 12 |
+| Final report                         |  0.5  |           ± 6 |
+| Reserve, for a corrected version     |  0.25 |               |
+
+All 12 categories in one report cost ε only **once**, because each person is in exactly one of them.
+
+Then the brand asks for daily numbers. Divide 0.5 by 28 days, and each day gets 0.018. The noise is then ±168. But an average
+category has only 27 buyers a day. The honest answer is: **that question is too fine.** Offer totals for the week, or for all
+categories together.
+
+One detail in the picture matters: small results are hidden **after** the noise. If the true count decided, the mere absence of
+a number would reveal something exact.
+
+## Add the noise early or late?
+
+|                        | At one trusted place          | On each device                               |
+| ---------------------- | ----------------------------- | -------------------------------------------- |
+| Who sees exact data    | That place                    | Nobody                                       |
+| Error for 1,000 people | About ± 3                     | About ± 54, with the coin from above         |
+| Good for               | Companies, public statistics  | Millions of phones                           |
+
+Both rows of numbers have the same ε of about 1.1. The coin protects better, because no one has to be trusted, but it needs far
+more people. With [secure aggregation](./privacy-preserving-computing.mdx), you can come close to the left column without the
+trusted place.
+
+## In practice: the census
+
+The United States Census Bureau used differential privacy for its 2020 census. For the data used to draw election districts,
+it chose a total ε of 19.61: 17.14 for people and 2.47 for housing. That is a very large number compared with the table above.
+The bureau raised it from 12.2 in the test version, to get more exact numbers.
+
+This shows two things. The mathematics gives you a dial, but not the right position. **How much protection is enough is a decision for
+people**, and it will be debated. And ε is a limit for the worst case. The number alone does not say how likely a real attack is.
+
+## When to use it
+
+| Situation                                            | A sensible choice                                       |
+| ---------------------------------------------------- | ------------------------------------------------------- |
+| Numbers about people are published, or go to partners | Differential privacy, with a budget                    |
+| A few people inside the company see totals           | Access rights, and a minimum group size                 |
+| Exact numbers are required, such as invoices         | Not this. Noise is an error on purpose                  |
+| Groups of 10 or 20 people                            | Publish nothing, or combine groups                      |
+
+### Common mistakes
+
+- **Only a minimum group size.** "No group below 50" does not stop the calculation with Ben. Both groups may have more than 50
+  people.
+- **A new budget for each table.** The people are the same. Count by person and period, not by file name.
+- **Writing the noise function yourself.** Ordinary random decimal numbers have patterns in their last digits that can give the
+  true value away. Use a tested library.
+- **Hiding the noise from the readers.** Tell them the range. Otherwise somebody will look for the error in the sums.
+
+## Check yourself
+
+<Quiz
+  question="You publish a count with ε = 0.2. In which range are 95 of 100 results?"
+  options={[
+    {
+      text: '± 0.6',
+      why: 'That is 3 × 0.2. A smaller ε means more noise, so you must divide.',
+    },
+    {
+      text: '± 15',
+      correct: true,
+      why: '3 ÷ 0.2 = 15. That is fine for a group of 2,000, and useless for a group of 20.',
+    },
+    {
+      text: 'It depends on the size of the group.',
+      why: 'For a count, the noise must hide one person, whether the group has 100 or a million members.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A partner has a budget of ε = 1 for a quarter. He receives one report with ε = 0.5, and wants the same report again every week, for eight more weeks. What do you say?"
+  options={[
+    {
+      text: 'Fine, because each report has only 0.5.',
+      why: 'The reports are about the same people, so the values add up: 9 × 0.5 = 4.5.',
+    },
+    {
+      text: 'Fine, if new noise is added each time.',
+      why: 'New noise makes it worse. The average of many answers comes close to the truth.',
+    },
+    {
+      text: 'One more report is possible, or eight much less exact ones.',
+      correct: true,
+      why: 'Only 0.5 is left. Divided by eight, each report gets 0.0625, and the range grows to ± 48.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 29 December 2026, except where noted.
+
+- NIST, [SP 800-226: Guidelines for Evaluating Differential Privacy
+  Guarantees](https://csrc.nist.gov/pubs/sp/800/226/final), 2025: what ε means, and typical errors.
+- Cynthia Dwork and Aaron Roth, [The Algorithmic Foundations of Differential
+  Privacy](https://www.cis.upenn.edu/~aaroth/Papers/privacybook.pdf), 2014: the coin, the Laplace noise, and adding up. Checked
+  on 17 December 2026.
+- United States Census Bureau, [Key parameters to protect
+  privacy](https://www.census.gov/newsroom/press-releases/2021/2020-census-key-parameters.html), 2021: the values for the
+  census.

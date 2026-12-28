@@ -38,7 +38,7 @@ export function ServerNode({x, y, name, look, detail, timer}: ServerNodeProps) {
       <text
         className={styles.name}
         y={role ? -7 : detail ? -2 : 5}
-        style={name.length > 8 ? {fontSize: 12} : undefined}>
+        style={name.length > 7 ? {fontSize: 12} : undefined}>
         {name}
       </text>
       {role && (

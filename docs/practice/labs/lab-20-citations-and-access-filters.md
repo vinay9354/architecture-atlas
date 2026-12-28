@@ -32,20 +32,20 @@ place that knows a document's label.
 ## Concepts practiced
 
 - Access-controlled and enterprise RAG, citations, and RAG security from
-  [Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.md), and the authorization
-  component of [RAG platform components](../../learn/generative-ai/rag-platform-components.md).
+  [Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx), and the authorization
+  component of [RAG platform components](../../learn/generative-ai/rag-platform-components.mdx).
 - Metadata filters and top-k retrieval from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.md) and
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.md).
+  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) and
+  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
 - Groups, RBAC and ABAC, object-level authorization, and revocation delay from
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md#step-7-authorization-models-rbac-abac-and-policy-based-access).
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx#rules-for-who-may-do-what).
 - Data classification and least privilege from
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md).
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
 
 ## Prerequisites
 
 - Knowledge: what retrieval-augmented generation (RAG) does
-  ([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.md)); reading a short Python program.
+  ([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx)); reading a short Python program.
 - Completed labs: none required. [Lab 17](./lab-17-basic-rag-pipeline.md) builds the basic pipeline and
   [Lab 18](./lab-18-keyword-vector-and-hybrid-retrieval.md) compares retrievers; this lab adds the
   controls around them.
@@ -95,7 +95,7 @@ three users:
 
 The access rule is deliberately simple: **a user may read a chunk if its document's label is one of
 the user's groups.** Real systems use richer rules (see
-[Identity and access management](../../learn/networking-and-security/identity-and-access-management.md)), but
+[Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx)), but
 where the rule is enforced matters more than how rich it is.
 
 :::note[Two local stand-ins, labelled]
@@ -369,7 +369,7 @@ with `git checkout -- labs/local/lab-20-citations-and-access-filters/`.
    (It cannot add what the pre-filter already excluded.)
 2. **Revocation.** Remove `supervisors` from sam's groups between two questions. Which component in
    this lab would have to be told, and how quickly? Compare with the revocation-delay discussion on
-   the [IAM page](../../learn/networking-and-security/identity-and-access-management.md#security-considerations).
+   the [IAM page](../../learn/networking-and-security/identity-and-access-management.mdx#blocked-does-not-mean-out).
 3. **Answer cache.** Add a cache keyed on the question text. Show that it leaks sam's answer to ana,
    then fix the key (hint: the user's groups, or better a hash of the readable-label set, must be part
    of it).

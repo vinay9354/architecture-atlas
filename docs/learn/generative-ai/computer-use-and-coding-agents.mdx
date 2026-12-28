@@ -1,0 +1,248 @@
+---
+title: Agents that use a computer or write code
+description: How agents work through a screen, a browser or a code repository, why they fail in different ways, and which limits belong around each kind.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+A supplier has a web page where you can look up deliveries. It offers no interface for programs. Every morning a
+colleague copies forty numbers from it by hand. Could an agent do that, with a mouse and a keyboard, as she does?
+
+And could an agent fix the bug that has been in your list since spring?
+
+Both work today, within limits. They use the same loop as every agent ([What an AI agent is](./agent-fundamentals.mdx)),
+but their tools are far more general. A **computer-use agent** sees a screen and answers with clicks and key presses. A
+**coding agent** reads and changes files and runs commands. A narrow tool can do one thing wrong. These tools can do
+almost anything wrong.
+
+After this lesson you can:
+
+- choose between an interface for programs, the structure of a page and a picture of the screen;
+- explain why coding agents have an advantage that screen agents lack;
+- put the right walls around both.
+
+You should know [how tools are designed](./tools-and-actions.mdx) and what a pull request is.
+
+## An agent that looks at a screen
+
+```mermaid title="One round of a computer-use agent"
+flowchart TB
+  S["Your program takes<br/>a picture of the screen"] --> M["Model looks and<br/>proposes actions"]
+  M -->|"click at 412, 260;<br/>type a number"| C{"Program checks:<br/>allowed? ask a person?"}
+  C -->|"yes"| V["Runs it in a<br/>separate machine"]
+  V -->|"the screen changes"| S
+  C -->|"no"| M
+  M -->|"done"| A["Result"]
+```
+
+The model never touches the mouse. It returns something like `left_click` with two numbers, and your program carries it
+out. This sounds simple. Four things make it hard:
+
+- **The model must find the place.** Coordinates refer to the picture that you sent. If you made the picture smaller,
+  your program must convert the numbers back. Providers differ here: one counts in pixels of the picture, another on a
+  scale from 0 to 999.
+- **The world moves.** A window opens, a page loads slowly, a banner covers the button. The model planned for a screen
+  that is gone.
+- **Success is not reported.** A tool says “refund R-9 created”. A screen shows something, and the model has to
+  understand it. The documentation of one provider warns that its model sometimes assumes that an action worked without
+  looking.
+- **Each look costs.** Every step adds a picture that later steps read again.
+
+### What a picture costs
+
+Take a screen of 1,280 by 800 points. Current Claude models count one token for each tile of 28 by 28 points, rounded
+up:
+
+- 1,280 ÷ 28 gives 46 tiles across, and 800 ÷ 28 gives 29 down
+- 46 × 29 = **1,334 tokens** for one picture
+
+With one picture in each step and all of them kept, step 20 reads 20 pictures. Together that is 1,334 × (1 + 2 + … + 20)
+= 1,334 × 210 = about **280,000 tokens**. So programs drop old pictures, and let the model return several actions at
+once, for example click, type, then look. If one action of such a group fails, the rest must not run.
+
+### The structure of a page is better than its picture
+
+In a browser, there is a middle way. A page has a structure that screen readers use too: this is a button, its name is
+“Search”, it is number 17. An agent can read that and say “click number 17”. It needs no guessing of coordinates and
+usually no picture.
+
+| Way                          | Use it when                                   | Weakness                               |
+| ---------------------------- | --------------------------------------------- | -------------------------------------- |
+| Interface for programs (API) | There is one, always the first choice         | Somebody has to build the tool         |
+| Structure of a web page      | The task stays in the browser                 | Pages change, and some are badly built |
+| Picture and coordinates      | Old desktop programs, drawings, anything else | Slow, costly, most mistakes            |
+
+So ask the supplier for an export first. An agent on a screen is the answer when nobody will give you an interface.
+
+### How good are they?
+
+Researchers measure this with real tasks on real desktops, in a test called OSWorld:
+
+- In 2024, people solved about 72 percent of its 369 tasks. The best agent solved 12 percent.
+- The second edition, from June 2026, has 108 long tasks that take a person a median of 1.6 hours. The best agent
+  finished **20.6 percent** of them.
+- The authors say that clicking was no longer the main trouble. Agents forgot conditions, missed information that
+  arrived in the middle, guessed when they should have asked, and did not check their work.
+- Another study found that even the best of 16 agents took 2.7 to 4.3 times as many steps as needed.
+
+For your design this means: short tasks, a result that code can check, and a person for the rest. Copying forty numbers
+fits, because you can compare the count and the sum.
+
+## An agent that writes code
+
+A coding agent gets a few general tools: search files, read, edit, run a command. It also runs in a loop: find the
+place, change it, run the tests, read the failures, change it again.
+
+```mermaid title="The loop of a coding agent"
+flowchart TB
+  I["Task: fix the bug"] --> F["Search and read files"]
+  F --> E["Change files"]
+  E --> T["Run tests and checks"]
+  T -->|"fails, with a message"| F
+  T -->|"passes"| P["Proposed change"]
+  P --> H["Person reviews"]
+  H -->|"comments"| F
+  H -->|"accepts"| M["Merge"]
+```
+
+Here is the great difference to the screen agent: **the feedback is honest**. A compiler and a test do not flatter.
+Every attempt ends in a clear message that the model can work with. And nothing is final, because version control can
+take back every change.
+
+So the quality of a coding agent depends on your repository. Fast tests, a type checker and one command that runs
+everything help it as much as they help a new colleague. Without tests, it writes code that looks right.
+
+The tools matter as well. A research group from Princeton built search and editing commands especially for a model, with
+short output and immediate checks, and called this an agent-computer interface. With it, their SWE-agent solved 12.5
+percent of a set of real bug reports in 2024, far more than methods without such a loop.
+
+**Passing tests are not proof.** An agent may change the test instead of the bug, or handle only the one value that the
+test uses. Look at changes to tests first.
+
+## The walls around both kinds
+
+With a general tool, you cannot list all harmful actions. So you limit the place, not the action.
+
+| Danger                               | Screen and browser                                  | Code                                                            |
+| ------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------- |
+| Damage to your computer              | A separate virtual machine or container             | The same, or a sandbox around each command                      |
+| Hidden instructions in what it reads | Every page, advertisement and comment               | Bug reports, files of other projects, web pages                 |
+| Secrets leave                        | No saved logins. Only the sites that the task needs | No keys in the environment. Network closed, except a short list |
+| Changes that count                   | A person confirms: buy, send, accept terms, sign in | Own branch. A person reviews before the merge                   |
+
+**Never combine three things**: private data, text from strangers, and a way to send something out.
+[AI safety and security](./ai-safety-and-security.mdx) shows why, and which one to take away.
+
+**Models resist better, but not fully.** In November 2025, Anthropic measured that an attacker program with many
+attempts still succeeded in about 1 percent of cases against its browser agent. It wrote that this is a real risk and
+that no browser agent is immune. So filters and training are an addition. The walls have to hold when the model is
+fooled.
+
+### Two real designs
+
+**A browser agent: Chrome.** Google described its design in December 2025. For each task, the browser keeps a list of
+sites that the agent may read and a list where it may also click and type. A second model checks each action against the
+wish of the user. It sees only the action, not the content of the page, so the page cannot talk to it. Before a
+purchase, a message or a sign-in, the person is asked. The model never sees saved passwords.
+
+**A coding agent: GitHub Copilot's cloud agent.** It works in an environment of its own with limited access to the
+internet, not on your computer. It can push to a single branch. It opens a draft that it can neither approve nor merge,
+and the person who asked for the work cannot give the required approval either. Its own tests on the platform do not
+start until somebody with write access agrees, unless the owner changes that.
+
+Both rely on the place and on people, not on the good sense of the model.
+
+A sandbox on your own computer is worth having, but read what it covers. The one in Claude Code, for example, limits
+where shell commands can write and connect. Its documentation says clearly that this catches mistakes and is not a
+security boundary. For code from strangers, use a separate machine.
+
+### Common mistakes
+
+- **Your own browser profile for the agent.** It is then signed in everywhere as you.
+- **Asking before every command.** After the fiftieth question, everybody clicks yes. Give it a closed place where it
+  may work freely, and ask at the door.
+- **A huge change in one go.** Nobody can review 4,000 lines. Ask for small steps.
+
+## Check yourself
+
+<Quiz
+  question="You need order data from a partner. They offer an interface for programs and a web page. Which way do you choose for the agent?"
+  options={[
+    {
+      text: 'The web page, because the agent can use it without programming.',
+      why: 'You pay in time, tokens and mistakes each day for the work saved once.',
+    },
+    {
+      text: 'The interface, as a narrow tool.',
+      correct: true,
+      why: 'The answer is exact and cheap, and the tool can do only what you built.',
+    },
+    {
+      text: 'Pictures of the page, because they show everything.',
+      why: 'Pictures are the most expensive way and the easiest to misread.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Why do coding agents often do better than agents on a screen?"
+  options={[
+    {
+      text: 'Tests and compilers tell them clearly what is wrong.',
+      correct: true,
+      why: 'Each attempt ends in honest, exact feedback, and version control can undo it. A screen gives neither.',
+    },
+    {
+      text: 'Code is easier than clicking.',
+      why: 'For a person it is the other way round. What matters is how reliable the feedback is.',
+    },
+    {
+      text: 'They need no limits, because code is only text.',
+      why: 'They run commands. That is as powerful as your account.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An agent reads bug reports from the public, has the key to your production database, and can open any web address. What do you change first?"
+  options={[
+    {
+      text: 'Tell it in the prompt to ignore instructions in bug reports.',
+      why: 'It helps in many cases and fails in some. One case is enough to lose the key.',
+    },
+    {text: 'Use a newer model.', why: 'Newer models resist better, but no provider promises that they always do.'},
+    {
+      text: 'Remove the key and close the network, except for a short list.',
+      correct: true,
+      why: 'Then a successful trick finds nothing to steal and no way out.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Anthropic, [Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool):
+  actions, pixels, tokens for a picture, groups of actions, and precautions.
+  [Browser use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool): the structure of a
+  page, and when to use which.
+- Google, [Computer use in the Gemini API](https://ai.google.dev/gemini-api/docs/computer-use): coordinates from 0 to
+  999, and confirmation by a person.
+- T. Xie and others, [OSWorld](https://arxiv.org/abs/2404.07972), 2024, and M. Yuan and others,
+  [OSWorld 2.0](https://arxiv.org/abs/2606.29537), 2026: success rates of people and agents.
+- R. Abhyankar and others, [OSWorld-Human](https://arxiv.org/abs/2506.16042), 2025: number of steps.
+- J. Yang and others, [SWE-agent](https://arxiv.org/abs/2405.15793), 2024, and its page on the
+  [agent-computer interface](https://swe-agent.com/latest/background/aci/): the result, short output and a check at each
+  edit.
+- Google,
+  [Architecting security for agentic capabilities in Chrome](https://blog.google/security/architecting-security-for-agentic/):
+  lists of sites, the second model, and confirmations.
+- Anthropic,
+  [Mitigating the risk of prompt injections in browser use](https://www.anthropic.com/research/prompt-injection-defenses),
+  2025: the 1 percent.
+- GitHub,
+  [Risks and mitigations for Copilot cloud agent](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations):
+  branch, review and network.
+- Claude Code, [Bash sandboxing overview](https://code.claude.com/docs/en/sandboxing): what a local sandbox covers.

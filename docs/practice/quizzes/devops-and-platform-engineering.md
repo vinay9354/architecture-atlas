@@ -8,7 +8,7 @@ checked: 2026-12-18
 ---
 
 Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use
-AtlasMart's delivery setup from the [DevOps](../../learn/cloud-and-platforms/devops.md) pages: trunk-based development
+AtlasMart's delivery setup from the [DevOps](../../learn/cloud-and-platforms/index.md) pages: trunk-based development
 with about 10-minute CI, a 5% → 25% → 100% canary for the Tracking API, 92 IaC states across 32 accounts, the SLSA
 Build L3 hardening plan, and the "new service" golden path.
 
@@ -26,7 +26,7 @@ It proves integrity: the exact tree and the whole history behind it, since chang
 changes every descendant's id. It does not prove identity, because author fields are free text;
 attribution needs signed commits or the server's record of who pushed. A deleted file still lives
 in old blobs in every clone, so the credential must be revoked; scrubbing history is secondary.
-([DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md))
+([DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx))
 
 </details>
 
@@ -41,7 +41,7 @@ traffic with 3 replicas) and rollback is another roll, in minutes. Blue-green sw
 to a full new stack at once, so exposure is 100% at the switch, but switching back takes seconds.
 Canary sends a small weighted share (1-5% typical) and compares it with the stable version; rollback
 is setting the weight to zero, in seconds. All three need data compatible with both versions.
-([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md))
+([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx))
 
 </details>
 
@@ -56,7 +56,7 @@ a role that can read but not change the account; write credentials appear only a
 merge. Applying the saved plan guarantees that what runs is what was reviewed. If state changed in
 between, the tool refuses the stale plan and the pipeline re-plans. Saved plan files contain
 sensitive values in clear text, so they are protected like state.
-([Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.md))
+([Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx))
 
 </details>
 
@@ -72,7 +72,7 @@ upgrade from one place. Referencing shared, versioned pieces (pipeline definitio
 Kustomize base, telemetry library) keeps them upgradeable, at the cost of versioning discipline.
 Scaffold what the team will change (application code); reference what it should not (pipeline,
 policy, base manifests).
-([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.md))
+([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx))
 
 </details>
 
@@ -89,7 +89,7 @@ Exposure r × d = 11 × 3 = 33 merges. 1 − 0.99³³ ≈ 1 − 0.718 = about 28
 merges 33 × 0.01 = 0.33. A 1-day branch: 1 − 0.99¹¹ ≈ 10.5% and 0.11. The model understates the
 gap, because longer branches also carry more change (q grows) and late conflicts are harder to
 resolve, and semantic conflicts follow the same exposure.
-([DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md))
+([DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx))
 
 </details>
 
@@ -104,7 +104,7 @@ Design peak: 210 × 0.25 = 52.5/s, so 18,130 ÷ 52.5 ≈ 345 s, about 5.8 minute
 decides. Daily average: 13.9 × 0.25 = 3.475/s, so 18,130 ÷ 3.475 ≈ 5,217 s, about 87 minutes; the
 request count decides. Detection depends on requests, not minutes, which is why the gates are
 written in requests and why off-peak canaries run longer.
-([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md))
+([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx))
 
 </details>
 
@@ -121,7 +121,7 @@ Product-team workload accounts 9 × 3 = 27, states 27 × 3 + 3 × 2 + 14 = 101, 
 would refresh 4,990 × 0.05 ≈ 250 s, about 4 minutes, per plan; tracking prod's workload state stays
 60 × 0.05 = 3 s. One bad apply there touches 60 ÷ 4,990 ≈ 1.2% of resources and 1 of 35 accounts
 (about 2.9%).
-([Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.md))
+([Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx))
 
 </details>
 
@@ -137,7 +137,7 @@ authentic (L2) nor unforgeable (L3), because a team step writes it and every ste
 and builds are not isolated (L3), because runners and caches are shared. C2 (a platform-owned job
 generates provenance from the output digest and signs it keylessly; the key is revoked) closes
 authentic and unforgeable. C1 (a fresh runner per job, per-repository caches) closes isolation.
-([DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.md))
+([DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx))
 
 </details>
 
@@ -156,7 +156,7 @@ trunk with a 2-day branch rule and branch-age reporting, add release flags with 
 stop cutting release branches after a clean month, then automate promotion with canary gates,
 lower tiers first. What would change it: several supported released versions, where release
 branches still fit.
-([DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md))
+([DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx))
 
 </details>
 
@@ -172,7 +172,7 @@ automatically and, with 80% power, catches 5× and 10× regressions at the 5% st
 at 25%. Limits: much smaller rises (0.05% to 0.06%) slip past every stage, so SLO burn-rate alerts remain the backstop;
 tier 1 may need a recorded second person. Trade-off: removing a human check against lead time.
 What would change it: a per-change approval requirement, or unreliable production signals.
-([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md))
+([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx))
 
 </details>
 
@@ -188,7 +188,7 @@ against staging, ticketing findings and blocking promotion only for critical one
 daily against deployed versions. Drivers: untriaged noise teaches developers to ignore results,
 and slow checks push teams into big, risky batches. Add exceptions with an owner and an expiry, and
 extend right with admission and runtime detection. What would change it: noisy rules once tuned.
-([DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.md))
+([DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx))
 
 </details>
 
@@ -204,7 +204,7 @@ file per repository. Instead, earn adoption toward the 30-of-40 target and track
 to first deploy (15 days to 1), template currency, self-service rate, satisfaction, and DORA per
 service, never per person. What would change it: regulated controls needing uniformity (mandate
 those parts), or dozens of teams unable to find owners and templates (portal).
-([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.md))
+([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx))
 
 </details>
 
@@ -216,5 +216,5 @@ those parts), or dozens of teams unable to find owners and templates (portal).
   [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md) to practise the static, scan,
   and plan-based IaC checks.
 - Under 6: start again from
-  [DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.md),
+  [DevOps lifecycle and source control](../../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx),
   then deploy a service locally with [Lab 12](../labs/lab-12-local-kubernetes-deployment.md).

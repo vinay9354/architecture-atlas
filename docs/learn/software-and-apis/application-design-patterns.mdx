@@ -1,0 +1,284 @@
+---
+title: Design patterns that earn their place
+description: Seven well-known ways to arrange code so that a likely change stays small, when each one is too much, and how the same ideas return between services.
+level: intermediate
+minutes: 22
+checked: 2026-12-28
+---
+
+Your program receives messages from parcel carriers. The first carrier says `DLV`, so you write `if code == "DLV"`. The second
+one sends the number 40. After the fifth carrier, the function has 300 lines, and each change for one carrier can break the
+others.
+
+Many people have had this problem before you. A **design pattern** is a proven arrangement of code with a name. Each one makes
+**one kind of change** small, and pays for it with an extra step that readers have to follow. If the change never comes, you
+have only the extra step.
+
+So do not ask “Which pattern can I use here?” Ask “**What will probably change?**”
+
+After this lesson you can:
+
+- choose a pattern by the change you expect, and leave it out if you expect none;
+- write the most useful ones with little code;
+- recognize the same ideas between services.
+
+You should be able to read Python functions and classes. [Ports and adapters](./ports-and-adapters.mdx) shows how to arrange a
+whole program.
+
+## Adapter: foreign formats stay outside
+
+*What changes: partners, and their formats.*
+
+An **adapter** turns somebody else's format into yours. Behind it, nobody knows the words of the carrier.
+
+```python
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Scan:                      # our own form, the only one the rest of the program knows
+    parcel: str
+    status: str
+
+def from_carrier_a(message: dict) -> Scan:
+    codes = {"PU": "picked_up", "OFD": "out_for_delivery", "DLV": "delivered"}
+    return Scan(message["shipment"]["ref"], codes[message["code"]])
+
+def from_carrier_b(message: dict) -> Scan:
+    codes = {10: "picked_up", 30: "out_for_delivery", 40: "delivered"}
+    return Scan(message["ref"], codes[message["state"]])
+
+ADAPTERS = {"a": from_carrier_a, "b": from_carrier_b}
+```
+
+A new carrier is a new function and one more entry in the list. There is no class, because a function is enough here.
+
+Look at `codes[...]`. An unknown code raises an error, and that is intended. If you wrote `codes.get(code, "in_transit")`, a new
+code for “lost” would silently become “on its way”.
+
+## Strategy and decorator: change it, or wrap it
+
+*What changes: the way in which one thing is done, and what happens around it.*
+
+Customers are informed by email or by text message. Both can do the same thing: `send`. Interchangeable ways behind one
+interface are called a **strategy**. The caller does not know which one it has.
+
+Now both should try again after an error. You could write that twice. Or you wrap it around: a **decorator** has the same
+interface as the thing inside and adds something.
+
+```python
+class Retrying:
+    def __init__(self, inner, attempts=3):
+        self.inner, self.attempts = inner, attempts
+
+    def send(self, message):
+        for attempt in range(1, self.attempts + 1):
+            try:
+                return self.inner.send(message)
+            except TemporaryError:
+                if attempt == self.attempts:
+                    raise
+
+channel = Measured(Retrying(TextMessage()))
+```
+
+The order matters. Here, the time is measured over all attempts together. `Retrying(Measured(TextMessage()))` measures each
+attempt. (Real retries also need [pauses and limits](../distributed-systems/timeouts-retries-and-backpressure.mdx).)
+
+Wrapping multiplies. If this class, the library below it and the network layer each try three times, a failing partner gets 3
+× 3 × 3 = **27** calls instead of one. Only one layer should repeat.
+
+## State: only allowed steps
+
+*What changes: the life of a thing, and the rules for each phase.*
+
+Messages can arrive late. A scan from the sorting center must not turn a delivered parcel back to “on its way”. Write down which
+steps are allowed, and refuse the rest:
+
+```python
+ALLOWED = {
+    ("created", "picked_up"),
+    ("picked_up", "out_for_delivery"),
+    ("out_for_delivery", "attempt_failed"),
+    ("attempt_failed", "out_for_delivery"),
+    ("out_for_delivery", "delivered"),
+}
+
+def next_status(now: str, scan: str) -> str:
+    return scan if (now, scan) in ALLOWED else now
+```
+
+```mermaid title="The life of a parcel"
+stateDiagram-v2
+  direction TB
+  [*] --> Created
+  Created --> PickedUp: picked up
+  PickedUp --> OutForDelivery: loaded into the van
+  OutForDelivery --> AttemptFailed: nobody at home
+  AttemptFailed --> OutForDelivery: next try
+  OutForDelivery --> Delivered: handed over
+  Delivered --> [*]
+```
+
+No arrow leaves “Delivered” except to the end. That solves the problem of late messages without looking at any clock. Save the
+refused message as well, so that somebody can see what happened.
+
+The textbook form of the **state pattern** has a class for each state. That is useful if each state behaves very differently. If
+only the steps differ, a table is easier to read and to check.
+
+## Repository and unit of work: storage in one place
+
+*What changes: the database, and what must be saved together.*
+
+A **repository** looks like a collection of your objects: `parcels.get(id)`, `parcels.add(parcel)`. The SQL is inside. The rules
+can be tested with a repository in memory.
+
+A **unit of work** decides what belongs together. It opens a transaction, gives the same connection to several repositories, and
+saves everything or nothing:
+
+```python
+with UnitOfWork(database) as work:
+    parcel = work.parcels.get(scan.parcel)
+    parcel.status = next_status(parcel.status, scan.status)
+    work.scans.add(scan)
+    work.outbox.add("status changed", parcel.id)
+```
+
+Many database libraries already contain both, often under the name “session”. Then you need not write your own.
+
+Never call another system inside the `with` block. The transaction would stay open for as long as the partner needs to answer,
+and others would wait for your locks. Save the task in an [outbox](../distributed-systems/outbox-and-inbox.mdx) instead.
+
+## Observer: others react
+
+*What changes: who wants to know about it.*
+
+After saving, the cache must be cleared and a counter raised. With an **observer**, the program announces “status changed” and
+calls everyone who has registered. The part that announces does not know who they are.
+
+This happens in the same process, and nothing is stored. If the process stops after saving, the observers never hear of it. For a
+cache that expires after 30 seconds, this is fine. For the message to the customer it is not, so that one goes through the outbox.
+
+## Dependency injection, and why not a singleton
+
+How does the code get its database connection? In a **singleton**, a class makes sure that there is only one object of it, and
+everybody fetches it from a global place. It looks practical, but no function shows any more what it needs. Tests influence each
+other, since they share the object.
+
+With **dependency injection**, everything that an object needs is handed to it from outside. One place at the start of the program
+builds all parts and connects them:
+
+```python
+def build(settings):
+    database = connect(settings.database_url)      # created once, then handed on
+    channel = Measured(Retrying(TextMessage(settings.sms_key)))
+    return ScanHandler(database, ADAPTERS, channel)
+```
+
+Here is still only one connection, but nobody has to enforce it with a special class. You need no framework for this either.
+
+A singleton is also weaker than its name. It is one **per process**. With two running copies of your program there are two, and the
+“only” nightly job runs twice. One across many servers needs a [lease](../system-design/locks-and-leases.mdx).
+
+## The same ideas between services
+
+If you know the small form, you already understand the large one. And if you need the large one, the small one has reached its limit.
+
+| In one program | Between programs | Change to the large form when |
+| --- | --- | --- |
+| Adapter | [Anti-corruption layer](./strangler-fig-migration.mdx) | Several services need the same translation |
+| Observer | [Publishing events](./event-driven-architecture.mdx) | A reaction must survive a crash, or belongs to another team |
+| Decorator | A sidecar beside each service, for example in a [service mesh](../cloud-and-platforms/service-mesh.mdx) | Programs in several languages need the same rules |
+| Unit of work | [Saga](../distributed-systems/transactions-and-sagas.mdx) | The data lies in several databases |
+| Facade: one simple door to a complicated part | [Gateway](../system-design/reverse-proxy-and-api-gateway.mdx) | The parts are services of their own |
+| Chain of checks, each can refuse | Filters in the gateway | The checks are the same for all services |
+
+### A decorator as a program of its own: the sidecar
+
+Your services are written in three languages, and all need encrypted calls, time limits and measurements. As a library, you would
+write it three times. A **sidecar** is a small helper program that is started beside **each copy** of a service and stops with it.
+The service talks to its helper on the same machine, and the helper does the rest. If it looks after outgoing calls, it is also called
+an **ambassador**.
+
+You gain one solution for all languages, which can be updated without touching the services. You pay with an extra program for each
+copy, an extra step for each call, and behavior that developers do not see in their code. If the sidecar uses 50 MB and you run 200
+copies (assumptions), that is 10 GB of memory. For a few services in one language, a library is simpler.
+
+Start and stop need care: a service that starts before its helper cannot reach anyone. In
+[Kubernetes](../cloud-and-platforms/kubernetes.mdx), a sidecar container starts before the main container and stops after it. This has
+been a stable feature since version 1.33.
+
+One thing is always different: between programs there is a network. A function call either happens or raises an error. A call to
+another service can also [remain without an answer](../distributed-systems/idempotency-and-delivery.mdx).
+
+## Enough, or too much?
+
+| You see | Do |
+| --- | --- |
+| One way to do it, and no second one planned | A plain function |
+| A second way appears | Now add the strategy. It takes an hour |
+| An interface with a single class, no other in the tests either | Remove the interface |
+| A chain of `if` for each partner, growing | Adapters |
+| Five flags such as `is_paid`, `is_sent`, `is_closed` | A state table. Flags allow 32 combinations, and few are valid |
+
+### Common mistakes
+
+- **Patterns as a goal.** “We use factory, builder and strategy” says nothing about the program. Say which change became small.
+- **Rules inside an adapter.** It translates. Whether a lost parcel is refunded is decided elsewhere.
+- **A hidden network call.** An object that looks local but asks a server may be called in a loop, 500 times. Let the name show it,
+  and set a time limit.
+- **A repository that lets everything through.** If it has a method `query(sql)`, the SQL is everywhere again.
+
+## Check yourself
+
+<Quiz
+  question="Your program sends emails, and nothing else is planned. A colleague proposes an interface, a factory and a registry for channels. What do you do?"
+  options={[
+    {text: 'Agree, because adding it later would be difficult.', why: 'Adding it when a second channel comes is quick. Until then, everyone reads three empty steps.'},
+    {
+      text: 'Write one simple class, and wait for the second channel.',
+      correct: true,
+      why: 'A pattern pays off when the change comes. The second real case also shows what the interface must look like.',
+    },
+    {text: 'Agree, but only for the factory.', why: 'A factory decides between several classes. There is only one.'},
+  ]}
+/>
+
+<Quiz
+  question="An observer sends the customer a message after the status was saved. After a restart, some customers got nothing. Why?"
+  options={[
+    {text: 'Two observers ran at the same time.', why: 'That could give two messages, but not none.'},
+    {text: 'The transaction was undone.', why: 'The status was saved. Only the message is missing.'},
+    {
+      text: 'The process stopped after saving and before the observer was called.',
+      correct: true,
+      why: 'An observer lives only in memory. What must not be lost is saved in the same transaction, in an outbox.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A class for nightly reports is a singleton. The program runs on three servers. How many reports are created each night?"
+  options={[
+    {
+      text: 'Three, one for each process.',
+      correct: true,
+      why: 'A singleton is unique only in its own process. Use a lease, and make the report safe to create twice.',
+    },
+    {text: 'One, since only one object can exist.', why: 'Each server runs its own process with its own memory, and so its own object.'},
+    {text: 'One, if the servers share a database.', why: 'The class does not ask the database. A shared lock or lease would have to be built.'},
+  ]}
+/>
+
+## Sources
+
+- Erich Gamma, Richard Helm, Ralph Johnson and John Vlissides, *Design Patterns* (Addison-Wesley, 1994): adapter, strategy,
+  decorator, state, observer, singleton, facade, chain of responsibility.
+- Martin Fowler, catalog of *Patterns of Enterprise Application Architecture*:
+  [Repository](https://martinfowler.com/eaaCatalog/repository.html) and [Unit of
+  Work](https://martinfowler.com/eaaCatalog/unitOfWork.html). Checked on 20 November 2026.
+- Martin Fowler, [Inversion of Control Containers and the Dependency Injection
+  pattern](https://martinfowler.com/articles/injection.html), 2004. Checked on 20 November 2026.
+- Microsoft, [Sidecar pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/sidecar): benefits, costs, and when a
+  library or a separate service is better. Opened on 28 December 2026.
+- Kubernetes, [Sidecar containers](https://kubernetes.io/docs/concepts/workloads/pods/sidecar-containers/): start, stop and version.
+  Opened on 28 December 2026.

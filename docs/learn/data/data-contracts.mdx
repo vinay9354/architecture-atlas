@@ -1,0 +1,223 @@
+---
+title: Data contracts between teams
+description: What a team promises to those who read its data, how machines check the promise, and how to change it without breaking reports.
+level: intermediate
+minutes: 20
+checked: 2026-12-28
+---
+
+On Tuesday the order team cleans up its database. The column `amount` held euros, such as 19.99. Now it holds cents, such as
+1999. Their own application is updated in the same release, and all tests pass.
+
+On Wednesday the finance report shows a hundred times the usual revenue. The order team did not know that finance reads the
+column. Finance did not know that it could change.
+
+A **data contract** is an agreement between the team that produces data and the teams that use it. It says what the data looks
+like, what it means, how good and how fresh it is, and how it may change. It is written in a form that a machine can check.
+
+After this lesson you can:
+
+- write a contract with the parts that prevent real failures;
+- decide where each part is checked, and what happens when a check fails;
+- replace a column without breaking anyone.
+
+You should know who [owns a data set](./data-modeling-and-governance.mdx). It helps to know what a [log of
+messages](../system-design/queues-and-logs.mdx) is.
+
+## What is in a contract
+
+The contract covers only the data that you offer to others. Your internal tables stay private, so that you can change them
+when you like.
+
+| Part             | The question it answers                                | Without it                                          |
+| ---------------- | ------------------------------------------------------ | --------------------------------------------------- |
+| Structure        | Which columns, which types, which may be empty?        | A renamed column empties a chart                    |
+| Meaning          | Which unit, time zone and definition?                  | Euros become cents, and every type is still correct |
+| Quality          | Which rules hold for every delivery?                   | Duplicates double the revenue                       |
+| Freshness        | By when is the data complete? How long is it kept?     | A report at 08:00 reads half a day                  |
+| Contact, changes | Whom do I ask? How long before an old version ends?    | You hear of a change from your angry users          |
+
+You do not have to invent a format. The Open Data Contract Standard, hosted by the LF AI & Data Foundation, defines one in
+YAML. This shortened example follows version 3.2.0:
+
+```yaml
+apiVersion: v3.2.0 # version of the standard
+kind: DataContract
+id: orders-for-analysis
+version: 2.0.0 # version of this contract
+status: active
+description:
+  purpose: One row per order, for reports and forecasts.
+  limitations: Not for contacting customers.
+schema:
+  - name: orders
+    logicalType: object
+    properties:
+      - name: order_id
+        logicalType: string
+        required: true
+        unique: true
+      - name: amount_cents
+        logicalType: integer
+        required: true
+        description: Total including tax, in euro cents.
+        quality:
+          - id: amount_not_negative
+            type: sql
+            query: SELECT COUNT(*) FROM orders WHERE amount_cents < 0
+            mustBe: 0
+slaProperties:
+  - property: latency
+    value: 6
+    unit: h
+team:
+  name: order-team
+```
+
+Note the unit in the column name. A comment can be overlooked, `amount_cents` cannot.
+
+## Who checks it, and when
+
+A contract that nobody checks is a wish. The producer has to check it, because only the producer can stop a bad change
+before it is out. There are four places, from early to late:
+
+```mermaid title="Four places to check a contract"
+flowchart TB
+    A["1. Code review<br/>compare with the last version"]
+    B["2. Writing a message<br/>compare with the registry"]
+    C["3. Publishing a table<br/>test the finished rows"]
+    D["4. In operation<br/>measure age and volume"]
+    U["Consumers"]
+    A -->|"no forbidden change"| B
+    B -->|"structure is right"| C
+    C -->|"content is right"| U
+    D -->|"warns if late"| U
+    C -->|"rows and times"| D
+```
+
+**1. In the producer's build.** Compare the new contract with the one in use. If a column is gone, the build fails, and the
+developer reads who depends on it. This is the cheapest place, because nothing has happened yet.
+
+**2. When a message is written.** For streams, a **schema registry** keeps every version of a structure. It refuses a new
+version that breaks the chosen rule. In Confluent's product, further rules, such as “the amount is positive”, run in the
+library of the sender or the receiver, not in the message server. A program that does not use the library skips them.
+
+**3. When a table is published.** Tools do two different things here. An enforced model contract in dbt compares names and
+types **before** the table is built, and does not build it if they differ. Tests then look at the **content** of the finished
+table. You need both. Beware of rules that the database only writes down: many analytical databases accept “unique” and do
+not enforce it.
+
+**4. In operation.** Measure when the data arrived and how much of it. No other check finds a job that did not run.
+
+Decide in advance what a failure means. For duplicates in revenue: publish nothing and keep the old table. For a few unknown
+postal codes: set the bad rows aside, publish the rest, and report the number. Yesterday's correct data is usually better
+than today's wrong data.
+
+## How a contract changes
+
+Contracts must change, or teams stop using them. Sort each change into one of two groups:
+
+| Change                                    | Breaks readers? | Why                                                      |
+| ----------------------------------------- | --------------- | -------------------------------------------------------- |
+| Add a column that may be empty            | Rarely          | Readers that choose their columns by name do not notice  |
+| Remove or rename a column                 | Yes             | A rename is a removal plus an addition                   |
+| Change a type                             | Yes             | Calculations fail, or quietly round                      |
+| Allow empty values where there were none  | Yes             | Totals and joins lose rows                               |
+| Change the unit or the definition         | **Yes**         | No tool sees it, because the structure stays the same    |
+| Deliver at 10:00 instead of 06:00         | Yes             | The report at 08:00 was built on the promise             |
+
+In a **stream**, old and new messages lie side by side, and each reader updates on its own day. Which side has to update first,
+and which rule to give the registry, is explained in [changing event schemas](../software-and-apis/changing-event-schemas.mdx).
+For tables, the way is simpler.
+
+### Tables: run both versions for a while
+
+A breaking change needs a period in which old and new exist together:
+
+1. **Add.** Publish `amount_cents` next to `amount`, as contract version 1.1. Nobody has to do anything.
+2. **Announce.** Give `amount` an end date, and tell every consumer that lineage or the access log shows.
+3. **Move.** Consumers switch when it suits them. Watch who still reads the old column.
+4. **Remove.** When nobody reads it or the date has come, remove it. This is version 2.0.
+
+If the whole structure changes, do the same with two tables, `orders_v1` and `orders_v2`.
+
+**How long is long enough?** Take the slowest consumer, not the average. Assume that the dashboards can switch in two weeks
+and the forecast in six, and that finance runs one job every quarter. That job must run once on the new column while the old
+one still exists for comparison. A quarter has up to 92 days, so 14 weeks (98 days) is enough and 6 weeks is not.
+
+**What does it cost?** For one column, hardly anything. For a second copy of a large table, you pay for storing and
+calculating it twice until the last reader has left. That is why an end date belongs in the announcement.
+
+## When is it worth the effort?
+
+| Situation                                             | What to do                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| Only your own team reads the data                     | No contract. Tests are enough                                    |
+| Reports, payments or models depend on it              | A full contract, checked in the build                            |
+| Somebody reads your internal tables directly          | Offer a separate table or [events](../distributed-systems/outbox-and-inbox.mdx) first, then a contract for those |
+| The data comes from another company                   | Check on arrival, because you cannot check in their build        |
+
+The price is real: the producing team loses some freedom. So start with one data set whose failures hurt, not with a rule
+for all 4,000 tables.
+
+### Common mistakes
+
+- **The consumer writes the contract alone.** The producer does not know about it, and changes the column on Tuesday.
+- **Copying the internal table into the contract.** Every change inside then breaks a promise. Offer less than you have.
+- **Only checking the structure.** The error at the start of this lesson passes every check of names and types if both
+  columns are numbers. A rule such as “the average order is between 20 and 200 euros” would have stopped it.
+
+## Check yourself
+
+<Quiz
+  question="A team wants to change the time column of a table from local time to UTC. The name and the type stay the same. Is this a breaking change?"
+  options={[
+    {
+      text: 'No, because the schema is identical.',
+      why: 'That only means that automatic checks of the structure will not notice. The numbers per day still change.',
+    },
+    {
+      text: 'Yes, because the meaning of the values changes.',
+      correct: true,
+      why: 'Orders near midnight move to another day. Add a new column with a clear name, such as ordered_at_utc, and run both for a while.',
+    },
+    {
+      text: 'Only if a consumer complains.',
+      why: 'By then the wrong numbers have been used. The contract exists so that nobody has to discover it that way.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Finance reads your internal order table directly. You want to rebuild that table next month. What is the best first step?"
+  options={[
+    {
+      text: 'Write a contract for the internal table, so that finance is safe.',
+      why: 'Then you have promised never to change the inside of your system without asking. The rebuild becomes harder, not easier.',
+    },
+    {
+      text: 'Send finance a message with the date of the rebuild.',
+      why: 'That is polite, but finance has nothing to move to, and the same thing happens at the next rebuild.',
+    },
+    {
+      text: 'Offer a separate table with a contract, and let finance move to it.',
+      correct: true,
+      why: 'After that you can rebuild the inside as you like, as long as the offered table keeps its promise.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Bitol, [Open Data Contract Standard](https://bitol-io.github.io/open-data-contract-standard/latest/), version 3.2.0: the
+  parts of a contract, and the fields used in the example.
+- Confluent, [Schema evolution and
+  compatibility](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html): what a registry
+  refuses.
+- Confluent, [Data contracts](https://docs.confluent.io/platform/current/schema-registry/fundamentals/data-contracts.html):
+  quality rules that run in the client.
+- dbt, [Model contracts](https://docs.getdbt.com/docs/mesh/govern/model-contracts) and [model
+  versions](https://docs.getdbt.com/docs/mesh/govern/model-versions): the check before building, rules that databases do not
+  enforce, breaking changes, and end dates for old versions.

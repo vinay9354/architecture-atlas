@@ -1,0 +1,189 @@
+---
+title: The model gateway
+description: One door for all calls to language models, with limits in tokens, a plan for outages, and a cheap model that hands difficult requests to a strong one.
+level: intermediate
+minutes: 20
+checked: 2026-12-29
+---
+
+An insurer has one application that uses a language model. A year later it has nine. Each keeps its own secret key for the provider, and each
+has its own way to repeat failed calls. On Monday a nightly job of the marketing team runs late and uses up the shared limit. The claims
+desk gets errors all morning. Nobody can say which team spent the money, and changing the provider would mean changing nine applications.
+
+A **model gateway** is an internal service that every call to a language model passes through. Applications talk to the gateway,
+and only the gateway talks to the providers. It is a [reverse proxy](../system-design/reverse-proxy-and-api-gateway.mdx) that also understands
+tokens, models and answers that arrive piece by piece.
+
+After this lesson you can:
+
+- decide what belongs in the gateway and what does not;
+- plan what happens when a model is slow or down;
+- calculate whether “small model first, large model if needed” saves money.
+
+You should have chosen a model already, or know how to ([Choosing a language model](./llm-architecture-decisions.mdx)).
+
+## What happens to a call
+
+```mermaid title="A call passes the gateway"
+flowchart TB
+  A["Application"] -->|"own identity, no provider key"| W["Who is calling?<br/>May it use this model?"]
+  W --> L["Limits: requests<br/>and tokens"]
+  L --> R["Choose the model<br/>and exact version"]
+  R -->|"provider key"| P["Main model"]
+  R -->|"if it fails"| F["Second copy,<br/>same rules on data"]
+  R -.->|"tokens, time, version"| M["Measurements"]
+```
+
+| Job                    | Why here, and not in each application                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| Hold the provider keys | One place to protect and change them. An application that is broken into has no key to lose   |
+| Allow or refuse        | Health data only goes to models that are approved for it                                     |
+| Limit                  | One team cannot use up what all share                                                        |
+| Pin the version        | A new model version is a change in one configuration, after a test                           |
+| Handle failures        | One retry rule instead of nine that make an outage worse                                     |
+| Measure                | Tokens, time and cost for each team and each purpose                                         |
+
+**Leave the meaning of the request to the application.** The gateway should not write prompts, know business rules or decide which documents a person may
+read. Those need knowledge that only the application has. And a gateway full of special cases is soon the slowest thing to change in the company.
+
+The gateway is now on the way of every call. If it stops, all nine applications stop. Run several copies in several zones, keep each step small, and let answers flow through
+piece by piece instead of collecting them.
+
+## Limit tokens, not only requests
+
+One request may have 50 tokens and the next 50,000. A limit of 100 requests a minute says little about the load. So count both, and count tokens separately
+for input and output if your provider does.
+
+There is a catch: the length of the answer is unknown at the start. The usual way is to **reserve** the maximum answer length when the call begins, and to give back what
+was not used at the end.
+
+Assume your provider allows 400,000 input tokens a minute:
+
+| Team          | Needs at the busiest minute | Limit   |
+| ------------- | --------------------------: | ------: |
+| Claims desk   |                     120,000 | 180,000 |
+| Customer chat |                      60,000 |  90,000 |
+| All others    |                      40,000 |  80,000 |
+| **Sum**       |                 **220,000** | **350,000** |
+
+The limits add up to less than the provider allows, so no team can block another. The remaining 50,000 are room for retries. The nightly job gets its own small limit
+that only applies at night. [Rate limiting](../system-design/rate-limiting.mdx) explains the counting itself.
+
+## When the model does not answer
+
+Three steps, and the order matters:
+
+1. **Repeat once**, after a short random wait, and only if the error may pass. If the provider answers “too many requests”, wait as long as it
+   says.
+2. **Use a second copy of the same model**, in another region or with another provider. The answers stay comparable. This is called **failover**.
+3. **Use another model.** This is called **fallback**, and it is a different promise: other strengths, other mistakes. Test it beforehand with
+   the same evaluation set. An untested spare is a guess, made on your worst day.
+
+And if nothing answers? Decide this before it happens. The claims desk shows the letter without a summary. Work goes on, a little slower.
+
+After several failures in a row, stop trying for a while ([circuit breaker](../distributed-systems/circuit-breakers-and-bulkheads.mdx)). Do not let the application, the
+gateway and the library all repeat on their own: three layers with three attempts each make 27 calls out of one.
+
+For answers that arrive piece by piece, use a timeout for **silence**, not for the total time. Ten seconds without a new token is a problem. A long answer that keeps coming is
+not. If a stream breaks in the middle, you cannot continue it with another model. Start again, and tell the user.
+
+## Small model first
+
+Many requests are easy. A **cascade** sends each one to a small, cheap model first. Code checks the result. If the check fails, the request goes to a
+large model.
+
+```mermaid title="A cascade with a check"
+flowchart TB
+  Q["Claim letter"] --> S["Small model<br/>writes a summary"]
+  S --> C{"Check in code: claim number,<br/>date and amount all in the letter?"}
+  C -->|"yes, 70 %"| A["Use it"]
+  C -->|"no, 30 %"| L["Large model<br/>writes a new one"]
+  L --> A
+```
+
+Take the 8,000 letters a day from the [lesson before](./llm-architecture-decisions.mdx), with the same assumed prices: 72 euros a day for the large model
+and 3.60 for the small one. All letters pay for the small model, and 30 percent pay for the large one too:
+
+- Cost: 3.60 + 0.3 × 72 = **25.20 euros a day**, about a third.
+- Break-even: 3.60 + share × 72 = 72 gives a share of 95 percent. Above that, the detour costs more than it saves.
+- Time: assume 1 second for the small and 3 for the large model. Then 70 percent wait 1 second, and 30 percent wait 1 + 3 = 4. The average falls from 3 to
+  1.9 seconds, but **the slowest get slower**.
+
+Everything depends on the check. A wrong summary that passes is never seen by the large model. So measure two numbers on your evaluation set: how many
+requests move up, and how many **wrong answers slip through**. If you only watch the first one, you will be proud of a falling bill while the quality falls with it.
+
+Good checks are plain code: does the amount appear in the letter, does the cited source exist, does the result have the right form? “How sure are you?” is a weak check, because
+the model answers that with a prediction as well.
+
+**Routing** is the relative of the cascade. It chooses the model **before** the first call, by a rule (“contracts go to the large one”) or by a small model trained for that. You pay
+only once, but you decide without having seen an answer.
+
+## When do you need a gateway?
+
+| Situation                                      | Advice                                                                              |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| One prototype                                  | No gateway. Put the call behind one function in your code, so it can move later     |
+| One application with real users                | A small library or managed proxy: key, limits, version, measurements                |
+| Several teams or providers                     | A gateway, run by one team, with the other teams as its customers                   |
+| Strict rules on data                           | A gateway, and a network that lets nobody else reach the providers                  |
+
+You can buy it, run an open-source one or build it. In each case, check that it passes streams through, counts tokens the way your provider's invoice does, and
+does not write the texts of all requests into a log that half the company can read. By default, log numbers, not contents. The [AI gateway
+exercise](../../practice/design-exercises/ai-gateway.md) lets you design one for twelve teams.
+
+### Common mistakes
+
+- **A spare with other data rules.** The main model processes in the EU, the spare does not. An outage then breaks a law.
+- **One interface for everything.** If the gateway only offers what all providers have in common, you lose the special features you pay for. Allow
+  extras that are marked as such.
+- **A way around it.** One forgotten key in an old application, and the limits and costs are no longer true.
+
+## Check yourself
+
+<Quiz
+  question="The check in your cascade gets a bug and lets everything pass. What do you notice first?"
+  options={[
+    {text: 'Costs rise.', why: 'The opposite: no request reaches the expensive model any more.'},
+    {
+      text: 'Costs fall and answers get faster.',
+      correct: true,
+      why: 'It looks like a success. Only a regular test of the answers shows that wrong ones now slip through.',
+    },
+    {text: 'Errors from the provider.', why: 'The calls themselves work. The content is what gets worse.'},
+  ]}
+/>
+
+<Quiz
+  question="The main model is down. Your gateway switches to another provider's model, which nobody has tested. What is the risk?"
+  options={[
+    {
+      text: 'Answers keep coming, but they may be worse or in another form.',
+      correct: true,
+      why: 'An error is visible. A wrong answer in good language is not. Test the spare with the same evaluation set, and check its data rules.',
+    },
+    {text: 'None, because language models are interchangeable.', why: 'The same instruction can give different results, or another format that your code cannot read.'},
+    {text: 'Only the price.', why: 'Price matters less in an outage than wrong answers or data in the wrong region.'},
+  ]}
+/>
+
+<Quiz
+  question="Where should the rule “this clerk may not see letters about colleagues” be enforced?"
+  options={[
+    {text: 'In the gateway, because all calls pass it.', why: 'The gateway sees text and tokens. It does not know what a letter is about or who works with whom.'},
+    {text: 'In the instructions to the model.', why: 'A model can be talked out of an instruction. It is not an access control.'},
+    {
+      text: 'In the application, before the letter goes into the request.',
+      correct: true,
+      why: 'What never enters the request cannot come out in the answer.',
+    },
+  ]}
+/>
+
+## Sources
+
+Checked on 28 and 29 December 2026.
+
+- Lingjiao Chen, Matei Zaharia and James Zou, [FrugalGPT](https://arxiv.org/abs/2305.05176), 2023: cascades from cheap to expensive models.
+- Isaac Ong and others, [RouteLLM](https://arxiv.org/abs/2406.18665), 2024: a trained router that chooses between a strong and a weak model.
+
+The numbers for the insurer, its limits and its prices are invented for this lesson.

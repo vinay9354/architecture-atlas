@@ -1,0 +1,184 @@
+---
+title: When to merge services again
+description: How to recognize services that should be one, what two well-known projects gained and lost by merging, and how to do it in small steps.
+level: advanced
+minutes: 15
+checked: 2026-12-28
+---
+
+Two services, Quotes and Prices, belong to the same team. In the last 20 releases, 16 changed both. The team writes each new
+field twice, releases in a fixed order, and has a test environment only to see whether the two still understand each other.
+
+The border between them costs work every week. What does it give back? If nobody can name anything, it should go.
+
+**Merging services** means turning a network border back into a border inside one program. It is not a step backwards. A
+split was a guess about the future, and now you know more.
+
+After this lesson you can:
+
+- decide with numbers whether a border still pays for itself;
+- learn from two projects that merged, including what they lost;
+- merge two services without stopping either.
+
+You should know what [microservices](./microservices.mdx) are meant to achieve.
+
+## What a border must give you
+
+Each border between services has a price: a pipeline, alarms, updates, network calls, two versions that must understand each
+other. It pays for itself if at least one of these is true **today**:
+
+| Reason for a border | How to check it |
+| --- | --- |
+| Two teams work without waiting for each other | Do two different teams really release at different times? |
+| The parts need very different amounts of machines | Compare the use of both over a week |
+| A failure in one must not stop the other | Look at past incidents. Did it ever help? |
+| One part needs stricter protection, such as card data | Would the whole program fall under these rules otherwise? |
+| The parts need different languages or libraries | Which one, and is it still true? |
+
+Then look at the signs of the opposite: both change together, one team owns both, each request goes through both, and if one
+is down, the other is useless.
+
+A single sign is not enough. Two services that often change together may still need separate protection. But if you find
+several signs and no reason, merge.
+
+### The team from the beginning
+
+Their numbers, all assumptions: 16 of 20 releases changed both services, that is 80%. A release that changes both takes half
+a day more than one of a single program. With 20 releases in ten weeks, this is 16 half days, or **8 days in ten weeks**. In
+addition, each service needs about one day every ten weeks for updates and alarms. Merging saves one of them.
+
+The merge itself is estimated at 15 days. It is paid back after about 17 weeks, since 15 ÷ 9 × 10 is 16.7. If the
+estimate had been 100 days, the answer would be to leave it, or to take a smaller step.
+
+## Two projects that did it
+
+### Segment: from over 140 services to one
+
+Segment takes in customer data and passes it on to more than a hundred other companies' systems, called destinations. In the
+beginning, all shared one queue. If one destination was slow, its retries filled the queue and delayed all others. So each
+destination got its own service and its own queue. Later each also got its own code repository.
+
+That solved the delays. Then the number grew. Shared libraries existed in different versions in different services, and nobody
+dared to update them. At the worst point, three engineers spent most of their time just keeping the system alive.
+
+The team merged over 140 services into one program. Two things had to come first:
+
+- **The old problem needed another solution.** A new system now holds the waiting messages for each destination. Otherwise
+  merging would have brought the delays back.
+- **The tests had to be fast.** They used to call the real systems of other companies, and could take up to an hour. Now the
+  answers are recorded and played back, which takes milliseconds.
+
+In the year after, the team made 46 improvements to its shared libraries, compared with 32 while it had the many services.
+One engineer can release everything in minutes.
+
+They also name what they lost. An error that crashes the program now stops all destinations. A cache in memory works less
+well, since the traffic is spread over thousands of processes. And a new version of a library may break several destinations
+at once.
+
+### Istio: four reasons that were not true
+
+Istio is a [service mesh](../cloud-and-platforms/service-mesh.mdx), software that controls the traffic
+between services. Its own control part consisted of several services. In 2020 they became one program, because the usual
+reasons did not hold:
+
+- **Separate teams?** In most companies, one team installed and ran all of it.
+- **Separate releases?** All parts were always released together. Other combinations were not even tested.
+- **Separate growth?** One job caused nearly all the load, so growing the others alone was useless.
+- **Separate protection?** Several parts had almost the same rights. Whoever broke into one had nearly everything.
+
+The result is easier to install, to update and to search for errors. Note that the project makes tools for microservices, and
+still did not need them for itself.
+
+## Merge in small steps
+
+You do not need a big weekend. Do it as carefully as a split, in the other direction.
+
+```mermaid title="Two services become two modules in one program"
+flowchart TB
+  A["1. Move the code of Prices into the program of Quotes, as a module"] --> B["2. Send a small part of the calls to the module, and compare the answers"]
+  B -->|"answers are equal"| C["3. Send all calls to the module"]
+  B -->|"answers differ"| A
+  C --> D["4. Move other callers, then the tables"]
+  D --> E["5. Switch off the old service"]
+```
+
+1. **Bring the code together, and keep the wall.** Prices becomes a module with a small public part. Only the network
+   disappears, not the order.
+2. **Compare.** For some days, ask both and use the old answer. Write down each difference.
+3. **Switch the calls.** A setting decides which way is used, so that you can return in seconds.
+4. **Move the other callers and the data.** Until all have moved, the merged program also answers at the old address. Move the
+   tables last. Two groups of tables in one database are fine.
+5. **Switch off the old one.** First check in the logs that nobody has called it for some weeks. Then delete it completely:
+   program, pipeline, alarms, passwords.
+
+Until step 5, you can go back at each point. If you stop after step 3 because something more important comes up, you run
+**both** forms and pay for both. Finish it.
+
+## Merge, or something else?
+
+| What you see | Better than merging, or not? |
+| --- | --- |
+| Same team, always changed together | Merge |
+| Different teams, always changed together | Perhaps the border is in the wrong place. Look at [the work](./finding-service-boundaries.mdx), then move it |
+| Only the calls between them are slow | Try one larger call instead of many, or a copy of the data |
+| Only running them is too much work | A better platform may help all services, not just two |
+| Everything is merged into one old program without walls | Stop. You build the problem from which you once fled |
+
+### Common mistakes
+
+- **Forgetting why it was split.** Look for the old decision. If the reason is still true, solve it in another way first, as
+  Segment did.
+- **Merging because it is in fashion.** It is as bad a reason as splitting for that.
+- **Tearing down the walls inside.** After the merge, code reaches everywhere, and in two years you cannot split again even if
+  you must. Keep the modules, with [a guard](./architecture-styles.mdx#walls-need-a-guard).
+- **Merging the tables first.** Then two running programs write to the same tables, which is the most dangerous state of all.
+
+## Check yourself
+
+<Quiz
+  question="Two services always change together. One of them handles card numbers and is checked by auditors every year. Should you merge them?"
+  options={[
+    {text: 'Yes, since they change together.', why: 'Then the auditors have to check the whole new program, and more people can reach the card numbers.'},
+    {
+      text: 'Not simply. First find out why they change together, and keep the card numbers apart.',
+      correct: true,
+      why: 'Stricter protection is a reason that still holds. Perhaps some logic lies on the wrong side and can move.',
+    },
+    {text: 'No, because services should never be merged.', why: 'A border is a decision, and a decision may be changed if its reasons are gone.'},
+  ]}
+/>
+
+<Quiz
+  question="What did Segment have to do before it could merge its services?"
+  options={[
+    {
+      text: 'Solve the problem of the slow destinations in another way.',
+      correct: true,
+      why: 'The split had kept a slow destination from delaying the others. That had to stay true after the merge.',
+    },
+    {text: 'Rewrite all destinations in a new language.', why: 'This was not part of it. They brought the code together and gave it one version of each library.'},
+    {text: 'Reduce the number of destinations.', why: 'All of them stayed. The number of programs became smaller, not the number of destinations.'},
+  ]}
+/>
+
+<Quiz
+  question="You merge Prices into Quotes. What should the code look like afterwards?"
+  options={[
+    {text: 'One mixed whole, since the border was wrong.', why: 'The network was wrong, not necessarily the border. Mixed code cannot be separated again.'},
+    {text: 'Two programs on the same server.', why: 'That is still two services, with two releases and a network call.'},
+    {
+      text: 'Two modules in one program, each with a small public part.',
+      correct: true,
+      why: 'You remove the costs of the network and keep the order. If a reason to split returns, you are prepared.',
+    },
+  ]}
+/>
+
+## Sources
+
+Opened on 28 December 2026.
+
+- Twilio Segment, [Goodbye Microservices](https://www.twilio.com/en-us/blog/developers/best-practices/goodbye-microservices):
+  why the services were split, the merge, the tests, the numbers 32 and 46, and what was lost.
+- Istio, [Introducing istiod](https://istio.io/latest/blog/2020/istiod/), 2020: which reasons for separate services did not
+  hold, and what became easier.

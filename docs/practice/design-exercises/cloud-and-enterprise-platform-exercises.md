@@ -40,9 +40,9 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Decisions that dominate.** (1) Account and organizational-unit structure: by environment, by team, or
   by tenant tier. (2) Preventive versus detective guardrails, and who may change them. (3) Network
   topology: hub-and-spoke with central egress, or independent networks per account.
-- **Read first.** [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.md);
-  [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md);
+- **Read first.** [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx);
+  [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
   [Case study 08](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md).
 - **Status.** Full exercise: [Design a multi-account landing zone](./multi-account-landing-zone.md).
 
@@ -83,11 +83,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. An attacker holds administrator rights in the production account for an hour: which of their
        actions remain visible afterwards, and where?
     2. Who can shorten retention, what approval does that need, and where is the change recorded?
-- **Read first.** [Security operations](../../learn/networking-and-security/security-operations.md);
-  [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.md);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md) (logs contain personal
-  data too); [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md);
-  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.md) (logs and backups an attacker
+- **Read first.** [Security operations](../../learn/networking-and-security/security-operations.mdx);
+  [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) (logs contain personal
+  data too); [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
+  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx) (logs and backups an attacker
   cannot erase).
 - **Status.** Guided exercise (this page). Worked end to end for a different company in
   [Case study 07: centralized logging and security monitoring](../../case-studies/centralized-logging-and-security-monitoring.md);
@@ -106,12 +106,12 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   active-active. (2) Data replication across regions, and what customers see for orders in flight at the
   moment of failure. (3) Failover authority: automated, or a human decision with a runbook, and how failback
   works.
-- **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.md);
-  [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.md);
+- **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.mdx);
+  [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
   [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.md);
+  [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx);
   [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md);
-  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.md) (recovery when the cause is
+  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx) (recovery when the cause is
   ransomware, not a region).
 - **Status.** Full exercise: [Multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md).
   The single-service version is the
@@ -155,10 +155,10 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. The dedicated link drops at 14:00: what do a scanner, the warehouse system, and a cloud
        service each experience in the first 60 seconds?
     2. Which resolver answers for a name that exists in both zones, and why?
-- **Read first.** [Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.md);
-  [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.md);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.md);
-  [Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.md).
+- **Read first.** [Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx);
+  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
+  [Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx).
 - **Status.** Guided exercise (this page). The link, the VPN backup, and hybrid DNS are worked end to
   end in [Case study 09: hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md).
 
@@ -203,12 +203,12 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
        they get an urgent exception?
     2. How long does a minor Kubernetes upgrade take across three clusters, and which workloads
        notice?
-- **Read first.** [Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.md);
-  [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.md);
-  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md);
-  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.md);
+- **Read first.** [Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx);
+  [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx);
+  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx);
+  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx);
   [Lab 12](../labs/lab-12-local-kubernetes-deployment.md);
-  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.md).
+  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx).
 - **Status.** Guided exercise (this page). Worked end to end for a different company in
   [Case study 11: enterprise Kubernetes platform with GitOps](../../case-studies/enterprise-kubernetes-platform-with-gitops.md).
 
@@ -247,9 +247,9 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
        controls that stop it.
     2. A small tenant grows to 3% of load: what measurement triggers its move, and what does it
        notice?
-- **Read first.** [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.md);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md);
+- **Read first.** [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
   [Rate limiter exercise](./rate-limiter.md);
   [Case study 03: multi-tenant SaaS](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md).
 - **Status.** Guided exercise (this page). Worked end to end for a different company in
@@ -292,15 +292,15 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. A termination is entered at 17:00: list each step and its time until the last of the 120
        applications refuses the leaver.
     2. Who approves a contractor's administrator elevation at 03:00, and where is it recorded?
-- **Read first.** [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md);
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md);
+- **Read first.** [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
+  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx);
   [Zero-trust enterprise exercise](./zero-trust-enterprise.md);
-  [Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.md) (the HR system
+  [Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx) (the HR system
   and back-office SaaS that identity connects).
 - **Status.** Guided exercise (this page); full write-up not planned. The
-  [identity and access management](../../learn/networking-and-security/identity-and-access-management.md) page
+  [identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) page
   works AtlasMart's workforce identity as its example, and the
-  [enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.md) page works the
+  [enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx) page works the
   joiner-mover-leaver flow across the 120 applications.
 
 ### Secrets platform
@@ -339,11 +339,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. The secrets service is down for an hour: which workloads keep running, which cannot start,
        and why?
     2. A database password appears in a log: how long until it is useless, and who acts?
-- **Read first.** [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.md);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md);
-  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md) (External
+- **Read first.** [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
+  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx) (External
   Secrets Operator, Secrets Store CSI Driver);
-  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.md).
+  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Cloud migration
@@ -381,11 +381,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. At what minute of the cutover does rollback stop being cheap, and what tells you?
     2. Which three applications move first, and what does each teach the programme?
-- **Read first.** [As-Is and To-Be architecture, gap analysis, and build vs buy](../../learn/architecture-practice/current-and-target-architecture.md);
-  [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.md);
-  [Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.md).
+- **Read first.** [As-Is and To-Be architecture, gap analysis, and build vs buy](../../learn/architecture-practice/current-and-target-architecture.mdx);
+  [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx);
+  [Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx).
 - **Status.** Guided exercise (this page). The 120-application portfolio is classified in the
-  [legacy modernization](../../learn/enterprise-and-industry/legacy-modernization.md) worked
+  [legacy modernization](../../learn/enterprise-and-industry/legacy-modernization.mdx) worked
   example; the warehouse cutover is worked end to end in
   [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md);
   [case study 02](../../case-studies/monolith-to-modular-monolith-and-microservices.md)
@@ -426,13 +426,13 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. A team adds a label with 10,000 values: when is it noticed, by whom, and what happens next?
     2. With the metrics backend down, how does anyone learn that checkout is failing?
-- **Read first.** [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.md);
-  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.md)
+- **Read first.** [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
+  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx)
   (OpenTelemetry, Prometheus, Grafana);
-  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md);
-  [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md).
+  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
+  [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx).
 - **Status.** Guided exercise (this page); full write-up not planned. The
-  [monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.md)
+  [monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx)
   page works AtlasMart Order Tracking's symptom-based alert set; the logging side is
   [case study 07](../../case-studies/centralized-logging-and-security-monitoring.md).
 
@@ -475,10 +475,10 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     2. The settlement total differs from the ledger: what is the first query you run?
 - **Read first.** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
   [Lab 04: idempotency](../labs/lab-04-idempotency-and-duplicates.md);
-  [Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.md);
+  [Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.mdx);
   [Case study 05: payment and order workflow](../../case-studies/payment-and-order-saga-with-idempotency.md);
-  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.md#reconciliation)
-  (ledgers and reconciliation); [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.md)
+  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx#reconciliation-compare-your-books-with-the-others)
+  (ledgers and reconciliation); [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx)
   (orchestrated checkout).
 - **Status.** Guided exercise (this page). Worked end to end for a different company in
   [Case study 05](../../case-studies/payment-and-order-saga-with-idempotency.md).
@@ -517,13 +517,13 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. A CI token leaks: what can an attacker deploy, where, and for how long?
     2. How does a cluster prove a running pod came from a reviewed commit?
-- **Read first.** [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.md);
-  [Containers and images](../../learn/cloud-and-platforms/containers-and-images.md);
+- **Read first.** [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx);
+  [Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx);
   [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md);
-  [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.md);
-  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.md).
+  [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx);
+  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx).
 - **Status.** Guided exercise (this page). The route to Build L3 is worked for AtlasMart in
-  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.md);
+  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx);
   [case study 11](../../case-studies/enterprise-kubernetes-platform-with-gitops.md)
   shows signed images and admission policy on a GitOps platform.
 
@@ -536,11 +536,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Decisions that dominate.** (1) Where policy is decided and enforced (identity-aware proxy, application,
   or both). (2) Device trust for managed and unmanaged devices. (3) The migration path off the VPN, and what
   stays on it longest.
-- **Read first.** [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.md);
-  [Network security architecture](../../learn/networking-and-security/network-security.md);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md);
+- **Read first.** [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx);
+  [Network security architecture](../../learn/networking-and-security/network-security.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
   [Case study 15](../../case-studies/zero-trust-application-architecture.md);
-  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.md) (containing an intruder who
+  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx) (containing an intruder who
   is already inside).
 - **Status.** Full exercise: [Design a zero-trust enterprise](./zero-trust-enterprise.md).
 

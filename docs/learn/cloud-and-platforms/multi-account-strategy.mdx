@@ -1,0 +1,173 @@
+---
+title: One cloud account is not enough
+description: Why companies spread their systems over many cloud accounts, how to group them so that rules stay simple, and how to find a sensible number.
+level: intermediate
+minutes: 15
+checked: 2026-12-28
+---
+
+In June 2014, somebody got into the Amazon control panel of Code Spaces, a company that stored source code for its customers. The company tried to throw him out. He had
+already created further logins for himself, and began to delete: machines, disks, storage, and also the backups. Twelve hours later, most of it was gone. Code Spaces told its
+customers that it had to close down.
+
+There *were* backups. But whoever could delete the systems could delete the backups too.
+
+A **multi-account strategy** decides which systems get a cloud account of their own, how the accounts are grouped, and which rules hold for each
+group, so that a mistake or a break-in stops at a border.
+
+After this lesson you can:
+
+- say what a separate account separates, and what it does not;
+- group accounts by the rules that they need;
+- calculate the number of accounts, and notice when it is too many.
+
+You should know what an [account](./cloud-building-blocks.mdx) is. It is called an account at AWS, a subscription at Azure and a project at Google Cloud. Here “account” means all
+three.
+
+## What the border of an account gives you
+
+Inside one account, you separate systems with permissions. That works, as long as every single permission is right. Between two accounts it is the other way round: nothing is
+allowed until somebody allows it on purpose.
+
+| An own account separates | What that means                                                                  | Without it                                           |
+| ------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Damage**               | Whoever takes over the test system does not have the production system            | One stolen password, everything open                 |
+| **Permissions**          | Developers may do a lot in test and little in production                         | Long lists of exceptions in each permission          |
+| **Limits**               | Many provider limits count for each account                                      | A load test uses up the machines that the shop needs |
+| **The bill**             | Each account has its own total                                                   | Costs must be sorted by labels, and some are missing |
+| **Audits**               | Card data lives in one account, and the auditor looks at that one                | The auditor looks at everything                      |
+
+An account does *not* separate what you connect again. If one administrator password opens all accounts, you have many accounts and one border. If all networks are open to
+each other, a break-in travels on.
+
+For Code Spaces, one thing would have mattered most: **copies of the backups in an account where the everyday administrators have no access.** You can do that this month, even if
+you do nothing else from this page.
+
+## Group by rules, not by departments
+
+With thirty accounts, nobody wants to set thirty rules. So accounts are put into groups, and the rules are attached to the group.
+
+It is tempting to copy the company's organization chart. Don't. At the next reorganization, the accounts would have to move, and with them all the rules. Ask instead: **which
+accounts need the same rules?** AWS and Microsoft both advise this in their documentation, and both advise few levels.
+
+```mermaid title="Groups for accounts that need the same rules"
+flowchart TB
+  O["Organization"] --> P["Platform: only the platform team"]
+  O --> W["Workloads"]
+  O --> S["Sandbox: free to try things, small budget"]
+  P -->|"holds"| P1["Log archive, security, network, shared services"]
+  W -->|"strict rules"| W1["Production"]
+  W -->|"looser rules"| W2["Test and development"]
+```
+
+- **Production and test** always get separate groups. Their rules differ the most.
+- **The log archive** gets its own account. Others may write to it, and almost nobody may delete. An intruder should not be able to wipe away his tracks.
+- **The sandbox** has no connection to the other networks, and it is emptied regularly. If people have a place to play, they do not play in production.
+- **The account at the very top** manages the others. No system should run in it. At AWS there is a hard reason: the rules that limit the other accounts have no effect on this one.
+
+## How many accounts?
+
+A good start is **one account for each team and each environment**. AtlasMart, the invented shop that appears in several lessons here, calculates:
+
+```text
+8 product teams + 1 platform team              =  9 teams
+9 teams × 3 (development, staging, production) = 27 accounts
++ management, log archive, security, network, shared services = 5
+                                               = 32 accounts
+```
+
+A tenth team brings three more. That sounds like a lot, but the number is not the problem. It becomes a problem if each one is set up by hand. That is what the next
+lesson is about: [landing zones](./landing-zones.mdx).
+
+Split further if a system has a reason of its own: card data, a very different level of danger, a part of the company that may be sold. Do *not* split because a system has
+another name. An account for each small service brings more borders than protection.
+
+| Number             | Fits                                                       | Watch out for                                             |
+| ------------------ | ---------------------------------------------------------- | --------------------------------------------------------- |
+| 1                  | A trial, a hobby                                           | Moving out later is work                                  |
+| 3 to 5             | A small company: production, test, backup and logs, top    | Setting them up by hand still works, but write it down    |
+| Teams × environments | Several teams                                            | Needs automation                                          |
+| One for each service | Very large companies with a platform of their own        | Connections between accounts become the main work          |
+
+At Google Cloud, projects are smaller and more common than accounts at AWS. Teams there often have several for each environment. So do not compare the bare
+numbers.
+
+## What accounts cost
+
+An account itself is usually free. The rest is not:
+
+- **Things that exist in each one:** network parts, monitoring, scanners. With 32 accounts, a fixed 40 euros a month becomes 32 × 40 = 1,280 euros (assumed price).
+- **Connections.** Systems in different accounts must be allowed to talk to each other. If every network were connected to each other one, 28 networks would need 28 × 27 ÷ 2 = 378
+  connections. With one network account in the middle, there are 28. See the [network plan](../networking-and-security/cloud-network-plan.mdx).
+- **People's access.** Nobody should have 32 passwords. Employees sign in once with the company's login and choose an account and a role. See [identity and
+  access](../networking-and-security/identity-and-access-management.mdx).
+- **Limits on the number.** A new AWS organization may have 10 accounts by default. More must be requested, so do it before the project starts.
+
+## From one account to several
+
+Most companies begin with one account in which everything runs. Moving everything at once is not necessary. In this order, each step is useful by itself:
+
+1. **Backups out.** An account that only receives copies, with other administrators.
+2. **Logs out.** Everything that records who did what goes into an account where the recorded people can delete nothing.
+3. **An empty account at the top.** The old account becomes an ordinary member of the organization. The bill goes to the new one.
+4. **New systems into new accounts.** The old one stops growing.
+5. **Production and test apart.** Test moves, because a mistake in moving it hurts less.
+6. **The old account** keeps what is not worth moving, until it is switched off.
+
+Step 3 surprises many: do not make the old account the top one. Then your systems would run exactly where the rules have no effect.
+
+### Common mistakes
+
+- **Separate accounts, same administrators.** Then a stolen login still opens everything. Use a role for each account, and a second person for the most dangerous
+  actions.
+- **Backups in the account that they protect.** See the beginning of this page.
+- **Groups like the organization chart.** They age with every new boss.
+- **Six levels of groups.** Nobody can say any more which rules hold for an account at the bottom.
+- **Exceptions directly at an account.** Ten of them, and the group means nothing. Make a small group for exceptions, with an end date for each.
+
+## Check yourself
+
+<Quiz
+  question="A company has separate accounts for production and backups. The same five administrators have full rights in both, with one login. What did it gain against a stolen login?"
+  options={[
+    {text: 'Little. One login still opens both.', correct: true, why: 'The border only helps if the same key does not open both doors.'},
+    {text: 'Full protection. The accounts are separated.', why: 'They are separated from each other, but not from the thief, who has the key to both.'},
+    {text: 'Nothing at all. Accounts are only for the bill.', why: 'A mistake or a broken program in production still stops at the border. Only the stolen login does not.'},
+  ]}
+/>
+
+<Quiz
+  question="Two departments run shops with the same security rules. A third system handles card data. How do you group the production accounts?"
+  options={[
+    {text: 'One group for each department.', why: 'The two shops would have the same rules twice, and card data would still be missing its own.'},
+    {
+      text: 'Both shops together, and card data in a group of its own.',
+      correct: true,
+      why: 'Same rules, same group. Card data needs stricter ones.',
+    },
+    {text: 'All in one group, with exceptions for card data.', why: 'Exceptions at single accounts are easily forgotten and hard to check.'},
+  ]}
+/>
+
+<Quiz
+  question="A company with 6 teams wants accounts for development and production, plus 4 for the platform. How many are there, and what does it need?"
+  options={[
+    {text: '10 accounts, set up by hand.', why: 'That forgets the two environments: 6 × 2 = 12, and then the 4.'},
+    {text: '24 accounts, one administrator for each.', why: '6 × 4 has no meaning here. And people should sign in with one login.'},
+    {text: '16 accounts, and a way to create them automatically.', correct: true, why: '6 × 2 + 4 = 16. At AWS it must also ask for a higher limit, because 10 is the default.'},
+  ]}
+/>
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Code Spaces, [notice to customers, June 2014](https://web.archive.org/web/20140618114332/http://www.codespaces.com/), kept by the Internet Archive.
+- AWS, [Organizing your AWS environment using multiple
+  accounts](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/design-principles-for-your-multi-account-strategy.html): grouping by rules, few levels, nothing in the
+  top account. Also the [benefits](https://docs.aws.amazon.com/whitepapers/latest/organizing-your-aws-environment/benefits-of-using-multiple-aws-accounts.html).
+- AWS, [Quotas for AWS Organizations](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_reference_limits.html): 10 accounts by default.
+- Microsoft, [Management groups](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/landing-zone/design-area/resource-org-management-groups): few levels, no copy of the
+  organization chart, a sandbox.
+- Google Cloud, [Organization structure](https://docs.cloud.google.com/architecture/blueprints/security-foundations/organization-structure) in the enterprise foundations blueprint: folders by
+  environment.

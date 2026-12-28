@@ -13,7 +13,7 @@ checked: 2026-12-04
 > the model will read, and every shortcut (a shared service account, a forwarded token, an
 > unreviewed update) turns an assistant into a confused deputy.
 
-**Specification:** MCP revision 2026-07-28, checked 2026-12-04, as on [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md).
+**Specification:** MCP revision 2026-07-28, checked 2026-12-04, as on [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx).
 
 ## Problem statement
 
@@ -23,7 +23,7 @@ identity provider (IdP) with single sign-on and groups, as in the
 [enterprise identity brief](./cloud-and-enterprise-platform-exercises.md#enterprise-identity). The
 platform team already runs three MCP servers (`atlasmart-orders`, `atlasmart-kb`, and the
 approval-gated `atlasmart-actions`) behind an MCP gateway for the **support agent assistant**, as
-described in the [worked example](../../learn/generative-ai/mcp-and-a2a-protocols.md#worked-example-atlasmarts-mcp-servers-and-gateway).
+described in the [worked example](../../learn/generative-ai/mcp-security.mdx#example-six-tools-on-three-servers).
 That is the precedent, and it is small: one team, one client, six tools.
 
 Now the chief technology officer wants every product team to be able to expose its capabilities to
@@ -347,7 +347,7 @@ illustrative tool name.
 
 - **Traces:** hosts put W3C `traceparent` in `_meta` (reserved for this in 2026-07-28); the gateway
   and servers continue the trace, so one trace spans model call, gateway, server, and backend
-  ([observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.md)).
+  ([observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx)).
 - **Metrics per server, tool, and client:** calls, latency, protocol errors, `isError` rate,
   scope denials, approval failures, kill-switch refusals, definition-hash mismatches.
 - **Audit event:** time, user, client, server, tool, server version, decision and reason, approval
@@ -388,7 +388,7 @@ That is 86% of NFR-8, against about 23,900 CU (21,900 + 2,008 of platform) if ev
 dedicated replicas. Audit storage (44 GB a year) is priced separately. Model tokens are paid by the
 clients' own budgets; this platform's job is to keep the tool definitions they load small. Real
 prices change the ratio: recompute with the
-[FinOps](../../learn/reliability-and-operations/cloud-cost.md) method.
+[FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) method.
 
 ## Alternatives and trade-offs
 
@@ -451,7 +451,7 @@ prices change the ratio: recompute with the
    changes when the server is outside your cluster and its owner outside your IdP?
 2. **A2A.** The same carrier offers an A2A claims agent instead. Where does it sit relative to this
    platform, and which controls carry over (see
-   [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md#a2a-delegation-task-lifecycle-and-human-interaction))?
+   [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx#a2a-give-work-to-another-agent))?
 3. **Long-running tools.** A warehouse export takes 20 minutes. Compare the MCP Tasks extension with
    handing the job to the durable workflow engine and returning a handle.
 4. **Customer-facing clients.** A customer chat assistant wants `get_tracking`. What changes in
@@ -464,19 +464,19 @@ prices change the ratio: recompute with the
 - [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above;
   [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md#enterprise-identity)
   — the identity brief whose numbers this exercise reuses.
-- [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.md) — the protocol, OAuth flow, and
+- [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx) — the protocol, OAuth flow, and
   the three AtlasMart servers this platform generalizes;
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.md) — tool design and approvals;
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.md) — limits,
+  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx) — tool design and approvals;
+  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx) — limits,
   loop detection, and durable work.
 - [Case study 19: secure MCP server for enterprise tools](../../case-studies/secure-mcp-server-for-enterprise-tools.md)
   — one read-only server done end to end; [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md)
   — approvals before writes.
-- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.md) —
+- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) —
   OAuth, JWT validation, and token exchange; [Enterprise RAG exercise](./enterprise-rag.md) — the
   employee assistant that becomes one of this platform's clients.
-- **Next:** [AI gateways and LLMOps](../../learn/generative-ai/ai-platforms.md);
-  [AI security, evaluation, and governance](../../learn/generative-ai/ai-evaluation-and-safety.md).
+- **Next:** [AI gateways and LLMOps](../../learn/generative-ai/index.md);
+  [AI security, evaluation, and governance](../../learn/generative-ai/index.md).
 
 ## References
 
