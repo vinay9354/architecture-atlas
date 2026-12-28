@@ -26,7 +26,7 @@ configuration can be valid and still wrong.
 ## Concepts practiced
 
 - CIDR arithmetic and zone-first address plans
-  ([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx)).
+  ([Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx)).
 - Infrastructure as code, reusable modules, and the checks a pipeline runs before a plan reaches a
   human ([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
   the deeper IaC topic is [Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx)).
@@ -37,8 +37,8 @@ configuration can be valid and still wrong.
 
 ## Prerequisites
 
-- Knowledge: CIDR notation and splitting a prefix into smaller blocks (the first half of the
-  networking fundamentals page); how to run commands in a terminal.
+- Knowledge: CIDR notation and splitting a prefix into smaller blocks (the first half of
+  [IP addresses, subnets and routes](../../learn/networking-and-security/ip-routing-and-dns.mdx)); how to run commands in a terminal.
 - Completed labs: none required.
 
 ## Tools and versions
@@ -194,8 +194,8 @@ runs use `expect_failures`: they pass only if the named variable or output **doe
 terraform plan
 ```
 
-Compare every prefix in the output with the zone table in Step 3 of the networking fundamentals
-worked example. The plan says "Changes to Outputs" only: there are no resources to create.
+Compare every prefix in the output with the zone table in Step 2 of
+[Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx). The plan says "Changes to Outputs" only: there are no resources to create.
 
 ### Step 6 — Break it on purpose
 

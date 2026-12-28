@@ -4,217 +4,247 @@ description: "Twelve self-assessment questions across three levels for applicati
 sidebar_label: "Quiz: Application, API, and integration"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-web shop, mobile app, and business portal, the Tracking API, and the carrier integration from the [APIs and
-integration](../../learn/software-and-apis/index.md) pages.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). You will meet web pages, phone apps,
+partners and customers of invented companies. Their numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** What is hydration in server-side rendering, and what problem does ISR-style regeneration solve
-that plain static site generation cannot?
+**1.** A page appears after half a second, but for two more seconds nothing happens when you tap a button.
+Why? What helps?
 
 <details>
 <summary>Answer</summary>
 
-With SSR the server builds HTML per request for a fast, indexable first paint; hydration then
-attaches client behaviour to that HTML in the browser. Static generation builds HTML ahead of time
-and serves it from a CDN almost for free, but fails when there are too many pages to rebuild or
-content changes often. ISR-style regeneration serves the stored page and rebuilds only that page in
-the background when it expires or its data changes (the `stale-while-revalidate` pattern).
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
+The server sent finished HTML, and the program behind the buttons is still on its way. Connecting this program
+with the HTML that is already there is called hydration.
+
+Send less program: only the interactive parts need one, and links and forms work without any. Faster servers
+or a network of copies near the reader are tempting, but they make the page visible sooner and the buttons
+hardly faster. So measure two times, not one: when is the content there, and when does the page react? And
+measure on a cheap phone, not on your own laptop.
+
+([Where should a web page be built?](../../learn/software-and-apis/web-rendering-choices.mdx))
 
 </details>
 
-**2.** Distinguish safe from idempotent HTTP methods, and explain why a `POST` needs an idempotency key
-when a correctly implemented `PUT` does not.
+**2.** Which of these may a program simply send again after a lost answer: `GET`, `PUT`, `DELETE`, `POST`? How
+do you make the others safe? Why does a good API answer “not found” for somebody else's order?
 
 <details>
 <summary>Answer</summary>
 
-A safe method (`GET`) changes nothing. An idempotent method has the same effect whether performed
-once or several times: `PUT` and `DELETE` are, by definition, when implemented correctly. `POST` is
-neither, so a client that retries after a timeout can create a duplicate. A client-generated
-idempotency key per logical operation lets the server store the first result and replay it for
-repeats.
-([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx))
+`GET` changes nothing. `PUT` and `DELETE` leave the same result, whether they arrive once or three times.
+`POST` adds something each time. So the caller sends a key with it, and if the same key comes again, the
+server returns the first result.
+
+“Forbidden” would confirm that the order exists. Whoever tries numbers one after another would then learn how
+many there are. The answer is no protection by itself, though. The server must check on each request whether
+this caller may see this order.
+
+([API design](../../learn/software-and-apis/api-design.mdx))
 
 </details>
 
-**3.** For a message schema, what do backward and forward compatibility mean, and which kinds of change
-are usually safe?
+**3.** You want to rename a field in the answer of an API that thousands of installed apps use. You also want
+to add a new status, “lost”. Which of the two is a breaking change? How do you do both?
 
 <details>
 <summary>Answer</summary>
 
-Backward compatible: new consumers can read old data. Forward compatible: old consumers can read
-new data. Additive optional fields are usually safe in both directions; renames and type changes
-are not. The compatibility rule is stated per schema, with each version kept in a schema registry
-or versioned repository, so producers and consumers can check a change before it ships.
-([Integration architecture](../../learn/software-and-apis/integration.mdx))
+The rename breaks every app that reads the old name. The new status is in between: an app that knows only two
+values may crash. So say in the contract from the start how to treat an unknown one.
+
+For the rename you need no new version. Send both fields with the same value, mark the old one as outdated,
+and count who still uses it. That number, not a date, tells you when it can go. Phones make it slow, because
+some people update late, and an app may come back after two months in a drawer. Forcing an update is right for
+a security hole, not for a name.
+
+([API design](../../learn/software-and-apis/api-design.mdx) and [Offline-first mobile apps](../../learn/software-and-apis/offline-first-mobile-apps.mdx))
 
 </details>
 
-**4.** What does a backend for frontend (BFF) own, and why is the rule "one per experience, not one per
-screen"?
+**4.** A phone needs data from three services for one screen. A round trip takes 120 ms, and each service
+answers in 40 ms. The calls depend on each other. How long does it take directly, and how long with a helper
+near the services? Who should own the helper?
 
 <details>
 <summary>Answer</summary>
 
-A BFF is a thin server layer owned by one client's team: it shapes domain APIs into what that
-client's screens need, trims payloads for mobile, and, for the web, holds the session cookie so
-tokens never reach browser scripts. One per experience (web shop, mobile app, partner portal)
-matches the real differences in data shape, authentication, and release cadence; one per screen
-multiplies deployables and contracts without adding any.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
+Directly 3 × (120 + 40) = 480 ms. With a helper that asks all three and sends one answer: 120 + 3 × 40 = 240
+ms.
+
+This helper is called a backend for frontend. It knows a lot about the screen, so the team that builds the
+screen owns it. Make one for each kind of client, such as web and phone, and not one for each screen. Putting
+this code into the gateway is tempting, because the gateway is already there. But all teams share the gateway,
+and soon everybody waits for changes in it.
+
+([The front door, reverse proxy and API gateway](../../learn/system-design/reverse-proxy-and-api-gateway.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** Search results are server-rendered at 30 ms of CPU each and peak at 420 searches per second on
-sale day. Size the search rendering capacity for 70% CPU across three zones that must survive the loss
-of one.
+**5.** A shop renders its search page on the server: 30 ms of processor time each, 400 searches a second at
+the peak. How many processor cores are busy? How many do you need if they should be used to 70% at most? Why
+not build these pages in advance, like the product pages?
 
 <details>
 <summary>Answer</summary>
 
-Busy cores at peak = 420 × 0.03 = 12.6. At 70% utilization: 12.6 ÷ 0.7 = 18 cores. With one zone
-lost, the remaining two must carry all 18, so 18 ÷ 2 = 9 cores per zone, and 3 × 9 = 27 cores on
-sale day. Search stays SSR because the long tail of queries cannot be built ahead, unlike product
-pages, which are served statically from the CDN.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
+400 × 0.03 = 12 cores are busy, so you need 12 ÷ 0.7 = 17.1, or 18 cores. Add spare ones for the case that a
+zone fails.
+
+There are too many possible searches to build them ahead. A product page is the same for everyone and is read
+far more often than it changes, so it is built once and served from copies near the reader. When the price
+changes, only this page is built again. Choose for each page, not for the whole site. And never let a page
+with a customer's name into a copy that others get.
+
+([Where should a web page be built?](../../learn/software-and-apis/web-rendering-choices.mdx))
 
 </details>
 
-**6.** The business portal's busiest hour carries 15% of 50,000 daily uploads, and each takes 4 s to
-scan. How many scan workers do you need at 70% utilization? And why does a 2 GB upload at 20 Mbit/s
-use 100 MB parts rather than one pre-signed URL that lasts 15 minutes?
+**6.** An export takes 5 minutes, and customers start 600 of them an hour. Their programs ask for the status
+every 5 seconds. How many requests a second is that? What changes with every 15 seconds? Why is a longer
+timeout no solution?
 
 <details>
 <summary>Answer</summary>
 
-0.15 × 50,000 = 7,500 uploads in the hour, about 7,500 ÷ 3,600 ≈ 2.1 per second. Little's Law:
-2.1 × 4 s ≈ 8.3 jobs in flight, so 8.3 ÷ 0.7 ≈ 12 workers, autoscaled on queue age. One transfer
-takes 2,000 MB × 8 ÷ 20 Mbit/s = 800 s, about 13 minutes, barely inside the URL's life, and a drop
-restarts it all. With 100 MB parts there are 20 part URLs of 100 × 8 ÷ 20 = 40 s each, and a failure
-retries 40 s.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
+An export is asked about 300 ÷ 5 = 60 times. That makes 36,000 requests an hour, or 10 a second. With 15
+seconds it is a third, 3.3 a second, and the result is seen 7.5 seconds late on average instead of 2.5. After
+five minutes, nobody notices.
+
+Tell callers in the answer when to come back. With a longer timeout, one connection would have to survive for
+five minutes through every proxy on the way, and you do not control all of them. So answer “accepted” at once,
+with an address for the status, and save the operation before you answer.
+
+([Long-running operations and webhooks](../../learn/software-and-apis/long-running-operations.mdx))
 
 </details>
 
-**7.** A customer on a weak connection sends `PUT /v1/shipments/{id}/delivery-schedule` with an
-`Idempotency-Key`, times out, and retries with the same key. Then a buggy client reuses that key with
-a different date. What should the server do in each case, and what must be atomic?
+**7.** An app for nurses works without a network. A nurse enters a temperature, the server saves it, and the
+connection breaks before the answer. What must the app and the server do? How do you handle it if two nurses
+enter values for the same patient?
 
 <details>
 <summary>Answer</summary>
 
-The server stores the key with the result of the first execution, in the same transaction as the
-schedule change, so a crash cannot leave one without the other. For the identical retry it replays
-the stored `200` response instead of applying a second change. For the same key with a different
-body it rejects the request (reuse with a different body is an error, not a new operation). If the
-shipment has already departed, the stored or fresh answer is a `409` problem response.
-([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx))
+The app cannot know whether the value arrived, so it must send it again. For that, each change gets its own
+number on the phone, before it is sent for the first time. The server recognizes the number and does not store
+the value twice.
+
+Two measurements are not a conflict. Store each as a new fact with time and name, and nothing gets lost. “The
+last one wins” sounds fair, but it depends on the clocks of two phones and deletes a value without a word. It
+is different with a bed that both want to give away: there the phone may only ask, and the server decides.
+
+([Offline-first mobile apps](../../learn/software-and-apis/offline-first-mobile-apps.mdx))
 
 </details>
 
-**8.** An estate has six systems (shop, orders, warehouse, ERP, CRM, carrier), each integrated
-point-to-point with every other. How many links is that, how many after a seventh system joins, and
-what do a broker and an API layer each reduce?
+**8.** Seven systems exchange data, each directly with each other one. How many connections are possible? How
+many with an eighth system? A partner reports 200,000 deliveries for a day, and you have 199,700, but no error
+in any log. What does that tell you?
 
 <details>
 <summary>Answer</summary>
 
-N × (N − 1) ÷ 2 = 6 × 5 ÷ 2 = 15 links; with seven systems, 7 × 6 ÷ 2 = 21, so the new system
-adds six private contracts. A broker reduces transport to one connection per system (six, then
-seven). An API layer reduces the number of distinct contracts by giving each system one owned
-interface that others reuse. Either way, a catalog of flows with owners comes first.
-([Integration architecture](../../learn/software-and-apis/integration.mdx))
+7 × 6 ÷ 2 = 21, and 8 × 7 ÷ 2 = 28. With a message system in the middle, each system connects once. It may
+pass on and translate, but it should not decide, or one team must soon approve every change.
+
+300 deliveries are missing, 0.15%. What never arrived raises no error. Only a comparison of two independent
+records finds it. Count first, then compare single items, because equal totals can hide gaps and doubles.
+Compare by the time of the delivery and not of its arrival. And decide in advance from which share on somebody
+calls the partner.
+
+([Integrating systems](../../learn/software-and-apis/integration.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** The mobile team needs to change the shape of the cart response from the mobile BFF. Releases go
-out every two weeks and old versions are supported for 12 months. Design how the change ships.
+**9.** Eight teams release one web shop together every week. Each has a 4% chance of holding up the release.
+How often is it on time? The teams want micro-frontends. When do you agree, and what do you begin with?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer starts from the fact that up to 52 ÷ 2 = 26 app versions may be calling the BFF.
-The change is additive (new fields or a new endpoint alongside the old shape); a contract test
-suite runs per supported version; the old shape carries `Deprecation` and `Sunset` headers; traffic
-is measured per version before removal; remote configuration can set a minimum version, used only
-for security fixes or after the window. Trade-off accepted: carrying both shapes and the test time
-per version. What would change it: a shorter support window.
-([Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx))
+0.96 multiplied eight times by itself is 0.72, so it is late in more than one week out of four.
+
+Ask first why releases are held up. If tests by hand are slow, automate them; that helps with less work. If
+the teams really own different areas and wait for each other, cut by what visitors do, one part for each page
+or group of pages. Begin with separate pages behind one address: ordinary links, no special library. Keep the
+look common, and give someone responsibility for the speed of the whole page. Different frameworks for each
+team are no good reason, because visitors must download all of them.
+
+([Micro-frontends](../../learn/software-and-apis/micro-frontends.mdx))
 
 </details>
 
-**10.** Support agents want the shipment timeline to update on screen as scans arrive, instead of
-reloading. Choose the mechanism and design its behaviour under failure.
+**10.** Support staff want to see new parcel scans on the screen without reloading. A developer wants a
+WebSocket, “because it is the fastest”. What do you choose? What happens after a connection breaks?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer picks Server-Sent Events: the updates are one-directional, server to client, over
-plain HTTP that is easy to proxy and reconnect. WebSockets only if agents must send a high volume of
-messages back. Design points: reconnection that resumes from the last event seen (a cursor or
-sequence number) so missed updates are fetched, ordering by sequence, fan-out cost per open
-connection, authorization on connect, and degrading to polling rather than to an error. Trade-off:
-long-lived connections to run. What would change it: rare updates, where polling suffices.
-([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx))
+The news flows only one way, so server-sent events are enough. They arrive just as fast. If half a minute of
+delay is fine, asking every 30 seconds is simpler still. A WebSocket is worth its work if the client talks as
+often as the server, as in a chat.
+
+The browser reconnects by itself and names the last message that it has. So number the messages, and send what
+is missing, or the complete state if it is too much. After a restart, all clients must not come back in the
+same second: let each wait for a random time. And check for each parcel whether this person may see it.
+
+([Real-time connections](../../learn/system-design/real-time-connections.mdx))
 
 </details>
 
-**11.** AtlasMart adopts a third-party returns SaaS that needs order and customer data and sends back
-return decisions. Design the integration.
+**11.** A program for dentists stores all practices in the same tables. One wrong query showed a practice the
+patients of another. How do you make sure that one forgotten condition is not enough for this? A large chain
+wants its own system. What do you say?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer classifies each flow by the four questions (latency, volume and shape, ownership,
-failure behaviour). It integrates through the vendor's supported API and webhooks, never tables,
-behind a translation layer (anti-corruption) so a vendor change is one change. It pins vendor
-versions and follows their change notices, verifies inbound webhook signatures, makes receivers
-idempotent, and adds retries, a DLQ with an owning team, and a reconciliation control. It decides
-which system owns each field, minimizes personal data, and records the flow in the catalog.
-Trade-off: a translation layer to maintain.
-([Integration architecture](../../learn/software-and-apis/integration.mdx))
+Build two walls. The practice comes from the signed-in user's token, never from the address, and one shared
+place in the program adds it to each query. In addition, the database itself filters the rows. The program
+must sign in with a role to which that filter applies. Then test it with two practices in every release, also
+for files, cache and exports.
+
+A separate system for the chain is fine if the price covers its cost. But it runs the same program with the
+same updates. A special version for one customer is the start of fifty.
+
+([Many customers, one system](../../learn/software-and-apis/saas-tenancy.mdx))
 
 </details>
 
-**12.** Partner retailers ask AtlasMart to push "shipment delivered" events to their servers. Design
-the outbound webhook contract, using what the inbound carrier contract taught.
+**12.** Partners want to be told when a parcel is delivered. Your server shall call an address that each
+partner enters. What do you put into the message? What if a partner is down, and what if one enters an
+internal address?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer mirrors the inbound contract: a documented JSON body with a unique event ID, a
-timestamp and HMAC signature with a per-partner secret rotated with overlap, and at-least-once
-delivery on a published retry schedule, so partners deduplicate on the ID and acknowledge fast.
-It adds per-partner queues so one slow partner cannot delay others, a dead-letter path, additive
-changes only, and no delivery addresses (NFR-6). Trade-off: per-partner retries to operate. What
-would change it: partners without a public endpoint (polling instead).
-([API design](../../learn/software-and-apis/api-design.mdx),
-[Integration](../../learn/software-and-apis/integration.mdx))
+Send little: the kind of event, its number and the number of the parcel. The partner fetches the rest and must
+sign in for it. Sign each message with a secret for this partner, including the time, so that nobody can forge
+it or send it again next week.
+
+After a failure, repeat with growing pauses for some days, always with the same event number. A separate queue
+for each partner keeps a slow one from delaying the others. After a long failure, only asking helps, so offer
+a way to do that. And send through a proxy that refuses internal addresses, or a partner can use your server
+to look into your network.
+
+([Long-running operations and webhooks](../../learn/software-and-apis/long-running-operations.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: you are ready for the
-  [databases and storage](../../learn/data/relational-databases.mdx) and
-  [messaging and streaming](../../learn/software-and-apis/message-queues-and-brokers.mdx) pages.
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 10: REST API auth and validation](../labs/lab-10-rest-api-auth-and-validation.md).
-- Under 6: start again from
-  [Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx),
-  run its run-once mini-lab, and do
-  [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md) rather than
-  reading only.
+- 10 to 12 explained without opening the answers: compare your own ideas with [Case study 14: Enterprise API platform with authentication, quotas, and developer onboarding](../../case-studies/enterprise-api-platform.md).
+- 6 to 9: read the lessons behind the answers you missed, and build an API with sign-in and checks in [Lab 10: Build a small REST API with authentication and request validation](../labs/lab-10-rest-api-auth-and-validation.md).
+- Under 6: start with [API design](../../learn/software-and-apis/api-design.mdx). Then send the same request
+  twice in [Lab 04: Demonstrate idempotency and duplicate message handling](../labs/lab-04-idempotency-and-duplicates.md) and see what happens.

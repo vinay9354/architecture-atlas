@@ -4,232 +4,254 @@ description: "Twelve self-assessment questions across three levels for advanced 
 sidebar_label: "Quiz: Emerging architectures"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the scenarios
-the [emerging architectures](../../learn/enterprise-and-industry/index.md) pages work through: AtlasMart's
-distribution-centre edge pair, live tracking push and stock counter, product search, the Pellmora Foods reach
-measurement, the ransomware design, and the 2027 support-assistant options, plus the fictional Kelderbay Trade
-Network. Cyber resilience questions are defensive only.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions come from the special
+fields: real time, edge, search, calculating with protected data, shared records and recovery after an attack. All
+numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** A requirements document says both the sale stock counter and the sorter's divert decision
-must be "real time". Explain why they belong to different classes, what each class does when the
-system is overloaded, and why the divert decision never calls the cloud.
+**1.** In a list of requirements, two things must be “real time”: the display of remaining tickets and the
+gate that pushes a parcel off a moving belt. Why are these different kinds? What does each do when it gets no
+answer in time?
 
 <details>
 <summary>Answer</summary>
 
-The counter is soft real time: a late value is still useful, so it is met with percentile
-targets and, under load, gets staler (coalescing, shedding optional work). The divert decision is
-firm: a late answer is worthless (the parcel goes round the recirculation loop), so it needs an
-explicit deadline and a default when it passes. With 1 m between scanner and diverter at 2 m/s
-the deadline is 0.5 s, so the on-site sorter controller decides from a plan downloaded in
-advance. Hard deadlines (the safety stop) never cross a WAN at all.
+A ticket number that is two seconds old is still useful. That is a soft deadline: under load, show an older
+value. The gate has a firm one. When the parcel has passed, the answer is worthless, so a decision without it
+must be fixed in advance, for example to let the parcel go round once more.
+
+“Real time” means in time every time, not fast. A controller that usually needs 2 ms and sometimes 400 is
+useless for a brake. So ask for three numbers instead of the word: how late may it be, how often later, and
+what happens then?
+
 ([Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx))
 
 </details>
 
-**2.** AtlasMart joins its buyers with Pellmora's exposure list inside an attested confidential VM.
-Explain what that protects, what trust it does not remove, and why the program still adds noise
-before anything leaves.
+**2.** Two companies want to count their common customers, and neither may see the other's list. They use a
+protected area in a processor. What does this protect? What remains open?
 
 <details>
 <summary>Answer</summary>
 
-The TEE gives input privacy: the host operator and administrators cannot read the rows in use.
-It moves trust to the CPU vendor, the attestation chain, and the reviewed program; it does not
-fix bugs or logging in that program, and side channels remain. It gives no output privacy: a
-perfect join can still release a count that describes one person or a small group. Laplace
-noise, one cell per buyer, a threshold on the noisy count, and a budget ledger protect the people
-in the output.
-([Privacy-preserving computing](../../learn/enterprise-and-industry/privacy-preserving-computing.mdx))
+While the program calculates, the operator of the computer cannot read the lists. Before that, the processor
+proves which program is running, and only then do the companies hand over their keys. They must both check
+this program. If it writes rows into a log, the protection is worth nothing.
+
+The result itself remains open. If one side enters a list with only one name, the answer “1” says everything
+about this person. That is a second leak, and it needs a second remedy: no answers about small groups, and
+noise in the numbers.
+
+([Computing on data that nobody may see](../../learn/enterprise-and-industry/privacy-preserving-computing.mdx) and [Statistics that protect each person](../../learn/enterprise-and-industry/differential-privacy.mdx))
 
 </details>
 
-**3.** Cyber resilience "adds the adversary to DR". Name three assumptions of an ordinary disaster
-recovery plan that a ransomware intrusion breaks, and the design response to each.
+**3.** A company has a good plan for the failure of its data center. Why is it not enough after a ransomware
+attack? Name three assumptions that are no longer true.
 
 <details>
 <summary>Answer</summary>
 
-(1) Backups are safe: the attacker deletes or encrypts them first, so backups need immutable
-locks in separate vault accounts. (2) The runbook's tools work: the identity provider or
-pipeline may be compromised, so recovery identities do not federate from the corporate IdP and
-the recovery environment depends on nothing in production. (3) The newest backup is good: it
-may contain the attacker's changes, so recovery goes to the last known-clean point that
-investigation finds, which locked WAL archives make reachable.
-([Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx))
+First, that the backups are there. Attackers delete them before they encrypt anything, so keep them locked in
+a separate account that the normal login does not open. Second, that your tools work. Login, build system and
+chat may be taken over, so you need a few separate accounts and a plan on paper.
+
+Third, that the newest backup is the right one. It may contain the back door. You need the last clean state,
+and only the investigation tells you which one that is. Cleaning the old servers looks quicker, but if you
+miss one door, you will start again in two weeks.
+
+([Recovering from ransomware](../../learn/enterprise-and-industry/cyber-resilience.mdx))
 
 </details>
 
-**4.** The operations team asks why the support assistant should not simply keep training on new
-data every night. Explain the risks of continual weight updates in production and what established
-practice does instead.
+**4.** Two people edit together: once a long text, once a board with cards. For each case, how do both copies
+become equal again? Why should you not simply send the whole document when somebody saves?
 
 <details>
 <summary>Answer</summary>
 
-Networks trained further lose earlier abilities (catastrophic forgetting); feedback flowing into
-training can be poisoned; every update is a new model that could regress silently; "which model
-answered?" needs a version per update; and personal data learned into weights is hard to erase.
-Established practice freezes weights between versioned releases that pass the same evaluation
-gate, and puts fast-changing knowledge in retrieval or agent memory, which can be updated,
-inspected, and deleted.
-([Advanced AI architectures](../../learn/generative-ai/reasoning-models.mdx))
+For the board, one winner for each field is enough: whoever changes the color last wins, and moving the card
+is not affected. For text, that would delete sentences. There, the server adjusts positions to earlier changes
+(OT), or each letter has a fixed name and no server has to decide the order (CRDT). The second also works
+after days without a network.
+
+If the whole document is sent, the last one to save overwrites everything from the others. Use a library for
+text, because the rare orders of events are the ones that break. Equal copies can still contain nonsense, so
+show where the other person is writing.
+
+([Editing together in one document](../../learn/enterprise-and-industry/collaborative-editing.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** On a sale day both links fail for 2 hours while the floor scans at the 60/s design peak.
-When the link returns, the WMS accepts 90 scans/s in total and live traffic continues at 60/s.
-How big is the backlog, how long does it take to drain, and what would shorten it?
+**5.** A warehouse works without its line for 5 hours and stores 12 scans a second. Then the cloud accepts 40
+scans a second from it, while 10 new ones arrive each second. How long does catching up take? What makes it
+shorter?
 
 <details>
 <summary>Answer</summary>
 
-Backlog: 60 × 7,200 s = 432,000 scans × 2 KB ≈ 0.86 GB, which the edge node holds easily. Drain
-time = backlog ÷ (drain rate − live rate) = 432,000 ÷ (90 − 60) = 14,400 s = 4 hours: a 2-hour
-outage costs 4 hours of catch-up because the receiver, not the link, sets the drain rate.
-Replaying one completion per task instead of every raw scan would cut messages to about a third
-(about 1.3 hours), if the WMS API accepts completions, which is a question for the vendor.
-([Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx))
+The pile is 12 × 3,600 × 5 = 216,000 scans. Of the 40 a second, 10 are needed for new work, so 30 remain:
+7,200 seconds, or 2 hours. Dividing by 40 is the usual error.
+
+A faster line does not help, because the receiver is the limit. Hand in less, for example “task finished” once
+and not each scan, and hand in first what others are waiting for. Limit the speed for each site, so that all
+of them together do not bring down the cloud after a large failure. And tell staff that the numbers in the
+cloud are old for this time.
+
+([A site that works without the cloud](../../learn/enterprise-and-industry/sites-that-work-offline.mdx))
 
 </details>
 
-**6.** Marketing asks to coalesce the stock counter harder, to one update per client per second
-instead of two. Using the page's per-node limits and zone rule, what happens to messages,
-bandwidth, and fleet size?
+**6.** Eight people have a video call, and each video needs 1 Mbit/s. How much does each phone send if
+everyone sends to everyone? How much does a server send if it only passes the videos on? What about 50 such
+calls? Why do some calls fail in a hospital only?
 
 <details>
 <summary>Answer</summary>
 
-Messages: 100,000 × 1 = 100,000/s; bandwidth 100,000 × 100 B = 10 MB/s = 80 Mbit/s, half of
-today's 160. Nodes for messages: 100,000 ÷ 50,000 = 2; for connections: 100,000 ÷ 30,000 = 3.3,
-so 4. Connections now bind, so any two zones must hold 4 nodes: 2 per zone × 3 = 6 nodes, the
-same fleet as at 2 updates/s. The change halves egress and message work but saves no nodes;
-only a higher tested connection limit per node would.
-([Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx))
+Each phone would send 7 Mbit/s, which is too much for many of them. With a server, it sends 1. The server
+sends 8 × 7 × 1 = 56 Mbit/s for a call and 2.8 Gbit/s for 50. So its bandwidth is what you plan first. Passing
+on only the visible people saves much of it.
+
+In a hospital, the network may block every direct path. Then a TURN server must carry the packets. If it is
+missing, all tests in the office succeed, and some customers never get a connection. More delay is no way out:
+above about 150 ms, people begin to interrupt each other.
+
+([Voice and video calls with WebRTC](../../learn/enterprise-and-industry/voice-and-video-calls.mdx))
 
 </details>
 
-**7.** Merchandising plans to publish 40,000 price changes at 09:59 for a 10:00 sale. Using the
-search update path's numbers, what goes wrong, and what is the fix?
+**7.** Somebody searches for “hiking boots”. The score is text score × (1 + sales ÷ 1,000). Hiking boots have
+the text score 2.0 and 100 sales, rubber boots 1.2 and 1,200 sales. What comes first? What changes with the
+factor 1 + 0.1 × log₁₀(1 + sales)?
 
 <details>
 <summary>Answer</summary>
 
-The indexer applies at most 500 updates/s to the live index, so 40,000 ÷ 500 = 80 s, beyond the
-60 s freshness target, on top of the 18 s worst-case pipeline for each change (5 + 5 + 5 + 2 +
-1). Shoppers would see old prices for over a minute at the moment traffic peaks. The page's fix:
-bulk price changes carry an effective time and are published at least an hour before the sale.
-Checkout re-reads the owners anyway, so the index price is only ever a hint.
-([Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx))
+Hiking boots get 2.0 × 1.1 = 2.2, rubber boots 1.2 × 2.2 = 2.64. The best seller wins, although nobody asked
+for it. With the logarithm it is 2.0 × 1.20 = 2.40 against 1.2 × 1.31 = 1.57, and the order is right.
+
+Sales should decide between good matches, not turn a poor match into a good one. Test the change with a fixed
+list of real searches, and look at each group: words, codes, typing errors. One good example proves nothing.
+Clicks alone mislead too, because people click on what is at the top.
+
+([Search that finds what people want](../../learn/enterprise-and-industry/search-architecture.mdx))
 
 </details>
 
-**8.** Pellmora accepts that daily cells are noise and asks for weekly cells instead, spending the
-final release's ε = 0.5 as four weekly releases. What is the 95% noise half-width per weekly cell,
-and is it useful?
+**8.** A partner gets the number of buyers for a campaign, protected with ε = 0.6. In 95 of 100 cases the
+noise is smaller than 3 ÷ ε. In six weeks there are 900 buyers. The partner now wants a number for each week
+from the same budget. What does that mean?
 
 <details>
 <summary>Answer</summary>
 
-The four releases are about the same people, so their ε add: 0.5 ÷ 4 = 0.125 each. Then
-b = 1 ÷ 0.125 = 8 and the 95% half-width is b × ln 20 ≈ 8 × 3.0 = ±24 people. An average cell is
-750 buyers over 28 days, about 187 a week, so ±24 is roughly ±13%, against ±0.8% for one final
-release. Usable for trends, but small cells fall under the threshold of 50 far more often; the
-page's "weekly totals at most" is the limit, and the budget, once spent, cannot be bought back.
-([Privacy-preserving computing](../../learn/enterprise-and-industry/privacy-preserving-computing.mdx))
+For one number, the noise is at most about 3 ÷ 0.6 = 5, so half a percent of 900. For six weekly numbers, each
+gets ε = 0.1, because all answers about the same people are added up. Then the noise is up to 30, with about
+150 buyers a week: 20%.
+
+That shows a rough trend at best. Offer two periods, or keep the one total. Giving each week the full 0.6
+looks generous, but together it would be 3.6, and the protection would be gone. Let a program keep the account
+of the budget, and tell the partner the range of the error.
+
+([Statistics that protect each person](../../learn/enterprise-and-industry/differential-privacy.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** AtlasMart's 12 carriers dispute proof-of-delivery records with AtlasMart every week, and a
-team proposes a blockchain shared with the carriers. Decide, using the ledger-or-database
-framework. What does a strong answer contain?
+**9.** Six carriers and a shop argue about when parcels were handed over. A consultant suggests a common
+blockchain. How do you decide?
 
 <details>
 <summary>Answer</summary>
 
-The decision: almost certainly a shared registry with signed, witnessed records, not a ledger.
-Drivers: several writers exist, but load is tiny (480,000 events a day, about 5.6/s) so trust
-decides; the dispute is "who claimed what, when", which per-carrier signatures (keys each
-carrier holds, not a shared secret), receipts, and checkpoints countersigned by carrier witness
-services solve. The oracle problem stays either way: a ledger records "delivered" faithfully
-even when it is false. Trade-off: carriers trust AtlasMart's availability and non-censorship,
-observable through missing receipts. It changes if carriers refuse AtlasMart, or any joint
-operator, as the operator.
-([Blockchain and Web3](../../learn/enterprise-and-industry/blockchain-and-web3.mdx))
+Ask whether there is somebody whom all of them accept as the operator. If so, take a database in which each
+side signs its own entries, with its own key. Each entry contains the fingerprint of the one before, and the
+newest fingerprint goes to an outside witness. Secret changes are then noticed, and nobody can deny their own
+entry.
+
+A blockchain is worth its effort only if nobody accepts any operator. And it does not solve one problem
+either: if the driver enters a wrong time, it keeps the wrong time forever. Write down what would change your
+mind. The hard part is to get seven companies to cooperate, not the technology.
+
+([Blockchain, and when a database is better](../../learn/enterprise-and-industry/blockchain-and-web3.mdx) and [Records that show every change](../../learn/enterprise-and-industry/tamper-evident-records.mdx))
 
 </details>
 
-**10.** Assume the corporate identity provider is compromised during a ransomware attack. Walk
-through how AtlasMart recovers order tracking inside its 1-hour RTO, and what the design accepted
-to make that possible.
+**10.** After an attack, these steps are planned: open the clean environment 8 minutes, restore 120 GB at 100
+MB per second, replay the log 15, install programs 25 (at the same time as the data), check 15, switch over 5.
+The promise is one hour. Is it kept? What do you change?
 
 <details>
 <summary>Answer</summary>
 
-The vault and recovery environment use local identities with hardware keys and PAWs, so they
-stay reachable. Order: recovery-environment identity, network and DNS, tier 1 data, tier 1
-services, payment and carrier connectivity, then customer communication, over out-of-band
-channels. Investigation picks the last known-clean point; locked WAL segments every 60 s allow
-restoring to it. The nightly warm copy plus WAL replay gives a 50-minute critical path; a full
-restore would be 62 minutes. Accepted: a second identity system to keep disciplined, warm-copy
-storage, and a signed-off exception if the clean point predates the warm copy.
-([Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx))
+Restoring takes 20 minutes. The data needs 20 + 15 = 35 minutes, longer than the programs. So 8 + 35 + 15 + 5
+= 63 minutes, three too many.
+
+If the nightly restore test leaves its copy in the clean environment, the 20 minutes are gone. Then the
+programs are the longer branch: 8 + 25 + 15 + 5 = 53 minutes. This works only if the last clean state is newer
+than this copy. And the hour begins when the investigation has released a state, which can take days. So make
+two promises: one for a failure, one for an attack.
+
+([Recovering from ransomware](../../learn/enterprise-and-industry/cyber-resilience.mdx))
 
 </details>
 
-**11.** Warehouse Operations asks to allow stock write-offs and new scanner-user enrolments during
-edge mode, because outages now last a whole shift. Decide, and say what would change your answer.
+**11.** A warehouse can go on for hours without the cloud. The manager wants staff to be able to do three more
+things during that time: correct stock numbers, cancel orders and add new users. What do you allow?
 
 <details>
 <summary>Answer</summary>
 
-Refuse both, and say why. Write-offs and reallocation need the global stock position; "stock
-never below zero" is an invariant no merge rule can enforce across a partition, so the floor
-records exceptions (a grow-only set) and planners decide after resync. Identity changes cannot be
-verified or revoked centrally offline, so sign-in stays limited to cached credentials younger
-than 12 hours. Trade-off: some work waits for resync. It would change if a class of stock could
-be owned by the floor alone (avoidance), making its adjustments safe offline; logged break-glass
-covers emergencies.
-([Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx))
+Correct stock: yes, as a change such as “minus 2, broken”, not as a new total. Changes from both sides can be
+added up afterwards; a total overwrites the other side.
+
+Cancel orders: no. Orders belong to the cloud, which can still accept changes from the customer. The hall can
+put a parcel aside and report it. New users: no, because nobody can check or withdraw rights without the
+center. Whoever has signed in before can go on for some hours.
+
+The rule behind it: each piece of data has one owner while the line is down. Using the latest time to decide
+is tempting, but one wrong clock then deletes a cancellation silently.
+
+([A site that works without the cloud](../../learn/enterprise-and-industry/sites-that-work-offline.mdx))
 
 </details>
 
-**12.** Operations proposes that the AI operations assistant scale and restart workloads at night
-without waiting for a human. What does a strong answer decide and require?
+**12.** A shop wants to move its product page to the edge, “closer to the customer”. The customer is 90 ms
+from the region and 10 ms from the edge. The page asks the database four times in a row. The database stays in
+the region, 80 ms from the edge and 1 ms from the page's present place. What do you advise?
 
 <details>
 <summary>Answer</summary>
 
-Split the catalogue by reversibility. Scaling within fixed limits may move to human-on-the-loop
-with alerts once approval history shows the proposals are reliable; destructive or
-hard-to-undo operations stay human-approved. Unchanged: the model only proposes from a
-catalogue; a deterministic executor builds and dry-runs the plan; credentials are just in time
-per operation; post-checks trigger a pre-approved undo; logs remain untrusted input. Accepted:
-some night incidents wait for a person. It changes back if post-checks or undos start firing;
-watch for autonomy creep (near-instant approvals) either way.
-([Advanced AI architectures](../../learn/generative-ai/reasoning-models.mdx))
+Today: 90 + 4 × 1 = 94 ms. At the edge: 10 + 4 × 80 = 330 ms. The page would be more than three times slower,
+because a program should be near what it talks to most often.
+
+Better: store the finished page at the edge, combine the four questions into one, or leave the page where it
+is. The edge is right for things that need no data, such as redirects.
+
+A server at a site of your own needs one of four reasons: work must go on without a line, the delay is too
+long, there is too much data for the line, or the data must not leave. Otherwise you only get more machines to
+look after.
+
+([Edge computing](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: you are ready for the
-  [design method](../../learn/system-design/design-method.mdx) and the
-  [system design exercises](../design-exercises/application-design-exercises.md).
-- 6-9: reread the pages linked in the answers you missed, then run their in-page labs (the floor
-  resync script on [Edge and distributed cloud](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx)
-  and the coalescing simulation on [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx)
-  are the quickest), and [Lab 13: GitOps reconciliation](../labs/lab-13-gitops-reconciliation.md).
-- Under 6: start again from the [section overview](../../learn/enterprise-and-industry/index.md), and for
-  each page work its worked example by hand before reading its trade-offs table.
+- 10 to 12 explained without opening the answers: take a problem from the [design
+  exercises](../design-exercises/index.md) and defend your design in front of a colleague.
+- 6 to 9: read the lessons behind the answers you missed, and calculate the same question again with other
+  numbers.
+- Under 6: begin with two lessons, [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx) and [Edge computing](../../learn/enterprise-and-industry/edge-and-distributed-cloud.mdx). Calculate their tables
+  yourself, then return to this quiz.

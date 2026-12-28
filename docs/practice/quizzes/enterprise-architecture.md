@@ -4,217 +4,239 @@ description: "Twelve self-assessment questions across three levels for enterpris
 sidebar_label: "Quiz: Enterprise architecture"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-120-application portfolio, its distribution-centre WMS migration, and its hybrid estate from the [enterprise
-architecture](../../learn/enterprise-and-industry/index.md) pages.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Many questions use the 120
+programs of AtlasMart, our invented shop, and the move of its warehouse program out of an old data center.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** Enterprise architecture is often mistaken for an approval gate or for solution architecture
-at a larger scale. Explain why it is neither, and name the three things it supplies that no single
-solution design can.
+**1.** Some people think that an enterprise architect approves designs. Others think that it is a solutions
+architect for very large systems. What is the work really, and why is each idea wrong?
 
 <details>
 <summary>Answer</summary>
 
-EA sets shared rules and the sequence of change; teams decide inside them, so a board that
-approves every change becomes the bottleneck it was meant to remove. A solution architect
-optimizes one system, while EA trades off across systems and may make one system worse to make
-the estate better (retiring a team's favourite tool). What it supplies across the estate is
-visibility, ownership, and sequencing.
-([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
+It is knowing what the whole company runs, agreeing on a few common rules, and deciding what changes in which
+order.
+
+Approving every design makes one group the traffic jam. And the question is different from that of a solutions
+architect, who asks what one system should look like. Here you ask what to change next among all systems. The
+answer can make one system a little worse, for example when a team gives up its favorite tool because the
+company cannot look after five of the same kind.
+
+([Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
 
 </details>
 
-**2.** TOGAF's Architecture Development Method is a method; the Zachman Framework is an ontology.
-What does each give an architect, and why can Zachman never tell you what to do first?
+**2.** What do you get from TOGAF, and what from Zachman? Why can Zachman never tell you what to do first?
 
 <details>
 <summary>Answer</summary>
 
-A method is an ordered set of steps with inputs and outputs: the ADM runs from vision through
-business, information systems, and technology architecture to migration planning and change
-management. An ontology is a classification grid (six interrogatives against levels of detail)
-that says which kinds of description a complete architecture needs. Zachman is a completeness
-check; it says nothing about order, priority, or decisions, so use it to spot gaps, then stop.
+TOGAF gives you steps and words for a change across the whole company. Zachman is a grid: six questions (what,
+how, where, who, when, why) against rows from a rough idea to the running system. You hold it against a design
+to see what nobody has described yet.
+
+A grid has no order, so it cannot be a plan. The opposite mistake is to produce every document of every TOGAF
+phase: the architects then write for months while the teams build something else.
+
 ([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
-**3.** What is the difference between a move group and a migration wave, and why must a move group
-never be split across waves?
+**3.** What is the difference between a move group and a wave? Why must a move group never be split between
+two waves?
 
 <details>
 <summary>Answer</summary>
 
-A move group is the smallest set of components that must change together because splitting
-them breaks or slows them; a wave is a batch of applications going live in one planned window.
-Waves are built from whole move groups. Splitting a direct dependency puts its chatty calls on
-the hybrid link: 200 sequential calls with 5 ms added each cost 1,000 ms per user action, the
-classic one-second regression after a "no change" rehost.
-([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
+A move group is the smallest set of parts that must move together. A wave is everything that moves in one
+planned period, and it consists of whole groups.
+
+Split a program from its database, and every small question between them crosses the line between building and
+cloud. With 200 questions for each click and 5 ms more for each, a click takes one second longer, although
+nobody changed the code. Waves by department look tidy but cause exactly this.
+
+([Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx))
 
 </details>
 
-**4.** Distinguish data residency from sovereignty, and explain why adopting a provider's
-sovereign-cloud offering is closer to adding a provider than to adding a region.
+**4.** What is the difference between residency and sovereignty of data? Why is a sovereign cloud more like a
+new provider than like one more region?
 
 <details>
 <summary>Answer</summary>
 
-Residency is where data is stored, processed, and accessed from; sovereignty is whose law
-governs it and who can compel access. Sovereign offerings add jurisdiction-bound operations,
-staffing, and key control, sometimes run by a local partner or disconnected, and they are
-separate services with narrower catalogs and separate accounts. If residency alone is the
-requirement, a standard in-country region usually meets it.
-([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx))
+Residency asks where the data is. Sovereignty asks whose laws apply and who can demand access. A data center
+in your country may belong to a company from another one, so the right place does not settle the second
+question.
+
+A sovereign cloud may be separate from the rest, with its own accounts and fewer services. So you pay for a
+second foundation and more knowledge. If your rule speaks only of the place, a normal region is usually
+enough. Remember the copies: logs, backups and the help desk count too.
+
+([Do you need a second cloud provider?](../../learn/enterprise-and-industry/second-cloud-provider.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** In a rehearsal of the WMS cutover, draining CDC lag and comparing checksums takes 35 minutes
-instead of the budgeted 20; every other step matches the page's budget. Recompute the plan. Does it
-still fit the 2-hour window, and where is the rollback point now?
+**5.** The warehouse may stand still for two hours. The plan: stop 5 minutes, copy the last changes and
+compare 20, point programs to the new place 10, test 25, keep 15 free for the way back. In a rehearsal,
+copying and comparing takes 35 minutes. Does the plan still work? When is the point of no return?
 
 <details>
 <summary>Answer</summary>
 
-Pause 5 + drain and compare 35 + re-point 10 + smoke tests 25 = 75 minutes to the go or no-go
-decision. Reserved rollback 15 brings it to 90, leaving 30 minutes of buffer instead of 45, so
-it still fits. The rollback point moves to minute 75: until then the on-premises database has
-had no writes since the pause and rollback is a re-point. The shrinking buffer is a signal to
-find the drain time's cause before the real window.
-([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
+5 + 35 + 10 + 25 = 75 minutes until the decision, and 90 with the way back. The reserve shrinks from 45 to 30
+minutes, so the plan still fits.
+
+The point of no return moves from minute 60 to minute 75. Before it, nobody has written to the new system, and
+going back means changing a few addresses. After it, new orders exist only there. Do not be content because
+the sum fits. Find out why the copy took longer, and rehearse again, once with the way back.
+
+([Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx))
 
 </details>
 
-**6.** Midway through the migration, a reporting page already moved to the cloud makes 35
-sequential database calls to the WMS database still on premises, across a link with a 10 ms round
-trip. The page's latency budget is 300 ms. What happens, and what are your options?
+**6.** A page with reports has moved to the cloud. Its database is still in the building. For each view, the
+page asks 35 questions one after the other, and each takes 10 ms on the line. The page may take 300 ms. What
+happens, and what can you do?
 
 <details>
 <summary>Answer</summary>
 
-35 × 10 = 350 ms on the network alone, already over the 300 ms budget before any query runs:
-the chatty tiered-hybrid failure. Options: batch the calls into a few coarse ones, cache or
-serve a read copy (CDC) in the cloud, or move the page back into the WMS move group so it moves
-with its data. The deeper lesson is that the dependency was direct and should have been typed so
-during discovery. ([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx)
-and [Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
+35 × 10 = 350 ms on the line alone, so the limit is broken before any query has run. A faster database does
+not help.
+
+Move both together. Or ask one question that brings everything the page needs. Or keep a copy in the cloud
+that is only read; for reports, a few seconds of age are usually fine. A queue helps only where nobody waits
+for the answer. A trace would have shown the 35 questions before the move. Do not solve it with a database
+that is changed in both places: then you need rules for conflicts.
+
+([Your own building and the cloud together](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx))
 
 </details>
 
-**7.** The legacy SMS notifier is an Eliminate candidate with two consumers: the OMS and the
-delivery-slot reminder tool (itself Eliminate). Sequence its retirement, and estimate what the
-fourteen eliminations release and cost at the page's illustrative figures.
+**7.** One of 14 programs that shall be switched off sends text messages. Two other programs depend on it. In
+which order do you proceed? What do the 14 bring if each costs 25 units a month and takes 10 working days to
+switch off?
 
 <details>
 <summary>Answer</summary>
 
-Move reminders to the Notification Worker and retire the reminder tool; switch OMS order
-messages to the Notification Worker; confirm zero inbound flows for 30 days and run a scream
-test with quick rollback; then retire, removing accounts, keys, firewall rules, and DNS records.
-At 25 CU per application per month: 14 × 25 = 350 CU per month, 4,200 CU per year released, for
-14 × 10 = 140 person-days of decommissioning that the roadmap must fund.
-([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
+First move the two programs to the newer message service. Then watch the network for 30 days, and think of
+work that is done once a year. Then switch it off without deleting it. Only then delete accounts, passwords,
+firewall rules and data.
+
+They bring 14 × 25 = 350 units a month, or 4,200 a year, for 140 days of work that somebody must plan. Do not
+trust “no alarm rang”: a confirmation that nobody sends causes no error.
+
+([Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
 
 </details>
 
-**8.** A team proposes adopting ArchiMate models in a repository tool. Walk the proposal through
-the page's pick-tailor-combine steps for AtlasMart and say what you would conclude today.
+**8.** A wholesaler gives its abilities two marks from 1 to 5, for importance and for pain. “Take orders” gets
+5 and 5, “set prices” 5 and 4, “know the customers” 4 and 4. Should it begin with a new order system? What
+does a useful first step look like?
 
 <details>
 <summary>Answer</summary>
 
-Start from a problem: which decision is going badly that formal models would fix? AtlasMart's
-audiences are engineers, it has no modelling tool, and C4 plus a YAML repository answer today's
-questions, so ArchiMate stays skipped. If a real problem appears, pick the smallest piece, tailor
-it in an ADR with owner and dropped parts, embed it in existing templates, and review it yearly.
-The revisit trigger: the repository outgrows YAML and C4, or a regulator asks for formal models.
-([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
+No. First draw what needs what. Three order systems cannot become one while there are three price lists and
+the same customer exists three times. The ability that hurts most comes last here.
+
+A good first step is a state that is useful on its own, such as “each customer has one number in all systems”.
+If the money runs out after it, it was still worth it. “Part one finished” is a poor step, because it tells
+nobody what the company can do now. Each step also names somebody who switches something off.
+
+([Plan by what the business must be able to do](../../learn/enterprise-and-industry/capability-maps-and-roadmaps.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** Design AtlasMart's enterprise governance so that eight product teams move fast and the
-monthly review board does not become a queue.
+**9.** Eight teams at AtlasMart want to work fast. The company still wants few technologies and no surprises.
+Design the rules and say who does the work.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, a federated EA function, a standards catalogue in rings
-(adopt, trial, assess, hold), and review routed by blast radius (team review, cross-team review
-for shared platforms, data domains, or hard-to-reverse choices, the board only for exceptions
-and standards changes); **drivers**, autonomous teams and automated platforms; **trade-off**,
-drift where rules are not automated, so fitness functions and guardrails enforce them; **what
-would change it**, regulated change that needs sign-off evidence, or many expiring exceptions.
-([Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx))
+A small group in the middle and one person in each team. A central team alone is far from the work and
+everybody waits for it; with nobody in the middle, nobody sees that four programs send messages.
+
+Publish a short list of technologies with one word for each: adopt, trial, assess, caution. Teams decide
+freely inside it. An exception gets an end date, otherwise it becomes a second rule. If all ask for the same
+exception, change the rule. Decisions that are easy to undo stay in the team; only those that are hard to undo
+or touch many teams go further. With 20 programs, one person with a table would be enough.
+
+([Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx) and [Record and review decisions](../../learn/architecture-practice/decisions-and-governance.mdx))
 
 </details>
 
-**10.** AtlasMart prepares for a stock-exchange listing: the audit committee adopts COBIT, and an
-outsourced service desk contract uses ITIL terms. How do you bring both in without a second set of
-processes?
+**10.** A shop delivers new versions 30 times a day. It goes to the stock market, and its auditors want COBIT.
+A new partner works with ITIL and asks for a weekly meeting that approves each change. How do you meet both
+demands without a second set of processes?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, adopt the pieces the triggers require, not the
-packages; map existing evidence (ADRs, pipeline logs, access reviews, the CSF profile) to COBIT
-objectives through one crosswalk; adopt ITIL vocabulary while keeping SRE incident practice and
-canary-pipeline change evidence; **drivers**, the skip table's revisit triggers have fired;
-**trade-off**, a crosswalk to maintain, with an owner; **what would change it**, a regulator
-demanding sign-off evidence that automation cannot produce.
+For COBIT, make a crosswalk: a table that shows which existing work answers which question, such as decision
+records, logs of the delivery and reviews of access rights. Questions without an answer are real gaps, so
+close those.
+
+From ITIL, take the words. For the meeting, ask what it is meant to prevent. Show that no change goes out
+without a second person, tests and a way back, with the pipeline as proof. Simply refusing, or holding the
+meeting for show, are the two poor answers. It is different if a law or the contract demands the exact form:
+read it first.
+
 ([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
-**11.** Three of AtlasMart's on-premises applications write to one shared database; one is
-classified refactor, the other two rehost. Plan their migration.
+**11.** Three programs in the old data center write to one shared database. One of them shall be rebuilt, the
+other two shall move unchanged. Plan the move.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, either one move group for all three plus the database,
-or an ownership split first so each application owns its data; separate the move from the
-redesign (rehost or replatform first, refactor in the cloud) unless the redesign is the reason;
-bulk copy plus CDC before the window; **drivers**, direct dependencies, one writer per data set;
-**trade-off**, a larger, later wave versus a split costing time now; **what would change it**,
-the refactor being the reason to move, or a cutover window too short for the group.
-([Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx))
+They share a database, so they are one move group: all three and the database move together, unchanged. The
+rebuild comes afterwards, in the cloud. If place and code change at once, nobody can say which of them caused
+a mistake.
+
+Copy the database weeks before and then each change, so that only the last seconds are missing in the night.
+The price is a larger group and a harder night. The plan changes if the old design is the reason for the move.
+Then give each program its own data first, which costs time before the move.
+
+([What to do with an old system](../../learn/enterprise-and-industry/legacy-modernization.mdx) and [Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx))
 
 </details>
 
-**12.** A large business customer will sign only if AtlasMart's tracking API runs on the customer's
-own cloud provider, a different one from AtlasMart's. Apply the multi-cloud decision guide and
-outline the design.
+**12.** A large customer will sign only if AtlasMart's tracking service runs at another cloud provider than
+the rest of the shop. Is that a good reason for a second provider? If you do it, how?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, customer demand is a reason that holds up when real, so
-cost it and, if the benefit wins, adopt partitioned multi-cloud for this workload only;
-**design**, one IdP, workload identity federation instead of keys, a landing zone from the same
-policy intent, one SIEM, copies inside C-4; **drivers**, contract value against platform,
-people, and egress cost (move results, not raw data); **trade-off**, dual skills; **what would
-change it**, the demand staying hypothetical or one customer not covering the cost.
-([Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx))
+It is, if the demand is in the contract and the contract pays the full cost: a second foundation, data that
+leaves a provider, and people who can repair both at night. “Somebody might ask one day” is not enough.
+
+Then run only this service there. Do not double the whole shop, which would need all data in both places at
+all times. Use one login for people, short-lived proofs instead of stored keys for programs, the same security
+rules, and all security logs in one place. Send results across, not raw data. Set a date on which you ask the
+question again.
+
+([Do you need a second cloud provider?](../../learn/enterprise-and-industry/second-cloud-provider.mdx) and [Your own building and the cloud together](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the AI and machine learning foundations,
-  or to [case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md),
-  which carries the WMS migration through in full.
-- 6-9: reread the pages linked in the answers you missed, then do the in-page lab
-  [classify a portfolio and pack it into waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx#how-many-waves).
-- Under 6: start again from [Enterprise architecture practice](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx)
-  and do its portfolio-classification lab before rereading the migration and hybrid pages.
+- 10 to 12 explained without opening the answers: follow the move of the warehouse in every detail in [Case study 09: Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md).
+- 6 to 9: read the lessons of the answers you missed again. Then take five programs that you know and sort
+  them into the four boxes of [Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx).
+- Under 6: start with [Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx) and [What to do with an old system](../../learn/enterprise-and-industry/legacy-modernization.mdx), then read [Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx).

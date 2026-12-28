@@ -4,234 +4,245 @@ description: "Twelve self-assessment questions across three levels for the archi
 sidebar_label: "Quiz: Architecture exercises"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Twelve questions in three levels. Write your answer before opening the hidden one; the point is to notice what you
-cannot yet explain. Every answer links to the exercise collection it draws on. Questions are small design problems at
-AtlasMart's scale from the five collections (application, infrastructure component, data platform, cloud and
-enterprise platform, and AI platform); Level 3 answers are outlines of a strong answer, not the only acceptable
-design.
+Each question is a small design problem of the kind you find in the [design exercises](../design-exercises/index.md). Answer
+first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). At level 3, the answers are outlines;
+other designs can be just as good. All numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** Support chat and the live tracking and stock-counter push both keep connections open to
-clients. Why are they different design problems, and which decision dominates each?
+**1.** A support chat and a counter that shows the remaining stock both keep connections to thousands of
+browsers open. Why are these two different problems?
 
 <details>
 <summary>Answer</summary>
 
-Chat is conversational, ordered, and stored: every message matters, so it needs a
-per-conversation sequence number assigned on write, an append-only store, acknowledgements, and
-replay of the gap on reconnect. Real-time messaging is one-to-many push of transient state: only
-the latest value matters, so it needs coalescing, backpressure for slow clients, and a version per
-topic so a reconnecting client gets current state rather than every missed message. Chat is a
-correctness problem; the counter is a fan-out problem.
-([Application design exercises](../design-exercises/application-design-exercises.md))
+In the chat, every message counts. So save it first, number it, and send what is missing after a lost
+connection. For the counter, only the latest value counts. If a phone is slow, replace the waiting value by
+the newer one, and after a break just send the current one.
+
+If you treat the counter like a chat, messages that nobody needs pile up in memory. The other way round,
+sentences disappear. The counter needs only one direction, so server-sent events are enough. In a chat, both
+sides write, and there a WebSocket is worth its extra work.
+
+([Real-time connections](../../learn/system-design/real-time-connections.mdx))
 
 </details>
 
-**2.** A teammate builds a lock for one-at-a-time maintenance jobs as a cache key with a 30-second
-expiry. What failure can corrupt the protected resource, and what two pieces does the lock service
-exercise add?
+**2.** A colleague protects a job with a key in a cache that expires after 30 seconds. While it holds the key,
+the program freezes for 40 seconds and then goes on writing. What happens? Why does it not help to look at the
+clock before each write?
 
 <details>
 <summary>Answer</summary>
 
-A holder can pause (garbage collection, a stalled VM) past its expiry; another client takes the
-lock; the first wakes and writes, so two holders act at once. The exercise adds a consensus-backed
-lease service (grants through one leader, linearizable, expiry decided on the server's clock), and
-a fencing token: a number that only increases with each grant, which the protected resource
-checks, rejecting any write carrying a lower number than it has already seen. A lease alone cannot
-stop the paused holder; fencing at the resource can.
-([Infrastructure component exercises](../design-exercises/infrastructure-component-exercises.md))
+After 30 seconds, another program gets the key and starts to work. Then the first one wakes up, believes that
+it still holds the key, and overwrites newer data. It can freeze right after its look at the clock, too, or
+its message can be late.
+
+So the place that saves the data must check. Each holder gets a number that only goes up, and the storage
+refuses a lower one than it has seen. A longer time makes the case rarer and the pause after a crash longer.
+If two runs would only waste some work, the simple key is enough.
+
+([Locks and leases](../../learn/system-design/locks-and-leases.mdx))
 
 </details>
 
-**3.** The data platform exercises ask you to "rank the sources twice" and to give every dataset an
-owner, a meaning, and an end date. Explain both habits and what goes wrong without them.
+**3.** You collect data from several sources for reports. Why should you sort the sources twice, once by size
+and once by how sensitive they are? What does each table need so that it can still be trusted in two years?
 
 <details>
 <summary>Answer</summary>
 
-Rank once by bytes and once by sensitivity: the source that dominates storage (clickstream at 95%
-of AtlasMart's daily lake volume) is rarely the one that can carry a delivery address or card
-number into the platform, and each ranking drives different design (compaction and cost versus
-pseudonymization and erasure). Without an owner, a broken table is never fixed; without a defined
-meaning, a column is used three ways; without an end date, data is kept forever and erasure has
-no edge.
-([Data platform exercises](../design-exercises/data-platform-exercises.md))
+The largest source is rarely the most delicate one. Clicks fill the disks, so there you think about
+compression and how long you keep them. A small table with addresses decides who gets access and how you
+delete a person. If you sort only by size, you notice the addresses when they are already in ten reports.
+
+Each table needs an owner, one written meaning for each column, and an end date. Without an owner nobody
+repairs it, and without an end it stays forever. The exercises in [Data platform exercises](../design-exercises/data-platform-exercises.md) let you practice both.
+
+([Data models, owners and catalogs](../../learn/data/data-modeling-and-governance.mdx))
 
 </details>
 
-**4.** The AI platform exercises say "decide access before retrieval and actions before autonomy"
-and "define the degraded mode" before choosing technology. Why do AI designs need these habits more
-than other designs?
+**4.** You design an assistant that answers from company documents and may later do things as well. Why must
+you decide about rights before you choose a model? What do users see when the model is down?
 
 <details>
 <summary>Answer</summary>
 
-Anything in a model's context can appear in its answer, so who may see each source must be
-enforced in retrieval before ranking, not hoped for in the prompt; and any tool a model can call
-it may call at the wrong time or under injected instructions, so which actions need a human must
-be fixed before autonomy is granted. Models and providers fail and degrade like any dependency,
-but users cannot tell a degraded answer from a good one, so the fallback (sources only, a human
-queue, an evaluated second provider) must be designed and gated first.
-([AI platform exercises](../design-exercises/ai-platform-exercises.md))
+Whatever is in the prompt can appear in the answer. So the search must find only what this person may read,
+before anything reaches the model. An instruction such as “do not show secret documents” is a wish. For
+actions, code decides with the rights of the person who asks.
+
+Without the model, show the documents that were found, or pass the question on to a person. Plan this at the
+beginning, since it changes the design: search and answer must be able to work separately. A second model is a
+good plan as well, if it has passed the same tests before.
+
+([Access rights and cost in a RAG system](../../learn/generative-ai/rag-platform-components.mdx) and [The design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** In the task queue brief, long tasks grow from 10% to 20% of the mix (short tasks still
-average 1 s, long ones 60 s) at the 200 per second peak. How many tasks are in progress, how many
-of them are long, and what does that change in the design?
+**5.** 100 tasks a second arrive in a queue. 85% need 2 seconds, 15% need 40. How many are being worked on at
+the same moment? How many of them are long? What does that mean for your design?
 
 <details>
 <summary>Answer</summary>
 
-Mean duration: 0.8 × 1 + 0.2 × 60 = 12.8 s. Little's Law: 200 × 12.8 = 2,560 tasks in progress,
-of which 200 × 0.2 × 60 = 2,400 (about 94%) are long and only 160 short. Long tasks need their own
-worker pool, or they occupy every slot and starve the quick ones; visibility timeouts per class
-above the p99 duration, with heartbeats for the longest; and autoscaling on the age of the oldest
-task per class, not CPU.
-([Infrastructure component exercises](../design-exercises/infrastructure-component-exercises.md))
+On average, a task takes 0.85 × 2 + 0.15 × 40 = 7.7 seconds, so 100 × 7.7 = 770 are in progress. 100 × 0.15 ×
+40 = 600 of them are long, almost four out of five.
+
+In a common pool, the long ones soon occupy all places, and a quick task waits behind them. Give each kind its
+own queue and its own workers. Add workers when the oldest task gets too old. Watching the processor is
+misleading, because workers that wait for something else look idle. A long task must renew its claim while it
+works, or a second worker will start it again.
+
+([Job scheduling](../../learn/system-design/job-scheduling.mdx) and [Queues and logs](../../learn/system-design/queues-and-logs.mdx))
 
 </details>
 
-**6.** The session backfill (about 3,160 vCPU-hours) must start Saturday at 07:00 and finish
-before Monday's 07:00 builds. Is 64 vCPU enough, what size is, and what does the cluster size not
-fix?
+**6.** A database of 2 TB must move to the cloud. The shop may be closed for 3 hours. The line carries 500
+megabits a second. Can you copy it in that time? If not, what is your plan?
 
 <details>
 <summary>Answer</summary>
 
-The window is 48 hours: 3,160 ÷ 48 ≈ 66 vCPU, so 64 vCPU (3,160 ÷ 64 ≈ 49 hours) misses it.
-128 vCPU takes about 24.7 hours, 256 about 12.3, for the same 3,160 CU, so the deadline, not the
-price, picks the size; run month by month (about 243 vCPU-hours each) with idempotent partition
-overwrites. No cluster size fixes skew: one 5,000,000-event bot session is 5 GB and 2.5
-vCPU-hours on a single task, so cap or filter bots and salt heavy keys before sessionizing.
-([Data platform exercises](../design-exercises/data-platform-exercises.md))
+2 TB are 16 × 10¹² bits. At 500 million a second, that is 32,000 seconds, or almost 9 hours. It does not fit.
+
+So copy it weeks before, and send all changes after it. In the night of the switch, stop writing, wait until
+the last changes have arrived, compare counts and sums, and point the programs to the new place. That can take
+minutes. Write down up to which moment you can go back, and what happens to new orders if you do. A faster
+line for one night is the tempting way, but then the first complete attempt takes place when it counts.
+Rehearse with a copy.
+
+([Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx))
 
 </details>
 
-**7.** The 1.2 TB warehouse database must move to the cloud with at most 2 hours of downtime.
-Using the hybrid network figures, can it be copied during the window, and what cutover design
-follows?
+**7.** In an app, each new post is copied into the feed of every follower. There is room for 8,000 such writes
+a second. A singer with 2 million followers posts something. What happens? How do you set the limit if every
+post should arrive within 15 seconds?
 
 <details>
 <summary>Answer</summary>
 
-At 400 Mbit/s effective over the dedicated link: 1.2 × 10¹² B × 8 ÷ 4 × 10⁸ bit/s = 24,000 s ≈
-6.7 hours, about 3.4 times the window; over the VPN at 100 Mbit/s, about 26.7 hours. So the bulk
-copy runs weeks ahead and change capture keeps the copy current. At cutover: freeze writes, drain
-replication, validate with counts and checksums, switch DNS, and keep the old system ready until
-the written rollback point, after which going back needs reverse replication. Rehearse twice on a
-copy.
-([Cloud and enterprise platform exercises](../design-exercises/cloud-and-enterprise-platform-exercises.md))
+2,000,000 ÷ 8,000 = 250 seconds, more than four minutes. During that time, the posts of everybody else wait as
+well.
+
+Copying works up to 15 × 8,000 = 120,000 followers. For larger accounts, copy nothing and fetch their latest
+posts when somebody opens the feed. Only a few accounts are that large, so their posts can stay in memory.
+Fetching everything at the moment of reading would be simpler, but people read far more often than they write.
+More workers help only until the storage is full. Put the limit into a setting, because you will change it.
+
+([Fan-out on write or on read](../../learn/system-design/fan-out-on-write-or-read.mdx))
 
 </details>
 
-**8.** In the ChatGPT-like app brief (35,000 messages a day, 400 output tokens each), you cap the
-history sent with each message at 1,500 input tokens instead of 2,000. What is the daily cost at
-the illustrative rates, and what does the result tell you about further cuts?
+**8.** At midnight on the first of the month, 60,000 invoices are due. Each takes half a second, and there are
+40 workers. When is the last one finished? How many workers do you need if you have two hours? What about an
+email with a new password at 00:01?
 
 <details>
 <summary>Answer</summary>
 
-Input: 35,000 × 1,500 = 52.5M tokens × 0.5 = 26.25 CU. Output: 35,000 × 400 = 14M × 2 = 28 CU.
-Total 54.25 CU a day, against 80.5 uncapped and 63 at the page's 2,000-token cap. Output is now
-the larger line, so further cuts to history save less each time and start to cost answer quality;
-the next levers are reply length, routing easy turns to a smaller model, and per-user quotas.
-Validate any cap on the evaluation set before shipping it.
-([AI platform exercises](../design-exercises/ai-platform-exercises.md))
+40 workers finish 80 a second, so it takes 750 seconds, or 12.5 minutes. Spread over two hours, 8.3 a second
+are due, and that keeps only 4 to 5 workers busy.
+
+Nobody needs an invoice at exactly midnight, so give the job a window. The password email must not stand in
+the same line. Give urgent work its own queue and workers. And give each invoice a name such as “invoice,
+March, customer 812”, which may exist only once. Then a second start after a crash does no harm.
+
+([Job scheduling](../../learn/system-design/job-scheduling.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** Design "tell me when it is back in stock" for AtlasMart: customers subscribe to a sold-out
-product; when it is restocked, subscribers are notified. A popular item can have 200,000
-subscribers (assumption) and the restock may be only a few hundred units. Outline a strong answer.
+**9.** 150,000 people want a message when a sold-out toy is back. Only 400 pieces arrive. You can send 500
+messages a second. Design the sending.
 
 <details>
 <summary>Answer</summary>
 
-Decisions: reuse the notification service, sending through the bulk lane with reserved quota so
-parcel updates never wait; at the brief's 556 per second, 200,000 messages take about 6 minutes.
-Notify in waves, re-checking stock between waves and stopping when it sells out, because
-notifying everyone at once turns a small restock into a flash-sale spike on checkout. Idempotent
-notification id (restock event + template + recipient); preferences, consent, and quiet hours
-checked at send time; bounces and unsubscribes fed back. Trade-off: later waves wait. Revisit if
-restocks are large enough to serve everyone.
-([Application design exercises](../design-exercises/application-design-exercises.md))
+All at once would take 5 minutes. The toys would be gone after the first few hundred buyers, and more than
+149,000 people would open the shop for nothing, all at the same moment.
+
+Send in waves in the order of the wishes, for example 2,000 people, look at the stock again, and stop when it
+is gone. Say in the message that there are only a few. Use the lane for bulk messages, so that no login code
+has to wait. Each message has a name made of event, person and channel, so nobody gets it twice, and it
+expires. The price: the later waves learn it later or never. With 100,000 pieces, one wave would be right.
+
+([Notification delivery](../../learn/system-design/notification-delivery.mdx))
 
 </details>
 
-**10.** The nightly carrier reconciliation must run exactly one copy at a time across three zones,
-never be skipped silently, and survive a scheduler node dying mid-run. Outline a strong answer
-using the lock service and job scheduler patterns.
+**10.** Each night a program compares the day's payments with the bank's list. It must run once, never twice
+at the same time, and never be left out unnoticed. Its machine may fail in the middle. Outline the design.
 
 <details>
 <summary>Answer</summary>
 
-The scheduler dispatches at least once from a durable due-time store; a missed run is caught up
-by an explicit policy, never dropped, and an absence alert fires if no completion is recorded.
-The worker takes a lease (for example 15 s, renewed every 5 s) and receives a fencing token; the
-reconciliation's output store rejects writes with a lower token, so a paused former holder cannot
-write. The handler is idempotent (results keyed by business date), so a retry after a crash
-repeats safely. Trade-off: up to a lease duration of delay after a crash. If the lock service is
-down, the job waits rather than running twice.
-([Infrastructure component exercises](../design-exercises/infrastructure-component-exercises.md))
+The plan is stored in a database: one row for each night, with a name that may exist only once. A worker takes
+the row for a limited time and renews it. If it dies, another one takes over after that time.
+
+Then the first may still wake up. So each attempt has a higher number, and the results table accepts only the
+latest. The results are stored under the date, so that a second run replaces them and does not add. “Exactly
+once” is not something a scheduler can promise; a harmless repeat is something you can build. And a check
+outside of all this rings if there is no success by six in the morning.
+
+([Job scheduling](../../learn/system-design/job-scheduling.mdx) and [Locks and leases](../../learn/system-design/locks-and-leases.mdx))
 
 </details>
 
-**11.** AtlasMart's nine teams want new cloud accounts in a day, self-service; security wants
-proof that no account administrator can ever delete or silence that account's audit logs. Design
-the paved road and the guarantee together.
+**11.** Teams want a new cloud account within a day. The security department wants proof that no administrator
+of an account can delete or switch off its logs. How do you achieve both?
 
 <details>
 <summary>Answer</summary>
 
-Paved road: account vending from the landing zone that creates the account in the right
-organizational unit with the baseline (identity federation, network spoke, tags, budgets) and
-centrally configured audit, flow, and DNS log delivery. Guarantee: preventive guardrails that no
-account administrator can lift stop anyone disabling or redirecting delivery; logs land in a
-log-archive account with object lock in compliance mode, no human write access, and integrity
-digests; silence detection alerts when any account stops sending. Size it: about 300 GB a day,
-110 TB a year, 9 TB hot. Escape hatch: a recorded exception process.
-([Cloud and enterprise platform exercises](../design-exercises/cloud-and-enterprise-platform-exercises.md))
+A pipeline creates the accounts: request in, finished account out, with login, network, budget alarm, labels
+and the recording of all management actions. The rules of the group hold before anything is built, so the team
+gets its access last.
+
+The logs go into a separate account, into storage that refuses to delete for a fixed time. A preventive rule
+that nobody in the account can lift forbids switching them off. In addition, an alarm rings when an account
+sends nothing any more. A check by hand for each request would please the security department for a month, and
+then the teams would find a way around it.
+
+([Landing zones: a new account that is safe from the first day](../../learn/cloud-and-platforms/landing-zones.mdx))
 
 </details>
 
-**12.** Purchasing wants an agent that reads supplier emails, drafts replies, and updates delivery
-dates on purchase orders in the ERP. Assume 2,000 emails a day at 3,000 input and 300 output
-tokens each. Outline a strong answer.
+**12.** The buyers of a company want an agent that reads mails from suppliers and changes delivery dates in
+the orders. Outline the design. How do you decide after three months whether it may do more?
 
 <details>
 <summary>Answer</summary>
 
-Tokens first: 6M input × 0.5 + 0.6M output × 2 = 3 + 1.2 = 4.2 CU a day at the illustrative
-rates. Emails are untrusted input that can carry instructions, so they never widen the agent's
-tools. Reads are scoped to the buyer's own suppliers; the date change is a proposal approved by
-a human, bound to the exact order and date, and expiring; writes carry idempotency keys. Name an
-evaluation set with must-pass injection cases and a release gate. Degraded mode: drafts only, or
-a human queue. Trade-off: approval effort; autonomy rises only with evaluation evidence.
-([AI platform exercises](../design-exercises/ai-platform-exercises.md))
+The agent reads mails as data. It may look up only orders of this supplier, and it suggests a change: order,
+old date, new date, and the sentence from the mail. A buyer approves exactly this. Code makes the change, with
+a key against repeats.
+
+Before the start, collect real mails with the right result, also ones where nothing should happen and ones
+with a planted order. If the model fails, the mails go to the buyers as before. After three months, look at
+how many suggestions were corrected, and at which. Then small shifts of a few days could run alone, within a
+limit in code, with samples. “Everybody clicks yes anyway” is no evidence; perhaps nobody reads.
+
+([Identity and approvals for agents](../../learn/generative-ai/agent-identity-and-approvals.mdx) and [Evaluating agents](../../learn/generative-ai/evaluating-agents.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: attempt a full exercise under time pressure, such
-  as the [URL shortener](../design-exercises/url-shortener.md) or the
-  [AI gateway](../design-exercises/ai-gateway.md), and grade it with its rubric.
-- 6-9: reread the collection pages linked in the answers you missed, work one guided exercise from
-  each before reading its strong answer, and score it with the collection's grading rubric (for
-  example, the
-  [application rubric](../design-exercises/application-design-exercises.md#how-to-grade-your-answer)).
-- Under 6: work through the [design method](../../learn/system-design/design-method.mdx) first, then
-  return to the [rate limiter](../design-exercises/rate-limiter.md) full exercise and do its
-  arithmetic by hand before drawing anything.
+- 10 to 12 explained without opening the answers: set a timer and do a complete exercise, such as the
+  [Exercise: design a URL shortener](../design-exercises/url-shortener.md) or the [Exercise: design an AI gateway](../design-exercises/ai-gateway.md). Then compare with its solution.
+- 6 to 9: read the lessons behind the answers you missed. Then take one short problem from [Infrastructure component exercises](../design-exercises/infrastructure-component-exercises.md) and write your own answer
+  before you read theirs.
+- Under 6: begin with [The design method](../../learn/system-design/design-method.mdx), and work through the
+  numbers of the [Exercise: design a rate limiter](../design-exercises/rate-limiter.md) by hand.

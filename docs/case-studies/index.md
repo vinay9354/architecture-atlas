@@ -17,6 +17,7 @@ method](../learn/system-design/design-method.mdx), and compare. Where you disagr
 | [Social media platform](./social-media-platform.mdx) | How does a post reach millions of people, and disappear again? |
 | [Video streaming platform](./video-streaming-platform.mdx) | Why is traffic, not computing, the bill? |
 | [Chat application](./chat-application.mdx) | How do messages survive phones that are mostly offline? |
+| [Search engine with its own crawler](./search-engine-with-crawler.mdx) | How do you visit two billion pages without hurting anybody? |
 
 ## Business systems and platforms
 

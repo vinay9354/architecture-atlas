@@ -4,222 +4,237 @@ description: "Twelve self-assessment questions across three levels for the CS an
 sidebar_label: "Quiz: Foundations"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
-Order Tracking System that runs through the [foundations](../../learn/foundations/index.md) pages (the Tracking API,
-the Event Processor workers, and the Tracking Event Store).
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). You need no example system. Each
+question brings its own numbers, and they are assumptions unless the answer says otherwise.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** Explain the difference between concurrency and parallelism, and say why CPython's global
-interpreter lock does not protect a shared counter from lost increments.
+**1.** Four jobs that calculate take 7.6 seconds one after the other in Python, and 7.5 seconds with four
+threads. Four jobs that only wait for one second take 4 seconds in a row, and 1 second with threads. Explain
+both results. What would help the first group?
 
 <details>
 <summary>Answer</summary>
 
-Concurrency is program structure: several activities whose executions overlap in time.
-Parallelism is execution: activities running at the same instant on different cores or machines.
-Hazards come from concurrency, so they exist without parallelism. The lock lets only one thread
-run bytecode at a time, but `count += 1` is a read, an add, and a write; a thread switch between
-those steps loses an increment.
-([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
+A waiting thread needs no core, so all four wait at the same time. A calculating thread needs one. In the
+usual version of Python, a lock lets only one thread run code at a time, so four threads take turns and
+nothing is gained.
+
+Use several processes, about as many as there are cores. More threads are the tempting answer and change
+nothing here. In Java, Go or C#, four threads could calculate on four cores.
+
+([Processes, threads and waiting](../../learn/foundations/processes-and-threads.mdx))
 
 </details>
 
-**2.** Why does partitioning keys with `hash(key) mod N` become painful when a node is added, and
-what does consistent hashing change?
+**2.** Choose a data structure for each question, and say why: (a) the customer with number 4711, (b) all
+orders between eight and nine o'clock, (c) the reminder that is due next, (d) which services stop working if
+this one fails.
 
 <details>
 <summary>Answer</summary>
 
-With `mod N`, changing N changes the bucket of nearly every key, so almost all data moves.
-Consistent hashing puts servers and keys on a ring of hash values; a key belongs to the first
-server clockwise. Adding or removing a server moves only the keys between it and its neighbour,
-roughly 1/S of them. The ring is a sorted array, so a lookup is a binary search.
-([Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.mdx))
+(a) A hash table: it calculates the place from the key and goes straight there. (b) A tree: go to the first
+match, then walk on in order. A hash table fails here, because it scatters neighbors on purpose. (c) A heap:
+the first one is always at the top, and the rest need not be sorted. (d) A graph of the calls: follow the
+arrows backward.
+
+Start from the question, not from the product. A key-value store is a hash table, so it cannot answer (b)
+cheaply.
+
+([Trees, heaps and graphs](../../learn/foundations/trees-heaps-and-graphs.mdx) and [How cost grows with your data](../../learn/foundations/data-structures-and-algorithms.mdx))
 
 </details>
 
-**3.** In a hexagonal (ports and adapters) design of the Event Processor, which way do source-code
-dependencies point, who owns the ports, and what does that buy?
+**3.** Two services write to the same tables. In the diagram they are two boxes. Why are they really one? How
+do you find out whether the border between two modules is in the right place?
 
 <details>
 <summary>Answer</summary>
 
-All source-code dependencies point inward, toward the business logic. The domain defines the ports
-(interfaces) it needs; adapters for a specific database, queue, or provider implement them, and a
-composition root wires them at startup. Nothing in the core imports a driver, framework, or vendor
-SDK, so the rules can be tested with fakes and an adapter can be replaced without touching them.
-This is dependency inversion at architecture scale.
-([Software design principles and clean code](../../learn/foundations/software-design-principles.mdx))
+Neither can change its tables without the other, so both must be planned, tested and released together.
+Reaching into the data of another part is the strongest kind of coupling. The weakest is a small, documented
+interface.
+
+Look at the version history: list the last 30 changes with the files they touched. What always changes
+together belongs together. Files of the same kind, such as all database code, look tidy in one folder, but
+most changes in business software are about one topic.
+
+([Coupling and cohesion](../../learn/foundations/software-design-principles.mdx))
 
 </details>
 
-**4.** Why should a load test use an open-loop generator rather than a closed-loop one?
+**4.** A program writes an order to a file, and the operating system says “done”. Then the power fails, and
+the order is gone. How is that possible? What does it cost to be certain?
 
 <details>
 <summary>Answer</summary>
 
-A closed-loop generator waits for each response before sending the next request, so when the
-system slows down it sends less and hides the queueing delay real users would see (coordinated
-omission). An open-loop generator sends at a fixed arrival rate regardless of responses, which is
-how real traffic behaves, so the measured percentiles are honest.
-([Software testing types and strategies](../../learn/foundations/software-testing.mdx))
+The kernel first puts the data in memory and writes it to the disk a little later. “Done” only meant “in
+memory”. A program that must be certain calls `fsync` and waits until the disk has confirmed.
+
+On the laptop of the lesson, that wait took 4 ms instead of 3 µs. With one wait after each order, one after
+the other, only 250 orders a second are possible. Databases let many orders share one wait. Buying a faster
+processor would not help, since the program is not calculating.
+
+([How a computer runs your program](../../learn/foundations/computers-and-operating-systems.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** One Tracking API instance has 2 vCPUs and two worker processes, and was measured at 300
-requests per second at 70% CPU. Work out the CPU time per request, the theoretical ceiling with both
-workers, the ceiling if someone deploys a single worker process, and the CPU use per instance when one
-zone is down and each of the remaining instances carries 105 requests per second.
+**5.** A request takes 40 ms: 8 ms of calculating and 32 ms of waiting for a database. There are 250 requests
+a second. How many requests are in progress at any moment, and how many cores are busy? Is one event loop
+enough?
 
 <details>
 <summary>Answer</summary>
 
-CPU per request = 2 × 0.70 ÷ 300 ≈ 4.7 ms. Ceiling with both vCPUs busy = 2 ÷ 0.0047 ≈ 430
-requests/s (queueing makes latency climb well before that). A single Python worker is held to
-about one core: 1 ÷ 0.0047 ≈ 215 requests/s, with the second vCPU idle. One zone down: 105 × 4.7
-ms ≈ 0.49 vCPU, about 25% of the instance. Availability, not CPU, sizes this fleet.
-([Computers, operating systems, and Linux](../../learn/foundations/computers-and-operating-systems.mdx))
+In progress: 250 × 0.040 s = 10. Busy cores: 250 × 0.008 s = 2.
+
+One event loop is a single thread, so it fills one core at most and falls behind. Start three processes with
+one loop each: two would be busy all the time and have no room. An event loop saves threads for waiting, not
+calculating time. And one request that calculates for two seconds stops all others in the same loop.
+
+([Processes, threads and waiting](../../learn/foundations/processes-and-threads.mdx))
 
 </details>
 
-**6.** A developer proposes answering "latest status of shipment X" by scanning an unsorted list of
-the 300,000 in-transit shipments. Using the page's illustrative 20 ns per step, estimate the CPU cost
-at the 210 reads/s design peak and compare it with the Tracking API's per-request CPU budget.
+**6.** A program checks for each message whether its number is already in a list of seen numbers. With 10,000
+messages this takes 0.65 seconds. How long will it take with 160,000? What do you change?
 
 <details>
 <summary>Answer</summary>
 
-An average scan touches n/2 = 150,000 entries: 150,000 × 20 ns = 3 ms per lookup. At 210 reads/s
-that is 210 × 3 ms ≈ 0.63 CPU-seconds per second, 63% of a core. Against a budget of about 4.7 ms
-of CPU per request, it adds about 64%. A hash table (the Status Cache) makes the lookup O(1)
-expected; at 300,000 × 4 KB = 1.2 GB, the table is shared rather than copied into each worker.
-([Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.mdx))
+Sixteen times the messages, and each is compared with up to sixteen times as many: 16 × 16 = 256 times the
+work, so 0.65 × 256 = 166 seconds, almost three minutes. Expecting 16 × 0.65 = 10 seconds is the usual error.
+
+Use a set. It is a hash table and finds a number in about one step, however many there are. Give it an end,
+such as a time after which entries go, or it grows until the memory is full. To spot this early, test with
+10,000 and 20,000: twice the time is fine, four times is a warning.
+
+([How cost grows with your data](../../learn/foundations/data-structures-and-algorithms.mdx))
 
 </details>
 
-**7.** Worker A reads shipment 42 at version 1, then pauses for 70 s. Worker B processes the
-redelivered hub scan and an out-for-delivery event, each with a successful versioned update. Trace
-what happens when Worker A resumes under the optimistic fix, and say why a `SELECT ... FOR UPDATE`
-fix behaves worse in this scenario.
+**7.** Worker A reads parcel 42 at version 3 and then stands still for 70 seconds. Meanwhile worker B changes
+the parcel twice. Each change is written only if the version is still the one that was read. What happens when
+A wakes up? Why would a row lock be worse here?
 
 <details>
 <summary>Answer</summary>
 
-Worker B's two writes move the row to version 3. Worker A's
-`UPDATE ... WHERE shipment_id = 42 AND version = 1` matches zero rows, so it re-reads
-`out_for_delivery`, re-runs the pure `next_status` function, finds nothing to change, and stops;
-no update is lost. With a row lock, the paused Worker A would hold the lock and a connection for
-the whole pause, stalling that shipment unless a lock timeout is set. The optimistic check holds
-nothing while paused.
-([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
+B has moved the row to version 5. A's update asks for version 3 and changes zero rows, so nothing is lost. A
+reads again, decides again, and perhaps finds that there is nothing left to do. This works well if the
+decision is a function without side effects, because it can simply run twice.
+
+With `SELECT … FOR UPDATE`, A would hold the lock during its whole pause, and everybody who needs this parcel
+would wait. A lock fits when conflicts are frequent and the transaction is short.
+
+([Race conditions, locks and deadlocks](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
 
 </details>
 
-**8.** The spike test replays a carrier backlog of 50,000 events in 60 seconds while the Event
-Processor drains about 100 events per second. What is the arrival rate, roughly how long does the
-queue take to drain, and what must the test check besides latency?
+**8.** A team has 60 end-to-end tests. Each fails in 1 of 100 runs although nothing is broken. How many runs
+are completely green? What happens to the team, and what do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-Arrival rate = 50,000 ÷ 60 ≈ 833 events/s, more than eight times the processing rate, so a
-backlog builds. Drain time ≈ 50,000 ÷ 100 = 500 s, about 8 minutes. Pass criteria besides latency:
-the event-lag alert fires (NFR-1 freshness and NFR-8 per-carrier lag are breached for a while and
-must be visible), and no event is lost (NFR-7).
-([Software testing types and strategies](../../learn/foundations/software-testing.mdx))
+0.99 multiplied by itself 60 times is 0.55, so nearly every second run is red without a reason. Soon everybody
+presses “run again”, also when the mistake is real. “Only 1%” sounds harmless because one forgets to multiply.
+
+Keep a few end-to-end tests for the most important paths and move the other checks to unit and integration
+tests. Take an unreliable test out on the day you notice it, and repair or delete it. If the reason is a race
+condition in the program, you have found a real mistake.
+
+([What to test, and at which level](../../learn/foundations/software-testing.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** You inherit the Event Processor prototype in which one function verifies the signature,
-parses, deduplicates with `SELECT` then `INSERT`, calls the notification provider, and updates the
-status. The team cannot freeze feature work. Outline the refactoring plan.
+**9.** You take over one long function that checks a scan from a carrier, looks whether it is known,
+calculates the new status, saves it and sends an email. New features must go on. How do you improve the
+function?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: characterization tests first, because refactoring without them is
-rewriting; small, behaviour-preserving steps merged continuously, not a long branch; an order that
-starts with the parts that have no dependencies (extract `parse_scan_event`, then a pure `decide`),
-moves signature verification to the Webhook Ingestor trust boundary, then introduces ports and
-injects adapters at a composition root. Correctness fixes: dedupe by a unique constraint, a
-versioned status update, and notifications written to an outbox in the same transaction. Trade-off
-accepted: more units and indirection. What would change it: code about to be retired.
-([Software design principles and clean code](../../learn/foundations/software-design-principles.mdx))
+First write tests that record what it does today, even if it is strange. Then small steps, each followed by
+the tests and each released: take out the decision about the status as a function that gets values and returns
+a value, then keep saving and sending behind small interfaces of their own.
+
+Never change the structure and the behavior in one step. Repair “look first, then insert” separately, with a
+unique rule in the database. A rewrite on a long branch is tempting, but the features go on in the old code
+meanwhile. If the function will soon be switched off, leave it.
+
+([Coupling and cohesion](../../learn/foundations/software-design-principles.mdx) and [Race conditions, locks and deadlocks](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
 
 </details>
 
-**10.** To save database reads, a developer adds an in-process dictionary of every in-transit
-shipment status to each Tracking API worker. Each instance has a 1 GiB memory limit and two workers.
-Do you accept the change? Justify it.
+**10.** To save database reads, a developer wants to keep the status of all 300,000 parcels in the memory of
+the program. One entry needs 4 KB. The container may use 1 GB and runs two processes. Do you agree?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer rejects the unbounded version: 300,000 × 4 KB = 1.2 GB per worker exceeds the 1 GiB
-limit on its own, so the OOM killer ends the worker, it restarts cold, and the cycle repeats.
-Memory fails at a line, unlike CPU, which degrades. Drivers: the container limit, two copies per
-instance, and an existing shared Status Cache. Acceptable alternative: keep the shared cache, or
-add only a small, size-bounded in-process cache with headroom over measured peak resident memory.
-What would change it: a small hot set or a much larger limit, confirmed in a long load test.
-([Computers, operating systems, and Linux](../../learn/foundations/computers-and-operating-systems.mdx))
+No. 300,000 × 4 KB = 1.2 GB, more than the limit, and each process has its own copy: 2.4 GB. When the limit is
+reached, the kernel kills a process. It starts again with an empty cache, and the same thing happens again.
+Too little processor time makes a program slow; too little memory ends it.
+
+Better: a shared cache on another server, or a small cache with an upper limit, sized with room above the
+measured peak. The larger limit alone would only move the day of the failure, because the list grows with the
+business.
+
+([Processes, threads and waiting](../../learn/foundations/processes-and-threads.mdx) and [How cost grows with your data](../../learn/foundations/data-structures-and-algorithms.mdx))
 
 </details>
 
-**11.** A sister team is building a flash-sale reservation in which hundreds of buyers compete for
-the last units of one item within seconds. They plan to copy the Event Processor's optimistic version
-check. What do you advise?
+**11.** Hundreds of people want the last 20 tickets within a few seconds. The shop runs on several servers.
+One developer suggests a lock in the program, another a version number in the row. What do you recommend?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer notes that optimistic compare-and-set suits AtlasMart tracking because conflicts
-are rare (one shipment's events are hours apart). Here conflicts are constant, so most attempts fail
-and retry, wasting work. Better: a short pessimistic lock that never spans a network call, or a
-single writer per item (a partition or actor), with the invariant enforced atomically in the
-database (a conditional decrement or constraint), not by check-then-act in code. Trade-off
-accepted: serialized throughput per item. What would change it: low contention per item.
-([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
+One statement in the database with a condition: subtract one where the stock is greater than zero. The
+database reads, checks and writes as one operation. One changed row means sold, zero means sold out.
+
+A lock in the program protects only one server; the others do not know about it. A version number is correct,
+but it hopes that conflicts are rare. Here nearly everybody conflicts, so most attempts are repeated for
+nothing. If the decision is too complicated for one statement, lock the row in a short transaction, and never
+call a payment service while you hold it.
+
+([Race conditions, locks and deadlocks](../../learn/foundations/programming-paradigms-and-concurrency.mdx))
 
 </details>
 
-**12.** A new AtlasMart returns-lookup service is mostly SQL and HTTP glue with little business
-logic, and it has two independently deployed consumers. Design its test strategy and say how you keep
-pull-request feedback near 15 minutes.
+**12.** A new service for returns mostly moves data between a web interface and a database. Two other teams
+use it. Plan the tests so that a developer has an answer within a few minutes.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer lets the shape follow the risk: a trophy-like suite, with static checks free at the
-base, few unit tests, the bulk in integration tests against a real PostgreSQL container of the
-production major version, consumer-driven contract tests with a can-i-deploy gate for the two
-consumers, a thin end-to-end top, and a smoke test per deploy. Speed: one container per session,
-transactional isolation, parallel runs, and slow load or soak tests on a schedule. Trade-off: less
-precise failure location than unit tests. What would change it: a rule-heavy core (more unit tests).
-([Software testing types and strategies](../../learn/foundations/software-testing.mdx))
+There are few rules, so integration tests carry the weight, with a real database of the same main version as
+in production. A stand-in that behaves “nearly the same” hides exactly the mistakes you are looking for. Add a
+few unit tests for the rules that exist, and one or two end-to-end tests for the most important path.
+
+For the two teams, use contract tests: they say what they rely on, and your pipeline checks it before each
+release. Run the quick tests first. If the service gets many rules later, add unit tests, because each risk
+belongs to the cheapest test that can notice it.
+
+([What to test, and at which level](../../learn/foundations/software-testing.mdx) and [Contract tests between services](../../learn/foundations/contract-tests.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: you are ready for the
-  [software architecture styles](../../learn/software-and-apis/architecture-styles.mdx) and
-  [distributed systems](../../learn/distributed-systems/time-and-coordination.mdx)
-  pages.
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 05: reproduce a race condition](../labs/lab-05-race-condition.md) to make the concurrency
-  questions concrete.
-- Under 6: start again from
-  [Computers, operating systems, and Linux for architects](../../learn/foundations/computers-and-operating-systems.mdx),
-  and do [Lab 01: latency and throughput](../labs/lab-01-latency-and-throughput.md) and
-  [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md)
-  rather than reading only.
+- 10 to 12 explained without opening the answers: go on with [Architecture styles](../../learn/software-and-apis/architecture-styles.mdx) and [What makes a distributed system different](../../learn/distributed-systems/time-and-coordination.mdx).
+- 6 to 9: read the lessons of the answers you missed again. To see questions 7 and 11 happen on your own
+  computer, do [Lab 05: Reproduce a race condition and fix it with synchronization](../labs/lab-05-race-condition.md).
+- Under 6: start with [How a computer runs your program](../../learn/foundations/computers-and-operating-systems.mdx) and [Processes, threads and waiting](../../learn/foundations/processes-and-threads.mdx), and do [Lab 01: Measure latency and throughput for a simple HTTP service](../labs/lab-01-latency-and-throughput.md).

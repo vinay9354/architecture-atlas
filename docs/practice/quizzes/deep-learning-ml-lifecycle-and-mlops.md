@@ -3,210 +3,238 @@ title: "Quiz: Deep learning, ML lifecycle, and MLOps"
 description: "Twelve self-assessment questions across three levels for deep learning, the ML lifecycle, and MLOps, with hidden answers and links back to the pages."
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions follow AtlasMart's
-delivery-ETA model from training through serving, gating, and monitoring, using the [machine
-learning](../../learn/ai-and-machine-learning/index.md) pages' illustrative numbers.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Many questions follow a model
+that predicts when a parcel arrives, for an invented shop with twelve carriers. All numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** Why did ReLU replace the sigmoid as the default activation in hidden layers? Use the numbers
-behind the vanishing-gradient problem.
+**1.** For a long time, the first layers of deep networks hardly learned anything. Why? Calculate what is left
+of the signal after eight sigmoid layers. What does ReLU change?
 
 <details>
 <summary>Answer</summary>
 
-Backpropagation multiplies slopes layer by layer. A sigmoid's slope is at most 0.25, so ten
-sigmoid layers can shrink a gradient by up to 0.25^10, about 0.00000095, and the early layers
-barely learn. ReLU's slope is exactly 1 wherever the neuron is active, so the signal survives
-through deep stacks. Its weakness is dead neurons stuck at 0, which leaky ReLU and GELU avoid.
-([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx))
+Training sends the mistake backward and multiplies one slope after another. A sigmoid has a slope of at most a
+quarter, so after eight layers at most 0.25 × 0.25 × … = 0.000015 of the signal is left. The first layers get
+almost no correction.
+
+ReLU has a slope of exactly 1 for positive sums, so nothing is lost there. More data or a longer training
+would not have solved this. Shortcuts around layers and normalization between them help as well.
+
+([How neural networks learn](../../learn/ai-and-machine-learning/deep-learning.mdx))
 
 </details>
 
-**2.** AtlasMart's ETA training set includes the newest shipments only if they left at least 14
-days before the training cut-off. What trap does that rule avoid, and why does it matter?
+**2.** A model for delivery times learns only from parcels that were sent at least 14 days ago. A colleague
+wants fresher data and suggests taking all parcels that have arrived by yesterday. What goes wrong?
 
 <details>
 <summary>Answer</summary>
 
-Survivorship (censoring): shipments shipped last week that already have a label are only the
-fast ones, because the slow ones are still in transit. Training on them teaches the model that
-deliveries are faster than they are. A maturity cut-off means nearly every example has had time
-to reach its outcome; lost parcels are excluded and counted, not silently dropped. Detect it by
-comparing the training label distribution with live outcomes.
-([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx))
+Of the parcels sent last week, only the quick ones have arrived. The slow ones are still on their way and are
+missing from the examples. The model learns that deliveries are faster than they really are, and it promises
+too much.
+
+The data looks complete, because every row has an answer. That is why the mistake is easy to make. After 14
+days nearly all parcels have arrived. Count those that have not, and do not drop them silently.
+
+([From a business question to a model in use](../../learn/ai-and-machine-learning/ml-lifecycle.mdx))
 
 </details>
 
-**3.** Distinguish data drift, concept drift, and model degradation. Which can you see immediately,
-and why is outcome monitoring indispensable?
+**3.** The error of a model rises. What is the difference between data drift, concept drift and broken data?
+Which of them do you see at once, and why must you still watch the real results?
 
 <details>
 <summary>Answer</summary>
 
-Data drift is a change in the input distribution; concept drift is a change in how inputs relate
-to the outcome (the same scan pattern now means a later delivery); degradation is the symptom,
-measured quality falling. Input and prediction distributions are visible immediately; quality
-is known only once labels arrive. Data drift does not always hurt a model, and concept drift can
-hurt it with no visible input change, so only outcomes prove quality.
-([MLOps](../../learn/ai-and-machine-learning/mlops.mdx))
+Data drift: the inputs look different, for example more parcels go abroad. Concept drift: the same inputs lead
+to another result. Broken data: the world is the same, but a feed is faulty.
+
+Moved and impossible inputs can be seen at once. Concept drift may show in no input at all, so only the real
+results prove it, and they come days later. Training again is the reflex, but it is wrong for broken data:
+repair the feed, or you build a broken model.
+
+([When a model gets worse](../../learn/ai-and-machine-learning/model-drift.mdx))
 
 </details>
 
-**4.** Distinguish data parallelism from model parallelism, and say when each is used.
+**4.** A training step takes 1,000 ms on one machine. Eight machines share the examples and need 75 ms for
+each step to average their slopes. How much faster is the training? What is this method called, and when does
+it not help?
 
 <details>
 <summary>Answer</summary>
 
-In data parallelism every worker holds the whole model and processes a different slice of each
-batch; gradients are averaged every step so the copies stay identical. In model parallelism the
-model itself is split across devices, by groups of layers (pipeline) or within a layer (tensor),
-because it does not fit on one device or one layer is too slow there. For classical and
-mid-sized models, data parallelism or one larger machine is the usual answer.
-([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
+Each machine calculates for 1,000 ÷ 8 = 125 ms. With the exchange, a step takes 200 ms. That is five times as
+fast, and you pay for eight machines.
+
+This is data parallelism: every machine has the whole model and works on a part of the examples. It does not
+help if the model itself is too large for one machine. Then the model must be cut into pieces, which is model
+parallelism. Before either of them, try one larger machine.
+
+([Serving predictions](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** Using the page's ticket phrase "parcel arrived damaged" (keys `[1, 0, 1, 0]`, `[0, 1, 0, 1]`,
-`[1, 0, 0, 0]`; values `[4, 0]`, `[0, 4]`, `[2, 2]`; `d_k` = 4), compute the attention output for
-"arrived", whose query is `[0, 1, 0, 1]`.
+**5.** A model shall predict which customers will leave next month. In the test it is excellent, in real use
+poor. The rows were shuffled before they were divided, each customer appears in several months, and one column
+is “reason for the last call”, filled in by the support team at the end of a contract. Find the mistakes.
 
 <details>
 <summary>Answer</summary>
 
-Scores q·k: parcel 0, arrived 2, damaged 0. Divide by √4 = 2: 0, 1, 0. Exponentials: 1, 2.718,
-1, summing to 4.718. Softmax weights: 0.212, 0.576, 0.212. Output: 0.212 × [4, 0] + 0.576 ×
-[0, 4] + 0.212 × [2, 2] ≈ [1.27, 2.73]. "Arrived" attends mostly to itself here because its
-query matches only its own key; a mask would be applied before softmax in a decoder.
-([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx))
+The column leaks the answer: it gets its value only when a customer leaves. At the moment of the prediction it
+is empty. The shuffling leaks as well. The same customer is in training and in the test, and the model has
+already seen later months.
+
+Divide by time, keep each customer in one pile, and ask for each column when its value is known. A better
+model would not help. A result that is too good is the sign to look for a leak.
+
+([Testing a model honestly](../../learn/ai-and-machine-learning/testing-a-model.mdx))
 
 </details>
 
-**6.** For carrier B's "hours to first hub scan", the training shares across four bins are 0.40,
-0.35, 0.20, and 0.05; last week's are 0.30, 0.35, 0.25, and 0.10. Compute the PSI and apply
-AtlasMart's thresholds.
+**6.** At training, the values of a feature lay in four ranges with shares of 40%, 35%, 20% and 5%. Last week
+they were 30%, 35%, 25% and 10%. Calculate the population stability index. Do you raise an alarm?
 
 <details>
 <summary>Answer</summary>
 
-Terms (a − e) × ln(a ÷ e): −0.10 × ln(0.75) = 0.029; 0 × ln(1) = 0; 0.05 × ln(1.25) = 0.011;
-0.05 × ln(2) = 0.035. PSI ≈ 0.075, below the 0.1 warn threshold, so no action. The threshold
-values are AtlasMart assumptions to be calibrated against weeks where quality did or did not
-fall, and an alert needs 0.2 for two consecutive weeks because 60 checks a week cross lines by
-chance. ([MLOps](../../learn/ai-and-machine-learning/mlops.mdx))
+Each term is the change times the logarithm of new divided by old: −0.10 × ln(0.75) = 0.029, then 0, then 0.05
+× ln(1.25) = 0.011, and 0.05 × ln(2) = 0.035. The sum is 0.075.
+
+Many teams look at 0.1 and act at 0.2, so there is no alarm. These limits are habits. Compare them with weeks
+in which your model really got worse. With sixty such checks a week, some cross a line by chance, so wait
+until a value stays high two weeks in a row.
+
+([When a model gets worse](../../learn/ai-and-machine-learning/model-drift.mdx))
 
 </details>
 
-**7.** A slower feature store raises the ETA re-scorer's CPU time per event from 10 ms to 20 ms.
-With 1 vCPU pods at a 70% target, how many pods do the 70/s peak and the 210/s sale-day peak need,
-and what else must change?
+**7.** A service makes one prediction at a time. It calculates for 10 ms and waits 60 ms for features from a
+database. On a sale day, 210 requests a second arrive. How many machines does it need at least? Why does
+autoscaling on processor load fail?
 
 <details>
 <summary>Answer</summary>
 
-Peak: 70 × 0.020 = 1.4 busy vCPU, ceil(1.4 ÷ 0.7) = 2 pods, still the two-replica floor.
-Sale day: 210 × 0.020 = 4.2 vCPU, ceil(4.2 ÷ 0.7) = 6 pods, above the HPA maximum of 4, so the
-maximum must rise and `scan-events` needs at least 6 partitions (a consumer group cannot use more
-consumers than partitions). If the extra 10 ms were waiting rather than CPU, CPU would understate
-load: scale on consumer lag either way.
-([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
+One prediction takes 70 ms, so one machine manages about 14 a second. 210 × 0.070 = 14.7, so at least 15
+machines, and more to have room.
+
+A completely full machine calculates only 10 of every 70 ms: its processor shows 14%. A rule that adds
+machines above 70% never starts, and the queue grows. Scale on the requests in progress. Better still, let one
+machine handle several requests while others wait, or shorten the wait. That saves more than a faster model.
+
+([Serving predictions](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
-**8.** A new ETA challenger scores the page's invented values except carrier C, which improves to
-11.5 h. Run the quality gate: overall MAE, the three checks, and which carriers the model serves.
+**8.** A new model competes with the one in use. Error in hours, new and old: carrier A 6.9 and 7.0, B 8.8 and
+9.0, C 11.5 and 11.0, K 13.0 and 15.0, all twelve 8.87 and 9.17. The promise of the carriers is wrong by 14.5
+in total, and by 11.0 for K. The rules: 2% better than the old model, 15% better than the promise, no carrier
+more than 5% worse. What happens?
 
 <details>
 <summary>Answer</summary>
 
-Overall: (600k × 6.9 + 450k × 8.8 + 300k × 11.5 + 90k × 13.0 + 360k × 9.0) ÷ 1.8M = 15.96M ÷
-1.8M ≈ 8.87 h. Beats champion by 2%: 8.87 ≤ 8.99, pass. Beats baseline by 15%: 8.87 ≤ 12.33,
-pass. No carrier more than 5% worse: C's 11.5 ≤ 11.55, pass (narrowly). It is registered and
-enters a 7-day shadow. Carrier K (13.0 h against its 11.0 h promise) stays on the promise.
-([MLOps](../../learn/ai-and-machine-learning/mlops.mdx))
+8.87 is below 0.98 × 9.17 = 8.99, and below 0.85 × 14.5 = 12.33. Carrier C may be at most 11.0 × 1.05 = 11.55,
+and 11.5 is just below. All three rules are met.
+
+It does not go to all customers now. First it predicts for live parcels without showing anything, then for a
+small share of the parcels. Carrier K keeps the promise, because 11.0 is still better than 13.0. The better
+total hides that. The limits were chosen before the result was known, and must not be moved for a close case.
+
+([Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** The ETA tree model has plateaued. Design how deep learning could improve it without
-replacing the trees.
+**9.** A shop gets 300 photos of damaged parcels a day and wants to sort them into five kinds of damage. It
+has 2,000 photos that people have already sorted. Which way do you choose?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, a small recurrent or transformer encoder turns each
-shipment's scan sequence into an embedding, added as extra columns to the trees, which stay the
-decision-maker; **drivers**, explainability and CPU serving for the trees, raw sequences for the
-encoder; **trade-offs**, embeddings versioned with their encoder and recomputed on retrain,
-shared preprocessing against skew, possibly GPU training; **what would change it**, no measured
-gain over the trees on the same held-out weeks and per carrier.
-([Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx))
+Take a network that somebody has trained on a large collection. Let it turn each photo into a list of numbers,
+an embedding, and train a small model on those with the 2,000 examples. If that is not good enough, go on
+training the network itself.
+
+Training a network from zero needs far more photos, and most of what it learns first is general. A cheaper
+test comes before all of this: use a ready-made network as it is. Check it on your own dark and blurred
+photos, check its license, and store its version, because embeddings of two versions cannot be compared.
+
+([Networks for images, sequences and text](../../learn/ai-and-machine-learning/neural-network-types.mdx))
 
 </details>
 
-**10.** Customer service wants a second model: the probability that a shipment will lead to a
-"where is my order?" contact, so agents can contact customers first. Frame it and design its
-serving and monitoring.
+**10.** Customer service wants to know which parcels will lead to the question “Where is my order?”, so that
+it can write to these customers first. Plan the model from the decision to its end.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **framing**, agents decide whom to contact proactively, using a contact
-probability, judged by fewer contacts per 1,000 orders; baseline: "ETA past the promise";
-**serving**, a nightly batch list is enough, so no online path and no always-on floor;
-**monitoring**, the label is a contact that proactive outreach prevents: a feedback loop, so
-keep a held-out group uncontacted and log who was contacted; **retirement**, a written criterion
-against the baseline. ([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx))
+Decision: whom do we write to today? Success: fewer such questions for 1,000 orders, not a smaller error.
+Baseline: write to everybody whose parcel is later than promised. A list calculated once each night is enough,
+since nobody waits for it.
+
+The trap: a customer who gets a message no longer asks, so the next model learns that such parcels cause no
+questions. Write down who got a message, and leave a small random share without one, if that is acceptable.
+And say today under which condition you will switch the model off.
+
+([From a business question to a model in use](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and [When a model gets worse](../../learn/ai-and-machine-learning/model-drift.mdx))
 
 </details>
 
-**11.** Finance notes that the ETA model's always-on online scorer (1,460 CU) is about 85% of its
-monthly cost. Should AtlasMart move to hourly micro-batches?
+**11.** A service that calculates delivery dates runs on two machines all month, 1,460 processor hours. On
+average they are 3% busy. The same calculation as one job each night takes about 12.5 hours a month. Should
+you switch the service off?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **the question**, which decisions need seconds of freshness (the
-"running late" notice and shown date, which already change only on a 1-day move); **options**,
-hourly micro-batch (most cost removed, ETAs up to an hour stale), 0.5 vCPU pods (two still carry
-the 70/s peak at 70%), or the model as a library in the Event Processor (coupled releases);
-**trade-off**, freshness and independence against cost; **what would change it**, measured
-customer or contact impact of hour-old ETAs. ([ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx)
-and [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
+Ask first who needs a value within seconds of a scan. If the page changes a date only when the prediction
+moves by a day, an hourly or nightly job may do. What costs money here is being ready, not calculating, so a
+faster model saves nothing.
+
+Between the two ways are others: a job every hour, or the model as a library inside the program that handles
+the scans. Then both are released together. If you keep the service and the nightly job, store with each value
+the time of its inputs. Otherwise the job replaces a newer date with an older one.
+
+([Serving predictions](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
 
 </details>
 
-**12.** The recommendation service needs a real-time "recommended for you" model endpoint (185
-requests per second at peak) that looks up user features per request. Design its scaling and
-protection.
+**12.** A shop wants to show recommendations that depend on what the visitor has just looked at. At the peak,
+185 requests a second arrive, and each needs features from a database. Design the service, including the day
+on which it fails.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **scaling**, an I/O-bound server saturates at low CPU, so scale on
-in-flight requests per replica with latency against the SLO, not CPU; a replica floor that covers
-cold start (startup probes); **fallback**, best sellers on timeout; **security**, authenticated
-workload identities only, no public route, per-caller rate limits and minimal outputs against
-extraction, artifacts signed and loaded by digest, EU-only (C-4); **what would change it**, a GPU
-model, which adds accelerator utilization as a signal.
-([ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx))
+The input exists only now, so it must be calculated on request. The service mostly waits for the database, so
+scale on requests in progress. New machines need time to load the model, so keep enough running for a sudden
+jump.
+
+Give the call a short time limit and a default: the best sellers. The page never waits for a recommendation.
+Only known services may call the model, and they get product numbers without scores, since many answers would
+let somebody copy it. Leave a small random share of visitors without its influence, or it will only learn what
+it has shown itself.
+
+([Serving predictions](../../learn/ai-and-machine-learning/ml-infrastructure.mdx) and [When a model gets worse](../../learn/ai-and-machine-learning/model-drift.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the generative AI and LLM quiz.
-- 6-9: reread the pages linked in the answers you missed, then run the in-page lab
-  [drift check, quality gate, and run fingerprint](../../learn/ai-and-machine-learning/model-drift.mdx).
-- Under 6: start again from [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and follow its
-  worked example end to end, then do the
-  [sizing a scorer](../../learn/ai-and-machine-learning/ml-infrastructure.mdx#how-many-machines)
-  lab before returning to [Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx).
+- 10 to 12 explained without opening the answers: see how such a model decides within milliseconds in [Case study 13: Real-time fraud detection pipeline](../../case-studies/real-time-fraud-detection-pipeline.md).
+- 6 to 9: read the lessons behind the answers you missed. Then calculate the two tables in [When a model gets worse](../../learn/ai-and-machine-learning/model-drift.mdx) and [Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx) again on paper.
+- Under 6: start with [From a business question to a model in use](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and [Testing a model honestly](../../learn/ai-and-machine-learning/testing-a-model.mdx), and come back to [How neural networks learn](../../learn/ai-and-machine-learning/deep-learning.mdx) after that.

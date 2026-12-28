@@ -4,205 +4,247 @@ description: "Twelve self-assessment questions across three levels for generativ
 sidebar_label: "Quiz: Generative AI and LLMs"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Most questions use
-AtlasMart's internal support knowledge assistant and the pages' illustrative token counts and cost units.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Prices, times and token counts are
+assumptions. Each question contains the ones you need.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** A product owner proposes setting temperature to 0 so the assistant "stops making things up"
-and so tests can compare exact answers. What does temperature 0 achieve, and what does it not?
+**1.** A product owner wants temperature 0, “so that the assistant stops inventing things and our tests can
+compare exact texts”. What does temperature 0 do, and what does it not do? What helps against invented facts?
 
 <details>
 <summary>Answer</summary>
 
-It makes output close to greedy, so far more repeatable and less varied. It does not remove
-hallucination: the model still returns probable tokens with no source of truth, so a confident
-wrong answer stays the most probable one. Hosted services also do not promise identical output
-(batching, accelerator arithmetic, models updated behind an alias), so tests should assert
-properties against an evaluation set, with model version and parameters logged.
-([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx))
+It makes the model take the most likely token each time, so the answers become more alike. If the most likely
+token is wrong, you get the same wrong answer again and again. And no provider promises exactly the same text,
+so test for properties, such as “names a source that exists”.
+
+Against invented facts, put the right document into the prompt, allow “I don't know”, and let ordinary code do
+sums and dates. No step of the model looks anything up, so a true and a false sentence are made in the same
+way.
+
+([How a language model works](../../learn/generative-ai/llm-fundamentals.mdx))
 
 </details>
 
-**2.** Why does AtlasMart pin exact model versions in the gateway, and what should happen between a
-provider's deprecation notice and the retirement date?
+**2.** Your configuration names the model as “latest”. Which two surprises can this bring? What do you do
+instead?
 
 <details>
 <summary>Answer</summary>
 
-An alias can move to a new model, changing answers silently; a pinned version makes every change
-deliberate and tested. On a notice, the version enters a "Migrating" state: the evaluation set is
-run on the replacement, it passes data-terms review, and it rolls out as a canary through the
-gateway before the switch. Pinned versions and their dates sit in the end-of-life inventory, so
-no application goes straight from pinned to failing calls.
-([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx))
+One day the answers change, although you changed nothing. And when somebody asks about an answer from March,
+you cannot say which model wrote it.
+
+Name the exact version and write it down with each answer. Pinning brings a duty: every hosted model ends, and
+after that date the requests fail. So keep a list of the versions in use with owner and end date. When a
+successor appears, test it at once with the same questions. Instructions often need small changes, and that
+takes days, not minutes.
+
+([Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
-**3.** What do few-shot examples buy over a zero-shot prompt, what do they cost, and which examples
-should you choose?
+**3.** In “old river bank”, the word “bank” must find out what it means. Which parts do query, key and value
+play in this? Why do twice as many words need about four times as many comparisons?
 
 <details>
 <summary>Answer</summary>
 
-They pin down format and tone through in-context learning, with no weight updates. They cost
-tokens on every request, can anchor answers on their surface details, and must contain no personal
-data. Choose examples at the hard boundaries (a refusal, a "not covered", an edge case) rather than
-three easy cases, and treat them as part of the versioned template.
-([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
+The query of “bank” is its question: what am I looking for? The key of each word is its badge: what can I help
+with? Where they fit, as with “river”, the word gets a large share. The values are then mixed by these shares,
+and “bank” leans toward water.
+
+Each word is compared with itself and all earlier ones, so the comparisons grow with the square of the length.
+The shares are calculated anew for each text. What stays fixed after the training are the tables that produce
+query, key and value. Mixing up these two is the usual mistake.
+
+([Attention and transformers](../../learn/generative-ai/attention-and-transformers.mdx))
 
 </details>
 
-**4.** Contrast prompt engineering with context engineering: the question each answers, how often each
-changes, and one typical failure of each.
+**4.** What is the difference between prompt engineering and context engineering? An assistant ignores a rule
+about strikes. How do you find out which of the two to work on?
 
 <details>
 <summary>Answer</summary>
 
-Prompt engineering asks "what should the model do, and how should the answer look?": role, rules,
-examples, schema, changed per release and reviewed like code; a typical failure is an ambiguous
-rule or wrong format. Context engineering asks "what does the model need to know now, and what must
-it not see?": selection, filters, budget, order, computed per request; a typical failure is a
-missing, buried, stale, or forbidden fact. Perfect instructions cannot cite a chunk never retrieved.
+Prompt engineering is about the instructions: what shall the model do, and what shall the answer look like?
+Context engineering is about what it needs to know for this one request, and what it must not see.
+
+Look into the log before you touch the wording. If the rule was not in the prompt, work on the search, the
+permissions or the budget. If it was there among fifteen others, send fewer and better ones. Only if it was
+there and clear do you work on the instructions. Writing “VERY IMPORTANT” does not replace a missing passage.
+
 ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** Using the page's logits table at temperature 0.5 (`tomorrow` 0.704, `on` 0.259, `today` 0.035,
-`late` 0.002), apply top-p with p = 0.9. Which tokens survive, with what probabilities, and how does
-that compare with T = 1?
+**5.** In a chat, each question has 100 tokens and each answer 400. How many tokens does the application send
+with the eighth question? How many with all eight together, although the user typed only 800?
 
 <details>
 <summary>Answer</summary>
 
-Add from the top until the sum reaches 0.9: 0.704 is short; 0.704 + 0.259 = 0.963, so `tomorrow`
-and `on` survive. Renormalize: 0.704 ÷ 0.963 ≈ 0.731 and 0.259 ÷ 0.963 ≈ 0.269. At T = 1 the same
-p kept three tokens (0.532 + 0.323 = 0.855 was short, adding `today` gave 0.974). Lower
-temperature concentrates probability, so the nucleus shrinks: top-p adapts where a fixed k cannot.
-([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx))
+The model remembers nothing between two requests, so the application sends the whole conversation each time.
+The eighth request contains seven earlier rounds and the new question: 7 × 500 + 100 = 3,600 tokens. All eight
+together are 14,800.
+
+A larger context window does not solve this. It only lets the bill grow for longer, and a passage in the
+middle is easily overlooked. Keep the last rounds word for word, replace older ones by a summary, and store
+hard facts such as a ticket number as data in your application.
+
+([How a language model works](../../learn/generative-ai/llm-fundamentals.mdx) and [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
-**6.** The cascade's evaluation run shows 40% of questions must be escalated. Using the worked
-example's per-question costs (small 0.000365 CU, large 0.001825 CU) and latencies (1.0 s and 2.5 s),
-compute the daily cost for 10,000 questions, the mean latency, and the slowest responses.
+**6.** The large model costs 60 euros a day for all requests, the small one 5. Every request first goes to the
+small model, and 40% must then go to the large one. The small model needs 1 second, the large one 3. Calculate
+cost and average time. From which share on is the detour not worth it?
 
 <details>
 <summary>Answer</summary>
 
-Cost: every question pays the small model, 40% also pay the large one: 3.65 + 0.4 × 18.25 = 3.65
-\+ 7.30 = 10.95 CU/day, against 18.25 large-only (40% saved, well below the 80% break-even). Mean
-latency: 0.6 × 1.0 + 0.4 × 3.5 = 0.6 + 1.4 = 2.0 s, still below 2.5 s. But 40% now wait 3.5 s, so
-the p95 is 3.5 s. Report the missed-wrong rate beside the cost.
-([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx))
+Cost: 5 + 0.4 × 60 = 29 euros instead of 60. Average time: 0.6 × 1 + 0.4 × 4 = 2.2 seconds instead of 3. But
+40% now wait 4 seconds, longer than before. The detour costs more than it saves from 5 + share × 60 = 60 on,
+so above 92%.
+
+The falling bill hides the important number: how many wrong answers pass the check and never reach the large
+model? Measure that with your test questions. “How sure are you?” is a weak check. Plain code is better, for
+example whether the amount appears in the letter.
+
+([The model gateway](../../learn/generative-ai/model-gateway.mdx))
 
 </details>
 
-**7.** The team adds three few-shot examples of 150 tokens each to template v3.2's stable prefix.
-At 10,000 questions a day and the illustrative input rate of 0.5 CU per million tokens, what do they
-add per day, with and without prompt caching at 10% of the normal rate?
+**7.** Each request has 5,000 tokens, and the first 1,500 are always the same. There are 2,000 requests in an
+hour. Writing to the cache costs 1.25 times the normal price, reading 0.1 times. How much do you save? What
+destroys the effect?
 
 <details>
 <summary>Answer</summary>
 
-Extra input: 10,000 × 450 = 4.5 million tokens a day. Uncached: 4.5 × 0.5 = 2.25 CU/day, taking
-the typical day from 18.25 to 20.50 CU (+12%). Cached at 10%: 4.5 × 0.5 × 0.1 = 0.225 CU/day.
-Caching only works if the examples sit in the identical prefix, before any variable content, with
-no timestamps or request ids. Keep them only if the golden set shows a measured gain.
+Without a cache: 2,000 × 5,000 = 10 million units. With it: 2,000 × 3,500 = 7 million for the changing part,
+1,875 to write once, and 1,999 × 150 = about 300,000 to read. Together 7.3 million, so 27% less.
+
+A date with the time in the first line destroys it, because one different token ends the match and everything
+after it counts as new. So put first what never changes, then the data of the case, then the question. Making
+the prompt shorter helps as well, but it is not the same thing: order alone saves here.
+
 ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
-**8.** The same 450 tokens of examples are added to the pinned instructions without raising the
-4,000-token input budget. For a worst-case follow-up (every segment full), what is dropped, in the
-page's order, and is that acceptable?
+**8.** A request may have 4,000 tokens: instructions 1,000, data 200, question 300, five passages of 400,
+conversation 500. Now you add examples with 450 tokens to the instructions. What do you cut, and in which
+order? What must never happen?
 
 <details>
 <summary>Answer</summary>
 
-Content was 3,500 + 500 margin = 4,000; now 3,950 + 500 = 4,450, over by 450. Drop rule 1:
-shorten the summary 300 → 150 (over by 300), then drop it (over by 150). Rule 2: drop the
-lowest-ranked whole chunk, 400 + 20 = 420 tokens, giving 3,730. The follow-up has lost the summary
-that made it a follow-up. Typical requests (3,100 to 3,300 tokens) are unaffected; shrink the
-examples or raise the ceiling deliberately.
+The request is 450 over the budget. First shorten the conversation to a summary, or drop it: that frees up to
+500. If the conversation is needed, for “and what about the return trip?”, drop the least relevant passage as
+a whole and shorten the rest a little.
+
+Never cut a passage in the middle. “Passengers get 25 percent” may continue with “except for strikes”. And
+never leave the cutting to a library, which may remove the end, where the question is. Perhaps the examples
+are not worth their place: you pay for them with each request, so test with and without them.
+
 ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** Supervisors ask to fine-tune a model on AtlasMart's returns and refund policies so it "knows
-them" and retrieval can be removed. How do you respond?
+**9.** A new model leads a public ranking. The management wants to use it for the summaries of 8,000 letters a
+day. How do you choose?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, keep retrieval for facts; consider supervised fine-tuning
-only for a format, tone, or narrow skill the instructions cannot achieve; **drivers**, policies
-change while weights hold a frozen snapshot, retrieved chunks can be cited and checked in code,
-and permissions are enforced before content enters the prompt; **trade-off**, retrieval costs
-tokens on every call; **what would change it**, a fine-tune that wins clearly on the evaluation set.
-([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx))
+Use the ranking only for a short list. It tests other tasks, some rankings measure what people like, and test
+questions find their way into training texts. Build a set of about 200 real letters, also nasty ones, with the
+facts that must appear. Run each candidate over it, and note errors, time and price.
+
+Then count the mistakes into the price. Three percent more errors are 240 letters a day, and if a person needs
+2 minutes for each, that is 8 hours of work. A cheap model can be the expensive one. If a mistake costs
+nothing, take the small one.
+
+([Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
-**10.** A new nightly job will summarize about 200,000 resolved tickets for the knowledge base,
-through the same gateway as the support assistant. Design its model path.
+**10.** Each night, 200,000 old support tickets shall be summarized, until all are done. During the day, a
+chat for customers uses the same model provider. Somebody suggests buying servers for the job. What do you
+recommend?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, managed API per token through the gateway, its own
-workload identity and a quota so it cannot starve the assistant's share (noisy neighbour);
-**model**, the smallest one that passes its own evaluation set; **residency and data**, the same
-EU processing option, pseudonymized input, versions pinned; **trade-off**, reserved capacity only
-if the volume is steady enough to keep it busy; **what would change it**, much higher volume,
-which reopens self-hosting. ([LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx))
+Use the hosted model and pay by token. Your own servers cost the same at three in the morning as at noon, so
+they pay off only with steady, high load. This job ends one day, and people who run the servers cost money
+too.
+
+Send it through the gateway with a limit of its own that applies only at night, so that it cannot use up what
+the chat needs. Limit tokens, not only requests. Take the smallest model that passes your test, and remove
+personal data first. Ask also where the texts are processed. An address in your country does not prove that
+the work is done there.
+
+([Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx) and [The model gateway](../../learn/generative-ai/model-gateway.mdx))
 
 </details>
 
-**11.** A support lead edits the production system prompt directly to fix a tone complaint, and
-the next day citation errors rise. Design the prompt change process.
+**11.** After a complaint about the tone, a team leader changes the instructions directly in production. The
+next day, the assistant names wrong sources more often. Design a better way to change a prompt.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, templates live in a registry with ids and versions, change
-by reviewed pull request, a version pinned per release and logged with each request;
-**testing**, a golden set (cites the right source, refuses out-of-scope, valid JSON, ignores
-injected text) run in CI on every template, model, or retrieval change; **trade-off**, slower tone
-fixes; **what would change it**, an automated optimizer, which needs a held-out set against
-overfitting. ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
+Treat it like code. The instructions have a version, a second person reads each change, and the version is
+stored with every answer. Then you can compare the two days and go back within minutes.
+
+Before a release, code runs each new version over the same collection of test questions, with normal cases, odd ones and
+one that contains a planted order. The better tone may have cost something elsewhere. Checking only the
+complaint that caused it would have shown a success here. Code also checks each answer: does the source that
+it names exist in the prompt?
+
+([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
 
 </details>
 
-**12.** The assistant will gain a tool, `lookup_order_status(order_ref)`, and may draft refund-exception
-recommendations. Design the context and output controls.
+**12.** A furniture shop wants pictures of its 3,000 armchairs in nice living rooms, made by an image model.
+For each it wants four drafts. One picture takes 2 seconds on a graphics processor. How long does this take?
+What must your design prevent?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **context**, expose the tool only to order questions (definitions cost
-tokens), give tool results a budget segment, and treat them as data at the bottom of the hierarchy;
-**authorization**, validate arguments and check this agent may look up this order; **output**,
-schema plus business rules (cited ids present, no personal data) and one repair retry;
-**trade-off**, a human approves every exception; **what would change it**, model-chosen steps,
-which makes it an agent. ([Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx))
+12,000 pictures × 2 seconds = 24,000 seconds, less than 7 hours on one processor. The length of the text
+hardly matters; steps and size decide. Put the work into a queue.
+
+The danger is a chair that does not exist. A model that gets only a sentence draws some armchair that fits it.
+Give it the real photo and let it change only the background. A person approves every picture before customers
+see it. Store model version, seed, text and settings, or nobody can repeat a result. Check the license for
+business use, and say that the picture is generated.
+
+([How image generation works](../../learn/generative-ai/image-generation-and-diffusion.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the RAG and vector search quiz.
-- 6-9: reread the pages linked in the answers you missed, then work through the
-  [token budget](../../learn/generative-ai/prompt-and-context-engineering.mdx#a-budget-for-the-context) and
-  [Small model first](../../learn/generative-ai/model-gateway.mdx#small-model-first).
-- Under 6: start again from [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx),
-  then work through the token budget example before returning to the other two pages.
+- 10 to 12 explained without opening the answers: go on with the [quiz on RAG](./rag-and-vector-search.md), or
+  see many teams share their models in [Case study 18: Multi-model AI gateway with routing, fallback, quotas, and cost controls](../../case-studies/multi-model-ai-gateway.md).
+- 6 to 9: read the lessons behind the answers you missed. Then calculate the example with 1,000 stable tokens
+  in [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx) again with
+  your own numbers.
+- Under 6: start with [How a language model works](../../learn/generative-ai/llm-fundamentals.mdx), then read
+  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx). The other
+  lessons build on these two.

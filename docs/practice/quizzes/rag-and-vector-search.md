@@ -4,215 +4,242 @@ description: "Twelve self-assessment questions across three levels for RAG and v
 sidebar_label: "Quiz: RAG and vector search"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-support knowledge assistant (about 6,000 documents, 34,000 chunks, 10,000 questions a day) and the pages' illustrative
-numbers.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Many questions use the example
+of the lessons: technicians ask an assistant about 900 manuals with 27 million tokens. All numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** An agent reports a wrong answer from the assistant. Before changing anything, how do you find
-which stage failed, and what is the tell-tale sign of each?
+**1.** A technician reports a wrong answer from the assistant. How do you find the stage that failed before
+you change anything?
 
 <details>
 <summary>Answer</summary>
 
-Check the four stages in order and stop at the first failure. Ingestion: search the index
-directly; the fact is missing, stale, or split. Retrieval: the chunk exists but is not among the
-candidates (recall@k on a labelled set). Ranking and context: it was retrieved but cut or buried
-(logged chunk ids and positions). Generation: it was in the prompt but the answer ignores or
-distorts it (groundedness check). Rewording the prompt fixes only the last.
-([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx))
+Go through the stages in order and stop at the first one that failed. Is the fact in the index, complete and
+up to date? Was the passage among the candidates? Did it reach the prompt, or was it lost in the ranking? Was
+it in the prompt and the model did not use it?
+
+For this you must have logged the numbers of the candidates and of the passages in the prompt. Rewriting the
+prompt is the tempting first move, because the model is the part you see. It repairs only the last stage.
+
+([Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx))
 
 </details>
 
-**2.** Match each need to RAG, fine-tuning, long context, or traditional search: (a) agents want the
-runbook page for an exact error code; (b) every answer must follow one tone and format; (c) a
-supervisor asks questions about one contract they have just uploaded; (d) weekly-changing policies,
-some readable only by supervisors.
+**2.** Choose RAG, fine-tuning, a long prompt or plain search: (a) staff want the page for an exact part
+number; (b) every answer must have the same tone and form; (c) a lawyer asks about the one contract she has
+open; (d) rules change each week, and some may be read only by managers.
 
 <details>
 <summary>Answer</summary>
 
-(a) Traditional search: users want the document and the exact identifier. (b) Fine-tuning, or
-better prompts first: a behaviour gap, not a knowledge gap. (c) Long context: one document per
-request, low volume. (d) RAG: facts that change, must be cited, and differ by permission, which an
-index can update and filter but weights cannot. They combine: RAG uses search as its retriever.
-([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx))
+(a) Plain search: people want the document itself. (b) A better prompt first, then fine-tuning: the behavior
+is wrong, not the knowledge. (c) A long prompt with the whole contract: one known document for each question.
+(d) RAG: an index can be changed and filtered.
+
+Fine-tuning looks like the natural way to teach (d), but a model cannot name its source, and it cannot keep a
+secret from one user and tell it to another.
+
+([Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx))
 
 </details>
 
-**3.** Why does AtlasMart use a bi-encoder for first-stage retrieval and a cross-encoder only for
-reranking, rather than one or the other?
+**3.** Why does a search for passages have two stages, a fast one and a slow, careful one? Why not only the
+better one?
 
 <details>
 <summary>Answer</summary>
 
-A bi-encoder embeds question and chunk separately, so chunk vectors are precomputed and the whole
-index can be searched fast, but the two texts never "see" each other. A cross-encoder reads the
-question and one candidate together, so attention spans both and scores are more accurate, but it
-must run once per pair, far too slow for 34,000 chunks. So stage 1 wins recall over the corpus and
-stage 2 wins precision on a few dozen candidates.
-([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx))
+The first stage compares the question with embeddings that were made long before. That is fast, but the model
+never saw question and passage together. The reranker reads both at the same time and judges much better, but
+nothing can be prepared, so 77,000 passages for each question are impossible. For 50 it is fine.
+
+So the first stage must not lose the right passage, and the second must put it at the top. A better reranker
+does not help if the passage is missing from the candidates.
+
+([Retrieval and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx))
 
 </details>
 
-**4.** What does the model gateway do in AtlasMart's RAG platform, and what must it never decide?
+**4.** Each night, a program looks for files with a new date and updates the index. Which two kinds of change
+does it miss? Why is that dangerous, and how do you find them?
 
 <details>
 <summary>Answer</summary>
 
-It is the single egress to model providers for generation, query embedding, ingestion embedding,
-and figure descriptions: it authenticates workloads, applies per-application quotas and budgets,
-allows only EU endpoints, logs token counts and latency (not prompts by default), and fails over
-between allowed deployments. It never decides access: the retrieval service filters by the user's
-propagated identity before any text reaches a prompt.
-([RAG platform components](../../learn/generative-ai/rag-platform-components.mdx))
+Deleted files, because a file that is gone has no date. And changed access rights, because the text and often
+the date stay the same. Both leave text in the index that somebody should no longer read, and no error
+appears.
+
+Compare all documents in the source with those in the index from time to time, and ask the source for changes
+of rights. But stop if more than a few percent would disappear. A login that has expired returns an empty
+list, and that is not the same as an empty source.
+
+([Keeping a RAG index fresh](../../learn/generative-ai/keeping-an-index-fresh.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** A team proposes 512-token chunks with 25% overlap instead of AtlasMart's 400/50. For the
-12-million-token corpus, compare chunk count and embedding tokens, and say what happens to five
-chunks in the prompt's 2,100-token chunk segment (20-token labels).
+**5.** The 27 million tokens are cut into chunks of 400 tokens with 50 tokens of overlap. A colleague suggests
+512 tokens with 128 of overlap. Compare the number of chunks, the tokens to embed, and the size of a prompt
+with five passages. What decides?
 
 <details>
 <summary>Answer</summary>
 
-Overlap 128, stride 384: 12,000,000 ÷ 384 = 31,250 chunks; 31,250 × 512 = 16.0 million tokens per
-full pass (overlap adds 512 ÷ 384 − 1 ≈ 33%), about 0.32 CU at 0.02 CU per million, against about
-34,000 chunks and 13.7 million (0.27 CU). Cost is trivial either way; the prompt is not. Five
-chunks are 5 × 532 = 2,660 tokens; even four (2,128) overflow 2,100, so drop rules cut to the
-minimum of three. Decide on the labelled set, not on embedding cost.
-([Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx))
+Today: 27 million ÷ 350 = about 77,000 chunks, 31 million tokens to embed, 5 × 400 = 2,000 tokens in the
+prompt. Suggested: 27 million ÷ (512 − 128) = about 70,000 chunks, 36 million tokens to embed, 2,560 tokens in
+the prompt.
+
+Embedding is cheap and happens once, so it does not decide. The prompt is paid with every question. Whether
+the larger chunks find more is shown only by test questions with known answers. No size is right for all
+documents.
+
+([Ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx))
 
 </details>
 
-**6.** AtlasMart's embedding model is retired, and the replacement emits 1,536-dimension `float32`
-vectors (a quiz scenario). For the 34,000 chunks, compute the new collection's memory, the footprint
-during cutover, the re-embedding tokens, and the exact-scan time at the page's illustrative 5 GB/s.
+**6.** The 77,000 chunks have embeddings of 1,536 numbers with 4 bytes each. A new model produces 3,072
+numbers. How much memory do you need before, after and during the change? One core reads 5 GB a second: is
+exact search still possible? What must not be mixed?
 
 <details>
 <summary>Answer</summary>
 
-New: 34,000 × 1,536 × 4 = 208.9 MB. During cutover both collections live: 139.3 + 208.9 ≈ 348 MB.
-Re-embedding: 34,000 × 400 = 13.6 million tokens, about 0.27 CU. Scan: 208.9 MB ÷ 5 GB/s ≈ 42 ms,
-still inside the 100 ms trigger, so exact search stays. Every chunk must be re-embedded first:
-vectors from two models are not comparable, so queries and index switch together by alias, with
-the model version recorded on every vector.
-([Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))
+Before: 77,000 × 1,536 × 4 = 473 MB. After: twice that, 946 MB. During the change both indexes exist, about
+1.4 GB. Exact search reads everything: about 0.19 seconds on one core instead of 0.09. For a few questions a
+second that is still fine, and it never misses anything.
+
+Never mix embeddings of two models, or search one model's index with the other's question. Each model draws
+its own map. There is no error, only random results. Switch the questions and the index together.
+
+([Embeddings and vector search](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))
 
 </details>
 
-**7.** Using reciprocal rank fusion with k = 60, score three chunks: A is 2nd in BM25 and 9th in the
-vector list; B is 1st in the vector list and absent from BM25; C is 5th in both. Rank them and say
-which stage must repair the result.
+**7.** Merge two lists with reciprocal rank fusion, 1 ÷ (60 + place). Passage A is second by words and ninth
+by meaning. B is first by meaning and not in the other list. C is fifth in both. What is the order? Why not
+simply add the scores?
 
 <details>
 <summary>Answer</summary>
 
-A: 1/62 + 1/69 ≈ 0.01613 + 0.01449 = 0.03062. B: 1/61 ≈ 0.01639. C: 1/65 + 1/65 ≈ 0.03077. Order:
-C, A, B. The vector retriever's best hit falls below anything both lists found, because RRF
-rewards agreement and ignores raw scores (which cannot simply be added: BM25 is unbounded).
-Fusion raises recall; the cross-encoder reranker repairs the order.
-([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx))
+A: 1/62 + 1/69 = 0.0306. B: 1/61 = 0.0164. C: 1/65 + 1/65 = 0.0308. The order is C, A, B. The rule rewards
+agreement, so the best hit of one search can end up last. A reranker can repair that.
+
+The scores cannot be compared. The score of a word search has no upper limit, and similarities lie in a narrow
+band. Added together, the word search would decide everything.
+
+([Retrieval and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx))
 
 </details>
 
-**8.** After a carrier change, multi-hop questions rise to 20% of 10,000 a day and single-hop falls
-to 72% (order status 6%, figure 2%). Using the page's per-question costs (single-hop and figure
-0.00195 CU, multi-hop 0.0033, order status about 0.0015), what is the daily and monthly cost?
+**8.** With 50 test questions, a new setting raises recall at 5 from 0.80 to 0.84. It finds 7 passages that
+the old setting missed, and loses 5. Do you switch? What does it mean if recall at 50 is high in both?
 
 <details>
 <summary>Answer</summary>
 
-Single-hop 7,200 × 0.00195 = 14.04; multi-hop 2,000 × 0.0033 = 6.60; order status 600 × 0.0015
-≈ 0.92; figure 200 × 0.00195 = 0.39. Total ≈ 21.9 CU a day, about 658 CU a month (30 days),
-against about 20.9 and 626 before. Routing still costs far less than an agentic loop for every
-question (70.5 CU a day). Watch the share of expensive routes as a cost signal.
-([Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx))
+Not yet. The change is two questions, and with 50 questions the margin is about 0.11 up or down. Seven against
+five is nearly a coin toss. Read the five lost questions, look at each kind of question by itself, and add
+more questions.
+
+A high recall at 50 with a lower one at 5 means that the passage is found and then lost. Work on the reranker,
+the minimum score or the number of passages. Changing the chunks would treat the wrong stage.
+
+([Measuring retrieval](../../learn/generative-ai/measuring-retrieval.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** Two new sources join the corpus: a scanned archive of carrier claim forms, and the
-data-centre runbook wiki, whose page permissions change often. Design their ingestion.
+**9.** Two sources shall be added: an archive of scanned claim forms, and a wiki whose access rights change
+often. Design how they get into the index.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, OCR with per-page confidence, low-confidence pages
-reviewed or excluded, claim fields pulled by structured extraction; runbooks chunked by structure,
-with parent-child for long procedures; **access**, labels read from the wiki's permissions by the
-connector (unreadable permissions: not ingested), never inferred from text; **trade-off**,
-permission changes are label-only updates with a tighter target than content; **what would
-change it**, residency terms of a managed OCR service.
-([Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx))
+Scans: text recognition gives a guess with a confidence for each page. Pages with a low value go to a person
+or stay out, above all when they contain numbers. Store the fields of the form with their names, so that a
+value does not lose its meaning.
+
+Wiki: cut at the headings, and carry title and headings in each chunk. Copy the rights from the wiki to every
+chunk, and leave out a page whose rights cannot be read. Letting a model guess the rights from the text is not
+acceptable. A change of rights needs only a new label, no new embedding, so give it a shorter target than a
+change of text.
+
+([Ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx) and [Keeping a RAG index fresh](../../learn/generative-ai/keeping-an-index-fresh.mdx))
 
 </details>
 
-**10.** The employee-wide assistant grows the index tenfold to 340,000 chunks, and p95 retrieval
-crosses the 100 ms trigger. Supervisor-only chunks are about 2% of the index. Design the move to ANN
-without breaking access filtering.
+**10.** The index grows to 10 million passages, and exact search is too slow. Most people may read only a
+small part. How do you move to an approximate index without breaking access rights or losing good results?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, HNSW (about 128 bytes of links per vector), tuning
-`ef_search` until recall@10 against exact search meets the target, with filters on; **drivers**,
-post-filtering a selective label leaves too few results, so use iterative scans or per-label
-partitions; supervisors' 6,800 vectors (about 28 MB) can still be scanned exactly; **trade-off**,
-memory and build time; **what would change it**, collections beyond RAM (IVF-PQ with re-ranking).
-([Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))
+Take an HNSW index if the vectors fit into memory. Then turn its dial (`ef_search`) up until recall is good
+enough. You know the recall only by running a few hundred real questions, with their filters, through exact
+search as well. Without filters, the measured value can look excellent and mean nothing.
+
+Searching first and removing forbidden passages afterwards is the trap. If one passage in ten is allowed, 40
+candidates leave about four. So the filter belongs inside the search: let the index search on until enough
+allowed passages are found. For a person who may read only a few thousand passages, filter first and compare
+them all exactly. Groups that must be strictly separate get an index of their own.
+
+([Approximate nearest neighbor search](../../learn/generative-ai/approximate-nearest-neighbor-search.mdx) and [Access rights and cost in a RAG system](../../learn/generative-ai/rag-platform-components.mdx))
 
 </details>
 
-**11.** To cut cost, a team proposes a semantic answer cache shared by all 400 agents. How do you
-respond?
+**11.** To save money, a team wants to store answers and use them again for similar questions, for all 400
+employees. What do you say?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, exact caching on normalized question text, with the
-permission scope (a hash of the agent's labels) and the index version in every key; semantic
-caching only for low-risk FAQ content; **drivers**, without scope a supervisor's answer reaches an
-agent, without version answers outlive their policy, and "can" versus "cannot" share an embedding
-neighbourhood; **trade-off**, fewer hits; **what would change it**, real token rates high enough
-that hits matter more than the replica floor.
-([Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx))
+Not in this form. A manager asks, and the next trainee gets the manager's answer. So the key of each stored
+answer needs the groups of the person and the version of the documents. And “can this be returned?” is very
+similar to “can this not be returned?”, so reuse for similar questions is safe only for harmless, general
+topics.
+
+First look where the money goes. In the lesson's example, 59% of the cost is fixed with 2,000 questions a day,
+and no stored answer reduces that. Then test it: the same question from a manager and right after from a
+technician.
+
+([Access rights and cost in a RAG system](../../learn/generative-ai/rag-platform-components.mdx))
 
 </details>
 
-**12.** The warehouse team wants its own assistant, and finance notes the support assistant's
-platform costs about 7,643 CU a month, mostly always-on replicas. Design how the second assistant
-should be built.
+**12.** Technicians now also ask: “How many P-88 pumps are in Leipzig?”, “How many pumps did we replace per
+month?” and “Is the pump from bulletin 112 allowed in this machine?” Someone suggests an agent for all
+questions. Design something better.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer contains: **decision**, a shared retrieval platform: one ingestion framework, one
-search cluster with an index per corpus and per-index access control, one model gateway with
-per-application quotas, one evaluation harness; each team owns prompts, routes, and golden sets;
-**drivers**, replica floors (about 91%) dominate, so sharing lowers cost per question;
-**trade-off**, larger blast radius and shared change windows; **what would change it**, isolation
-or residency rules, or a managed RAG service that passes the permission checks.
-([RAG platform components](../../learn/generative-ai/rag-platform-components.mdx))
+A router sends each question to the simplest way that can answer it. Stock changes too fast for an index: use
+a fixed lookup that your engineers wrote. Counting needs a database query on prepared views, with a role that
+can only read, a copy of the data, and a time limit. The bulletin needs two searches, because the first result
+shapes the second.
+
+An agent for everything costs about six times the tokens of the normal way, and everybody waits for several
+model calls. Keep it for open investigations, with limits. Each way runs with the rights of the person who
+asks.
+
+([RAG for harder questions](../../learn/generative-ai/advanced-rag-patterns.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the agentic AI quiz.
-- 6-9: reread the pages linked in the answers you missed, then run
-  [Lab 18: keyword, vector, and hybrid retrieval](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md)
-  and [Lab 20: citations and access filters](../labs/lab-20-citations-and-access-filters.md).
-- Under 6: start again from [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx), run
-  [Lab 17: a basic RAG pipeline](../labs/lab-17-basic-rag-pipeline.md) and
-  [Lab 19: chunking and similarity](../labs/lab-19-chunking-and-similarity.md), then work through the
-  other five pages in order.
+- 10 to 12 explained without opening the answers: follow the idea through a whole company in [Case study 16: Enterprise document RAG with access control](../../case-studies/enterprise-document-rag-with-access-control.md).
+- 6 to 9: read the lessons of the answers you missed again. Then do [Lab 18: Compare keyword, vector, and hybrid retrieval](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md) and [Lab 20: Add source citations and access filters to a RAG demo](../labs/lab-20-citations-and-access-filters.md).
+- Under 6: start with [Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx),
+  then do [Lab 17: Implement a basic RAG pipeline using local documents](../labs/lab-17-basic-rag-pipeline.md)
+  and [Lab 19: Visualize chunking and embedding similarity](../labs/lab-19-chunking-and-similarity.md).

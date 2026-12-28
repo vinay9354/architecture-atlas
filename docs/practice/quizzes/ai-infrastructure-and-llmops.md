@@ -4,221 +4,247 @@ description: "Twelve self-assessment questions across three levels for AI infras
 sidebar_label: "Quiz: AI infrastructure and LLMOps"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-hosted-model traffic (19,000 calls and 35.35 CU a day at illustrative rates), the illustrative 80 GB GPU, and the
-release gate from the [AI platforms](../../learn/generative-ai/index.md) pages.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The topics are graphics processors
+(GPUs), serving a model yourself, and releasing changes to an AI feature. All times, sizes and prices are assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** Two teams want to share one GPU: each serves a small model with its own latency target. Explain
-the difference between hardware partitioning (MIG) and time-slicing, and say which fits here.
+**1.** Two departments want to share one GPU. Each has a small model and has promised its users a certain
+speed. The GPU can be divided in hardware, or the jobs can take turns. What do you choose, and why?
 
 <details>
 <summary>Answer</summary>
 
-MIG partitions a supported GPU into instances, each with dedicated compute and memory, so memory
-and faults are isolated in hardware, at the cost of fixed partition profiles. Time-slicing lets
-workloads interleave on one device with no memory or fault isolation: one workload can exhaust the
-shared memory or crash the context. Two teams with latency targets cross a trust boundary, so use
-MIG (if the models fit a profile); keep time-slicing for notebooks and one trusted owner.
-([GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx))
+Divide it in hardware (Multi-Instance GPU). Each part has its own units and its own memory. If one model
+crashes or gets too much work, the other notices nothing.
+
+Taking turns uses idle time better, which makes it tempting. But the memory is common: one job can fill it,
+and then the other fails. That is fine for notebooks and experiments of one team. The price of fixed parts is
+that an idle neighbor cannot lend you anything. And check first whether each model fits into a part, with its
+caches.
+
+([GPUs for language models](../../learn/generative-ai/gpus-and-distributed-training.mdx))
 
 </details>
 
-**2.** In a design review someone says "we will stream the model". Name the two things that phrase can
-mean, and explain which latency measurements token streaming improves and which it does not.
+**2.** Somebody asks: “Should we take vLLM or KServe?” Why is that the wrong question? Which part is
+responsible for collecting requests into common passes, which for starting more copies, and which for the
+budget of each team?
 
 <details>
 <summary>Answer</summary>
 
-Token streaming (sending tokens to the caller as they are produced) or stream processing
-(event-driven inference that reads events from a queue and writes output to a store); say which.
-Token streaming improves time to first token as the user perceives it: AtlasMart's first words
-appear after about 1.0 s instead of about 3.5 s. It does not shorten total generation time, which
-is set by output length and inter-token latency, so the output cap still matters.
-([Model serving and inference](../../learn/generative-ai/model-serving.mdx))
+The two belong to different layers and are often used together. vLLM is an engine: it makes the tokens. KServe
+is a platform: it runs copies of programs on many machines.
+
+The engine forms the common passes, because only it sees the memory of the GPU. The platform, or plain
+Kubernetes, starts copies. The gateway in front keeps the budgets, because all teams and also hosted models go
+through it. If two layers do the same job, they work against each other. For one model, an engine in a normal
+container is often enough.
+
+([Serving technologies](../../learn/generative-ai/serving-technologies.mdx))
 
 </details>
 
-**3.** In a self-hosted LLM stack, which layer should own token batching, which should own replica
-autoscaling, and which should own per-team token quotas? What goes wrong when ownership overlaps?
+**3.** A GPU writes for one user, and its calculating units do nothing for most of the time. Why? What does it
+change if 30 users are served in the same pass? What do they notice?
 
 <details>
 <summary>Answer</summary>
 
-Batching belongs in the inference engine (it schedules tokens on the accelerator); scaling in the
-Kubernetes serving layer (on queue depth and KV utilization); per-team quotas in the gateway, which
-sees every caller across all backends including hosted fallbacks, while engines know nothing of
-teams or budgets. Overlap produces "two schedulers fighting": a server batching around an engine
-that already batches, or two autoscalers on the same pods. One owner per responsibility.
-([Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx))
+For every token, all weights must be read from memory, and with one user hardly anything is calculated with
+them. The memory is the limit, not the calculating. A chip that calculates twice as fast would be wasted
+money.
+
+If the weights are read anyway, one pass can produce a token for each of 30 users. The total rises many times
+over. Each person's text gets somewhat slower, because their caches are read as well. So first decide what
+people need, such as the first word within a second and 20 tokens a second after that, and then fill the
+passes up to that limit.
+
+([Model serving](../../learn/generative-ai/model-serving.mdx) and [GPUs for language models](../../learn/generative-ai/gpus-and-distributed-training.mdx))
 
 </details>
 
-**4.** Distinguish MLOps, LLMOps, and GenAIOps by what each versions and releases, and explain why the
-release unit for most LLM features is a configuration bundle rather than model weights.
+**4.** On Thursday, someone complains about an answer from Tuesday. The team has a version number for the
+prompt, but cannot repeat the answer. What is missing? How does going back work if you do it well?
 
 <details>
 <summary>Answer</summary>
 
-MLOps versions data, features, training code, and trained model artifacts. LLMOps versions
-prompts, the model pin, decoding parameters, retrieval configuration, and guardrail rules.
-GenAIOps adds agents, tools, multimodal pipelines, and their policies. Most organizations never
-train the large model, so behaviour changes come from configuration that changes independently;
-the bundle captures every part's version under one alias so a change can be gated and rolled back.
-([AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx))
+The prompt is only one of the parts. The exact model, the search settings, the index, the tools and the rules
+for the output all influence the answer. Give the whole set one number, a release bundle, and write this
+number into each trace.
+
+The program asks for the bundle called “production”. To go back, you move this name to the older bundle;
+nothing has to be built. It may take a minute until every copy has noticed. And the old index must still
+exist. Keeping only the prompt in Git feels orderly, but it does not bring Tuesday back.
+
+([AI platforms and releasing changes](../../learn/generative-ai/ai-platform-and-llmops.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** AtlasMart considers adapting the illustrative 8-billion-parameter model (`Ψ = 8 × 10^9`) on
-2.4 × 10^8 training tokens, on 80 GB GPUs at 4 × 10^14 FLOP/s and MFU 0.4. Show whether a full
-fine-tune fits one GPU, what fits instead, and how many GPU-hours one run needs.
+**5.** A model has 13 billion parameters. How much memory do its weights need with 2 bytes each? How much does
+training need with 16 bytes for each parameter? Does either fit on a GPU with 80 GB? What does LoRA change,
+with 30 million extra parameters?
 
 <details>
 <summary>Answer</summary>
 
-Mixed-precision Adam needs 16 bytes per parameter: 16 × 8 × 10^9 = 128 GB plus activations, so
-plain data parallel does not fit 80 GB. ZeRO stage 3 or FSDP over 4 GPUs: 128 ÷ 4 = 32 GB plus
-activations, which fits with activation checkpointing. LoRA: 2Ψ + 16 × 0.005Ψ = 16 + 0.64 GB, one
-GPU. Compute 6ΨD = 6 × 8×10^9 × 2.4×10^8 = 1.152 × 10^19 FLOPs; ÷ (1.6×10^14 × 3,600) = 20
-GPU-hours, 20 × 40 = 800 CU per run (an upper bound for LoRA).
-([GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx))
+The weights need 26 GB, so using the model fits, with room for caches. Training needs 208 GB plus intermediate
+results. That does not fit on one GPU; you would have to spread it over at least three, in practice more.
+
+With LoRA, the weights stay as they are. You need 26 GB for them and 30 million × 16 bytes = 0.5 GB for the
+new part, plus intermediate results: one GPU. But that it fits is no reason to do it. If the model lacks
+facts, put them into the prompt. Training is for behavior that instructions cannot achieve.
+
+([GPUs for language models](../../learn/generative-ai/gpus-and-distributed-training.mdx) and [Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
-**6.** Support asks to raise the answer cap from 300 to 600 tokens. Using the page's latency budget
-(retrieval 300 ms, gateway 20 ms, TTFT 700 ms, decode 100 tokens/s), what happens to first words and
-to a full-length answer, and which timeout setting must change?
+**6.** After weights and reserve, a GPU has 60 GB left for caches. Each token of a request takes 131,072
+bytes. How many requests of 4,000 tokens fit at once? How many if the first 2,000 tokens are the same for all?
+What else gets better?
 
 <details>
 <summary>Answer</summary>
 
-First words are unchanged at 300 + 20 + 700 ≈ 1.0 s. A full-length answer goes from a 3,000 ms
-decode (≈ 4.0 s total) to 600 ÷ 100 = 6,000 ms, so 300 + 20 + 700 + 6,000 ≈ 7.0 s. The idle-based
-stream timeout (no token for 5 s) still works, but the total ceiling, set just above 4 s, must
-rise above 7 s or long answers are truncated. Output length dominates latency and cost, so the
-cap is a control on both; ask whether the longer answers earn it.
-([Model serving and inference](../../learn/generative-ai/model-serving.mdx))
+One request needs 4,000 × 131,072 bytes = 524 MB, so about 114 fit. If the common beginning is stored only
+once, each needs 262 MB, and about 228 fit.
+
+The first word also comes earlier, because the common part need not be read again. It works only if the
+beginning is equal token for token; a date in the first line ruins it. If several customers share the machine,
+separate their caches, since a very quick answer reveals that someone else has sent the same text. A larger
+GPU helps too, but costs more than sorting the prompt.
+
+([Scaling model serving](../../learn/generative-ai/scaling-model-serving.mdx) and [Model serving](../../learn/generative-ai/model-serving.mdx))
 
 </details>
 
-**7.** At the busiest hour (15% of daily traffic) AtlasMart sends 1,500 RAG calls of about 3.2 s and
-1,350 agent calls of about 2.7 s. Estimate the sequences in flight and the break-even factor for two
-self-hosted GPUs, and say what the first number implies.
+**7.** A new copy of a model needs 150 s for the machine, 48 s for the program image, 32 s for the weights and
+30 s for tests. At nine o'clock, 3 requests a second arrive more than the present copies can handle. How long
+is the queue when the new copy starts? What do you do about it?
 
 <details>
 <summary>Answer</summary>
 
-Little's Law: 1,500 ÷ 3,600 × 3.2 ≈ 1.3 and 1,350 ÷ 3,600 × 2.7 ≈ 1.0, so about two sequences are
-generating at any moment. Two always-on GPUs at 40 CU per GPU-hour cost 2 × 24 × 40 = 1,920 CU a
-day against 35.35 CU hosted: break-even near 1,920 ÷ 35.35 ≈ 54 times today's tokens, and only if
-measured per-GPU throughput could carry that peak. Two sequences means tiny batches, far below
-what continuous batching can use, so dedicated GPUs would sit mostly idle.
-([Model serving and inference](../../learn/generative-ai/model-serving.mdx))
+150 + 48 + 32 + 30 = 260 seconds. By then, 3 × 260 = 780 requests are waiting. Adding copies as a reaction
+comes too late for a steep rise.
+
+You know the peak at nine, so start copies before it. For surprises, keep a reserve, store the image and the
+weights near the GPU, and refuse early once the queue is too long. As the signal, take the length of the queue
+or the memory used by caches. “GPU use” is tempting, but it can show 100% with a single request, so it says
+nothing about how many more would fit.
+
+([Scaling model serving](../../learn/generative-ai/scaling-model-serving.mdx))
 
 </details>
 
-**8.** One release-gate bundle evaluation uses 2,995,000 input and 180,000 output tokens. Compute the
-cost per gate run and per month at 40 runs, then at 80 runs, against 1,060 CU a month of production
-tokens.
+**8.** Eight GPUs train together. In each step, each one sends 2 × 7 ÷ 8 of a list of 14 GB. A step calculates
+for 1.5 seconds. How long does sending take at 1.25 GB a second, and how long at 50? What does this mean for
+buying?
 
 <details>
 <summary>Answer</summary>
 
-One bundle: 2.995 × 0.5 + 0.18 × 2 ≈ 1.50 + 0.36 = 1.86 CU. Each run scores current and candidate,
-so 3.72 CU. At 40 runs: 3.72 × 40 ≈ 149 CU a month, about 14% of 1,060. At 80 runs: about 298 CU,
-about 28%. Still cheaper than shipping a citation regression, but worth controlling: cap judge
-output length, and do not cache results across runs to save money, because provider and judge
-drift is exactly what re-scoring both bundles in one run guards against.
-([AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx))
+Each sends 1.75 × 14 = 24.5 GB. That takes 19.6 seconds on the slow network and 0.49 on the fast one. On the
+slow one, the GPUs would wait more than nine tenths of the time.
+
+So the network belongs in the plan before the GPUs do. Measure the time for a step with 1, 2, 4 and 8 GPUs
+before you buy more. Two other things belong to it: a job must get all its places at once or wait, or two
+half-started jobs block each other. And it must save its state regularly, because one failed GPU stops all of
+them.
+
+([Training on many GPUs](../../learn/generative-ai/training-on-many-gpus.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** A product manager asks to fine-tune an open-weight model on 200,000 resolved tickets so answers
-"sound like our best agents". Give your recommendation and what a strong answer contains.
+**9.** A chat runs on your own GPUs. Since the legal department uploads contracts of 50,000 tokens, the text
+of all other users stops for a second or two now and then. What is happening? What do you try first, and what
+later?
 
 <details>
 <summary>Answer</summary>
 
-Recommendation: probably not now. Drivers: fine-tuning teaches style and format, which prompts
-and curated examples fix more cheaply, while facts change monthly and belong in retrieval with
-citations; tickets hold personal data a model can memorize, and erasure would mean retraining;
-training is affordable once (about 4,000 CU for five runs) but serving on two always-on GPUs is
-1,920 CU a day, about 54 times the hosted bill; no one runs GPUs on call. Revisit when the
-evaluation set shows a win prompting cannot reach and volume has grown well over an order of
-magnitude, or a managed EU fine-tuning option exists.
-([GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx))
+Reading a long prompt keeps the GPU busy in one piece, and everybody else waits for their next token.
+
+First cut long prompts into pieces. Each pass then serves the running answers and takes one piece more. The
+contract itself takes a little longer. Check also whether the whole contract must go into the prompt. Later,
+with many GPUs and strict promises, one group can read and another can write. For that, the caches must travel
+over a very fast network. More copies alone help little: each of them stops as soon as it gets a contract.
+
+([Scaling model serving](../../learn/generative-ai/scaling-model-serving.mdx))
 
 </details>
 
-**10.** Suppose the GPU inference evaluation does conclude "self-host". How would you run the
-technology selection so that the decision survives review?
+**10.** A bank wants to run one language model in its own data center, for 1,500 summaries a day. Kubernetes
+exists. A team suggests a platform for models, separate machines for reading and writing, and a new gateway.
+What do you say?
 
 <details>
 <summary>Answer</summary>
 
-Fill the layer table first (gateway, Kubernetes serving layer, model server, inference engine,
-enablement, lifecycle) and compare only within a layer, never an engine against a platform. Test
-candidates with AtlasMart's own model, prompts, output lengths, and latency objectives, not vendor
-charts. Record each project's status and licence on the decision date in the ADR. Keep the
-existing gateway as the single entry point with the hosted API as fallback. Accept new costs:
-weights as a supply-chain artifact stored in the EU region, the same release gate for quantized
-variants, and GPU on-call. Would change: managed endpoints that meet residency remove most layers.
-([Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx))
+Begin with the smallest set that is enough: an engine in a normal container, the drivers for the GPUs, and a
+simple gateway for sign-in and logs. 1,500 in ten hours are 150 an hour, one every 24 seconds. A single GPU is
+mostly idle, and a second is the reserve.
+
+A platform pays off when several teams bring their own models. Compare two engines with your own model, your
+own texts and a rising number of requests, and write down how much each can do within your limit. Look at the
+date of the last release, too. Known names have been given up, and nobody repairs their security holes any
+more.
+
+([Serving technologies](../../learn/generative-ai/serving-technologies.mdx))
 
 </details>
 
-**11.** During a sale the hosted provider starts returning 429s and timeouts. Design the gateway's
-behaviour so users keep getting answers without quietly breaking quality or residency.
+**11.** At noon, the provider of your model answers “too many requests”, and later not at all. Design what the
+gateway does. Which mistake would make things worse or break a promise?
 
 <details>
 <summary>Answer</summary>
 
-The gateway, not the application, walks a degradation ladder: one jittered retry under a retry
-budget (a retry repeats token cost, and a 429 means back off, respecting retry-after hints), then
-failover to a second deployment of the same pinned model in the same region, then fallback to a
-different model only if it is in the evaluation set and meets the same residency, then a degraded
-answer (search results, no generation). Streams in progress restart and tell the client.
-Per-team token quotas keep batch work from starving the support path. Trade-off: degraded answers
-during the event. Would change: a tested second provider with enough quota shortens the ladder.
-([Model serving and inference](../../learn/generative-ai/model-serving.mdx))
+Try once more after a short random wait, or as long as the provider asks. Then use the same model in another
+region or with another provider. Only then another model, and only one that has passed your test. If nothing
+answers, the application needs a plan without a model, such as showing the letter without a summary.
+
+It gets worse if application, gateway and library all repeat: three layers with three attempts are 27 calls. A
+promise is broken if the spare processes the data in another part of the world. That rule must hold on the bad
+day as well.
+
+([The model gateway](../../learn/generative-ai/model-gateway.mdx))
 
 </details>
 
-**12.** Twelve internal teams want to build on AtlasMart's model gateway, RAG platform, and agent
-runtime. What should the central AI platform provide, where is soft isolation enough, and what would
-force hard isolation?
+**12.** Twelve teams build features with language models. The management wants a central AI team that writes
+all the prompts, “so that the quality is the same everywhere”. What do you suggest? Where are walls needed?
 
 <details>
 <summary>Answer</summary>
 
-Provide a thin platform run as a product: the AI gateway with team identity on every call,
-per-team quotas and budgets, a model allowlist per data class, and an evaluated fallback; a prompt
-registry with aliases that only the pipeline moves; an evaluation service with the gate rules as
-code; agent and tool registries with owners, risk classes, and limits; a golden-path template.
-Soft isolation suffices for compute namespaces and a shared vector cluster with an index per
-corpus and pre-filtering. Hard isolation (dedicated indexes, keys, or clusters) is forced by a
-tenant with regulated data or contractual separation. Trade-off: a platform team to fund.
-([AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx))
+The center should own how something is released, and each team what is right. Common are the gateway with
+budgets, the test path, the storage for versions, and a search service that checks rights. The prompts, the
+test cases and the limits stay with the team, which knows its customers. A center that writes for twelve teams
+becomes a queue.
+
+Walls are needed for capacity, so that a nightly job does not block customers, and for data: one index for
+each collection, and traces that only the owner sees. Offer a template with all of it switched on. People
+choose the safe way if it is also the quickest.
+
+([AI platforms and releasing changes](../../learn/generative-ai/ai-platform-and-llmops.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: work through the
-  [GPU inference cluster exercise](../design-exercises/gpu-inference-cluster.md) to apply the
-  break-even method end to end.
-- 6-9: reread the pages linked in the answers you missed, then compare two model versions with
-  [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md) to make the release gate concrete.
-- Under 6: start again from
-  [Model serving and inference](../../learn/generative-ai/model-serving.mdx) and
-  redo its latency budget and Little's Law arithmetic by hand before moving on.
+- 10 to 12 explained without opening the answers: size a whole installation in the exercise [Exercise: design a GPU inference cluster](../design-exercises/gpu-inference-cluster.md).
+- 6 to 9: read the lessons behind the answers you missed. Then compare two versions of a feature in [Lab 25: Compare model outputs using a small, versioned evaluation dataset](../labs/lab-25-versioned-evaluation-dataset.md).
+- Under 6: start with [Model serving](../../learn/generative-ai/model-serving.mdx), and watch the player with
+  the two requests until you can predict each step.

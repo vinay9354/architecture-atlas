@@ -4,241 +4,303 @@ description: "Fifteen self-assessment questions across three levels for the arch
 sidebar_label: "Quiz: Architecture fundamentals"
 level: mixed
 minutes: 30-40
-checked: 2026-11-15
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
-order-tracking scenario that runs through the [architecture practice](../../learn/architecture-practice/index.md)
-pages.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Several questions follow a team that
+builds a booking system for sports halls. The team is invented, and so are all numbers.
 
 **Questions:** 15 (5 per level)
 
 ## Level 1 — Understand
 
-**1.** A stakeholder says "the tracking page must be reliable." Name the three distinct quality
-attributes this sentence could mean, and say why an architect cannot design to it as written.
+**1.** “The booking page must be reliable,” says the manager of the sports halls. Which different things can
+this mean? Why can you not build anything from this sentence?
 
 <details>
 <summary>Answer</summary>
 
-Availability (reachable when needed), durability (acknowledged data is not lost), and correctness
-or reliability in the narrow sense (behaves as specified). Each is measured differently and
-protected by different mechanisms, so one word cannot be turned into a design or a test. The
-[requirements page](../../learn/architecture-practice/requirements.mdx)
-shows the rewrite into separate, measurable statements.
+It can mean that the page is there when somebody needs it, that no confirmed booking is ever lost, that no
+hall is given away twice, or that a change is visible at once. Each has its own measure and its own
+technology. Spare servers help the first and do nothing for the second.
+
+Ask what would go wrong: “What if the page is down for an hour on Sunday evening? What if one booking
+disappears?” Then write numbers, such as “99.5% of the bookings of a month succeed within 5 seconds”. “Always”
+is no number. Offer two targets with two prices instead.
+
+([Requirements](../../learn/architecture-practice/requirements.mdx) and [Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.mdx))
 
 </details>
 
-**2.** What is the difference between a functional requirement and a non-functional requirement, and
-which of the two shapes architecture more?
+**2.** Sort these four sentences: “Clubs can cancel a booking.” “95 of 100 pages appear within a second.”
+“Everyone signs in with the city's account.” “Half of the empty hours shall be used.” Which kind shapes the
+architecture most?
 
 <details>
 <summary>Answer</summary>
 
-A functional requirement states what the system must do (a behaviour or capability); a
-non-functional requirement states how well it must do it (a measurable quality attribute target).
-Non-functional requirements shape architecture more: the same features at 99% versus 99.99%
-availability, or at 10 versus 10,000 requests per second, lead to different systems.
-([Functional vs non-functional requirements](../../learn/architecture-practice/requirements.mdx))
+The first is a function, the second a quality, the third a constraint, the fourth the goal of the whole
+project.
+
+Qualities shape the design most, with the constraints. Cancelling a booking can be done by a small program or
+by a large system in several places; the list of functions looks the same for both. If nobody asks “how
+well?”, you learn the answer from the first failure or from the first bill. The goal is needed for something
+else: it tells you which functions can be left out.
+
+([Requirements](../../learn/architecture-practice/requirements.mdx))
 
 </details>
 
-**3.** Put these in the right relationship: SLA, SLO, SLI, error budget.
+**3.** Put these in order and explain them: “99.2% succeeded.” “At least 99.5% shall succeed.” “0.5% may
+fail.” “Below 99%, the city gets money back.” What has happened this month?
 
 <details>
 <summary>Answer</summary>
 
-An SLI is the measurement (for example, the fraction of requests served under 300 ms). An SLO is
-the internal target for that SLI over a period. The error budget is what the SLO permits to go
-wrong (100% minus the SLO), spent by incidents and risky changes. An SLA is the external contract,
-set looser than the SLO, with consequences if missed.
-([SLAs, SLOs, SLIs, error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx))
+The first is the measurement (service level indicator), the second the team's own target (objective), the
+third the error budget that follows from it, the fourth the contract (agreement).
+
+This month, the target was missed and the contract was kept. That is how it should work: the distance between
+the two numbers warns the team before it costs money. So the team repairs before it builds new features. If
+target and contract had the same number, the first warning would be the bill. And without a measurement, the
+customer would be the one to tell you.
+
+([Service levels and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx))
 
 </details>
 
-**4.** Which C4 diagram would you show a new engineer on their first day, and which would you show
-the head of customer experience? Why the difference?
+**4.** You have five minutes with the head of the sports department, and later an hour with a new developer.
+Which C4 diagram do you show to whom? Is a database that the cloud provider runs a container?
 
 <details>
 <summary>Answer</summary>
 
-The engineer: the container diagram, which shows the deployable units, their technologies, and
-how they talk. The head of customer experience: the system context diagram, which shows the
-system as one box with its users and external systems. Each audience needs a different zoom
-level; showing the wrong one wastes the meeting.
-([The C4 model](../../learn/architecture-practice/c4-model.mdx))
+The head sees the context: one box for your system, with the people and other systems around it. She can say
+at once that the caretakers are missing. The developer sees the containers: the programs and data stores
+inside and how they talk.
+
+Yes, the database is a container, if your data is in it. In C4, the word means something that must be running,
+and has nothing to do with Docker. A program library is none, since it never runs alone. The tempting way is
+one picture for both people. Then it is too much for the one and too vague for the other.
+
+([Draw a system with the C4 model](../../learn/architecture-practice/c4-model.mdx))
 
 </details>
 
-**5.** What is a constraint, and how does it differ from a requirement?
+**5.** “We are not allowed to store data outside the country.” “Clubs will enter their members themselves.”
+One is a constraint, the other an assumption. Which is which? What do you write down about each?
 
 <details>
 <summary>Answer</summary>
 
-A constraint is a fixed condition the design must satisfy and cannot negotiate away (a
-regulation, an existing platform standard, a budget, a deadline). A requirement describes what
-the system must achieve and can be traded, prioritized, or rewritten. Constraints narrow the
-design space before any option is considered.
-([Constraints, assumptions, dependencies, risks, and scope](../../learn/architecture-practice/constraints-risks-and-scope.mdx))
+The first is a constraint: it removes designs before you compare them. Write down who says so. Perhaps it is a
+law, perhaps only a habit whose reason is gone, and then you can go and ask.
+
+The second is an assumption. The small word “will” hides that nobody has checked it. Write down what happens
+if it is false, how you find out and by when. Test first the one that would do the most damage. Treating an
+assumption as a fact is comfortable until week 15, when a two-day problem has become a crisis.
+
+([Constraints, risks and scope](../../learn/architecture-practice/constraints-risks-and-scope.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**6.** AtlasMart's NFR-2 says the tracking view is available 99.9% per calendar month. How many
-minutes of downtime does that allow in a 30-day month, and what single design choice does it rule out
-first?
+**6.** 800,000 bookings a month, and 99.9% shall succeed. On Sunday at 18:00, bookings fail for ten minutes,
+120 a minute. How much of the error budget is gone? Why is “ten minutes of downtime” not enough to answer
+this?
 
 <details>
 <summary>Answer</summary>
 
-0.1% of 30 × 24 × 60 = 43,200 minutes is about 43.2 minutes (the pages round to 43.8 using a
-30.4-day average month; either is fine at this precision). It rules out any single instance or
-single zone for the read path, because one host or zone failure plus recovery time would consume
-the whole month's budget in one event.
+0.1% of 800,000 are 800 bookings that may fail. 10 × 120 = 1,200 failed, so 150% of the budget is gone after
+ten minutes.
+
+By the clock, ten of 43.2 allowed minutes would be only 23%. But at three in the morning, the same ten minutes
+might have hit 20 bookings. Count what the users wanted to do, not minutes. The consequence should be agreed
+before it happens: for the rest of the period, repairs come first. If the team decides that only on Sunday
+evening, it will be a quarrel.
+
+([Service levels and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx) and [Working with an error budget](../../learn/architecture-practice/error-budgets.mdx))
+
+</details>
+
+**7.** Each night at 2:00, a backup is made. At 14:00 somebody deletes the table with the bookings by mistake.
+The restore takes 5 hours. What are the lost data and the downtime? An RPO of 15 minutes and an RTO of 2 hours
+were promised. Would a second copy of the database have helped?
+
+<details>
+<summary>Answer</summary>
+
+12 hours of bookings are lost, and the system is back at 19:00. Both promises are broken: the RPO is about the
+data, the RTO about the time.
+
+The second copy would not have helped. It repeats the deletion within a second. It helps if a machine breaks.
+Against mistakes, you need backups, and for 15 minutes also a list of all changes that is saved every few
+minutes in another place. For two hours, the restore must be prepared and practiced with a clock. A promise
+that nobody has tried is a guess.
+
+([Service levels and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx))
+
+</details>
+
+**8.** A shop gets 3,000 calls about parcels for 200,000 orders a week. The target is “at most 2,000 calls”.
+After half a year, there are 250,000 orders and 2,500 calls. Was the project a failure? How should the target
+have been written?
+
+<details>
+<summary>Answer</summary>
+
+It was 1.5 calls for every 100 orders, and now it is 1.0. That is a third less, exactly what was intended. The
+target of 2,000 is missed only because the shop has grown.
+
+Write it for each order: “from 1.5 to 1.0 calls for every 100 orders, six months after the launch, reported by
+the head of support”. Measure today's value before you change anything. Add an early sign, such as how many
+customers open the page. But do not make this sign the goal. A page that everybody opens while the phone goes
+on ringing has not solved anything.
+
+([Stakeholders and success metrics](../../learn/architecture-practice/stakeholders-and-success-metrics.mdx))
+
+</details>
+
+**9.** 800 prices are read 1,600 times a second in total. A cache keeps each for 4, 40 or 400 seconds. How
+many reads reach the database at most in each case? Which time do you suggest?
+
+<details>
+<summary>Answer</summary>
+
+After the time is over, each price is read once again: 800 ÷ 4 = 200, 800 ÷ 40 = 20 and 800 ÷ 400 = 2 a
+second. The first step saves 87.5% of the work, the second 98.8%, the third 99.9%.
+
+From 40 to 400 seconds you save 18 reads a second, and a wrong price may be shown for more than six minutes.
+So take 4 or 40, depending on how much the database can carry, and let the checkout read the true price. The
+first bit of a trade is usually cheap and the last bit expensive. That is why “how much?” is a better question
+than “fast or fresh?”.
+
 ([Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.mdx))
 
 </details>
 
-**7.** Rewrite "the system should scale" into a testable non-functional requirement for AtlasMart,
-naming where the number would come from.
+**10.** Last year, a team wrote a decision record: “We use a queue.” Now it wants to replace it by something
+else. May it change the record? Three parts are usually missing in such records. Which ones?
 
 <details>
 <summary>Answer</summary>
 
-Something like: "The tracking service handles 210 tracking reads per second and 70 scan events
-per second with CPU utilization under 70% and p95 latency within the NFR-3 target." The numbers
-come from the capacity estimate (DAU, orders per day, views per order, peak factor, sale-day
-burst), not from preference.
-([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
+No. It writes a new one, says there which one it replaces, and marks the old one as replaced. Otherwise nobody
+can see any more why the queue was right last year.
 
-</details>
+Often missing are the options that lost, with an honest reason; the disadvantages of the choice; and the
+sentence that says when to think again. Without the first, someone will propose the same alternative every six
+months. A record does not forbid a change. It makes the change safe, because you can check whether the old
+reason still holds.
 
-**8.** The head of customer experience asked for "a mobile app". Why was that the wrong first
-question, and what should the architect have asked instead?
-
-<details>
-<summary>Answer</summary>
-
-It is a solution, not a problem statement. The business goal was fewer "where is my order"
-support calls; the stakeholder analysis and capability map show that customers lack timely status
-information, which can be fixed in the existing web account for far less. The right first
-questions are: what outcome, measured how, for whom, by when, under which constraints.
-([Stakeholders, business capabilities, and success metrics](../../learn/architecture-practice/stakeholders-and-success-metrics.mdx))
-
-</details>
-
-**9.** Give one example each of a technical constraint, a business constraint, an assumption, and a
-dependency for the tracking project, and say what should happen to the assumption.
-
-<details>
-<summary>Answer</summary>
-
-Technical constraint: PostgreSQL is the platform's standard relational database. Business
-constraint: launch before peak season. Assumption: carriers deliver webhooks within seconds of a
-scan. Dependency: the Order Management System exposes order ownership by order ID. An assumption
-is a risk until verified, so it goes into the RAID log with an owner and a verification step (for
-example, the proof of concept measures webhook latency).
-([Constraints, assumptions, dependencies, risks, and scope](../../learn/architecture-practice/constraints-risks-and-scope.mdx))
-
-</details>
-
-**10.** An ADR for AtlasMart's queue choice has been accepted. Six months later a better option
-appears. What do you do with the ADR?
-
-<details>
-<summary>Answer</summary>
-
-Leave it unchanged and write a new ADR that supersedes it, linking both ways. ADRs are a history
-of decisions with their context at the time; editing an accepted one destroys the record of why
-the earlier choice made sense.
-([Trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.mdx))
+([Record and review decisions](../../learn/architecture-practice/decisions-and-governance.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**11.** Build versus buy: AtlasMart could license a tracking-page SaaS product. Name three criteria
-that would favour buying, two that would favour building, and the question that usually decides it.
+**11.** Build: two people for four months at 10,000 a month each, then 4,000 a month. Buy: 10,000 for the
+start, 120 a month for each hall, and 1,000 a month of own work. Compare both over three years for 40 halls
+and for 60. What else decides?
 
 <details>
 <summary>Answer</summary>
 
-Favour buying: the capability is not a differentiator, time to market matters (peak season), and
-the vendor already integrates with the carriers. Favour building: the data and privacy constraint
-(no delivery addresses leaving the platform; NFR-6) and tight integration with the order system and
-identity provider. The deciding question: is this capability core to how AtlasMart competes, or a
-commodity? Commodities are bought; differentiators are built.
-([As-Is and To-Be architecture, gap analysis, and build vs buy](../../learn/architecture-practice/current-and-target-architecture.mdx))
+Building: 80,000 + 36 × 4,000 = 224,000. Buying for 40 halls: 10,000 + 172,800 + 36,000 = 218,800. For 60
+halls: 10,000 + 259,200 + 36,000 = 305,200. So the number of halls decides, and you should ask how sure it is.
+Calculate also what happens if building takes half as long again.
+
+Then ask whether this system makes you different from others. If not, there is much to be said for buying,
+even if it costs a little more. Look at the way out before you sign: which data do you get back, and in which
+form? What you have already spent does not count.
+
+([Comparing costs, build or buy, and vendors](../../learn/architecture-practice/comparing-costs-and-vendors.mdx))
 
 </details>
 
-**12.** The team wants NFR-1 tightened from 60 seconds to 5 seconds of freshness. Describe the
-trade-offs that change and what you would ask before agreeing.
+**12.** One machine can stop all sales. It did so twice last year, for three hours each time, with a loss of
+15,000 an hour. The repair costs 70,000 once and 1,500 a month, and would probably prevent one failure a year.
+How do you present this to the directors?
 
 <details>
 <summary>Answer</summary>
 
-Freshness trades against cost and complexity: a 5-second target makes the 30-second cache TTL
-unusable, pushes toward event-driven cache invalidation or push updates, tightens the queue's
-allowable backlog, and makes carrier latency (outside AtlasMart's control) the dominant risk.
-Ask: which customer outcome needs 5 seconds, how would we measure it end to end including the
-carrier, and what is the cost of the extra machinery against the support-call goal.
-([Quality attributes and trade-offs](../../learn/architecture-practice/quality-attributes-and-trade-offs.mdx))
+Start with the decision and not with the database: “We suggest spending 124,000 over three years, so that one
+broken machine no longer stops all sales.” It prevents 3 × 45,000 = 135,000 of losses. That is 11,000 more
+than it costs.
+
+Then say which number you trust least. If half of the customers come back later and buy anyway, only 67,500 is
+prevented, and the repair does not pay for itself. The directors must hear that from you. Promising that all
+failures will end would look better and be wrong. There may be other reasons, such as a contract. Then name
+them as reasons.
+
+([Presenting architecture to people who decide](../../learn/architecture-practice/presenting-architecture.mdx))
 
 </details>
 
-**13.** Explain why the Tracking API runs three instances when the capacity estimate shows one would
-carry the peak, and name the requirement that forces it.
+**13.** A new system shall replace an Excel list that is sent around every morning. The developers have drawn
+the new system. Which picture is missing? What must be in the plan for the list?
 
 <details>
 <summary>Answer</summary>
 
-NFR-2 (99.9% monthly) requires surviving a zone failure, the platform standard is three zones, and
-N+1 means the instances that remain after a failure must still carry the peak under the
-utilization target. The footprint is set by availability, not load.
-([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
+The picture of today. Follow the list and ask each person who gets it: “Who has it from you?” Usually somebody
+turns up whom nobody knew, such as the cleaning company.
+
+Then go through every arrow: new, changed, retired or unchanged. The list is “retired”, and this line is often
+forgotten. It needs a person and a date. Its readers must move, and you should check who still opens it; leave
+it out for one day and see who calls. While both exist, write down which one is right if they differ.
+Otherwise two truths live side by side for years.
+
+([From the current system to the target](../../learn/architecture-practice/current-and-target-architecture.mdx))
 
 </details>
 
-**14.** A new product launch has unknown demand; the peak factor could be anywhere from 3 to 15.
-How do you write the scale requirement and the operating plan so that you neither over-build nor
-fail on launch day?
+**14.** Prices are kept in two places, because there was no time. Each month, this costs two days. The clean
+solution takes 15 days. Do you build it? What if the system will be replaced in five months? How do you make
+sure that no third place appears?
 
 <details>
 <summary>Answer</summary>
 
-State the uncertainty explicitly: design for a peak factor of 3-5 with autoscaling, load-test to
-15, and define degradation behaviour (rate limiting, cached or simplified responses, load
-shedding of non-critical work) above the tested point. Put the shedding thresholds and the
-launch-day on-call plan in the requirements, and measure the actual peak so the next estimate
-replaces the guess.
-([Capacity estimation](../../learn/system-design/capacity-estimation.mdx) and
-[SLOs and error budgets](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx))
+The repair pays for itself after 15 ÷ 2 = 7.5 months. If the system stays for years, do it now. If it is
+replaced in five months, you pay 10 days for waiting and 15 for the repair, so leave it.
+
+Ugly code alone is no reason; what counts is what it costs you each month. Write down the shortcut with its
+reason, its price and an event at which it is due, such as “when a third place is needed”. “Later” never
+comes. And let a test in the build look for the third place. Its message should name the decision, not only
+say that a rule was broken.
+
+([Keep decisions true over the years](../../learn/architecture-practice/fitness-functions-and-technical-debt.mdx))
 
 </details>
 
-**15.** Design a lightweight governance process for a 40-engineer company that wants ADRs and design
-reviews without an architecture review board that blocks every change. What are the parts and what
-makes it lightweight?
+**15.** A company with 40 developers wants no more surprises in its architecture. A manager suggests a
+committee that approves every design. What do you suggest instead? How do you notice that it does not work?
 
 <details>
 <summary>Answer</summary>
 
-Parts: a short set of principles with rationale; ADRs required only for decisions that are
-expensive to reverse or cross team boundaries; a design review that is a conversation on a one-page
-design plus the ADR, with a clear "who must attend" rule; fitness functions in CI for the
-properties the principles protect; a technical-debt register reviewed quarterly. It is lightweight
-because approval is pushed to the team for reversible decisions, reviews are asynchronous by
-default, and the automated checks replace standing committees.
-([Trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.mdx))
+Sort decisions by the damage that a mistake could do. If something is easy to undo and affects one team, the
+team decides alone. If it is expensive to undo or affects others, the team writes one page, asks all who are
+affected and those who know the subject, and then decides itself. Only a few questions, such as those of the
+law, need an approval.
+
+Add about ten principles that really exclude something, and automatic checks for the most important ones. A
+bad sign is waiting: if a decision waits longer than it takes to think it through, people go around the
+process. Then the records describe decisions that were made somewhere else.
+
+([Record and review decisions](../../learn/architecture-practice/decisions-and-governance.mdx) and [Keep decisions true over the years](../../learn/architecture-practice/fitness-functions-and-technical-debt.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 12-15 explained without opening the answers: you are ready for the distributed systems and data
-  pages.
-- 8-11: reread the pages linked in the answers you missed; they are short.
-- Under 8: start again from [What does a Solutions Architect do?](../../learn/architecture-practice/the-solutions-architect-role.mdx)
-  and do the in-page labs rather than reading only.
+- 12 to 15 explained without opening the answers: go on with the [quiz on the design
+  method](./design-method.md), or write a decision record for something that you decided last month.
+- 8 to 11: read the lessons behind the answers you missed. They are short.
+- Under 8: start with [What does a solutions architect do?](../../learn/architecture-practice/the-solutions-architect-role.mdx), then
+  [Requirements](../../learn/architecture-practice/requirements.mdx). Do the tasks at the end of the lessons
+  in writing.

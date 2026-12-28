@@ -4,7 +4,7 @@ Two layers:
 
 * StaticChecks always runs (standard library only): the module declares no providers, the root
   example and its test assert exactly the AtlasMart prod prefixes, and those prefixes agree with
-  Python's ipaddress arithmetic and with the networking fundamentals page.
+  Python's ipaddress arithmetic and with the lesson on cloud network plans.
 * ToolChecks runs only when `terraform` or `tofu` is on PATH. It copies the lab to a temporary
   directory (so no .terraform/ directory, lock file, or state is ever written inside the
   repository) and runs fmt -check, init -backend=false, validate, and test in both roots.
@@ -22,11 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "labs" / "local" / "lab-15-infrastructure-module-and-static-checks"
 MODULE = LAB / "modules" / "network-plan"
 EXAMPLE = LAB / "atlasmart-prod"
-NETWORK_PAGE = ROOT / "docs" / "learn" / "networking-and-security" / "ip-routing-and-dns.md"
+NETWORK_PAGE = ROOT / "docs" / "learn" / "networking-and-security" / "cloud-network-plan.mdx"
 
 TOOL = shutil.which("terraform") or shutil.which("tofu")
 
-# The AtlasMart prod plan as documented on the networking page (zone blocks and per-zone tiers).
+# The AtlasMart prod plan as documented in the lesson (zone blocks and per-zone tiers).
 EXPECTED = {
     "a": {"zone": "10.10.0.0/18", "public": "10.10.0.0/22", "private-app": "10.10.16.0/20", "private-data": "10.10.32.0/22"},
     "b": {"zone": "10.10.64.0/18", "public": "10.10.64.0/22", "private-app": "10.10.80.0/20", "private-data": "10.10.96.0/22"},
@@ -95,13 +95,13 @@ class StaticChecks(unittest.TestCase):
                 self.assertEqual(str(subnet), EXPECTED[zone][tier], f"{zone}/{tier}")
         self.assertEqual([str(b) for b in zone_blocks[len(zones):]], [RESERVED])
 
-    def test_tftest_and_networking_page_agree_with_expected(self):
+    def test_tftest_and_lesson_agree_with_expected(self):
         tftest = (EXAMPLE / "tests" / "atlasmart_prod.tftest.hcl").read_text()
         page = NETWORK_PAGE.read_text()
         for zone, prefixes in EXPECTED.items():
             for tier, cidr in prefixes.items():
                 self.assertIn(f'"{cidr}"', tftest, f"{zone}/{tier} missing from tftest")
-                self.assertIn(f"`{cidr}`", page, f"{zone}/{tier} not on the networking page")
+                self.assertIn(f"`{cidr}`", page, f"{zone}/{tier} not in the lesson")
         self.assertIn(RESERVED, tftest)
         self.assertIn(RESERVED, page)
 

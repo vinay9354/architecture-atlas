@@ -4,218 +4,248 @@ description: "Twelve self-assessment questions across three levels for software 
 sidebar_label: "Quiz: Software architecture"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
-order domain (ADR-OD-001 and its services) and the Order Tracking System from the [software
-architecture](../../learn/software-and-apis/index.md) pages.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The shops and teams in the questions
+are invented, and so are their numbers.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** What is the difference between a layer and a tier, and why should each new tier be justified
-by a measured reason?
+**1.** In a meeting, two people argue: “hexagonal architecture or microservices?” Why is this not a choice?
+Which four questions should they answer instead?
 
 <details>
 <summary>Answer</summary>
 
-Layers are logical: presentation, business logic, and data access arranged in code, each
-depending on the one below. Tiers are physical: separate machines, as in three-tier
-(presentation, application, data). Every tier is a network hop that adds latency, so a tier
-should be added for a measured reason such as separate scaling or a security zone, not for
-symmetry.
+One word is about the code inside a program, the other about how many programs there are. You can have both,
+or neither.
+
+The four questions: how is the code arranged inside a program? How many parts are released separately? How do
+the parts talk to each other? Where does it run, and who shares it? A complete answer needs one entry for
+each. The second is the most expensive to change later, so spend most of the time there. Choosing one famous
+style for everything mixes up the four and leaves some of them open without anybody noticing.
+
 ([Architecture styles](../../learn/software-and-apis/architecture-styles.mdx))
 
 </details>
 
-**2.** What is temporal coupling between services, and how does publishing an event instead of
-making a synchronous call remove it?
+**2.** A small feature takes three days of work, but customers wait three weeks for it. The company has a team
+for the web pages, one for the server and one for the database. What does this have to do with architecture?
+Would faster programmers help?
 
 <details>
 <summary>Answer</summary>
 
-Temporal coupling means two parts must both be available, and fast, at the same moment for an
-operation to succeed; in a synchronous chain latencies add and availabilities multiply. With an
-event, the producer records the message and carries on, and the consumer processes it when it
-can, so a consumer outage becomes a delay instead of a failure. The price is eventual consistency,
-duplicates to handle idempotently, possible reordering, and harder tracing.
-([Microservices architecture](../../learn/software-and-apis/microservices.mdx))
+The parts of a system follow the teams that build it. Here, each feature crosses all three, and at each
+handover it waits until the next team has time. The waiting is most of the three weeks, so faster work saves
+hardly anything.
+
+Form teams that own one part of the business, from the page to the data, and change the code to match in small
+steps. New names alone do not help. If the “booking team” must still ask the database team for each column,
+nothing has changed. Count how many features need a second team. That number should fall.
+
+([Teams and architecture](../../learn/software-and-apis/teams-and-architecture.mdx))
 
 </details>
 
-**3.** Proxy and Decorator have the same shape. What distinguishes them, and what is the
-architectural echo of each?
+**3.** A program has three layers: web, rules, database. Why is it hard to test the rules without a database?
+What do a port and an adapter change?
 
 <details>
 <summary>Answer</summary>
 
-Both wrap an object behind the same interface; the intent differs. A Proxy controls access to a
-subject (lazy loading, caching, access checks, remote calls); a Decorator adds behaviour such as
-retries or metrics. Proxy's echo is the sidecar or ambassador process that intercepts traffic;
-Decorator's echo is a middleware chain or mesh policy wrapped around a service. Both proxies share
-a danger: they make a network call look local, so timeouts must be explicit.
-([Application design patterns](../../learn/software-and-apis/application-design-patterns.mdx))
+The rules use the database layer, so they know it. Each test then needs a database too.
+
+With a port, the rules themselves say what they need, in their own words: load this parcel, save this parcel.
+An adapter connects a technology to it, and in a test a simple dictionary takes its place. While the program
+runs, the calls still go from the rules to the database. What has turned around is the knowledge in the code.
+A port called `run_query(sql)` gains nothing, because it brings SQL back into the rules. And for a program
+with hardly any rules, plain layers are enough.
+
+([Ports and adapters](../../learn/software-and-apis/ports-and-adapters.mdx))
 
 </details>
 
-**4.** Why does an event-sourced write side almost always come with CQRS, while CQRS does not need
-event sourcing?
+**4.** A team says: “We do event sourcing, because our services send each other events.” How do you test
+whether that is true? How is CQRS related to it?
 
 <details>
 <summary>Answer</summary>
 
-An event-sourced write side stores only the event log, with no current-state columns to filter
-on, so queries need projections built from the events: that is CQRS. CQRS only separates the write
-model from read models; a conventional current-state write model can feed read models through an
-outbox or change data capture. They are separate decisions that happen to appear together.
-([Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
+Ask whether they could delete the tables with the current state and rebuild all of them from the events. If
+not, the table is the truth and the events only report changes. That is more common, and usually better.
+
+CQRS means a second model, made for reading. Event sourcing needs it in practice, because you cannot ask a
+list of events for “all accounts below zero”. The other direction does not hold: a normal table can feed a
+read model as well. So these are two decisions, and saying yes to one does not mean yes to both.
+
+([CQRS and event sourcing](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** In the order-domain comparison, Option A scored 340, B 355, and C 375 with weights of 20 for
-independent delivery and 20 for operating load. Recompute A, B, and C with 10 and 30 instead
-(scores: delivery A 1, B 3, C 5; operating load A 5, B 4, C 3) and say what the result means.
+**5.** Two options get points from 1 to 5. Releasing alone: A 2, B 5. Little work to operate: A 4, B 2.
+Surviving failures: A 3, B 4. Calculate both sums with the weights 40, 40, 20, and then with 20, 60, 20. What
+do you tell the management?
 
 <details>
 <summary>Answer</summary>
 
-Each total changes by 10 × (operating-load score − delivery score). A: 340 + 10 × (5 − 1) = 380.
-B: 355 + 10 × (4 − 3) = 365. C: 375 + 10 × (3 − 5) = 355. The monolith now wins. Option C is
-preferred only because AtlasMart judged release coupling and checkout isolation worth paying for,
-and its margin over B is small; that is why the ADR records B as the migration path to C.
+With 40, 40, 20, A gets 80 + 160 + 60 = 300 and B gets 200 + 80 + 80 = 360. With 20, 60, 20, A gets 40 + 240 +
+60 = 340 and B gets 100 + 120 + 80 = 300. The winner changes.
+
+So do not say “the table proves B”. Say what the decision depends on: is it worth more operating work if teams
+can release alone? That is a question the management can answer. Agree on the weights before you give points.
+Otherwise, somebody will move them until the favorite wins.
+
 ([Architecture styles](../../learn/software-and-apis/architecture-styles.mdx))
 
 </details>
 
-**6.** Place-order crosses three synchronous services (Checkout, Inventory, Payments) and three
-internal hops at an assumed 5 ms p95 each. Work out the chain's availability if each service targets
-99.95%, the availability at 99.99% each, and the share of the 300 ms p95 budget the hops consume.
+**6.** An order calls four services one after the other, and each works 99.9% of the time. How many hours a
+month (730 hours) can nobody order? Two of the four only send mails and collect statistics. What do you
+change?
 
 <details>
 <summary>Answer</summary>
 
-0.9995³ ≈ 0.9985, about 99.85%, below the 99.95% checkout target before counting the gateway.
-0.9999³ ≈ 0.9997, about 99.97%, which clears it; otherwise the path needs a degraded mode. Hops:
-3 × 5 ms = 15 ms, and 15 ÷ 300 = 5% of the budget. Latency is acceptable; the payment provider
-allowance (170 ms) decides whether NFR-3 is met, and it is the same in both designs.
-([Microservices architecture](../../learn/software-and-apis/microservices.mdx))
+0.999 multiplied four times by itself gives about 99.6%. That is 0.4% of 730 hours, or 2.9 hours a month.
+
+Ask only those services without whose answer you cannot go on. The other two get a message, which waits if
+they are down. Two services remain in the chain: 99.8%, about 1.5 hours. Writing the message must not get lost
+either, so it is stored together with the order. Running more copies of the mail service is the tempting way,
+but it only makes a link stronger that should not be there.
+
+([Microservices](../../learn/software-and-apis/microservices.mdx))
 
 </details>
 
-**7.** A notification send is wrapped in `RetryingChannel` (3 attempts), the HTTP client also retries
-3 times, and the platform sidecar retries 3 times. How many attempts can one logical send make during
-a provider outage, and what do you change? Separately, what does `MeteredChannel(RetryingChannel(sms))`
-measure that the reverse order does not?
+**7.** A class `Retrying` tries a call four times. The library below it tries three times, and the network
+layer twice. How many calls can one order cause if the partner is down? What does `Measured(Retrying(x))`
+measure, and what `Retrying(Measured(x))`?
 
 <details>
 <summary>Answer</summary>
 
-3 × 3 × 3 = 27 attempts per logical send, multiplying load on a struggling provider. Keep retries
-in one layer per hop, preferably the one that knows the call is idempotent, and remove the others.
-With the metering decorator outside, the metric measures the whole retried call; with it inside,
-it measures each attempt. The order is a design decision, written down at the composition root.
-([Application design patterns](../../learn/software-and-apis/application-design-patterns.mdx))
+4 × 3 × 2 = 24 calls, just when the partner is in trouble. Only one layer should repeat, the one that knows
+whether a repeat is harmless.
+
+`Measured` on the outside measures the time until the customer gets an answer, with all attempts and pauses.
+On the inside, it measures each attempt. Both numbers are useful, but they answer different questions, and a
+chart with the second one looks fine while customers wait. Such wrappers are called decorators: they have the
+same interface as the thing inside, so nobody who uses them notices the order. Write it down where the parts
+are put together.
+
+([Design patterns that earn their place](../../learn/software-and-apis/application-design-patterns.mdx))
 
 </details>
 
-**8.** AtlasMart adds a third Event Processor worker reading the same queue. What keeps one
-shipment's events in order, what still protects status when redelivery reorders events, and what
-eventually limits throughput?
+**8.** One team owns two services. In ten weeks, 12 of 15 releases changed both, and each of these cost an
+extra half day. Looking after a service costs one day in ten weeks. Merging would take 14 days. When has it
+paid off? What do you check first?
 
 <details>
 <summary>Answer</summary>
 
-Competing consumers lose ordering unless partitioned, so the workers consume with a partition or
-message-group key of shipment ID: one shipment's events go to one consumer at a time while other
-shipments proceed in parallel. Redelivery can still reorder events, so the status state machine
-(only legal transitions change status) remains the guard. Throughput scales with workers until the
-queue or the database saturates.
-([Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
+12 half days are 6 days, and one service less to look after saves 1 more. That is 7 days in ten weeks, so 14
+days are paid back after 20 weeks.
+
+Check first why they were split. If one of them must survive a failure of the other, or needs stricter
+protection, the border may still be worth its price. If the old reason is gone, merge in small steps: bring
+the code together but keep the wall between the modules, compare the answers, switch the calls, move the
+tables last. Tearing down the walls as well would bring back the old tangle.
+
+([When to merge services again](../../learn/software-and-apis/merging-services.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** An enthusiastic team proposes Option D for the order domain: 12-15 fine-grained services such
-as cart, pricing snapshot, refunds, and reservations. Make the case for or against.
+**9.** A car rental company wants the services Customer, Car, Contract and Invoice. “These are the things in
+our business,” says the developer. How do you test this before anyone builds it? What would you try as an
+alternative?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer rejects D (it scored 250, last) and keeps team-aligned services. Drivers: features
-would span several services owned by one team, so delivery gains little; more synchronous hops hurt
-place-order latency; more cross-service consistency means more sagas; and the operating load
-(pipelines, on-call, tracing) is heavy for a 40-engineer organization. Rule: start coarse, one
-service per bounded context, and split only for a measured need. Trade-off accepted: larger
-services. What would change it: a part with its own scaling, runtime, or security scope.
-([Architecture styles](../../learn/software-and-apis/architecture-styles.mdx),
-[Microservices](../../learn/software-and-apis/microservices.mdx))
+Take the last 20 or 30 change requests and count how many parts each one touches. With a cut by things, a wish
+such as “extend the rental by phone” usually touches three of the four.
+
+For the alternative, bring the people who do the work to a wall, collect what happens (“car returned”, “damage
+found”), and look for the places where other people take over and a word changes its meaning. For the counter,
+a car is a class and a price; for the workshop, it is one object with a frame number. So cut by work: booking,
+handing over, repairing, billing. Each part stores what it needs, without one shared “car”.
+
+([Finding boundaries with event storming](../../learn/software-and-apis/finding-service-boundaries.mdx))
 
 </details>
 
-**10.** Order Management must rename a field in `OrderShipped`, which Tracking, Payments, and
-Inventory consume. Design the rollout so that no release has to be coordinated.
+**10.** The event “order shipped” has the field `address`. It must become three fields. Three other teams read
+the event, and they need 2, 3 and 6 weeks. The log keeps events for 14 days. How do you do it without a common
+release day? When can the old form disappear?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer uses expand and contract: publish the new field alongside the old one; consumers
-are tolerant readers and migrate one at a time; consumer-driven contract tests and the event
-catalogue show who still reads the old field; remove it after a published deprecation date. The
-event carries a version field; a new event type with N and N-1 side by side is the last resort.
-Success measure: the share of releases needing a coordinated release stays near zero. Trade-off
-accepted: carrying both forms for a while. What would change it: a consumer released with its
-producer anyway.
-([Microservices architecture](../../learn/software-and-apis/microservices.mdx))
+First look for the cheap way: add the three fields with a default and go on filling the old one. Readers
+change when they have time, and nobody must wait. Remove `address` when no one reads it any more: after 6
+weeks at the earliest. Old events stay in the log for 14 days longer, so reckon with 8 weeks for programs that
+read them again.
+
+If the old form would be wrong, send two versions side by side, with the same event number in both, so that a
+reader who switches can recognize repeats. A schema registry checks the form. It cannot see that a field has
+got a new meaning.
+
+([Changing event schemas between teams](../../learn/software-and-apis/changing-event-schemas.mdx))
 
 </details>
 
-**11.** AtlasMart integrates two carriers. A developer proposes an Abstract Factory per carrier, a
-Template Method base class for imports, and a Builder for `ScanEvent`. What do you keep, and why?
+**11.** A 15-year-old system calculates insurance prices. The management wants a complete new one “on 1
+January”. What do you suggest? What is the greatest danger of your own plan?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer keeps an Adapter per carrier behind one interface plus a registry keyed by carrier
-ID: a new carrier is one class and one registry line. Adapters map vocabulary only and raise on
-unknown codes so they dead-letter. Reject the rest for now: a pattern earns its indirection only
-when the change it absorbs is likely; a frozen dataclass makes a Builder unnecessary; Template
-Method couples variants through inheritance. What would change it: each carrier needing its own
-signature scheme and file parser, the trigger for Abstract Factory.
-([Application design patterns](../../learn/software-and-apis/application-design-patterns.mdx))
+Replace it piece by piece. First build a switch in front that still sends everything to the old system. Then,
+for each kind of insurance: build it new, let both calculate while only the old result counts, explain each
+difference, move a small part of the customers, then all. Until the old code is removed, a setting brings you
+back.
+
+The new system must not learn the old codes; a layer at the border translates them. The danger is to stop at
+80%. The hard pieces remain, and you pay for two systems for years. So give the last step a date and a budget,
+and add nothing new to the old one.
+
+([Replacing a system piece by piece](../../learn/software-and-apis/strangler-fig-migration.mdx))
 
 </details>
 
-**12.** The customer order page combines the order from Order Management with shipment status from
-Tracking. When do you serve it by API composition, and when do you switch to a read model?
+**12.** A page shows orders, payments and parcels from three services. Today it asks all three each time.
+Someone wants a table made for this page, fed by events. When do you agree?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer starts with API composition: two services and low volume. Its drivers and limits:
-availability is the product of the called services', latency is the slowest call, and partial
-failure must be decided (fail, or return clearly marked partial data). Switch to an event-fed read
-model when volume, latency budgets, fan-out, or composition chains grow. Trade-off accepted then:
-read lag, a projector to run, and "as of" labels, with a direct read of one entity for
-read-your-latest.
-([Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx))
+Asking all three is right as long as it is fast enough. The slowest decides the time, so set a limit and
+decide which part the page can do without.
+
+A read model pays off if the page needs a form that the services cannot provide well, such as a list that is
+filtered by all three, or if reading disturbs their work. The number of queries alone is often no reason. The
+price is a program that keeps the table up to date and handles repeats, and data that is a little old. Show
+its age, and never decide a payment with it. If an index solves the problem, stop there.
+
+([CQRS and event sourcing](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx) and [Microservices](../../learn/software-and-apis/microservices.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: you are ready for the
-  [distributed systems](../../learn/distributed-systems/time-and-coordination.mdx)
-  and [application and API architecture](../../learn/software-and-apis/saas-tenancy.mdx)
-  pages.
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md) to see
-  competing consumers and retries in practice.
-- Under 6: start again from [Architecture styles](../../learn/software-and-apis/architecture-styles.mdx),
-  do its fitness-function lab, and then
-  [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md) rather than
-  reading only.
+- 10 to 12 explained without opening the answers: read how a shop divides its program in [Case study 02: Monolith to modular monolith and then microservices modernization](../../case-studies/monolith-to-modular-monolith-and-microservices.md), and look for a step
+  that you would not take.
+- 6 to 9: read the lessons behind the answers you missed. Then see in [Lab 16: Build a simple event-driven workflow](../labs/lab-16-event-driven-workflow.md) how services work together through events.
+- Under 6: start with [Architecture styles](../../learn/software-and-apis/architecture-styles.mdx) and
+  [Microservices](../../learn/software-and-apis/microservices.mdx). The other lessons are about details of
+  these two.

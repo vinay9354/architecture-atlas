@@ -163,7 +163,7 @@ state, without changing any real infrastructure.
 ...
 ```
 
-Every prefix matches the Step 3 table of the networking fundamentals page. No state file was written
+Every prefix matches the table in Step 2 of the lesson "Planning a cloud network". No state file was written
 (`plan` never writes state).
 
 ## Step 7 — Break it on purpose

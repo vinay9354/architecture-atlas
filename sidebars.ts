@@ -780,6 +780,7 @@ const sidebars: SidebarsConfig = {
     'case-studies/social-media-platform',
     'case-studies/video-streaming-platform',
     'case-studies/chat-application',
+    'case-studies/search-engine-with-crawler',
     'case-studies/highly-available-three-tier-web-application',
     'case-studies/monolith-to-modular-monolith-and-microservices',
     'case-studies/multi-tenant-saas-platform-with-tenant-isolation',

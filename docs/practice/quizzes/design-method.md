@@ -4,221 +4,247 @@ description: "Twelve self-assessment questions across three levels for the twelv
 sidebar_label: "Quiz: Design method"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the AtlasMart
-Order Tracking System traced through all twelve steps and the AtlasMart support agent assistant's AI decisions; they
-test how to apply the method, not the order of the list by rote.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The quiz is not about reciting the
+twelve steps. It asks what each step is good for. All examples and numbers are invented.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** The twelve steps are "a dependency order, not a waterfall". What does the order guarantee,
-and why is a design that never loops back to an earlier step a warning sign?
+**1.** The twelve steps have an order, but you may go back. What is the order good for? Why should you become
+suspicious if a design never went back?
 
 <details>
 <summary>Answer</summary>
 
-The order guarantees that no decision is made before its input exists: no store before the
-access patterns and the estimate, no style before the boundaries and data are known. Loops back
-are the method working: the estimate contradicts a requirement, data ownership moves a boundary,
-a cost reopens scope. A design with no loops usually means the later steps (resilience, cost)
-were not taken seriously enough to test the earlier ones.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+Each step needs something from the ones before. You cannot choose a database before you know the questions
+that it must answer, and you cannot size anything without numbers. The order says what you must know first,
+not that a step is finished.
+
+Later steps test the earlier ones. The failures may show that one check on every request uses up half of the
+allowed downtime. The costs may show that a requirement is not worth its price. If nothing ever sent you back,
+the late steps were probably filled in without a close look. Going through the list once, quickly and neatly,
+only looks like a method.
+
+([The design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
-**2.** Why does the method place "select the architecture style" at step 7, after contracts and
-data, when many teams start with it?
+**2.** A design begins with the words “With Kafka and twelve services we can …”. At which step do such names
+belong? What comes before them?
 
 <details>
 <summary>Answer</summary>
 
-The style should be a consequence of the requirements, the numbers, the boundaries, and the data,
-not the first decision. Choosing microservices before knowing the domains and the load leads to
-many services for a small team and a small system. For Order Tracking the earlier steps showed one
-team and small load, so the style became one small service with an event-driven ingest path
-(a queue absorbing carrier bursts), stated with the quality attributes that chose it, usually as
-an ADR.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+Product names come after step 7, when problem, requirements, numbers, borders, contracts, data and style are
+clear. Then “a queue, because the carriers send in bursts” becomes a product.
+
+If you begin with the product, you look for reasons afterwards and always find some. How many programs you
+need follows from the teams, the load and the borders. With one team and a small load, it is one program. Ask
+for each part of the drawing: to which requirement does it belong? If nobody can say, leave it out. A number
+in step 3 often ends the discussion within a minute.
+
+([The design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
-**3.** For an AI system, why does evaluation appear at step 2 and again at step 11, rather than
-only as a test before launch?
+**3.** “We take option A. It has only advantages.” Why does this convince nobody? How do you say it better in
+three short sentences?
 
 <details>
 <summary>Answer</summary>
 
-Model behaviour is probabilistic, so "good enough" must be a requirement written as a number
-before anything is built (for example accuracy on a fixed set, plus must-pass safety cases);
-otherwise every later choice is judged against "works in the demo". At step 11 the same
-criteria become a pipeline gate run on every model, prompt, or route change, because quality can
-regress without a code change. AtlasMart agreed its gate rule before any run.
-([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
+Each choice has a price. If you cannot name it, you have not looked long enough, or the other option was never
+serious.
+
+Say it like this: “We choose A over B because of this need. We accept this cost. We would change our mind if
+this happened.” For that, you compare the options with two to four needs that have numbers, and not with each
+other. A list of advantages and disadvantages has no end, and each line looks equally important. The third
+sentence is no weakness. It tells the reader in a year whether the reason still exists.
+
+([Compare options and explain your design](../../learn/system-design/presenting-a-design.mdx))
 
 </details>
 
-**4.** AtlasMart chose retrieval-augmented generation over fine-tuning for its support assistants.
-Explain the distinction the decision rests on.
+**4.** For a system with a language model, the question “what is good enough?” appears at step 2 and again at
+step 11. Why twice? Why is a good demonstration no answer?
 
 <details>
 <summary>Answer</summary>
 
-RAG fetches documents at request time, which suits facts that change and answers that must cite
-sources; fine-tuning adjusts weights on examples, which suits style, format, or a narrow task.
-AtlasMart's gap was in facts, not behaviour: policies change, answers must cite the 6,000 support
-documents, and readers differ by access label, which retrieval can filter before ranking and
-weights cannot. The two are often combined; here fine-tuning had nothing to fix.
-([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
+At step 2, you need it as a requirement: for example 90% of 200 fixed questions, and none of the 20 that must
+never go wrong. Without it, you cannot say whether a cheaper model would do.
+
+At step 11 it becomes a gate that every change must pass. Quality can fall although nobody touched the code,
+because the prompt, the documents or the model have changed. A demonstration shows a few questions, usually
+those that work. The same question can get another answer tomorrow. So decide on the number before you see the
+first result, or it will move until it fits.
+
+([The design method](../../learn/system-design/design-method.mdx) and [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** In a 45-minute design interview you reach the end of step 2 at minute 12. Using the page's
-time budget, how far behind are you, and how do you recover?
+**5.** You practice a design in 45 minutes. After steps 1 to 3, 17 minutes have passed. The checklist plans 3,
+5 and 4 minutes for them. How far behind are you? How do you save the rest?
 
 <details>
 <summary>Answer</summary>
 
-Steps 1 and 2 were budgeted at 3 + 5 = 8 minutes, so you are 4 minutes over. Steps 3 to 12 need
-4 + 3 + 4 + 7 + 2 + 3 + 3 + 6 + 2 + 3 = 37 minutes, and 33 remain. Keep data (7) and resilience
-(6), where interviewers probe; trim the estimate to rates, storage, and cache size, compress
-contracts and style, and give steps 8 to 12 a one-minute sketch each rather than leaving any
-blank, because breadth is scored before depth. Next time, cap requirements at five FRs and three
-NFRs and say the rest aloud as assumed.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+12 minutes were planned, so you are 5 behind. The other nine steps need 33 minutes, and 28 are left.
+
+Do not take the time from data and failures, where most designs succeed or fail. Take it from contracts, style
+and operation, and write one line there about what is open. A thin answer to all twelve steps is better than
+four perfect ones, because a missing step hides the largest mistakes. In an interview, say aloud what you are
+doing: “I assume 5,000 reads per second and go on.” Next time, limit the requirements to the three most
+important qualities.
+
+([The design method](../../learn/system-design/design-method.mdx) and [Compare options and explain your design](../../learn/system-design/presenting-a-design.mdx))
 
 </details>
 
-**6.** Show from the Order Tracking step-3 numbers why sharding and a distributed NoSQL store were
-dropped before anyone drew them.
+**6.** A library has 2 million page views and 300,000 changes a day. Each change stores 1 KB, for a year, in
+three copies. The peak is five times the average. Calculate reads and writes at the peak, and the storage.
+What do these numbers rule out?
 
 <details>
 <summary>Answer</summary>
 
-Writes: 480,000 scan events a day ÷ 86,400 ≈ 5.6/s, about 70/s at peak. Reads: 1.2 million a day
-≈ 13.9/s, 210/s at the sale-day design peak, a read:write ratio of 2.5 : 1. Storage is about
-430 GB at 13 months and the cache working set 1.8 GB. Tens of writes per second and a hot set
-that fits in memory are well within one PostgreSQL primary with a synchronous standby plus a
-Redis cache with a 30 s TTL. Step 3 shrank step 6: one of the method's loops back.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+Reads: 2,000,000 ÷ 86,400 = 23 a second, 116 at the peak. Writes: 3.5 a second, 17 at the peak. Storage:
+300,000 KB × 365 × 3 = about 330 GB, plus indexes.
+
+A single ordinary database can do that. A database on many servers, a streaming platform or a split by
+customer have no reason here. That is what step 3 is for: it ends discussions that would take weeks. “2
+million a day” only sounds large. Write down which numbers you guessed, and correct them after the launch. The
+weakest is usually how often people really look.
+
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
 
 </details>
 
-**7.** Compute the support assistants' busiest-hour load (15% of the day's 19,000 calls and 53.5M
-input plus 4.3M output tokens), and say what it decides about inference capacity.
+**7.** An app has 2 million users. 15% are active on a day, with 40 requests each. The peak is three times the
+average. A server handles 300 requests a second, a database 5,000 reads, and each request needs 10 reads. No
+part shall be more than 70% full. What becomes too small first? What do you do?
 
 <details>
 <summary>Answer</summary>
 
-Calls: 0.15 × 19,000 = 2,850 in the hour ≈ 0.79/s. Tokens: (53.5M + 4.3M) × 0.15 ≈ 8.67M in the
-hour ÷ 3,600 ≈ 2,408 tokens/s. Agent tasks alone: 450 × 3 × 3,000 ÷ 60 = 67,500 input tokens a
-minute. That is a provider quota to reserve through the gateway, not a GPU fleet: two GPUs for
-availability would cost 2 × 24 × 40 = 1,920 CU a day against 35.35 CU hosted. Capacity is a
-quota number at step 3, and the hosting choice at step 8 follows from it.
-([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
+300,000 × 40 = 12 million requests a day, 139 a second and 417 at the peak. The server is at 417 ÷ 300 = 139%,
+the database at 4,170 ÷ 5,000 = 83%. Both are above 70%, the server by more.
+
+Two servers would carry it exactly at 70%, so three leave room for a failure. For the database, first remove
+work: if a cache answers 80% of the reads, 834 remain. Copies of the database come later, and splitting the
+data much later. Counting users instead of load is the usual error: 2 million who come once a month would be a
+small system.
+
+([Growing a design from 1,000 to 100 million users](../../learn/system-design/growing-a-design.mdx))
 
 </details>
 
-**8.** The agent assistant's per-task limits are 8 model calls and 30,000 tokens. Check them against
-a typical task (3 calls at 3,000 input and 200 output tokens) and explain what the limits are for.
+**8.** A test shows that one server can handle 300 requests a second. Your peak is 240. How many servers do
+you use in a region with three data centers? A request takes 150 ms. How many are in progress at the same
+time?
 
 <details>
 <summary>Answer</summary>
 
-A typical task uses 3 × (3,000 + 200) = 9,600 tokens, so the cap allows about 3.1 times that,
-and 8 calls allow about 2.7 times the usual 3. Typical cost is 0.0057 CU a task, 17.1 CU a day for
-3,000 tasks. The limits are not for typical tasks: they stop a looping or manipulated agent from
-spending without bound, turn runaway behaviour into a visible failure, and give each task a
-worst-case cost the budget can plan for. They are AI cost controls attached at step 12 and
-enforced outside the model.
-([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
+For the load, one would be enough, though with 80% it is already quite full. For safety, take three, one in
+each data center. If one fails, the other two get 120 each, and that is fine.
+
+240 × 0.15 = 36 requests are in progress at any time, on all servers together. This formula, Little's law,
+also finds the hidden limits: with only 30 connections to the database, some would have to wait. Doubling one
+server instead of having three is the tempting way. It solves the question of load, which was not the problem.
+
+([Capacity estimation](../../learn/system-design/capacity-estimation.mdx) and [The design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** The tracking team now builds FR-4 (customers reschedule delivery). Apply the method to the
-change: which steps do you reopen, what does each produce, and what do you write against the rest?
+**9.** The parcel page exists. Now customers shall also be able to choose another delivery day. Must you go
+through all twelve steps again? What do you write down?
 
 <details>
 <summary>Answer</summary>
 
-Reopen only the steps the change touches. Step 2: FR-4 with acceptance criteria and its risk (the
-hub-departure signal the vendor may not deliver, which ranked it "Could"). Step 5: the reschedule
-operation with an idempotency key and error cases. Step 9: ownership checked on every request
-(NFR-5). Step 11: an SLI and alert for the new path. Step 12: an ADR or risk entry for the vendor
-dependency. Write "unchanged" against the others so a reviewer knows they were considered, not
-forgotten. Revisit step 3 if reschedule volume turns out material.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+Go through the list, and write “unchanged” where that is true. It takes five minutes and shows that you
+thought about it.
+
+Something changes at the requirements (until when may the day be changed?), at the contracts (a new call that
+may arrive twice), at security (does this parcel belong to this customer?), at the failures (the carrier does
+not answer) and at operation (how do we notice that changes get lost?). The numbers will hardly move. “It is
+only one more button” is the sentence with which the check of the owner is forgotten. If the change depends on
+a carrier that may not deliver, make it optional.
+
+([The design method](../../learn/system-design/design-method.mdx))
 
 </details>
 
-**10.** You are asked to design AtlasMart's live shopping video, where a single event can reach
-100,000 viewers at 3 Mbit/s each. Breadth first or depth first? Give the decision, the driver, and
-what would change it.
+**10.** An app shows free places in 600 car parks. At the peak, 30,000 people have it open. A place count may
+be 30 seconds old. Compare: phones ask every 15 seconds and a network of copies keeps each answer for 10
+seconds, or each phone keeps a connection open.
 
 <details>
 <summary>Answer</summary>
 
-Decision: a thin breadth-first pass through all twelve steps, then go deep where it shows the
-risk. Step 3 makes the risk obvious: 100,000 × 3 Mbit/s = 300 Gbit/s, which only a CDN can carry,
-so delivery (steps 8 and 10: CDNs, origin shielding, failure of an edge mid-event) and the buy-path
-spike get most of the time. A reference architecture (the media page) is a fair start if its
-assumptions are checked. Trade-off: shallower treatment of low-risk steps. Go depth first from
-the start only when the dominating number is known before you begin.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+Asking causes 30,000 ÷ 15 = 2,000 requests a second. But your servers see at most 600 ÷ 10 = 60, because there
+is one copy for each car park. (A real network has several places, so expect a multiple.) At worst, a number
+is 10 + 15 = 25 seconds old, plus the time until the car park reports.
+
+That fits if car parks report within 5 seconds. Open connections are faster, but nobody needs that, and 30,000
+of them must be spread, watched and moved at each release. Choose asking, and say when you would change your
+mind: if the city wants to show every single place live.
+
+([Compare options and explain your design](../../learn/system-design/presenting-a-design.mdx))
 
 </details>
 
-**11.** The support team wants the agent assistant to issue refunds under 20.00 without human
-approval. Which AI decisions does this reopen, and what does a strong answer require before
-agreeing?
+**11.** A design uses the language model of a provider. Shortly before the end, a new rule arrives: no text
+may leave the company's own data center. Go through the steps. What changes, and what must be in the record?
 
 <details>
 <summary>Answer</summary>
 
-It moves a write from proposals only to bounded autonomy, reopening autonomy and approvals, tool
-permissions, evaluation, and cost controls. Today every write is human-approved (about 600
-proposals a day). Require evidence first: approval history showing how often agents change or
-reject small refunds, new must-pass cases (injection asking for a refund), a canary. Then bound
-it: per-day spend limit, idempotency keys, identity of the acting human recorded, kill switch.
-Trade-off: fewer clicks against an unreviewed loss. A rising override rate reverses it.
-([The architecture design method](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems))
+The rule enters at step 2 as a constraint. Write down who says so and ask whether it is a law or a wish. At
+step 8, the hosting changes: a model with open weights on your own machines. So the model must be tested again
+with the same questions.
+
+Step 3 gets a new meaning, because tokens per second now decide how many graphics processors you buy. Step 10
+needs another spare: a second machine, or an answer without a model. Step 12 gets much more expensive. The
+record says that the rule forced this, what it costs, and when to look again. The old record stays and is
+marked as replaced.
+
+([The design method](../../learn/system-design/design-method.mdx) and [Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx))
 
 </details>
 
-**12.** A new constraint arrives: no prompt may leave AtlasMart's own infrastructure. Walk the
-change through the method. What changes, and what does a strong answer record?
+**12.** A startup with 3,000 users and four developers shows you its plan: two regions, eight services, a
+split database. “We want to be ready for growth.” What do you advise? What should it really do early?
 
 <details>
 <summary>Answer</summary>
 
-It enters at step 2 as a constraint and flips managed versus self-hosted at step 8: open-weight
-models on AtlasMart's own GPUs. Model selection reopens (re-run golden set v3 and the gate on the
-candidate); inference capacity becomes hardware sized from about 2,408 tokens/s at the busiest
-hour against measured per-GPU throughput; fallback can no longer be a second provider, so it
-becomes a second self-hosted deployment, then sources only or the human queue. Cost at step 12
-rises from 35.35 to at least 1,920 CU a day before staff, accepted because the constraint
-forces it, and recorded in ADRs that supersede the hosted-API decisions.
-([The architecture design method](../../learn/system-design/design-method.mdx))
+Calculate the load. With 3,000 users, it is probably below ten requests a second, and one server with a
+database is enough. The large plan costs money and, above all, time in which the four learn nothing about
+their customers.
+
+Do the things that are cheap now and hard later: servers that keep nothing important to themselves, files
+outside the database, identifiers that stay unique across machines, and backups that were restored once. Write
+down the next limit and the number that warns you, such as “database above 70% at the peak”. Then grow when a
+measurement says so, and not when a famous company writes about it.
+
+([Growing a design from 1,000 to 100 million users](../../learn/system-design/growing-a-design.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: run the page's timed rehearsal on a full exercise,
-  the [URL shortener](../design-exercises/url-shortener.md) or the
-  [rate limiter](../design-exercises/rate-limiter.md).
-- 6-9: reread the [design method](../../learn/system-design/design-method.mdx), copy its one-page
-  checklist, and use it on one guided exercise from the
-  [application design exercises](../design-exercises/application-design-exercises.md);
-  for AI questions you missed, work one brief from the
-  [AI platform exercises](../design-exercises/ai-platform-exercises.md).
-- Under 6: go back to the pages steps 2 and 3 apply,
-  [functional vs non-functional requirements](../../learn/architecture-practice/requirements.mdx)
-  and [capacity estimation](../../learn/system-design/capacity-estimation.mdx), then return.
+- 10 to 12 explained without opening the answers: take the [Exercise: design a URL shortener](../design-exercises/url-shortener.md), set a timer for 45 minutes, and mark each step as done,
+  half done or missing.
+- 6 to 9: read the lessons behind the answers you missed. Copy the checklist from [The design method](../../learn/system-design/design-method.mdx), and use it for one problem from the [Application design exercises](../design-exercises/application-design-exercises.md).
+- Under 6: go back to steps 2 and 3. [Requirements](../../learn/architecture-practice/requirements.mdx) and
+  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx) explain them slowly.

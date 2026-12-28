@@ -4,235 +4,238 @@ description: "Twelve self-assessment questions across three levels for architect
 sidebar_label: "Quiz: Frameworks and reference models"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-Order Tracking Well-Architected review, its CAF gap table for the 120-application migration, and its framework kit.
-They test how to use frameworks, not how their documents are organized: no pillar lists, version numbers, or
-publication dates.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions are about using
+frameworks, reviews and ready-made designs well. You need not know any list of pillars or phases by heart.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** Three requests reach the architecture team in one week: "Is the checkout service ready for
-sale day?", "Are we organized to migrate 120 applications?", and "How do our business capabilities,
-applications, and platforms fit together over the next three years?" Which family of framework fits
-each, and why?
+**1.** Three questions arrive in one week: “Is the shop ready for the sale?”, “What keeps us from moving 120
+programs to the cloud?” and “Which systems do we have, and which should we have?” Which kind of framework fits
+each? What happens if you take the wrong one?
 
 <details>
 <summary>Answer</summary>
 
-Checkout readiness: a Well-Architected framework, whose unit is one workload judged against
-pillars. Migration readiness: a cloud adoption framework, whose unit is the organization and its
-cloud operating model (who decides, builds, runs, secures, pays). The three-year fit: an
-enterprise architecture framework, whose unit is the whole portfolio. Picking the wrong unit gives
-the wrong questions: a workload review never asks who approves a migration wave.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
+The first is about one system: a well-architected framework. The second is about the organization, so take a
+cloud adoption framework: who decides, pays, builds and operates? The third is about the whole company:
+enterprise architecture.
+
+With the wrong one you get right answers to a question that nobody asked. A review of the shop never notices
+that nobody may approve the evening of a move.
+
+([Moving to the cloud: what the company has to settle](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
 
 </details>
 
-**2.** A Well-Architected review has no pass mark. What, then, does a finding become, and why is an
-"accepted" risk different from an ignored one?
+**2.** A well-architected review gives no grade. What comes out of it instead? What is the difference between
+a risk that was accepted and one that was ignored?
 
 <details>
 <summary>Answer</summary>
 
-A finding is a missed best practice graded by risk (high risk: foundational, must-do; medium
-risk: enabling), tied to an NFR and backed by the evidence seen. It goes into a prioritized
-improvement plan with an owner and a date, and the milestone lets the next review show progress.
-An accepted risk is a decision by a named owner that the business context justifies it, recorded
-in an ADR, as AtlasMart did for the idle replica floor that NFR-2 requires. Security and
-operational excellence are generally not traded away; an accepted security risk needs an end date.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
+A short list: each finding with how bad it would be, how much work it is, and what was decided. The review is
+over when something has been repaired, not when the report is written.
+
+An accepted risk has a name under it. Somebody who may decide it knows the cost, signs, and sets a day to look
+again, for example for a second region that would double the cost. An ignored risk stands in a report that
+nobody opens. Writing “known” next to it does not turn one into the other.
+
+([Well-architected frameworks: review a system with a list of questions](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
-**3.** Frameworks come in kinds: methods, classification schemas, notations, practice frameworks,
-control frameworks, design principles. Why does knowing a framework's kind tell you whether it will
-clash with one you already use?
+**3.** A company uses TOGAF, C4 and the NIST CSF side by side without trouble. Then a second way of approving
+changes arrives, and there is a quarrel. Why did the first three not disturb each other?
 
 <details>
 <summary>Answer</summary>
 
-Frameworks of different kinds answer different questions and combine: a method, a notation, a
-control framework, and a practice framework can sit side by side, each owning its question.
-Frameworks of the same kind applied to the same question compete: two change processes or two risk
-registers produce two sets of artifacts and one is ignored. Notations are the nuance: C4 and
-ArchiMate coexist because they serve different audiences (system and enterprise views), not the
-same question twice.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
+They answer different questions: how to plan a change across the company, how to draw a system, and who is
+responsible for security and how to prove it. Frameworks for the same question compete. With two ways of
+approving changes, people ignore both in the end.
+
+So ask which question a new framework answers, and whether you already have an answer. Counting frameworks
+says little. Drawings are a small exception: engineers and the managers of the whole company may have
+different ones.
+
+([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
-**4.** Adoption frameworks list governance, security, and operations alongside strategy, planning,
-and migration. Why is reading them as a sequence (migrate first, govern later) the most common and
-most expensive mistake?
+**4.** In drawings of cloud adoption, governance, security and operation often stand on the right or at the
+bottom. Which mistake does this invite, and what does it cost?
 
 <details>
 <summary>Answer</summary>
 
-Governance, security, and operations apply to the whole environment and run continuously, so they
-must ship with the first production account. Read as phases after migration, workloads land in
-accounts without guardrails, tagging, the log archive, detective controls, or monitoring, and every
-one has to be retrofitted while teams are busy. The guardrails are cheapest when the landing zone
-is empty.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
+People read it as an order: move first, make it safe later. But the first application already needs logs, a
+responsible person and a limit on cost. If they are missing, each account must be repaired afterwards, while
+the teams are busy with the next move.
+
+These subjects begin with the first account and never end. A small baseline that every new account gets by
+itself is enough at the start. Building the perfect foundation for a year is the opposite mistake.
+
+([Moving to the cloud: what the company has to settle](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx) and [Landing zones: a new account that is safe from the first day](../../learn/cloud-and-platforms/landing-zones.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** Finding R1 says the tracking event store (about 143 GB per copy) has never been restored at full size against
-the 1-hour RTO. If validation and replay are expected to take 20 minutes of that hour, what restore
-throughput must a rehearsal demonstrate, and why does that keep R1 a high-risk issue?
+**5.** A database has 900 GB. The goal is to run again one hour after a failure, and checking the data takes
+20 minutes of that hour. In a test, a copy of 100 GB came back in 10 minutes. Is the goal met? What do you
+write into the review?
 
 <details>
 <summary>Answer</summary>
 
-The restore must finish in 40 minutes = 2,400 s: 143,000 MB ÷ 2,400 s ≈ 60 MB/s sustained,
-about 50% more than the 40 MB/s that would be needed if the whole hour were available. Nobody
-knows whether the database service reaches either figure, because only a small copy was tested:
-that proves the procedure, not the duration. NFR-7 is a tier 1 commitment the evidence does not
-support, so the risk stays high until a timed, full-size rehearsal passes.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
+40 minutes remain for the restore: 900,000 MB ÷ 2,400 s = 375 MB a second. The test reached 100,000 MB ÷ 600 s
+= 167 MB a second. At that speed the full restore takes 90 minutes, and 110 with the check.
+
+So the finding is “goal of one hour not met”, with a high risk, and the proof is missing for the full size.
+“Backups run every night” would be an answer, not a proof. Find another method or less data in the main
+database, or have somebody accept a longer goal. Then test with all 900 GB.
+
+([Well-architected frameworks: review a system with a list of questions](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
-**6.** Two weeks before the first migration wave, AtlasMart's CAF gap table lists ten gaps, four
-of them High. Which do you act on, in what order, and what happens to the rest?
+**6.** A city administration wants to move ten applications by June. Its list has seven gaps. Among them:
+nobody may approve the evening of a move, nobody installs updates on moved servers, and nobody can say when
+the old basement may be closed. Which do you work on first? What does each line of the list need?
 
 <details>
 <summary>Answer</summary>
 
-Act on the High gaps that block the next milestones: the VM baseline (gap 6) first, because wave 1
-rehosts virtual machines and the landing zone has no patching, backup, or agent baseline; the
-cutover decision-rights ADR (gap 4) before the pilot wave; the missing owner team for rehosted
-applications (gap 2) escalated as a staffing decision; the private link (gap 7) tracked as a wave 5
-dependency. The other six are parked with owners and a review date at the end of wave 2. Each
-gap is a symptom with an owner and a closing artefact, not a maturity score.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
+Ask of each gap: does it stop June? The first two do. The approval is a decision that takes the right person
+an hour. The updates need work from the platform team. The basement does not stop June, so it waits, but it
+keeps its owner.
+
+Each line needs what you can see today, an owner, and what closes the gap. A grade such as “governance: 2.5
+out of 5” tells nobody what to do on Monday. The architect cannot close every gap, and exactly those must be
+carried to the person who can.
+
+([Moving to the cloud: what the company has to settle](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx))
 
 </details>
 
-**7.** One tier-1 design review costs 10 person-hours (five reviewers reading for an hour, then a
-1-hour meeting). Internal audit asks for a separate COBIT evidence session and the security team for
-a separate CSF review per tier-1 service, each the same size. What does that cost a year for
-AtlasMart's three tier-1 services, and what is the alternative?
+**7.** A concert opens at 10:00. Its scenario: 8,000 people sign in between 9:55 and 10:00, and all can buy at
+10:00. A partner runs the sign-in and handles 20 a second. Is the scenario met? What do you call this finding,
+and what could you change?
 
 <details>
 <summary>Answer</summary>
 
-Today: 3 services × 10 person-hours = 30 person-hours a year. With two extra sessions per
-service: 3 × 3 × 10 = 90 person-hours, three times as much, mostly re-presenting the same
-diagrams, threat model, SLOs, and ADRs. The alternative is the crosswalk: map each section of the
-one review to the CSF function and COBIT objective it evidences once, and hand auditors the
-mapped evidence. Keep design review and control evidence separate as activities while sharing the
-artifacts.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
+8,000 ÷ 20 = 400 seconds, but there are only 300. The last ones get in at 10:01:40. This is a risk: a decision
+that endangers a goal. Nothing on the drawing showed it, because the box “sign-in” looks the same with any
+number.
+
+Open a waiting page at 9:30, and 8,000 sign-ins over 30 minutes are 4 to 5 a second. Write it down together
+with the theme behind it: at the most important moment, everything depends on a service that is not yours.
+
+([Test an architecture with scenarios](../../learn/architecture-practice/evaluating-an-architecture.mdx))
 
 </details>
 
-**8.** A provider checklist asks "Do you use service X to rotate partner webhook secrets?" Rewrite
-it for AtlasMart's vendor-neutral question bank and grade the Order Tracking answer.
+**8.** A list of questions from a provider says: “Do you use service X to exchange the secrets of your
+partners?” Turn it into a question that fits any provider. What would be a good proof, and how do you write a
+finding?
 
 <details>
 <summary>Answer</summary>
 
-Strip the product and keep the capability: "Can a partner's signing secret be rotated without
-rejecting valid requests, with an overlap during which two secrets are accepted, and is the
-procedure documented?" Map it to a quality attribute (security) and an NFR (NFR-5). Evidence: HMAC
-verification with one secret per carrier and no overlap period, so the gap (S1) is a medium risk,
-low effort, closed next sprint by accepting two secrets during rotation. The finding names a
-capability gap, never a product to buy.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
+Ask for the ability: “Can we replace a partner's secret without refusing valid requests, and who does it?” A
+good proof is the record of the last exchange, not “yes, we could”.
+
+A finding names what is missing: “we cannot replace a secret without a break in service”. “Service X is
+missing” is a product to buy, and the author of the list sells it. With questions like this, you can also
+review systems in your own data center.
+
+([Well-architected frameworks: review a system with a list of questions](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** You inherit a framework kit of fourteen pieces: notations, review templates, registers, and
-ceremonies. Design the process that decides what stays. What does a strong answer contain?
+**9.** You take over fourteen templates, lists and regular meetings from your predecessor, all from well-known
+frameworks. How do you decide what stays?
 
 <details>
 <summary>Answer</summary>
 
-The decision rule: each piece must name the decision it improves; ask of every artifact "which
-decision did this change in the last year?" and drop pieces with no answer, recording why in an
-ADR. Drivers: framework theatre and framework collecting (two pieces answering the same question)
-cost reading and maintenance time. Keep insurance pieces (an incident severity scale, a DR runbook
-format) that rarely change decisions but matter on the day, reviewed on game days. Tailor
-survivors in writing with an owner and a yearly check, embed them in existing templates and
-pipelines, and crosswalk where two frameworks must both be served. Revisit when a regulator,
-auditor, or acquirer requires a specific framework.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
+Ask of each: which decision did this change in the last year? What has no answer goes, and half a page says
+why. If two pieces answer the same question, keep one. If two authorities need proof, do the work once and
+make a crosswalk that shows which part answers which question.
+
+Be fair to things for rare events. An emergency plan may lie there for years and still be worth it. Throwing
+everything away on the first day is as thoughtless as keeping everything. Each piece that stays gets somebody
+who looks after it.
+
+([Enterprise architecture frameworks](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
 
 </details>
 
-**10.** Leadership wants a single Well-Architected score per product team on a dashboard, ranked,
-to drive improvement across AtlasMart's eight teams. How do you meet the need without breaking the
-practice?
+**10.** The management wants a table that ranks the eight teams by the result of their reviews, “to motivate
+them”. What do you answer, and what do you offer instead?
 
 <details>
 <summary>Answer</summary>
 
-Decline the league table, meet the need behind it. A ranked score turns reviews into audits:
-teams hide gaps, answer "yes" without evidence, and clean reviews are rewarded over closed risks.
-Instead report, per workload, open high-risk issues and their age against its own earlier
-milestones, and, across the portfolio, the themes that recur (restores never rehearsed, no unit
-cost, secrets rotated by hand) so the platform fixes them once for every team. Trade-off: no
-single number to compare teams. It changes only if the board needs a cross-team indicator, and
-then it should count closed risks, not scores.
-([Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
+Do not rank. Whoever is afraid of the result answers as in an examination: carefully, and not completely. The
+table would get better and the systems would not.
+
+The management has a real need: is the risk getting smaller? Show for each system the serious findings that
+are open, and since when, compared with its own last review. Show also what many teams lack, for example a
+tested restore. That is worth solving once for all. If one number is demanded, count closed risks.
+
+([Well-architected frameworks: review a system with a list of questions](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
 
 </details>
 
-**11.** Suppose the warehouse system migration lands on a second cloud provider. How should
-AtlasMart run adoption and workload reviews across two providers? Give the decision, the drivers,
-and what would change it.
+**11.** A year ago your team decided that contact data stays in the order system. Today it is found in three
+other places, and nobody did it on purpose. How do you keep a decision true? Where are the limits?
 
 <details>
 <summary>Answer</summary>
 
-Adoption: one CAF per assessment, named and dated, used as a checklist rather than a programme;
-do not merge two providers' frameworks unless the organization is writing its own multi-cloud
-standard, which is a project in itself. Workload reviews: a version-controlled, vendor-neutral
-question bank, with provider-specific questions in separate sections, answers kept beside the
-ADRs. Drivers: neutrality, comparability across providers, and frameworks that change structure
-often (cite page and date checked). Product suggestions still go through ADRs. Revisit if multi-cloud
-becomes the standard for many workloads.
-([Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx) and
-[Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx))
+Let a program check it. A test that looks for columns such as address or phone in the other systems runs with
+each change. Its message names the decision, so the developer can read the reason. Then there are two good
+endings: find another way, or propose openly to change the decision.
+
+A reminder in the next meeting is forgotten on the next busy day. The check has limits too: a column called
+`note` can contain an address. And a rule that no program can check belongs on the list of questions for the
+review.
+
+([Keep decisions true over the years](../../learn/architecture-practice/fitness-functions-and-technical-debt.mdx) and [Record and review decisions](../../learn/architecture-practice/decisions-and-governance.mdx))
 
 </details>
 
-**12.** A team proposes building AtlasMart's EU analytics platform by copying a provider's reference
-architecture diagram. How do you use a reference architecture well, and when is wholesale adoption
-of any framework the right call?
+**12.** A team wants to build a data platform exactly like the reference architecture of its provider.
+“Experts designed it, so it is good.” What do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-A reference architecture encodes decisions already reviewed, which is its value, but also someone
-else's constraints. Read its assumptions first (residency, scale, team size, managed services),
-copy the reasoning rather than the diagram where constraints differ, and record each deviation in
-an ADR. Wholesale adoption is right only when a regulator, contract, or acquirer requires that
-specific framework; otherwise tailor the smallest piece that improves a named decision. Trade-off:
-adapting costs design time up front, against inheriting a mismatch that surfaces in production.
-([Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx))
+Use it as a starting shape, not as a proof. It solves a common problem, but it does not know your goals: how
+much data, how many people look after it, where the data must stay.
+
+Collect your scenarios with numbers and walk the most important ones through the design. Which decision takes
+care of each? Is that enough, in numbers? Look above all for scenarios that nothing takes care of, because
+what was left out is the most frequent kind of risk. Change what does not fit, and write down why. For a
+system that is small and easy to undo, just try it.
+
+([Test an architecture with scenarios](../../learn/architecture-practice/evaluating-an-architecture.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: you are ready to run a review; try the
-  [design method](../../learn/system-design/design-method.mdx) next.
-- 6-9: reread the pages linked in the answers you missed, then do the in-page labs: the
-  vendor-neutral review on [Well-Architected frameworks](../../learn/cloud-and-platforms/well-architected-frameworks.mdx),
-  the one-hour gap review on [Cloud adoption frameworks](../../learn/cloud-and-platforms/cloud-adoption-frameworks.mdx),
-  and the theatre audit on
-  [Architecture frameworks and reference models](../../learn/enterprise-and-industry/enterprise-architecture-frameworks.mdx).
-- Under 6: start from the [section overview](../../learn/architecture-practice/evaluating-an-architecture.mdx) and the
-  [trade-offs, principles, ADRs, and governance](../../learn/architecture-practice/decisions-and-governance.mdx)
-  page, because every framework question here ends in an ADR.
+- 10 to 12 explained without opening the answers: hold a small review yourself. [Test an architecture with scenarios](../../learn/architecture-practice/evaluating-an-architecture.mdx) has a plan for one afternoon.
+- 6 to 9: go back to the lessons behind your wrong answers. Then write three questions for a system that you
+  know, and ask for a proof for each.
+- Under 6: start with [Well-architected frameworks: review a system with a list of questions](../../learn/cloud-and-platforms/well-architected-frameworks.mdx) and [Record and review decisions](../../learn/architecture-practice/decisions-and-governance.mdx), because many answers here end in
+  a written decision.

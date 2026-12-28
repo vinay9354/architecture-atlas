@@ -1,0 +1,635 @@
+---
+title: Search engine with its own crawler
+description: How a small company reads 2 billion public web pages without hurting the sites it visits, turns them into an index, and answers a search in under 300 ms.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseSearchEngine} from '@site/src/viz/scenarios/case-search-engine';
+
+Somebody in a small Dutch town searches for a parking permit. The right page exists. It is on the town's website, it is called “Form 12”, and it
+does not contain the word “permit” once. The answer must be on the screen before the person starts to wonder.
+
+To give it, a search engine must have read that page earlier, together with 2 billion others. None of them belongs to the search engine, and nobody asked for
+the visit. This case study is about both sides: answering fast, and being a good guest.
+
+**Sorrel** is a fictional company in the Netherlands. It runs a search engine for public information in Dutch, German, French and Danish: town halls,
+schools, health services, associations, museums, local news. All its numbers on this page are assumptions or are calculated from them, unless a source is named.
+
+Four words first:
+
+- The **crawler** is the program that fetches web pages, finds the links in them, and follows those.
+- The **frontier** is its to-do list: all addresses it knows, and when to visit each one.
+- An **inverted index** lists for each word the pages that contain it. [How a search index works](../learn/system-design/search-index.mdx) explains
+  it, together with the text score that puts good matches first.
+- A **shard** is one part of the index, holding a part of the pages.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business | [Why own an index at all](#why-own-an-index-at-all) |
+| 2. Requirements | [Two kinds of promises](#two-kinds-of-promises) |
+| 3. Scale | [2 billion pages, 2,000 visits per second](#2-billion-pages-2000-visits-per-second) |
+| 4. Architecture selection | [Files that never change](#files-that-never-change) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [Two conversations: with websites and with customers](#two-conversations-with-websites-and-with-customers) |
+| 7. Data | [Raw pages](#keep-the-raw-pages), [the index in slices](#an-index-built-in-slices), [removal](#gone-means-gone) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Everything the crawler reads is hostile](#everything-the-crawler-reads-is-hostile) |
+| 11. Availability and recovery | [What can fail](#what-can-fail-and-what-users-notice) |
+| 12. Performance | [Sixty answers for one search](#sixty-answers-for-one-search), [ten times the load](#what-breaks-first-at-ten-times-the-load) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [A new index goes live, and comes back](#a-new-index-goes-live-and-comes-back) |
+| 15. Cost | [The bill](#the-bill-searching-costs-more-than-crawling) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+The crawler itself fills three sections: [politeness](#the-frontier-who-is-next-and-who-must-wait), [traps and duplicates](#endless-calendars-and-pages-that-exist-twice) and
+[when to come back](#when-to-visit-a-page-again).
+
+## Why own an index at all
+
+About 1,200 public libraries, broadcasters and authorities put Sorrel's search box on their websites. They pay 6 euros for 1,000 searches, and they pay because
+there are no advertisements and nobody records what a visitor searched for.
+
+Today Sorrel has no index. It buys results from a larger search company. Three things hurt:
+
+- **The price.** A typical list price for such results is 5 dollars for 1,000 searches (the search plan of Brave, December 2026). At 600 million searches a month, that is 3 million a month.
+  We treat euro and dollar as equal on this page, since only the proportions matter.
+- **The dependence.** A supplier can stop. Microsoft shut down its Bing Search APIs on 11 August 2025.
+- **The gaps.** The page of a small town matters to Sorrel, but not to a supplier who thinks of the whole world.
+
+Success, agreed with the owners:
+
+| Goal | Number |
+| --- | --- |
+| Full cost of 1,000 searches | Under 1 euro, people included |
+| Local news in the index | Within 1 hour |
+| Websites that had a problem because of us | 0 |
+
+The last goal is not only kindness. A search engine that is blocked by town halls has no product.
+
+## Two kinds of promises
+
+The system crawls public pages, answers searches in four languages, and takes pages out again when it must.
+
+| Promise | Target | Reason |
+| --- | --- | --- |
+| To users: time until the results arrive | 300 ms for 95 of 100 searches | The box sits in other people's pages and must not feel slower than they do |
+| To users: availability | 99.9% a month | That allows 43 minutes in 30 days |
+| To users: completeness | At least 59 of 60 index parts answer | One missing part costs 1.7% of the pages |
+| To websites: requests at the same time | 1 for each site | A small server may have only a few workers |
+| To websites: pause between two requests | 5 seconds, unless the site is known to be strong | See the frontier below |
+| To everyone: a justified removal | Out of the results within 5 minutes of the decision | The harm is in being found |
+
+Left out on purpose: images and videos, pages behind a login, results that depend on the person, and the rest of the web. Scripts in
+pages are not run, because that would multiply the computing time.
+
+## 2 billion pages, 2,000 visits per second
+
+How big is a web page? The nonprofit Common Crawl publishes a crawl of the web nearly every month. In November 2026 it had 2.2 billion pages, with these averages: **191 KB of HTML per page, 44 KB when compressed, and 3 KB of compressed plain text.** Everything else on a page is markup and scripts.
+
+### What a day of crawling looks like
+
+Pages are [visited again](#when-to-visit-a-page-again) at different speeds.
+
+| Group | Pages | Visited every | Visits a day |
+| --- | ---: | --- | ---: |
+| Hot: front pages, news lists | 1 million | 30 minutes | 48 million |
+| Daily | 39 million | Day | 39 million |
+| Weekly | 280 million | 7 days | 40 million |
+| Slow | 1,680 million | 12 weeks | 20 million |
+| New pages | | Once | 23 million |
+| `robots.txt` | 5 million sites a day (assumption) | | 5 million |
+| **Sum** | **2,000 million** | | **175 million** |
+
+That is 2,025 per second on average. We build for 3,000, so that the crawler can catch up after a stop. And look at the first row: **one page in 2,000 causes more than a quarter of all visits.**
+
+| Step | Calculation | A day |
+| --- | --- | ---: |
+| Repeated visits | 48 + 39 + 40 + 20 million | 147 million |
+| Answered with “not modified” (assumed 40%) | No page is sent | 58.8 million |
+| Pages downloaded | 147 − 58.8 + 23 | 111.2 million |
+| Data | × 44 KB, plus small answers | 5 TB, or 460 Mbit/s |
+| Really new or changed | Half of the repeated downloads (assumption) + 23 | 67.1 million |
+
+**Bandwidth is not what limits a crawler. Politeness is.**
+
+### Storage and searches
+
+| What | Calculation | Size |
+| --- | --- | ---: |
+| Raw pages, newest version | 2 billion × 44 KB | 88 TB |
+| Raw pages, replaced versions of 30 days | 67.1 million × 44 KB × 30 | 89 TB |
+| Known addresses | 10 billion × 100 bytes | 1 TB |
+| Index | 2 billion × 3 KB (assumption: about as much as the compressed text) | 6 TB |
+| Text for the short extracts | 2 billion × 3 KB | 6 TB |
+| Facts for ranking | 2 billion × 200 bytes | 0.4 TB |
+
+Together, the last three are 12.4 TB: one full copy of what is needed to answer.
+
+Searches: 20 million a day are 231 per second. The busiest hour has 10% of the day, 556 per second. With a factor of 1.8 for bursts, we build for **1,000 per second**. The
+method is in [capacity estimation](../learn/system-design/capacity-estimation.mdx).
+
+## Files that never change
+
+| | A. Buy results | B. One search cluster that is updated in place | C. Build files, then serve them |
+| --- | --- | --- | --- |
+| How a changed page gets in | Not our job | It is written into the running cluster | It goes into a new small file; servers load finished files |
+| New ranking or new word rules | Not possible | All pages must be written again, into the live system | A new set of files next to the old one |
+| Way back after a mistake | None | Restore a backup | Open the old files again |
+
+**C wins.** The deciding question was: what do we do on the day when the index is bad? In C, an index version is a folder of files. Nobody edits it, and going back means opening another folder.
+
+B is right for an online shop or a document archive, with a standard search engine such as Elasticsearch or OpenSearch. C doesn't mean writing everything yourself: a library such as Lucene makes and reads the files. A comes back in [the simpler design](#a-simpler-design-buy-the-web-crawl-your-own-corner).
+
+## The parts and their jobs
+
+```mermaid title="From a website to a page of results"
+flowchart TB
+  F["Frontier:<br/>who is next"] -->|"address"| C["Crawlers<br/>behind the gate"]
+  C -->|"page"| R[("Raw page store")]
+  R --> P["Processing: text, links,<br/>duplicates, spam"]
+  P -->|"new links"| F
+  P -->|"text and facts"| B["Index builder"]
+  B -->|"finished files"| S["Index servers,<br/>60 shards, 3 copies"]
+  U["Customer's<br/>search box"] -->|"search"| M["Mixers"]
+  M -->|"ask all shards"| S
+  X["Removal list"] -->|"never show these"| M
+```
+
+- **Frontier** decides which address is visited next, and when.
+- **Crawlers** fetch. Every request passes the **gate**, a small separate program that counts requests for each internet address and can refuse.
+- **Raw page store** keeps each page as it arrived. Everything else can be made again from it.
+- **Processing** takes out the text and the links, and recognizes copies and spam.
+- **Index builder** turns text into index files: a small slice every 10 minutes, and everything once a week.
+- **Index servers** hold the files and answer “your best 20 pages for these words”.
+- **Mixers** ask all shards, put the best candidates in order, and build the answer.
+- **Removal list** is checked at the last moment, for each search.
+
+Crawling and searching meet only in the finished files. If crawling stops for a day, searches go on, and the results are a day old.
+
+## Two conversations: with websites and with customers
+
+### What we say to a website
+
+```http
+GET /opening-hours HTTP/1.1
+Host: www.museum.example
+User-Agent: Mozilla/5.0 (compatible; SorrelBot/2.4; +https://sorrel.example/bot)
+If-None-Match: "a41f"
+```
+
+A site can use the name `SorrelBot` in its `robots.txt`, and the link leads to a page that says how to reach a person. `If-None-Match` sends
+back the version mark from last time. If the page is still the same, the server may answer **304 Not Modified** without sending it.
+
+| Answer | What the crawler does |
+| --- | --- |
+| 304 | Notes “unchanged”, and may come less often |
+| 404, 410 | Takes the page out of the results |
+| 429, 503 | Slows down for the whole site, and waits as long as `Retry-After` says |
+| Timeout | Counts against the brake of the gate |
+
+**The robots file** has a standard, RFC 9309. The rules that programmers most often get wrong are about failures:
+
+- The file does not exist (a status from 400 to 499): the crawler may visit everything.
+- The server has an error (500 to 599) or cannot be reached: the crawler must assume that **everything is forbidden**.
+- A copy should not be used for more than 24 hours, unless the file cannot be reached.
+
+The standard has no line for speed. Some sites write `Crawl-delay: 10` anyway, and we follow it up to 60 seconds.
+
+### What a customer asks
+
+```http
+POST /v1/search
+Authorization: Bearer …
+Content-Type: application/json
+
+{"words": "parkeervergunning aanvragen", "language": "nl", "count": 10}
+```
+
+```json
+{
+  "results": [{"url": "https://www.town.example/form-12", "title": "Formulier 12", "extract": "Bewoners kunnen …"}],
+  "shards_answered": 60,
+  "index_version": "2026-52"
+}
+```
+
+It is a POST, although nothing is changed. The words of a search can reveal an illness, and in the address they would land in the logs of every machine on the way.
+
+`shards_answered` is honest about gaps. If fewer than 57 of 60 answer, the API returns 503, and the customer's page hides the box.
+
+## The frontier: who is next, and who must wait
+
+The table of the frontier has 10 billion rows of about 100 bytes: address, last visit, how often the page changed, importance, version mark. It is written all day and read in order, which suits
+an [LSM tree](../learn/data/storage-engines.mdx), and it is split by site. Once an hour, a job picks the addresses that are due and puts them into queues, in two stages:
+
+```mermaid title="Importance first, then politeness"
+flowchart TB
+  T[("Table of<br/>10 billion addresses")] -->|"due this hour"| P1["Queue: urgent"]
+  T --> P2["Queue: normal"]
+  T --> P3["Queue: if time is left"]
+  P1 --> H1["Site A<br/>next at 14:00:05"]
+  P1 --> H2["Site B<br/>next at 14:00:02"]
+  P2 --> H1
+  P3 --> H2
+  H1 --> G["Gate: how many requests<br/>does this address get?"]
+  H2 --> G
+  G -->|"allowed"| W["Website"]
+```
+
+The first stage answers “what is worth it?”, the second “who may be asked now?”. The crawler Mercator did this as early as 1999: the name of the web server
+decided which worker got an address, so no server got two requests at the same time.
+
+### What “polite” means in numbers
+
+A **site** is a registered domain with all names below it: `www.town.example` and `events.town.example` are one site. Its queue lets one request out, waits for the answer, waits another 5 seconds, and lets
+the next one out.
+
+That makes 17,280 visits a day at most, so a site with 10 million pages would take 579 days. If a site has answered quickly and without errors for weeks, its limit rises, up to 2 requests per second. Then it takes 58 days. At the first
+sign of trouble the limit falls back.
+
+Speed must come from breadth. For 3,000 visits per second at one per 5 seconds, the crawler must talk to **at least 15,000 sites at any moment**.
+
+### The gate does not trust the queues
+
+Many small sites often share one server and one internet address, so 500 polite queues can still meet at one weak machine. That is why the gate counts a second time, by internet address: at most 2 requests per second, and a stop after five timeouts. It is a separate program with its own
+releases, and it is almost never changed. (Large delivery networks, which serve thousands of sites from one address, are listed as exceptions.)
+
+This sounds like the same work twice. The [failure at the end](#a-failure-step-by-step-the-polite-crawler-that-overloads-a-museum) shows why it isn't.
+
+## Endless calendars, and pages that exist twice
+
+**A crawler trap is a part of a site that never ends.** Most are accidents. An events calendar has a link “next month”, on every page, until the year 9999. A shop with a filter for 50 colors, 20 sizes and 12 brands makes 50 × 20 × 12 =
+12,000 addresses out of one list of products.
+
+You cannot recognize every trap, but you can limit its cost:
+
+- **A budget for each site.** A new, unknown site gets 1,000 pages, and earns more if they are good.
+- **A look at the yield.** Addresses are grouped by pattern, such as `/calendar?month=*`. If fewer than 5 of the last 100 pages of a pattern had new text, the pattern moves to the queue “if time is left”.
+
+**The same page has many addresses.** With `http` and `https`, with and without `www`, with a session number at the end. So addresses are brought into one form first, and parameters that never change the text are cut off.
+
+**Different pages have the same text,** such as a press release on 80 news sites. For exact copies, a checksum of the text is enough. In the crawl of Mercator, 8.5% of the fetched documents were such copies.
+
+Near copies, where only the date or a menu differs, need another trick. A **simhash** is a fingerprint of 64 bits, made so that similar texts get similar fingerprints. For 2 billion pages that is 16 GB. Google described this in 2007, and called two pages near copies
+if at most 3 of the 64 bits differ. But precision and recall were both around 0.75, so about a quarter of the reported pairs are **not** copies. That is why Sorrel deletes nothing because of a fingerprint. Pairs are compared word by word, and the results show one page for each group of real copies.
+
+## When to visit a page again
+
+The obvious rule is: the more often a page changes, the more often we visit it. It is wrong.
+
+Take page A, which changes about every minute, and page B, which changes about once a day, both at random moments. How much of the day is our copy correct?
+
+| Page | Visits a day | Copy is correct |
+| --- | ---: | ---: |
+| A, changes 1,440 times a day | 48 | 3% |
+| B, changes once a day | 1 | 63% |
+| B | 2 | 79% |
+
+The 48 visits to page A buy 3% for one page. As a second visit to 48 pages like B, they would buy 15.5 points for **each** of them, more than 200 times as much. Junghoo Cho and Hector
+Garcia-Molina worked this out in 2000. Visiting all pages equally often beats visiting them in proportion to their changes, and if there is too little time, it is best to give up on pages that change too fast.
+
+So a visit gets a high priority if the page is important, has probably changed, **and** will probably stay as it is for a while. We learn this from our own visits, and only the main text counts, not a visitor counter. Sites can help with a **sitemap**, a list of their pages with the date of the last change.
+
+The hot group is an exception: we visit the front page of a newspaper not for its text, but for the **new links**.
+
+A news article takes, at worst: 30 minutes until the front page is visited, 2 until the article is fetched, 2 for processing, 10 until the next slice is closed, 2 until all servers have it. That makes 46 minutes, within the promised hour.
+
+Faster means more visits: every 5 minutes instead of 30 would more than double all visits of the crawler, for one page in 2,000.
+
+## Keep the raw pages
+
+A page is stored exactly as it came, before anybody looks at it. That costs 177 TB, and it pays for itself with the first mistake. If processing lost all the umlauts, you process again. Otherwise you would have to
+visit 2 billion pages again. At 2,000 per second that takes 12 days, and with politeness, months for large sites. Old versions go after 30 days, because
+it is hard to justify keeping copies of other people's pages for longer.
+
+**Never store each page as its own object.** [Object storage](../learn/system-design/object-storage.mdx) charges for each write. At 0.0054 dollars per 1,000, 67.1 million pages a day would cost 362 dollars a day, or
+10,900 a month: more than twice as much as the storage itself. So crawlers pack pages into files of 1 GB, and a table remembers file and position. That makes 2,950 writes a day, for 2 cents.
+
+## An index built in slices
+
+Pages are divided into 60 shards by a checksum of their address. Each shard has 33 million pages, with 100 GB of index and about as much text and facts.
+
+```mermaid title="Small files become big ones"
+flowchart TB
+  N["Changed pages<br/>of 10 minutes"] --> S1["Slice: 466,000 pages,<br/>7,800 for each shard"]
+  S1 -->|"merged each hour"| H["Hour file"]
+  H -->|"merged each night"| D["Day file"]
+  R[("All raw pages")] -->|"once a week"| W["New base:<br/>2 billion pages"]
+  D --> Q["Index server searches<br/>base, days, hours, slices"]
+  W --> Q
+```
+
+Every 10 minutes, the builder makes a small finished index of what has changed, called a slice. If a page is in two files, the newer one counts. Each open file costs time in each search, so small files are merged into larger ones all the time.
+
+**Why build everything again each week?** Because some facts about a page change although the page does not: somebody links to it, or the rules for words and spam were improved. And no error lives longer than a week.
+
+At 5 ms of processor time for each page (assumption), the base needs 2,800 processor hours. 200 processors finish in 14 hours. The slices of a day need 93 processor hours.
+
+### Why each shard has all words of its pages
+
+You could also divide the index by word: one server has everything about “school”, another everything about “holidays”. Then a search of two words asks two servers, and not all 60.
+
+But the lists have to meet. If 5% of all pages contain “school”, its list has 100 million entries. At 2 bytes each, that is 200 MB, and sending it through a network of 25 Gbit/s takes 64 ms, for one search. Divided by page, each shard finds
+its own best 20, and sends a few kilobytes. The price: **each search asks all 60 shards**. At peak, 600 searches per second reach the index, which makes 36,000 small searches.
+
+## Which page is the best one?
+
+Ranking works in two steps, because a careful look at a million matches would take minutes.
+
+**Step 1, in each shard: fast and rough.** The shard combines the text score with one fixed number for the quality of the page, and returns its best 20. Pages that cannot reach the 20 best any more are
+skipped. One published method of this kind saved more than 90% of the full calculations.
+
+**Step 2, in the mixer: slow and careful.** From 60 × 20 = 1,200 candidates, the 200 best are looked at with about 50 facts each. A trained model puts them in order. At 0.1 ms per candidate that is 20 ms. Then at most two pages per
+site go into the first ten.
+
+Are 20 from each shard enough to contain the best 200? The checksum mixes the pages well, so each shard has about 3.3 of the best 200. More than 20 practically never happens.
+
+### What links tell us
+
+A link is a recommendation, and it often says in plain words what is behind it. The town's page is called “Form 12”, but 30 associations link to it with the words “parking permit”. Those words go into the index **as if they were on the page itself**. Google's first paper described this in 1998.
+
+The second signal is the number and weight of the links. In **PageRank**, a link counts more if it comes from a page that has many good links itself. Sorrel calculates this once a week, mainly between sites. Otherwise a
+site with a million pages could recommend itself a million times.
+
+### Spam is an opponent, not noise
+
+Whoever ranks high gets visitors. So people buy links, show the crawler another page than visitors see, and produce thousands of pages by machine.
+Sorrel has one advantage: public institutions are a known world. People have checked 40,000 town halls, schools and associations, and trust flows from those along the links. A network of 10,000 invented sites that link to each other stays without weight if none of the known sites links to it.
+
+Spam detection gives a number that pushes a page down, not a verdict. A person looks at each case before a site is removed, because a small association with a badly made website looks like spam to a machine.
+
+**Is a change better?** Sorrel has a test list of 5,000 real searches in all four languages, with results that people have judged. Each new ranking is compared on it first ([measuring
+retrieval](../learn/generative-ai/measuring-retrieval.mdx)). Synonyms, typing errors and suggestions are covered in [Search that finds what people want](../learn/enterprise-and-industry/search-architecture.mdx).
+
+## Sixty answers for one search
+
+| Part | Normal, ms | Longest we plan for, ms |
+| --- | ---: | ---: |
+| Network to the user and back | 40 | 80 |
+| Check the key, look in the cache, understand the words | 8 | 12 |
+| **All 60 shards** | **25** | **80** |
+| Merge the lists, check the removal list | 2 | 3 |
+| Second step of the ranking | 20 | 25 |
+| Text extracts for ten results | 10 | 30 |
+| Build the answer | 5 | 8 |
+| **Sum** | **110** | **238** |
+
+The shards decide. One is usually done after 10 ms. But suppose that one answer in 100 takes longer than 80 ms, because the server is busy or reads from disk. With 60 shards, 1 − 0.99⁶⁰ = 45% of all searches would meet at least one of them. Sorrel uses two of the ways out that [Tail
+latency](../learn/reliability-and-operations/tail-latency.mdx) explains:
+
+1. **Ask a second copy after 30 ms.** Now both must be slow, 1 in 10,000 if they are independent. The share of slow searches falls to 0.6%.
+2. **Stop waiting after 80 ms.** The mixer answers with the shards it has. So a slow shard costs a little completeness and no time.
+
+**The cache** holds results for 10 minutes. We assume that 40% of searches are found there; Google reported 30 to 60% for its own. So 600 of 1,000 searches per second reach the shards.
+
+### What breaks first at ten times the load
+
+**Ten times the searches.** The index servers would grow from 60 to 600 machines. Before paying for that, split the index by quality. The best 400 million pages go into 12 shards, which are asked first. Only if they have too little, in an assumed 30% of searches, are the other
+48 asked. On average that is 12 + 0.3 × 48 = 26 shards instead of 60, and 264 machines instead of 600. The price is a second round for rare searches.
+
+**Ten times the pages.** The crawler needs 20,000 visits per second, and must talk to 100,000 sites at once.
+
+## Gone means gone
+
+| Reason | Example | What happens |
+| --- | --- | --- |
+| The page is gone | 404 or 410 | Out at the next visit |
+| The site doesn't want to be found | `noindex` in the page | Out at the next visit. The crawler must be allowed to read the page, or it never sees the mark |
+| The owner asks | A form, with a proof that it is their site | Within a day |
+| **A person asks** | An old article about a debt, found by the person's name | A person decides; then hidden for searches with this name |
+| **A right is violated** | A copied book, a court order | A person decides; then hidden for all searches |
+
+The fourth row comes from a judgment of the European Court of Justice in 2014. A search engine may have to remove a link from the results for a person's name, **even if the page stays online and is lawful**. So a removal is a pair of page and
+name, not just a page. The request must be answered within one month under the GDPR, the European data protection law.
+
+**The removal list is not part of the index.** The mixers load it every minute and check each result against it. Otherwise, going back to the index of last week would bring back everything that was removed since then. Builder and crawler get the list too. Sorrel expects 100 requests on a working day. At 15 minutes each, they need three to four people.
+
+**Copyright** shapes the product, too. Results show a short extract and the link, never a copy of the whole page. In the EU, press publishers have a right of their own for two years, which does not cover links or very short extracts. So extracts from newspapers
+are kept shorter. Rights holders can also object to automatic analysis in a way that machines can read, and Sorrel stores that mark. Which rule applies to which copy is a question for a lawyer.
+
+## What runs where
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Index servers | 60 machines, each with 16 processors, 128 GB memory and 3.75 TB of fast local disk; 20 in each of three data centers | See below |
+| Mixers | 9 machines with 8 processors | The model alone needs 600 × 200 × 0.1 ms = 12 processors at peak |
+| Crawlers with gate | 12 machines with 4 processors | 3,000 visits per second at an assumed 250 per machine |
+| Frontier table | 3 machines with 1.9 TB of local disk | Three copies of 1 TB |
+| Processing and building | About 26,600 processor hours a month | One base a week for index and links, and the slices |
+| Raw store, index versions | Object storage | 177 TB and 37 TB |
+
+**Index servers.** Each data center has a complete copy of the index, three shards per machine. At peak, 36,000 small searches × 10 ms of processor time keep 360 of 960 processors busy, 38%. If a data center fails, it is 56% of the remaining 640. Higher load would make the tail longer. A
+machine has 620 GB of base files. Two versions and 14 days of slices need 1.5 TB.
+
+**The way of a search.** The box sends it to the public address of the API. A load balancer passes it to a mixer, which asks the shards **in its own data center**, because traffic between data centers takes time and costs money. Only the second copy of a slow shard is asked elsewhere. Index servers have no public address.
+
+**The way of a visit.** Crawlers live in a separate network. They can open connections to the internet and write to the raw store, and nothing else. Their fixed addresses are published, so that a website can check whether a visitor calling itself SorrelBot is really ours.
+
+## Everything the crawler reads is hostile
+
+This system **calls** strangers, 175 million times a day, and opens whatever they send.
+
+| Threat | What stops it |
+| --- | --- |
+| A page redirects the crawler to an internal address, such as `10.0.0.5` or the cloud's own metadata service ([SSRF](../learn/networking-and-security/attacks-through-browsers-and-urls.mdx)) | The address is checked after the name is resolved and after each redirect, and that exact address is used. The crawl network cannot reach anything internal |
+| A file of 1 MB that unpacks to 10 GB | Reading stops at 10 MB unpacked and at 30 seconds |
+| A page made to attack the program that reads it | Processing runs in a closed box without network, and one crash costs one page |
+| Someone else pretends to be SorrelBot and gets us blocked | Published addresses |
+
+**Search words are sensitive.** People type names, illnesses and worries. Sorrel stores the words and the date, without internet address or account. Even so, a rare search can identify a person by itself, so rare ones are deleted after 30 days. ([What privacy law changes in a design](../learn/networking-and-security/privacy-law-in-a-design.mdx))
+
+## What can fail, and what users notice
+
+| Failure | What users notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One index server | Nothing; other data centers have its three shards | Seconds; a new machine loads its files in about 20 minutes | None |
+| One data center | Slightly slower answers | 1 minute | None |
+| The crawler stops | Nothing at first, then old news | Hours are acceptable | None, only delay |
+| The whole region | No search | 8 hours | Up to a week of index changes |
+
+RTO is the longest time until it works again, and RPO is the longest stretch of data that may be lost ([service levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+The second region holds the latest base, the frontier table and the removal list. Until rented machines there have loaded it, Sorrel buys results again from its old supplier. The removal list is copied at once, not weekly: it is the only data that nobody can make again. The raw pages are not copied. If they are lost, they must be crawled again.
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **Searches answered within 300 ms by at least 59 shards** | 98% | Under 95% for 5 minutes |
+| Searches without any click, compared with the same hour last week | Equal | 10% higher for 30 minutes |
+| **Internet addresses that the gate has paused** | About 40 | More than 200 |
+| Requests per second to one address, the highest of all | 2 | Over 2 |
+| Age of the newest slice on the servers | Under 12 minutes | Over 40 minutes |
+
+The first row is the first alarm to build. The second one finds an index that answers fast, and wrongly. Rows three and four measure **what we do to others**. No customer will ever report that. So a person also reads the bot's mailbox every day.
+
+## A new index goes live, and comes back
+
+An index version contains the files **and** the rules for words that belong to them. If the builder splits “Parkausweis” into “park” and “ausweis”, the search must do the same, or it finds nothing.
+
+1. **Check the files.** Number of pages within 2% of last week, for each language and each of the 40,000 checked sites. All entries of the removal list are respected.
+2. **Ask the test list.** 5,000 judged searches. The score may not fall for any language. If more than 15% of the first places change, a person looks at them.
+3. **Load it next to the old one,** in all data centers, without using it.
+4. **5% of the searches in one data center** get the new version for a day, and are compared with the others ([releasing safely](../learn/cloud-and-platforms/releasing-safely.mdx)).
+5. **All searches,** one data center after the other.
+
+The old version stays on the disk for a week and gets the same slices. Going back takes one minute: the mixers name another version in their requests.
+
+One trap remains: the cache starts empty after the switch. Then all 1,000 searches per second reach the index instead of 600, and the servers go from 38% to 63% load. So do not switch at noon.
+
+**The risky migration** is a change in how words are split. New rules are first built as a second index for the smallest language, Danish. For two weeks both answer the same searches in the background, and people judge
+the pages that only the new one finds. Otherwise good new pages count as mistakes, because nobody has ever judged them.
+
+## The bill: searching costs more than crawling
+
+List prices of AWS for Frankfurt, December 2026, without tax or discount, for 730 hours a month. Other providers publish theirs too.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Index servers | 60 × 1.637 × 730 | 71,700 |
+| Mixers | 9 × 0.4074 × 730 | 2,700 |
+| Crawlers | 12 × 0.2037 × 730 | 1,800 |
+| Frontier table | 3 × 0.8184 × 730 | 1,800 |
+| Processing and building | 26,600 processor hours × 0.0509 | 1,400 |
+| Raw pages | 177 TB at 0.0245 and 0.0235 per GB | 4,200 |
+| Three index versions | 37 TB × 0.0235 per GB | 900 |
+| Weekly copy in a second region | 12.4 TB stored, 53 TB sent | 1,400 |
+| Results sent to users | 18 TB at 0.09 and 0.085 per GB | 1,600 |
+| Sum | | 87,500 |
+| Tests, experiments, logs, load balancers (assumption) | Half as much again | 43,500 |
+| **Infrastructure** | | **131,000** |
+
+| Cost | Calculation | A month | Share |
+| --- | --- | ---: | ---: |
+| People who build, judge spam and answer requests | 40 × 9,000 | 360,000 | 70% |
+| Infrastructure | From above | 131,000 | 26% |
+| People who judge the test list | Assumption | 20,000 | 4% |
+| **Total** | | **511,000** | |
+
+Divided by 600 million searches, that is **0.85 for 1,000**, against 5 for bought results. The goal was 1.
+
+**Index servers are 82% of the calculated sum.** Crawling and storage are cheap, and receiving data costs nothing at this provider. So the best place to save is step 1 of the ranking: if a shard needs 8 ms instead of 10, a fifth of the largest item can go.
+
+The crawler looks almost free, because websites pay for a part of it. This cost is not on our bill, so it needs a goal of its own.
+
+## A failure, step by step: the polite crawler that overloads a museum
+
+A regional museum has a website with 400 names, one for the history of each village, such as `lindal.museum.example`. All run on one small server.
+
+A developer improves the crawler. Large sites with many names were too slow, so a queue is now made for each full host name, and no longer for each registered domain. In this story we use the **first draft** of the design, in which each crawler machine has its own gate.
+
+<FlowPlayer scenario={caseSearchEngine} />
+
+The times until 14:01:30 come from a small simulation with this server and these limits.
+
+**What limited the damage?** The gate, because it was a second check that did not share the mistake. Without its brake, the crawler would have sent thousands of requests, until a person stopped it at 14:12. The way back was easy, because queues are only a copy, and the
+old release could make its own from the frontier table.
+
+**What did stopping cost?** From 14:12 to 14:35, about 2.8 million visits were missed. At 3,000 per second instead of 2,000, the crawler caught up in 46 minutes. So the person on call may stop it without asking.
+
+**What the design changed because of it:**
+
+- **Each internet address belongs to one gate.** The addresses are divided among the 12 machines, so the limit of 2 per second holds for the whole crawler. The museum would have noticed nothing.
+- **A trial with one machine proves little about harm that adds up.** One machine sent 2 requests per second, and twelve sent 24. So each release now runs at full size against invented websites first, which count the requests.
+- **Alarms count by internet address,** not by site. The release had changed what a “site” is, so all numbers per site looked perfect.
+
+You can take back a release, but not the requests. Sorrel writes to the owners of the 600 addresses, says what happened, and offers to stay away.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| A bad index: the text of all Danish pages is empty | Danish searches find nothing | The count per language stops the release; otherwise back to the old version in a minute |
+| One search kills each server that handles it | The mixer asks the second copy, which dies too | A search that ended two servers is refused by all mixers for an hour |
+| A firewall in front of 50,000 town sites blocks our addresses | Their pages answer 403 and seem to be gone | If more than 10% of a site vanishes at once, its pages stay for 14 days and a person looks |
+
+## A simpler design: buy the web, crawl your own corner
+
+A small team can keep what makes it special, and buy the rest:
+
+```mermaid title="The simpler design: a small index and a supplier"
+flowchart TB
+  L["List of 5,000<br/>checked sites"] --> C["One crawler,<br/>33 visits per second"]
+  C --> E[("Standard search engine:<br/>20 million pages, 3 machines")]
+  U["Search box"] --> A["Our program"]
+  A -->|"first"| E
+  A -->|"at the same time"| S["Supplier:<br/>results from the whole web"]
+  E --> A
+  S --> A
+```
+
+20 million pages need 124 GB of index and text, and fit on one machine; three are for safety. Visiting each page once a week means 33 visits per second. Candidate B from above is the right engine here.
+
+Politeness, the raw page store and the removal list are not a question of size. They stay.
+
+When is it the better choice? Our own index costs 511,000 a month, nearly whatever the number of searches. At 5 dollars for 1,000 bought results, both cost the same at about 102 million searches a month, **3.4 million a day**. Below that, buying wins. Sorrel has six times as many.
+
+You depend on a supplier. Read in the contract whether you may mix the results with your own. A way in between is to start from pages that others have crawled: Common Crawl offers its archive to everybody, and the European Open Web Index offers its data under a research license.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Serving | Finished files, whole versions | A cluster that is updated in place | Going back takes one minute | News must appear within seconds |
+| Dividing the index | By page, ask all 60 | By word | Little network traffic, each shard works alone | Never at this size |
+| Slow shards | Second copy after 30 ms, stop at 80 ms | Wait for all | If 1 answer in 100 is slow, 45% of searches wait | Customers need complete lists, such as patents |
+| Freshness | Slices every 10 minutes, base every week | A database that updates the index page by page | Simple, and errors live a week at most | The promise falls under 15 minutes |
+| Politeness | Queue per site **and** a separate gate per address | Only the queue | One mistake cannot switch off both | Never |
+| Removals | A list checked in each search | Only out of the index files | Fast, and survives going back | Never |
+
+## Your turn
+
+**1. A customer wants results that depend on the place of the user: “swimming pool” should show the nearest ones. What has to change?**
+
+<details>
+<summary>One possible answer</summary>
+
+Processing must find out which place a page is about, and store it with the facts for ranking.
+
+Step 1 needs it, too. If distance counts only in step 2, the pool next door is not among the 200 candidates, because the text of 10,000 other pools matches just as well. So each shard gets the place and adds a bonus for distance, and the search asks for “pool, near here” and for “pool” at
+the same time.
+
+</details>
+
+**2. The largest customer demands that news appear within 5 minutes. Which parts must change, and which one is the hardest?**
+
+<details>
+<summary>One possible answer</summary>
+
+Slices each minute are possible, with a small extra index in memory for news pages only.
+
+The visit is the hardest part. Every 2 minutes would mean 720 visits a day for each front page. For 1 million hot pages that is 720 million a day, four times as many as today's total. So choose perhaps 2,000 newspapers, 1.4 million visits a day. Better still, ask them to send a message for each new article.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IETF, [RFC 9309: Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309.html): matching (2.2.2), errors (2.3.1), 24 hours (2.4), no protection (3).
+- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html): `If-None-Match` (13.1.2), 304 (15.4.5) and `Retry-After` (10.2.3). [RFC 6585](https://www.rfc-editor.org/rfc/rfc6585.html): status 429.
+- sitemaps.org, [Sitemaps protocol](https://www.sitemaps.org/protocol.html): the list of pages and the date of the last change.
+- Common Crawl, [November 2026 crawl](https://commoncrawl.org/blog/november-2026-crawl-archive-now-available): 2.20 billion pages, 382 TiB in total, 87.8 TiB compressed, 6.03 TiB of compressed text. The averages are calculated from these.
+- Allan Heydon and Marc Najork, [Mercator: A Scalable, Extensible Web Crawler](https://webpages.charlotte.edu/sakella/courses/cloud09/papers/Mercator.pdf), 1999: one queue per thread, chosen by host name (3.2), traps (5.3), 8.5% duplicates (6).
+- Gurmeet Singh Manku and others, [Detecting Near-Duplicates for Web Crawling](https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/33026.pdf), 2007: 64 bits, 3 of them different, precision and recall near 0.75.
+- Junghoo Cho and Hector Garcia-Molina, [Synchronizing a database to improve
+  freshness](https://www.kth.se/social/files/554f1d5bf27654514fd00393/synchronizing-a-database-to-improve-freshness.pdf), 2000: the formula behind our table, and why equal beats proportional.
+- Google Search Central, [Managing crawling of faceted navigation](https://developers.google.com/crawling/docs/faceted-navigation) (endless filter addresses), [robots meta tag](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) (`noindex` works only if the page may be
+  crawled) and [spam policies](https://developers.google.com/search/docs/essentials/spam-policies).
+- Jeffrey Dean, [Challenges in Building Large-Scale Information Retrieval Systems](https://static.googleusercontent.com/media/research.google.com/en//people/jeff/WSDM09-keynote.pdf), 2009: dividing by page or word, cache hits, the empty cache after a new index, searches that stop all servers.
+- Andrei Broder and others, [Efficient query evaluation using a two-level retrieval process](https://research.ibm.com/publications/efficient-query-evaluation-using-a-two-level-retrieval-process), 2003: more than 90% fewer full evaluations.
+- Sergey Brin and Lawrence Page, [The Anatomy of a Large-Scale Hypertextual Web Search
+  Engine](https://research.google/pubs/the-anatomy-of-a-large-scale-hypertextual-web-search-engine/), 1998: PageRank, and link words that count for the target page.
+- Court of Justice of the European Union, [case C-131/12, Google Spain](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:62012CJ0131), 2014: responsibility of search engines, and removal for searches by name.
+- General Data Protection Regulation, [Article 12](https://gdpr-info.eu/art-12-gdpr/): one month to answer, which can be extended by two.
+- European Union, [Directive 2019/790 on copyright](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0790): objection to text and data mining (Article 4), press publishers' right (Article 15).
+- Microsoft, [Bing Search APIs retiring](https://learn.microsoft.com/en-us/lifecycle/announcements/bing-search-api-retirement), and Brave, [Search API pricing](https://api-dashboard.search.brave.com/documentation/pricing).
+- Open Web Search project, [Open Web Index](https://openwebsearch.eu/open-webindex/): a European index under a research license.
+- Amazon Web Services, price files for Frankfurt, December 2026: [machines](https://aws.amazon.com/ec2/pricing/on-demand/) (i4i.4xlarge, c7i.2xlarge, c7i.xlarge, i8g.2xlarge), [object
+  storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv) and [data
+  transfer](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/eu-central-1/index.csv).

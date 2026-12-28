@@ -71,3 +71,4 @@ These follow one failure through a complete system, in a case study:
 - [A famous person posts](../case-studies/social-media-platform.mdx)
 - [A delivery network slows down in the evening](../case-studies/video-streaming-platform.mdx)
 - [A chat server dies, and 100,000 phones come back](../case-studies/chat-application.mdx)
+- [A crawler overloads a small website](../case-studies/search-engine-with-crawler.mdx)

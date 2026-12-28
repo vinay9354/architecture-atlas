@@ -1,7 +1,7 @@
 # Tests for the network-plan module itself. Every run uses `command = plan`: the module has no
 # resources, so a plan computes every output without creating state or calling any API.
 #
-# The default inputs are the two-zone practice plan from the networking fundamentals page's lab:
+# The default inputs are the two-zone practice plan of this lab:
 # 10.42.0.0/16, a /23 public, /21 application, and /23 data subnet per zone.
 
 variables {
@@ -25,7 +25,7 @@ run "two_zone_practice_plan" {
 
   assert {
     condition     = output.subnets["a"]["public"] == "10.42.0.0/23" && output.subnets["a"]["private-app"] == "10.42.8.0/21" && output.subnets["a"]["private-data"] == "10.42.16.0/23"
-    error_message = "Zone a subnets do not match the networking page's lab hint."
+    error_message = "Zone a subnets do not match the plan at the top of this file."
   }
 
   assert {

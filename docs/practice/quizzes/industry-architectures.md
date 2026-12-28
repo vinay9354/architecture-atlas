@@ -4,228 +4,245 @@ description: "Twelve self-assessment questions across three levels for industry-
 sidebar_label: "Quiz: Industry architectures"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the pages' own
-scenarios (AtlasMart, Hollin Mutual Bank, Saltmere Health Network, Lanternfish Streaming, Tarnhollow Plastics) and
-test the architecture reasoning that transfers between industries, not regulation or standards trivia.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the invented
+companies of the lessons: AtlasMart (a shop), Hollin Mutual Bank, Saltmere (hospitals), Lanternfish (video) and
+Tarnhollow (plastic parts). They test ideas that you can take from one industry to another.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** A bank ledger never updates a posted entry, yet customers see a balance that changes all day.
-Explain how both are true, and why a hold is not a posting.
+**1.** A bank never changes an entry in its ledger, yet customers see a balance that changes all day. How can
+both be true? And why is a hold not an entry?
 
 <details>
 <summary>Answer</summary>
 
-The journal is append-only: each entry's postings sum to zero and are never edited, and a
-correction is a new reversing or correcting entry that references the original. The balance is a
-projection computed from (or updated with) the entries, so it can always be explained and
-rebuilt. A hold reduces the available balance without moving money, protecting funds while an
-outcome is unknown; a posting moves value. A card authorization holds an estimate and clearing
-posts the final amount. The pattern transfers to any system that must explain every number.
-([Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx))
+The balance is a result: the sum of all entries. It is stored for speed, updated in the same transaction as
+the entry, and compared with the sum every night. A mistake is corrected with a new entry that points to the
+old one, so every number can still be explained.
+
+A hold is a promise. The money has not moved, but it cannot be spent twice, so it lowers only the available
+balance. The tempting mistake is to book the hold as a payment. At a petrol station the final amount is not
+even known yet.
+
+([Banking and payments](../../learn/enterprise-and-industry/banking-and-finance.mdx))
 
 </details>
 
-**2.** AtlasMart receives carrier scans by signed webhook. Name the mechanisms it uses so that
-the tracking page stays correct when a carrier misbehaves, and say what each one catches.
+**2.** AtlasMart gets a message from the carrier for each scan of a parcel. Which three mechanisms keep the
+status right when a carrier's messages come late, get lost or stop? What does each one catch?
 
 <details>
 <summary>Answer</summary>
 
-Signed webhooks give seconds-fresh status; a nightly reconciliation file finds events the webhook
-path never delivered; absence timers (no first scan 12 hours after handover, no scan for 72 hours
-in transit) fire when an expected event does not come, which a lag metric computed only on
-arriving events cannot see. Mapping each carrier's codes to canonical states, with terminal states
-winning over late scans, keeps the status from moving backwards. Any partner integration needs
-the same three: push, reconciliation, and expected-event timers.
-([Logistics and supply chain](../../learn/enterprise-and-industry/logistics-and-supply-chain.mdx))
+An order of states catches late messages: a depot scan that arrives after “delivered” goes into the history
+but does not change the status. A file from the carrier each night finds the scans that the fast channel lost.
+Timers catch silence, for example no first scan within 12 hours or no scan for 72 hours on the way.
+
+Measuring the delay of messages is the tempting answer to silence. It fails, because a message that never
+comes has no delay.
+
+([Logistics and supply chains](../../learn/enterprise-and-industry/logistics-and-supply-chain.mdx))
 
 </details>
 
-**3.** Distinguish a system of record from a system of engagement, and explain why AtlasMart's CRM
-calls order APIs instead of storing orders, while customer data uses ownership per attribute.
+**3.** An exchange passes all orders for one share through a single numbered list and a single thread. Why is
+that fair, fast and repeatable? Why would more threads not help?
 
 <details>
 <summary>Answer</summary>
 
-A system of record is the authoritative writer of a fact; a system of engagement is where people
-work with facts it does not own. The OMS owns orders, so the CRM reads them through the API
-gateway and never keeps a copy that could drift. Customers are created legitimately in several
-places, so ownership is set per attribute: commerce owns email, name, and addresses (agents
-propose changes through its API), the ERP owns VAT number and invoicing address, the CRM owns
-cases and interaction history. One writer per attribute removes most sync conflicts.
-([Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx))
+Fair: the number decides who was first, not the clocks of many entrances. Fast: one thread needs no locks, and
+the whole order book is in memory. Repeatable: the same orders in the same sequence give the same trades, so a
+second engine can take over and a day can be played again as proof.
+
+Several threads would mostly wait for each other's locks, and the order would become a matter of chance. To
+grow, give each product its own engine.
+
+([Trading and matching engines](../../learn/enterprise-and-industry/trading-and-matching-engines.mdx))
 
 </details>
 
-**4.** Tarnhollow's first release is described as read-only by design: "the safest command channel is
-one that does not exist". What does that mean in the architecture, and what would a later command
-path need?
+**4.** The first version of Tarnhollow's factory connection only reads from the machines. How does the network
+make sure of that? What would a later way to send commands need?
 
 <details>
 <summary>Answer</summary>
 
-Every connection is opened outbound by the lower zone (collector to the DMZ broker, bridge to the
-cloud), no OT component subscribes to any topic the cloud can write, the collector reads OPC UA
-with a read-only user, and no command topics exist. A compromised cloud account therefore has no
-path to a controller. If remote setpoint changes became a business requirement, they would need a
-separate, approved, expiring command path, brokered and authorized per command, not a reuse of the
-telemetry channel. The principle transfers to any safety-relevant asset.
-([IoT and industrial](../../learn/enterprise-and-industry/iot-and-industrial.mdx))
+The inner side opens every connection, from the machines out to the buffer zone and from there to the cloud.
+No firewall rule lets anybody in, so an attacker who has taken over the cloud finds no open door to a press.
+And there is no command channel to misuse.
+
+Reusing the channel for measurements would be the easy mistake. Commands need a separate way with approval, an
+expiry time, a confirmation, and a limit that the controller itself enforces.
+
+([Connecting a factory](../../learn/enterprise-and-industry/connecting-a-factory.mdx) and [Connected devices](../../learn/enterprise-and-industry/iot-and-industrial.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** AtlasMart's sale-day search peak is about 420 queries a second and readiness is tested at 1.5
-times the forecast. One search node handles 150 queries a second at 70% CPU, and the 50,000-product
-index is 400 MB. Size the search tier, check a zone failure, and say when the nodes are added.
+**5.** AtlasMart expects 420 searches a second at the peak of its sale and tests with 1.5 times as much. One
+search machine manages 150 a second. How many machines are needed in three zones? What happens if a zone
+fails, and when are the machines added?
 
 <details>
 <summary>Answer</summary>
 
-Readiness load 420 × 1.5 = 630/s; 630 ÷ 150 = 4.2, so 5 nodes spread across three zones. The
-400 MB index fits one shard with a full copy on each node. Losing a zone leaves at least 3 nodes,
-450/s, still above the 420/s peak. An ordinary day (about 140/s) runs on 3, so replicas are added
-the day before the sale, because copying an index takes minutes and cannot be done reactively.
-The same arithmetic keeps browse traffic off the stores that serve checkout.
-([E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx))
+420 × 1.5 = 630 a second, and 630 ÷ 150 = 4.2, so five machines. The fullest zone has two of them. If it
+fails, three remain and manage 450 a second, still more than the expected 420.
+
+Add them the day before, by hand. A new machine needs minutes to fill, and automatic scaling reacts only after
+the rush has begun. The index is only 400 MB: here the number of queries decides the size, not the amount of
+data.
+
+([E-commerce systems](../../learn/enterprise-and-industry/e-commerce.mdx))
 
 </details>
 
-**6.** Lanternfish weighs a newer codec saving 30% of bits on the 50% of viewing done by capable
-devices; the full saving is 129,600 CU a month. The head (10% of hours) carries 60% of viewing.
-Re-encoding costs 128 CU per content hour (8 rungs × 16). Compare payback for the head with the
-whole 20,000-hour catalogue.
+**6.** A newer way to compress saves Lanternfish 129,600 CU a month if all films use it. One hour of film
+costs 128 CU to transcode. The catalog has 20,000 hours and grows by 400 hours a month. The most popular 10%
+of the films get 60% of the viewing. Compare the time to pay back for all films and for the popular ones.
 
 <details>
 <summary>Answer</summary>
 
-Whole catalogue: 20,000 × 128 = 2,560,000 CU once, plus 400 new hours × 128 = 51,200 CU a month;
-net saving 129,600 − 51,200 = 78,400 CU a month; payback 2,560,000 ÷ 78,400 ≈ 33 months. Head
-only: 2,000 × 128 = 256,000 CU; saving 60% × 129,600 = 77,760; new head releases 40 × 128 = 5,120
-a month; net 72,640; payback 256,000 ÷ 72,640 ≈ 3.5 months. Effort follows popularity: encode the
-head and forecast hits, keep the universal fallback for everything.
+All films: 20,000 × 128 = 2,560,000 CU once. Each month 129,600 is saved and 400 × 128 = 51,200 is spent on
+new films, so 78,400 remains. That takes about 33 months.
+
+Popular films: 2,000 × 128 = 256,000 CU once. Each month 60% of 129,600 = 77,760 is saved and 40 × 128 = 5,120
+spent, so 72,640 remains. That takes about 3.5 months. Start there, and keep the old version for devices that
+cannot play the new one. Forgetting the new films each month is the usual error.
+
 ([Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx))
 
 </details>
 
-**7.** Saltmere's patient app expects 27,000 users on a peak day, 1.5 sessions each, 6 FHIR reads per
-session, 15% of reads in the peak hour, and a design peak of 3 times the peak-hour average. The EHR
-vendor allows the app 20 requests a second. Does it fit, and what does the design do about it?
+**7.** Saltmere expects 27,000 people in its app on a busy day. Each opens it 1.5 times and causes 6 requests
+each time. The busiest hour gets 15% of the day, and the plan is for three times that. The maker of the health
+record system allows 20 requests a second. Does it fit?
 
 <details>
 <summary>Answer</summary>
 
-27,000 × 1.5 × 6 = 243,000 reads a day; peak hour 243,000 × 0.15 = 36,450, about 10.1/s; design
-peak 3 × 10.1 ≈ 30/s, above the 20/s limit. The backend-for-frontend caches low-volatility
-resources per patient for 5 minutes; at an assumed 40% hit rate the EHR sees 30 × 0.6 = 18/s,
-under the limit with little headroom, so Saltmere also asks the vendor for more. Lab results are
-always read live so a corrected result is never served stale: cache only what can be stale safely.
-([Healthcare](../../learn/enterprise-and-industry/healthcare.mdx))
+27,000 × 1.5 × 6 = 243,000 requests a day. The busiest hour gets 36,450, about 10 a second, and three times
+that is 30. It does not fit.
+
+A backend for the app can keep addresses and appointment lists for 5 minutes. If it answers 40% itself, 18 a
+second remain, only just under the limit, so ask for a higher one as well. Do not keep laboratory results to
+save more requests: a copy could show a value that the laboratory has just withdrawn.
+
+([Healthcare systems](../../learn/enterprise-and-industry/healthcare.mdx))
 
 </details>
 
-**8.** A Tarnhollow plant sends 6.67 messages a second (576,000 a day at about 1 KB each) and must
-survive a 72-hour WAN outage. Catch-up drain is capped at 100 messages a second per plant. Size the
-buffer and the drain time after a 24-hour outage, and say how quality data is protected.
+**8.** A Tarnhollow plant sends 6.67 messages a second of 1 KB each, 576,000 a day. It must survive 72 hours
+without a line. After an outage it may send at most 100 messages a second. How large is the buffer, and how
+long does catching up take after 24 hours offline?
 
 <details>
 <summary>Answer</summary>
 
-Buffer: 72 h × 576 MB a day ÷ 24 = 1.73 GB per plant, provisioned several times larger for
-headroom. After 24 hours the backlog is 576,000 messages; the net drain is 100 − 6.67 = 93.3/s
-because live traffic continues, so 576,000 ÷ 93.3 ≈ 6,171 s, about 1.7 hours. A priority drain
-sends cycle records first, bringing quality data up to date in about 20 minutes. Disk is cheap;
-the drain rate is the limit, which holds for any store-and-forward edge.
-([IoT and industrial](../../learn/enterprise-and-industry/iot-and-industrial.mdx))
+Buffer: 3 days × 576 MB = 1.73 GB, which is no problem for a disk. Catching up: new messages keep coming, so
+only 100 − 6.67 = 93.3 a second are left for the pile. 576,000 ÷ 93.3 = about 6,170 seconds, or 1.7 hours.
+
+Dividing by 100 forgets the new messages. The limit is there because all plants may come back at the same
+moment and flood the broker. Send the quality records first; the temperatures can wait.
+
+([Connected devices](../../learn/enterprise-and-industry/iot-and-industrial.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** A travel site holds seats that a supplier owns, with 15-minute supplier holds and about 20
-holds a second at peak. Design the hold-and-confirm flow so that no seat is sold twice and no
-customer is charged for a released seat. What changes compared with ticketing?
+**9.** A travel site sells seats that belong to an airline. The airline holds a seat for 15 minutes, and there
+are 20 new holds a second. Design the hold and the booking so that no seat is sold twice and nobody pays for a
+seat that is gone. What is different from concert tickets?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer: both writes are conditional (hold only a free unit; confirm only if hold H is
-still current) so a late payment is voided rather than double-selling; Little's Law sizes the open
-holds at 20 × 900 = 18,000, each mirrored at the supplier. The difference: the supplier's clock
-decides, so set your hold shorter than the supplier's and confirm with the supplier before
-charging; cached availability serves search only, never confirmation; overbooking, where allowed,
-is a capacity number set by policy, never a race. In ticketing your own seat ledger owns the clock.
-([Other industries](../../learn/enterprise-and-industry/other-industries.mdx))
+Both steps have a condition: hold only a free seat, and book only if this hold is still valid. Who pays too
+late gets the money back instead of somebody else's seat. Open holds: 20 × 900 seconds = 18,000, each also at
+the airline.
+
+With tickets, the seat and the clock are yours. Here they are the airline's. So promise the customer less than
+15 minutes, for example 12, and ask the airline before you take the money. Your own list of free seats is good
+enough for the search, never for the booking.
+
+([Finding your way in a new industry](../../learn/enterprise-and-industry/other-industries.mdx))
 
 </details>
 
-**10.** A bank whose core posts in an end-of-day batch must send and receive instant payments around
-the clock. Recommend an approach and describe what a strong answer contains.
+**10.** A bank in the euro area books everything in one run at night. It must now send and receive instant
+payments around the clock. What do you recommend? And what does the customer see if the other bank does not
+answer?
 
 <details>
 <summary>Answer</summary>
 
-Decision: front the batch core with a real-time ledger that owns holds, available balances, and
-intraday postings, feeding the old core a nightly posting file; replace the core later, product by
-product. Drivers: instant payments cannot wait for core replacement, and the volume (about 180
-entries a second at design) is easy; correctness, availability, and audit are the hard parts.
-Include bucketed rows for the hot settlement account, unknown outcomes handled by keeping the hold
-and asking the scheme (never resending under a new id), and three-way nightly reconciliation.
-Trade-off: a second reconciliation someone must own. Would change: a core replaceable soon.
-([Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx))
+Put a new ledger in front of the old system. It owns holds and balances during the day and hands its entries
+over at night. Products move across one at a time. The price is a second reconciliation, between the two
+ledgers. Replacing the old system first would take too long.
+
+No answer is not a “no”. Never send the payment again under a new number; ask about the same number until the
+answer is definite. But do not keep the customer's money on hold meanwhile: without a confirmation 10 seconds
+after the order, EU rules make the bank put the account back at once. The open case moves to an account of the
+bank, with an owner who must bring it to zero.
+
+A strong answer also splits the busy settlement account into several rows and watches that it does not run
+dry.
+
+([Banking and payments](../../learn/enterprise-and-industry/banking-and-finance.mdx))
 
 </details>
 
-**11.** About 97% of AtlasMart's sale-day peak requests are browsing (search, product pages,
-pricing) and about 33 a second are buying. Design the platform so that browsing load cannot take
-down checkout, and say what is shed first when it is overloaded.
+**11.** On its sale day, 97% of AtlasMart's requests are people looking, and only about 33 a second belong to
+buying. Design the shop so that the lookers cannot stop the buyers. What do you switch off first?
 
 <details>
 <summary>Answer</summary>
 
-Keep browse traffic away from the stores that serve buying: a separate search index fed by
-events, product pages cached at the CDN, and promotion rules held in memory so pricing reads no
-database; results are hints, so checkout re-reads price and stock from their owners. Reserve
-stock at checkout start for a short hold with an atomic conditional decrement, and orchestrate
-checkout with order creation as the pivot. Run a readiness plan (load test at 1.5×, freeze,
-pre-scale). Under overload, shed recommendations first, then search facets, never checkout.
-Would change: a doorbuster tens of times larger needs a waiting room and stock splitting.
-([E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx))
+Give looking its own copies: a search index, product pages in the delivery network, and campaign rules in
+memory. None of them reads the database of the checkout. Copies are hints, so the checkout asks the owners
+again for price and stock. It holds the stock when the checkout starts, in one step that works only while
+there is stock.
+
+Prepare: load test, no more changes, machines added the day before. If it still gets tight, switch off
+recommendations, then search filters, never the checkout. A larger database for everything is the tempting
+answer, but then a million lookers still share it with the buyers.
+
+([E-commerce systems](../../learn/enterprise-and-industry/e-commerce.mdx))
 
 </details>
 
-**12.** AtlasMart must revoke a leaver's access everywhere within 1 hour across 120 SaaS
-applications: 70 support SSO and SCIM, 35 SSO only, 15 neither. A worker averages 7, 3, and 1
-accounts in those groups, and 40 people leave a week. Quantify the gap and design the fix.
+**12.** Each week 40 people leave AtlasMart, and their access must end within an hour. On average each had 7
+accounts in programs that close them automatically, 3 in programs with only the central login, and 1 in a
+program with neither. How large is the gap, and how do you close it?
 
 <details>
 <summary>Answer</summary>
 
-Per week: 40 × 7 = 280 deactivations happen automatically within minutes; 40 × 3 = 120 SSO-only
-accounts are blocked at sign-in but keep a seat, API tokens, and open sessions until the weekly
-reconciliation; 40 × 1 = 40 manual tickets cannot meet the hour. So 160 accounts a week sit outside
-the automated path. Fix: make the HRMS the source of joiner-mover-leaver events, record contractors
-there as contingent workers so their end date triggers the flow, require SCIM (or an equivalent
-connector) at each renewal, move the 15 unmanaged applications to SSO or retire them, and bring
-discovered unsanctioned applications under an owner. Trade-off: renewal leverage takes a cycle.
-([Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx))
+280 accounts a week are closed within minutes. The other 40 × (3 + 1) = 160 stay open in some way. For 120 of
+them nobody can log in centrally any more, but the account and its access keys remain. That is the part people
+overlook: a blocked login is not a closed account. The last 40 depend on somebody remembering.
+
+Ask for SCIM before you buy and at each renewal. Compare the users of each program with the HR system every
+week. Put outside workers into the HR system too, with an end date. Unknown programs get an owner first, then
+a decision.
+
+([The programs that every company buys](../../learn/enterprise-and-industry/enterprise-applications.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: test the patterns under extreme load in
-  [case study 04](../../case-studies/e-commerce-with-flash-sale-traffic.md) and
-  [case study 05](../../case-studies/payment-and-order-saga-with-idempotency.md).
-- 6-9: reread the pages linked in the answers you missed and run their in-page labs, starting with
-  the seat-hold lab on [Other industries](../../learn/enterprise-and-industry/other-industries.mdx).
-- Under 6: start again from [E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx) and
-  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx), and do their stock-hold
-  and double-entry ledger labs rather than only reading.
+- 10 to 12 explained without opening the answers: test the same ideas under extreme load in [Case study 04: E-commerce application with flash-sale traffic](../../case-studies/e-commerce-with-flash-sale-traffic.md)
+  and [Payment processing platform](../../case-studies/payment-processing-platform.mdx).
+- 6 to 9: read the lessons of the answers you missed again. Then do [Lab 05: Reproduce a race condition and fix it with synchronization](../labs/lab-05-race-condition.md), where two buyers want the same
+  thing.
+- Under 6: start with [E-commerce systems](../../learn/enterprise-and-industry/e-commerce.mdx) and [Banking and payments](../../learn/enterprise-and-industry/banking-and-finance.mdx), and do [Lab 04: Demonstrate idempotency and duplicate message handling](../labs/lab-04-idempotency-and-duplicates.md).

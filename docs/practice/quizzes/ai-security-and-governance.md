@@ -4,226 +4,247 @@ description: "Twelve self-assessment questions across three levels for AI evalua
 sidebar_label: "Quiz: AI security and governance"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-support assistants, golden set v3, and the R-AG-01 risk entry from the [AI evaluation and
-safety](../../learn/generative-ai/index.md) pages. Security questions are about defenses and design
-decisions only.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The quiz covers testing, watching,
+protecting and governing systems with language models. Questions about attacks are about defense only. Numbers are
+assumptions.
 
 **Questions:** 12 (4 per level)
 
 ## Level 1 — Understand
 
-**1.** An answer cites its sources faithfully, every claim is supported by a retrieved chunk, and it
-is still wrong. How can that happen, and what in the evaluation design catches it?
+**1.** An assistant names its source, every sentence is supported by that source, and the answer is still
+wrong. How can that be? Which test finds it, and which does not?
 
 <details>
 <summary>Answer</summary>
 
-Groundedness (faithfulness) only checks that claims are supported by the retrieved or cited
-chunks; correctness checks them against the truth. If retrieval returned a superseded policy, an
-answer can be perfectly faithful to the wrong chunk. Catch it with reference facts and expected
-source chunks in the golden set, citation checks against those expected sources, and corpus
-versioning. Reference-free RAG metrics alone would pass it.
+The search returned an old version of the rule, and the model repeated it faithfully. So the answer is
+grounded, but not correct.
+
+A test for groundedness compares the answer only with the passages that were found. It needs no prepared
+solution, so it also works on real traffic, but here it says “all is well”. The mistake shows up with a
+prepared case that states the expected fact, such as “10 days”. Look at the search separately as well: was the
+right passage among the results? Else you will improve the prompt although the index is out of date.
+
 ([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
 
 </details>
 
-**2.** Why does AtlasMart keep prompt and response bodies out of span attributes in production and
-store them by reference in a separate content store? What does that protect, and what does it cost?
+**2.** When looking for an error, the full text of the questions and answers would be a great help. Why should
+it still not be in the normal traces? What do you store instead, and what do you do if you need the text?
 
 <details>
 <summary>Answer</summary>
 
-Prompts carry customer text, and trace backends usually have broad access and their own
-retention. A separate store, with masking before export, its own access roles, read audit, and a
-30-day retention, keeps operational traces useful without spreading personal data; storing system
-prompts, tool definitions, and chunks as version and chunk ids also roughly halves content volume
-(231 to 103 MB a day). The cost is a second store to operate, with deletion requests to handle.
+People write names and illnesses into a chat, and many employees can open traces. For most errors, numbers are
+enough: the versions of prompt, model and index, the numbers of the passages, the token counts.
+
+If you need the text, remove personal data before you store it, keep it in a separate place for a short time,
+and record who reads it. Hiding it on the screen comes too late, since it is already in the database and in
+the backups. Test the removal with an invented customer whose name must never appear. And if this store fails,
+the customer still gets an answer.
+
 ([AI observability](../../learn/generative-ai/ai-observability.mdx))
 
 </details>
 
-**3.** Distinguish AI security, AI safety, and responsible AI by the question each asks, and give an
-AtlasMart failure for each.
+**3.** A developer downloads a free model from the internet and wants to use it tomorrow. Which two dangers
+are in the file? What do you write down about it?
 
 <details>
 <summary>Answer</summary>
 
-Security: can an adversary make the system do or reveal something it should not (a carrier note
-steering the agent toward a refund)? Safety: can it cause harm without an adversary (a confident
-wrong claim deadline, a runaway loop)? Responsible AI: is it fair, transparent, accountable, and
-overseen by people (no named owner, no recourse for a customer harmed by a decision)? The
-controls differ, so a threat model that covers only adversaries misses two-thirds of the picture.
-([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
+First, the file itself can contain code that runs when it is opened. Choose a format that holds only numbers,
+and open unknown files in an isolated place. Second, the model may behave differently from its description,
+perhaps only when a certain word appears. So test it with your own cases.
+
+Write down source, exact version, fingerprint, license, what is known about the training data, your test
+results and an owner. Treat it like a program library from a stranger. “Many people use it” is not a check.
+And never load “the latest version” automatically, because one day it is another model.
+
+([Protecting models and their data](../../learn/generative-ai/attacks-on-models-and-data.mdx))
 
 </details>
 
-**4.** What different questions do the NIST AI RMF and the OWASP Top 10 for LLM Applications answer,
-and why does a design review use both rather than either alone?
+**4.** The OWASP list for language models, the NIST framework, ISO/IEC 42001 and the EU AI Act: which question
+does each one answer? Someone says, “We have the ISO certificate, so our model is safe.” What do you reply?
 
 <details>
 <summary>Answer</summary>
 
-The AI RMF is a voluntary framework of outcomes (Govern, Map, Measure, Manage) for the whole
-organization and lifecycle, used by risk, governance, and product leads. The OWASP list is a
-community awareness list of security risk classes with mitigations for an LLM application's design
-and code. OWASP alone misses fairness, misinformation impact, and over-reliance; the RMF alone
-does not tell an engineer how to stop injection. Neither is a certification or a substitute for a
-system-specific threat model.
-([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx))
+OWASP: which weaknesses should this design withstand? NIST: what should an organization do about AI risk?
+ISO/IEC 42001: is AI managed in an orderly way here? The AI Act: what does the law in the European Union
+demand?
+
+The certificate speaks about the management, and only for the scope written on it. It does not say that a
+certain model answers correctly, and it does not replace the law. “We comply with OWASP” is just as wrong,
+because nobody can comply with a list of weaknesses. Say which ones you have checked, and in which edition.
+
+([Managing AI risk](../../learn/generative-ai/ai-risk-frameworks.mdx))
 
 </details>
 
 ## Level 2 — Apply
 
-**5.** On golden set v3's 300 support questions, baseline A answers 270 correctly and candidate B 264.
-B fixed 4 cases and broke 10; the paired differences have a standard deviation of 0.215. Compute the
-unpaired and paired 95% intervals for the difference and say what the gate should conclude.
+**5.** A set has 400 questions. The old version answers 360 correctly, the new one 352. In detail, the new
+version repaired 5 answers and broke 13. Is it worse? What do you do before you decide?
 
 <details>
 <summary>Answer</summary>
 
-Unpaired: SE = √(0.90 × 0.10 / 300 + 0.88 × 0.12 / 300) = 0.0255, so −2.0 ± 5.0, that is −7.0 to
-+3.0 points. Paired: mean (4 − 10) / 300 = −0.020; SE = 0.215 / √300 = 0.0124; −2.0 ± 1.96 × 1.24,
-so −4.4 to +0.4 points (McNemar p ≈ 0.18). The drop is exactly at the 2-point tripwire, but the
-interval includes zero: the gate cannot prove B is worse. It triggers reading the 10 broken cases,
-and acceptance needs a recorded waiver with the reason (for example cost per success).
+It is 2 points lower, 88% instead of 90%. But only the 18 answers that changed say anything about the
+difference. If both versions were equally good, a split at least as uneven as 5 to 13 would still happen in
+about one of ten cases. So you have not proved that it is worse, nor that it is as good.
+
+Read the 13 broken answers. If they are all about one topic, you know what to repair. If one of them belongs
+to the cases that must pass, the release stops, whatever the average says. Comparing only 90 with 88 leaves
+out all of this.
+
 ([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
 
 </details>
 
-**6.** Compute the 30-day error budgets for SLO-1 (99.5% success over 13,000 requests a day) and SLO-2
-(99% of 300,000 answers with first token within 3 s), the 7-day budget for SLO-3 (95% grounded, 500
-judged answers a day), and the share of model cost that online judging adds (0.90 + 0.77 CU a day).
+**6.** A model shall judge answers. For a test, it and people mark the same 250 answers. People find 190 good
+and 60 bad. Of the good ones, the judge calls 180 good; of the bad ones, it calls 36 bad. How often do they
+agree? May the judge guard the release?
 
 <details>
 <summary>Answer</summary>
 
-SLO-1: 13,000 × 30 = 390,000 requests; 0.5% = 1,950 failed requests. SLO-2: 1% of 300,000 = 3,000
-slow answers. SLO-3: 500 × 7 = 3,500 judged answers; 5% = 175 ungrounded. Judging: 0.90 + 0.77 =
-1.67 CU a day against 35.35 CU of assistant model cost, about 4.7%, run under the `evaluation`
-feature so it never inflates the assistants' own cost numbers.
+They agree on 180 + 36 = 216 of 250, which is 86%. That sounds fine. But the judge found only 36 of the 60 bad
+answers. It misses four out of ten, and finding bad answers is its job.
+
+It may help you to compare two versions. It may not guard the cases that must pass. Check those with code or
+with people. A total like 86% is misleading whenever most answers are good: a judge that always says “good”
+would reach 76% here. If you change the judge or its rules, compare it with people again.
+
+([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
+
+</details>
+
+**7.** One million input tokens cost 1 euro, one million output tokens 4 euros. A search answers 8,000
+questions a day with 2,000 tokens in and 300 out. An agent handles 2,000 tasks with 15,000 in and 1,000 out.
+What does each cost a day? What must your records contain to show this?
+
+<details>
+<summary>Answer</summary>
+
+A question costs 0.002 + 0.0012 = 0.0032 euros, so 25.60 a day. A task costs 0.015 + 0.004 = 0.019 euros, so
+38 a day. A fifth of the requests causes 60% of the cost.
+
+The provider's bill shows only the sum. So each call carries the feature, the team, the model and the version
+of the prompt. The customer number does not belong in a metric, because each value becomes a series of its
+own; put it into the trace, if anywhere. Take the token counts from the provider's answer. And do not count
+twice: the step of the agent may already contain the sum of its calls.
+
 ([AI observability](../../learn/generative-ai/ai-observability.mdx))
 
 </details>
 
-**7.** AtlasMart considers screening untrusted content with a small classifier: 2,000 tokens of
-retrieved text per RAG call (10,000 a day), 1,000 tokens of tool results per agent model call (9,000 a
-day), plus the 4.3 million output tokens a day. At an illustrative 0.1 CU per million tokens, what does
-it cost, and should the classifier fail open or closed?
+**8.** On a scale from 1 to 5, a risk has likelihood 3 and harm 5: a planted text makes an agent propose a
+wrong payment. Approval by a person lowers the likelihood to 2. A daily limit would lower the harm to 3. The
+company accepts 6 at most. What do you decide?
 
 <details>
 <summary>Answer</summary>
 
-10,000 × 2,000 + 9,000 × 1,000 = 29 million tokens, plus 4.3 million output tokens = 33.3 million a
-day; 33.3 × 0.1 = 3.33 CU a day, about 9% on top of 35.35 CU. At this volume it runs in monitor
-mode (score, quarantine, and alert; false positives would block real work), so it may fail open
-with an alert. Authorization and approvals, the controls that actually stop a harmful action, fail
-closed. The bigger cost is people: about 600 approvals a day.
-([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
+Without protection it is 3 × 5 = 15, with approval 2 × 5 = 10. That is still too much, so somebody must decide
+something. With the daily limit it is 2 × 3 = 6, which is allowed.
 
-</details>
+Look at what each measure does. Approval makes the event rarer, and a limit makes it less harmful when it
+happens anyway, for example because a tired person clicks “yes”. Do not argue long about 2 or 3. The numbers
+only serve to compare. What counts is the sentence behind them, the owner, and a proof that the limit works.
 
-**8.** Risk R-AG-01 (injected instruction leads to an unauthorized refund request) is rated on 1-5
-scales against an appetite of 6 for money-moving risks. Inherent: likelihood 4, impact 4. With current
-controls likelihood falls to 2. Show the ratings, the decision this forces, and how the chosen
-treatment gets within appetite.
-
-<details>
-<summary>Answer</summary>
-
-Inherent 4 × 4 = 16. Residual with controls 2 × 4 = 8, above the appetite of 6, so the committee
-must record an explicit decision with a named owner (accept, treat, transfer, or avoid). The
-treatment is a per-agent daily refund value cap with an alert at 3 times the agent's 30-day
-median: it bounds the loss from any one compromise, so impact drops to 3 and the residual becomes
-2 × 3 = 6, within appetite. Controls that limit consequences change impact; controls that block
-the attack change likelihood.
-([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx))
+([Managing AI risk](../../learn/generative-ai/ai-risk-frameworks.mdx))
 
 </details>
 
 ## Level 3 — Architect
 
-**9.** Leadership asks that "quality must never drop" be enforced automatically on every model,
-prompt, retrieval, or tool change. Design the release gate and explain what it can and cannot prove.
+**9.** A company sells software that sorts job applications with a language model from a large provider. “The
+provider takes care of the law,” says the manager. What do you say about the EU AI Act? What do you build now,
+although the strict duties apply only later?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer: an immutable, hashed golden set checked before scoring; baseline and candidate
-run in the same job with the same scorers and a pinned, human-calibrated judge; a must-pass rule
-(zero failures) for safety cases, because one failure moves a 300-case average by only 0.33
-points; a 2-point drop treated as a tripwire that forces reading the per-case diff, with recorded
-waivers; stratified slices with floors and per-slice limits; agent scenarios repeated (pass^3).
-What it cannot prove: 25 of 25 passes bounds the true failure rate only below about 11%, and
-detecting a true 2-point drop would need about 900 paired questions, so safety also needs layered
-runtime controls and online review.
-([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx))
+The purpose decides, not the technology. Choosing applicants is on the list of high-risk uses. The company
+offers the system under its own name, so it is the provider of this system, with most of the duties. The maker
+of the general model is not.
+
+As of December 2026, these duties apply from 2 December 2027. Build in now what is hard to add later: a record
+of each ranking with all versions, a person who can really change the result, tests for different groups of
+applicants, and documentation from the build. Ask the lawyers early whether the product must rank people at
+all. A tool that only sorts documents into a common form may fall under other rules.
+
+([The EU AI Act for architects](../../learn/generative-ai/eu-ai-act.mdx))
 
 </details>
 
-**10.** The 7-day grounded share falls to 91% while error rates and latency stay green. Design the
-observability and response so this is caught and handled correctly, including who gets paged.
+**10.** All charts are green, but customers get answers that are not supported by the documents. Which target
+was missing? 300 answers are checked each day, and 95% shall be supported, over 7 days. How many may fail?
+Whom does the alarm wake?
 
 <details>
 <summary>Answer</summary>
 
-Error and latency SLOs cannot see it, so a quality SLO is needed: grounded share from judge-sampled
-answers with a minimum sample, plus retrieval panels (empty or low-score retrieval, citation
-validity) and judge scores split by prompt and model version. Because the signal is a delayed
-sample, it raises a ticket and the error budget policy freezes prompt and model releases; it does
-not page anyone at night. Investigation uses traces linked by trace id to the retrieved chunks and
-versions. Hard safety signals, such as a masking canary found in spans, do page. Trade-off: slower
-reaction to quality loss in exchange for no flaky pages.
+There was a target for errors and speed, and none for quality. Of 7 × 300 = 2,100 checked answers, 105 may
+fail.
+
+It wakes nobody. The number comes from a small sample, arrives late and jumps around, and nobody could repair
+it at three in the morning. If it is missed, a ticket is opened, and there are no new releases of prompt or
+model until it is clear why. Take the sample at random. If you mix in suspicious cases, you find causes, but
+the percentage is no longer true. Watch also how often the search finds no good passage. That moves first.
+
 ([AI observability](../../learn/generative-ai/ai-observability.mdx))
 
 </details>
 
-**11.** The security team proposes a blocking input classifier as the main defense against indirect
-prompt injection for the support agent. Evaluate the proposal and describe the defense you would
-build instead.
+**11.** An assistant suddenly recommends a strange website. How do you find the cause? What should you have
+built before this day? How did the text get in?
 
 <details>
 <summary>Answer</summary>
 
-Reject it as the main layer: classifiers predict wording, rephrased content gets through, and at
-3,000 tasks a day false positives block real work. Build effect-side controls that limit what a
-successful injection can do: no write tools in "Ask" tasks, tool authorization in code as the
-human user with case-bound orders, approvals bound to exact arguments, the eligibility maximum and
-supervisor threshold enforced in the gateway, output encoding with a domain allowlist, and
-spotlighting with provenance tags. Keep the classifier in monitor mode for detection. Residual
-risk: approval fatigue, watched through approval time and rate.
-([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
+Compare the traces of the bad answers. If they all used the same page of the wiki, take this page out of the
+index, see who changed it and what else this person changed, and add the case to your tests.
+
+To do that within minutes you need switches: turn off a tool, allow only reading, remove everything from one
+source, go back to an older index or prompt. Try them once before you need them. The text probably got in by
+the easiest way: someone was allowed to write where the assistant reads. “It is internal” is no protection,
+because a ticket contains what a customer wrote.
+
+([Protecting models and their data](../../learn/generative-ai/attacks-on-models-and-data.mdx))
 
 </details>
 
-**12.** AtlasMart now runs AI features for many teams, from read-only assistants to acting agents.
-Design a governance program that satisfies the AI RMF without turning into framework theatre.
+**12.** An assistant shall read incoming mail, look up the customer's data and answer by itself. The security
+team suggests a filter that detects planted instructions. Is that enough? How would you build it?
 
 <details>
 <summary>Answer</summary>
 
-Decision: an AI inventory with named owners and intended use, a risk register with stated
-appetite, and one shared control library mapped to every framework that applies (AI RMF, the
-GenAI profile, OWASP lists), with a versions row in each register. Depth is tiered by risk:
-read-only assistants get a light review, money-moving agents full threat models and register
-entries. Every control has an owner, a test, and evidence the committee reads; reviews trigger on
-model, prompt, tool, or data-source changes; current and target profiles produce the gap list.
-Trade-off: committee time and evidence plumbing. Would change: if everything were high stakes,
-all features get full depth.
-([NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx))
+No. Researchers who adapted their attacks got past most published defenses of this kind. Use the filter as an
+extra, and ask what a fooled model could do. Here everything comes together: text from strangers, private data
+and a way to send something out.
+
+Separate the parts. One model reads the mail, has no tools and returns only fixed fields. Another one decides
+and never sees the raw text. Code checks each access with the rights of this one customer, and the answer goes
+only to the address that is stored for them. Whatever cannot be undone is approved by a person who sees the
+exact content. Then test the walls with a model that obeys every order.
+
+([AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: test the defenses hands-on in
-  [Lab 24](../labs/lab-24-prompt-injection-defenses.md) and compare what each layer stops.
-- 6-9: reread the pages linked in the answers you missed, then build a versioned golden set in
-  [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md).
-- Under 6: start again from [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx) and trace
-  one agent task's tokens and cost in [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md)
-  before returning to security and governance.
+- 10 to 12 explained without opening the answers: see in [Lab 24: Test prompt injection and demonstrate layered defenses in a safe toy application](../labs/lab-24-prompt-injection-defenses.md) which wall stops
+  which attack, and take one wall away.
+- 6 to 9: read the lessons behind the answers you missed. Then build a test set with rules for a release in
+  [Lab 25: Compare model outputs using a small, versioned evaluation dataset](../labs/lab-25-versioned-evaluation-dataset.md).
+- Under 6: start with [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx) and [AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx). Look at one recorded task in [Lab 23: Record agent traces, token use, latency, and estimated cost](../labs/lab-23-agent-traces-tokens-and-cost.md)
+  in between.
