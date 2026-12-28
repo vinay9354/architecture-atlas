@@ -1,0 +1,24 @@
+.frame {
+  container: visual / inline-size;
+  margin: 2rem 0;
+  padding: 1.25rem 0 1rem;
+  border-block: 2px solid var(--atlas-ink);
+}
+.frame figcaption p {
+  margin-bottom: 0.4rem;
+}
+.title {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.simplified {
+  margin: 1rem 0 0;
+  color: var(--atlas-muted);
+  font-size: 0.95rem;
+}
+@media (min-width: 1200px) {
+  /* Visuals may use more room than the text column. */
+  .frame {
+    width: min(100%, 52rem);
+  }
+}

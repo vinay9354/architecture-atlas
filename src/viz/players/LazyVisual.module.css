@@ -1,0 +1,11 @@
+.place {
+  min-height: 44rem;
+}
+.waiting {
+  color: var(--atlas-muted);
+}
+@media (scripting: none) {
+  .place {
+    min-height: 0;
+  }
+}

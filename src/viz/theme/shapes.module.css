@@ -1,0 +1,41 @@
+.body {
+  fill: var(--atlas-surface);
+  stroke: var(--atlas-line-strong);
+  stroke-width: 1.5;
+}
+.leader .body {
+  fill: var(--atlas-brand);
+  stroke: var(--atlas-brand);
+}
+.leader text {
+  fill: var(--atlas-on-brand);
+}
+.candidate .body {
+  fill: var(--atlas-wait-soft);
+  stroke: var(--atlas-wait);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 4;
+}
+.down .body {
+  fill: var(--atlas-stop-soft);
+  stroke: var(--atlas-stop);
+  stroke-dasharray: 2 4;
+}
+.timer {
+  fill: none;
+  stroke: var(--atlas-wait);
+  stroke-width: 3;
+}
+.name,
+.role {
+  fill: var(--atlas-ink);
+  text-anchor: middle;
+  font-family: var(--ifm-font-family-base);
+}
+.name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.role {
+  font-size: 12px;
+}

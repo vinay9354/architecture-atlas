@@ -1,0 +1,246 @@
+---
+title: Consensus with Raft
+description: How a group of servers agrees on one order of changes, keeps working when some of them fail, and never loses a confirmed write.
+level: intermediate
+minutes: 25
+checked: 2026-12-28
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import RaftSimulator from '@site/src/viz/RaftSimulatorOnDemand';
+import {raftElection} from '@site/src/viz/scenarios/raft-election';
+import {raftWrite} from '@site/src/viz/scenarios/raft-write';
+
+Suppose one server holds the settings for your whole platform. If it fails, everything stops. So you keep copies on
+several servers. Now you have a new problem: when the copies disagree, which one is right?
+
+**Consensus** is how a group of servers agrees on one answer, even when some of them crash or cannot be reached.
+**Raft** is a consensus algorithm designed to be easy to understand. Its servers agree on a list of changes, in one
+order. Every server applies the same changes in the same order, so every server ends up with the same data.
+
+After this lesson you can:
+
+- say when a write is safe, and what the client can assume before that;
+- predict whether a cluster keeps working after a failure or a network split;
+- choose a cluster size, and decide whether you need consensus at all.
+
+You should already know that a network can delay or lose messages, and that a server cannot tell a slow machine from a
+dead one.
+
+## Three ideas carry the whole algorithm
+
+**A majority must agree.** Any two majorities of the same group share at least one server. That shared server remembers
+what the earlier majority decided, so a later majority cannot miss it.
+
+**Time is counted in terms.** A term is a number that goes up with each election. There is at most one leader per term.
+When two servers disagree about who leads, the higher term wins. No clock is needed.
+
+**Changes live in a log.** The leader adds each change to the end of its log and copies it to the others. An entry is
+**committed** once a majority has saved it. A committed entry is never lost or changed, as long as servers fail by
+stopping and not by lying.
+
+The first idea decides how many servers you need:
+
+| Servers | Majority | Failures it survives |
+| ------: | -------: | -------------------: |
+|       3 |        2 |                    1 |
+|       4 |        3 |                    1 |
+|       5 |        3 |                    2 |
+|       7 |        4 |                    3 |
+
+A fourth server adds cost and no safety. That is why clusters usually have an odd number of servers.
+
+## How a leader is chosen
+
+At any moment a server has one of three roles.
+
+```mermaid
+stateDiagram-v2
+  accTitle: The three roles of a Raft server
+  accDescr: Every server starts as a follower. A follower that hears no leader becomes a candidate. A candidate that wins a majority becomes leader. A candidate or leader that sees a higher term becomes a follower again.
+  direction LR
+  [*] --> Follower
+  Follower --> Candidate: hears no leader
+  Candidate --> Leader: wins a majority
+  Candidate --> Follower: another leader or higher term
+  Leader --> Follower: sees a higher term
+```
+
+The leader sends a **heartbeat** at short, regular intervals. If a follower hears nothing for long enough, it assumes
+the leader is gone and starts an election.
+
+<FlowPlayer scenario={raftElection} />
+
+**What if two servers become candidates at once?** The votes can split so that nobody has a majority. Each candidate
+then waits for its timer and tries again in a new term. Because every waiting time is random, one server almost always
+gets ahead. The authors of Raft tested this: without randomness, elections kept taking more than 10 seconds. With only
+5 ms of randomness, the median time without a leader was 287 ms.
+
+**Why check the log before voting?** A server refuses to vote for a candidate whose log is behind its own. A committed
+entry is on a majority, and the winner needs votes from a majority. So at least one voter has the entry, and that voter
+only accepts a candidate that has it too. A new leader therefore never has to ask around for missing data.
+
+## How a write becomes safe
+
+<FlowPlayer scenario={raftWrite} />
+
+A write waits for the fastest majority, not for every server. Its cost is a round trip between servers plus saving to
+disk on that majority.
+
+### What if the leader crashes halfway?
+
+The answer depends on how far the entry had spread.
+
+| The entry was saved on     | What happens to it                                      | What the client saw       |
+| -------------------------- | ------------------------------------------------------- | ------------------------- |
+| Only the old leader        | Usually replaced when that server returns               | No answer                 |
+| Some servers, no majority  | May survive or not; it depends on who wins the election | No answer                 |
+| A majority                 | It survives                                             | Success, or no answer yet |
+
+Look at the last column. **No answer does not mean the write failed.** A client that simply sends the write again might
+apply it twice. The usual fix is to give each request a unique number, so the servers can recognize a repeat.
+
+### One rule that surprises people
+
+A new leader may find an entry from an older term that is already on a majority. It still must not count that entry as
+committed yet, because a server with a later term in its log could win an election and overwrite it. The leader first
+commits an entry from **its own** term. That also commits everything before it. Real systems do this at once, by writing
+an empty entry when a leader starts.
+
+## Try to break it
+
+Make a prediction before each experiment, then use the simulator below.
+
+1. **Lose the leader.** Press “Next event” until there is a leader, then write to it. Crash it and continue. Does the
+   write survive?
+2. **Lose the majority.** Start over with five servers and wait for a leader. Crash three followers, then write to the
+   leader. What happens to the entry?
+3. **Split the network.** Start over, wait for a leader and press “Cut the leader off”. Write to the old leader. Once
+   the other side has a leader, write to that one too. Then heal the network. Which write is left?
+4. **Add a server.** Switch to four servers and crash two. Compare that with crashing one of three.
+
+<details>
+<summary>What you should see</summary>
+
+1. Yes. The new leader has every committed entry. It could not have won otherwise.
+2. The entry stays dashed. The leader cannot reach a majority, so it never commits. When the servers come back, the
+   write completes.
+3. For a while there are two leaders, in different terms. The old one accepts the write but can never commit it. The new
+   one commits. After healing, the old leader sees the higher term, steps down, and drops its uncommitted entry. The
+   client of the old leader was never told that its write succeeded.
+4. Four servers stop after two crashes, because they need three for a majority. Three servers keep working after one
+   crash. Both survive exactly one failure.
+
+</details>
+
+<RaftSimulator>
+
+The simulator shows three to five servers and the messages between them. Each follower has a timer that runs down until
+it hears from a leader. The first timer to run out starts an election. You can write to any server, crash or restart it,
+and cut the leader off from the majority.
+
+In every run, an entry commits only when a majority of the servers can talk to each other. Entries that are not known to
+be committed have a dashed outline. A restarted server keeps its log, but does not know what is committed until a leader
+tells it. The four experiments above, with their results, cover everything the simulator is meant to teach.
+
+</RaftSimulator>
+
+## In practice: etcd and Kubernetes
+
+Kubernetes keeps all its cluster data in etcd, a key-value store that uses Raft. Its documentation shows what matters
+when you run consensus for real:
+
+- **Five members** are recommended for production. That leaves room for a failure during maintenance.
+- **Disks matter more than processors.** Each write waits for a majority to save it. If saving takes too long,
+  heartbeats arrive late and the cluster can start an election it did not need.
+- **Timeouts follow the network.** By default etcd sends a heartbeat every 100 ms and starts an election after 1,000 ms.
+  It advises an election timeout of at least ten times the round trip between members. Servers far apart therefore need
+  longer timeouts, and take longer to replace a failed leader.
+- **Reads have a price too.** A leader that was cut off may not know it has been replaced, so its data can be old. By
+  default etcd confirms with a majority before it answers a read. You can ask for a faster read that may be out of date.
+- **Copies are not backups.** Consensus faithfully copies a mistaken delete to every member. Back up as well.
+
+## When to use it
+
+| You need                                                     | A good fit                                      | Because                                                            |
+| ------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------ |
+| Small, critical data: settings, locks, who is in charge      | Consensus, through a product such as etcd       | A wrong answer is worse than a short pause                         |
+| A normal application database                                | A managed database with automatic failover      | It handles agreement for you                                       |
+| Very high write volume                                       | Many small consensus groups, one per data range | One group sends every write through one leader                     |
+| Writes that must work on both sides of a split               | A store that accepts conflicts and merges later | Consensus stops the smaller side on purpose                        |
+
+You will rarely write Raft yourself. You will often choose, size and debug systems built on it.
+
+### Common mistakes
+
+- **Adding servers to go faster.** More members make writes slower, because the majority is larger. etcd advises no more
+  than seven.
+- **Putting two of three members in one zone.** Losing that zone loses the majority. Spread members so that no single
+  zone holds one.
+- **Setting the election timeout too low.** Every short delay then triggers an election, and writes stop during each one.
+- **Expecting protection from bad data or attackers.** Raft handles servers that stop. It does not handle servers that
+  lie.
+
+## Check yourself
+
+<Quiz
+  question="A five-server cluster splits into a group of three and a group of two. The old leader is in the group of two. What can clients do?"
+  options={[
+    {
+      text: 'Write on both sides, because both have a leader.',
+      why: 'Both sides can have a leader for a while, but the smaller side cannot reach three servers, so none of its writes commit.',
+    },
+    {
+      text: 'Write only through the group of three.',
+      correct: true,
+      why: 'Three of five is a majority, so that side elects a leader and commits writes. The old leader accepts requests but can never confirm them.',
+    },
+    {
+      text: 'Nothing, until the network heals.',
+      why: 'The group of three is still a majority of the five, so it carries on after an election.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your client sends a write and the connection drops before any answer arrives. What do you know?"
+  options={[
+    {text: 'The write failed.', why: 'It may have been committed just before the leader crashed or the connection dropped.'},
+    {text: 'The write succeeded.', why: 'The leader may have crashed before it copied the entry to anyone.'},
+    {
+      text: 'You cannot tell, so repeat it with the same request number.',
+      correct: true,
+      why: 'The same number lets the servers recognize a repeat, so the change is applied only once.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="Your three-server cluster worries you. Which change lets it survive two failures at the same time?"
+  options={[
+    {text: 'Add one server, for four in total.', why: 'Four servers need a majority of three, so they still survive only one failure.'},
+    {
+      text: 'Add two servers, for five in total.',
+      correct: true,
+      why: 'Five servers need a majority of three, so two can fail.',
+    },
+    {text: 'Shorten the election timeout.', why: 'That replaces a leader sooner, but it does not change the majority.'},
+  ]}
+/>
+
+**Explain it to a colleague.** Without looking back, describe why two leaders at the same time cannot both commit a
+write. If you use the words “majority” and “term” correctly, you have understood this lesson.
+
+## Sources
+
+All were checked on 28 December 2026.
+
+- Diego Ongaro and John Ousterhout, [In Search of an Understandable Consensus Algorithm (Extended
+  Version)](https://raft.github.io/raft.pdf), 2014. Roles, elections and terms are in section 5, client behavior and
+  reads in section 8, and the election measurements in section 9.3.
+- etcd, [Frequently asked questions](https://etcd.io/docs/v3.6/faq/): cluster size and failures.
+- etcd, [Tuning](https://etcd.io/docs/v3.6/tuning/): heartbeat and election timeouts.
+- etcd, [Hardware recommendations](https://etcd.io/docs/v3.6/op-guide/hardware/): disks.
+- etcd, [API guarantees](https://etcd.io/docs/v3.6/learning/api_guarantees/): reads.
+- Kubernetes, [Operating etcd clusters](https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd/):
+  member count and backups.

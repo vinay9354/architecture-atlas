@@ -1,0 +1,4 @@
+# Supply-chain settings recommended by the Docusaurus team (docusaurus.io/blog/releases/3.10).
+minimumReleaseAge: 10080 # wait 7 days before using a newly published version
+blockExoticSubdeps: true
+strictDepBuilds: false # install scripts stay blocked; none of ours are needed

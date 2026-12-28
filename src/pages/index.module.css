@@ -1,0 +1,27 @@
+.main {
+  width: min(100% - 2rem, 44rem);
+  margin: 0 auto;
+  padding: clamp(2.5rem, 8vw, 6rem) 0 4rem;
+}
+.main h1 {
+  font-size: clamp(2.2rem, 6vw, 3.4rem);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.main h2 {
+  margin-top: 3.5rem;
+}
+.lead {
+  font-size: 1.25rem;
+}
+.start {
+  display: inline-block;
+  padding: 0.7rem 1.2rem;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-brand);
+  color: var(--atlas-on-brand);
+  font-weight: 700;
+}
+.start:hover {
+  color: var(--atlas-on-brand);
+}

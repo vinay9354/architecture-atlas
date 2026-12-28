@@ -1,0 +1,104 @@
+.stage {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1.5rem;
+  align-items: center;
+}
+.stage svg {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+}
+@container visual (max-width: 34rem) {
+  .stage {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .stage svg {
+    max-width: 22rem;
+  }
+}
+.texts {
+  display: grid;
+}
+.texts > div {
+  grid-area: 1 / 1;
+}
+.texts p {
+  margin-bottom: 0.5rem;
+}
+.inactive {
+  visibility: hidden;
+}
+.count {
+  color: var(--atlas-muted);
+  font-size: 0.9rem;
+}
+.stepTitle {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.text {
+  margin-top: 1rem;
+}
+.text ol {
+  margin: 0.75rem 0 0;
+}
+.link {
+  stroke: var(--atlas-muted);
+  stroke-width: 1.5;
+}
+.arrow {
+  fill: var(--atlas-muted);
+}
+.packet {
+  fill: var(--atlas-wait);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .packet {
+    animation: travel 1.1s ease-in-out;
+  }
+}
+@keyframes travel {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+.label,
+.entry {
+  fill: var(--atlas-ink);
+  font-family: var(--ifm-font-family-base);
+  font-size: 13px;
+}
+.entry {
+  text-anchor: middle;
+}
+.label {
+  paint-order: stroke;
+  stroke: var(--atlas-bg);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.pending {
+  fill: var(--atlas-bg);
+  stroke: var(--atlas-wait);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.committed {
+  fill: var(--atlas-brand-soft);
+  stroke: var(--atlas-brand);
+  stroke-width: 2;
+}

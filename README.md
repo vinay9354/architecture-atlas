@@ -8,13 +8,26 @@ This is version 2, under construction. The current site is at
 
 ## Working on this repository
 
-Turn on the commit checks once per clone:
+You need Node 22.18 or later. Corepack, which comes with Node 22 and 24, supplies the right pnpm.
 
 ```bash
-git config core.hooksPath .githooks
+git config core.hooksPath .githooks   # commit checks, once per clone
+corepack enable
+pnpm install
+pnpm start                            # live preview; search needs a full build
+pnpm check                            # everything CI runs, on the finished build (uses your Chrome)
 ```
 
-They refuse commits from an address that is not in
+| Folder | What is in it |
+|---|---|
+| `docs/` | Lessons |
+| `src/viz/models/` | Simulation logic: plain TypeScript, no React, unit tested |
+| `src/viz/scenarios/` | The steps of each flow player; the step text is also its text version |
+| `src/viz/` | The players and simulators that show them |
+| `plugins/` | Draws Mermaid diagrams to SVG while the site is built |
+| `tests/` | Unit tests, and browser tests for accessibility, page size and behavior |
+
+The commit checks refuse commits from an address that is not in
 [`.github/commit-identities.txt`](.github/commit-identities.txt). CI runs the same check.
 
 ## How the content is made
@@ -25,4 +38,5 @@ reviewed only after a person has checked it.
 ## License
 
 Code is under the [MIT License](LICENSE). Educational content and original diagrams are under
-[CC BY 4.0](LICENSE-DOCS.md).
+[CC BY 4.0](LICENSE-DOCS.md). See also [third-party notices](THIRD_PARTY_NOTICES.md) and
+[asset attribution](ASSET_ATTRIBUTION.md).

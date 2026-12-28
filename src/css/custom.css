@@ -1,0 +1,202 @@
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
+
+/* Design tokens. Components use these names, never raw colors. */
+:root {
+  --atlas-bg: #ffffff;
+  --atlas-surface: #f2f6f7;
+  --atlas-ink: #17242c;
+  --atlas-muted: #4d5f6a;
+  --atlas-line: #c5d1d7;
+  --atlas-line-strong: #6b7f8a;
+  --atlas-brand: #0a5f73;
+  --atlas-on-brand: #ffffff;
+  --atlas-brand-soft: #dceef2;
+  --atlas-wait: #8a4f00;
+  --atlas-wait-soft: #fdeed6;
+  --atlas-stop: #a8261d;
+  --atlas-stop-soft: #fbe5e2;
+
+  --atlas-radius: 6px;
+
+  --ifm-font-family-base: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --ifm-font-family-monospace: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+  --ifm-font-size-base: 106.25%;
+  --ifm-line-height-base: 1.6;
+  --ifm-heading-font-weight: 700;
+  --ifm-h1-font-size: 2.25rem;
+  --ifm-h2-font-size: 1.6rem;
+  --ifm-h3-font-size: 1.2rem;
+  --ifm-code-font-size: 92%;
+
+  --ifm-color-primary: var(--atlas-brand);
+  --ifm-color-primary-dark: #09566a;
+  --ifm-color-primary-darker: #085163;
+  --ifm-color-primary-darkest: #074352;
+  --ifm-color-primary-light: #0b687e;
+  --ifm-color-primary-lighter: #0b6d84;
+  --ifm-color-primary-lightest: #0d7b95;
+  --ifm-background-color: var(--atlas-bg);
+  --ifm-background-surface-color: var(--atlas-bg);
+  --ifm-font-color-base: var(--atlas-ink);
+  --ifm-heading-color: var(--atlas-ink);
+  --ifm-link-decoration: underline;
+  --ifm-link-hover-decoration: underline;
+  --ifm-global-radius: var(--atlas-radius);
+  --ifm-navbar-shadow: 0 1px 0 var(--atlas-line);
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-border-color: var(--atlas-line);
+  --ifm-footer-background-color: var(--atlas-surface);
+  --ifm-footer-color: var(--atlas-muted);
+  --ifm-footer-padding-vertical: 1.5rem;
+}
+
+[data-theme='dark'] {
+  --atlas-bg: #10191e;
+  --atlas-surface: #18242b;
+  --atlas-ink: #e3ebee;
+  --atlas-muted: #a5b5bd;
+  --atlas-line: #33454f;
+  --atlas-line-strong: #8397a2;
+  --atlas-brand: #7accdd;
+  --atlas-on-brand: #0c1a20;
+  --atlas-brand-soft: #17404c;
+  --atlas-wait: #f2b865;
+  --atlas-wait-soft: #44300f;
+  --atlas-stop: #ff9f96;
+  --atlas-stop-soft: #4c211e;
+
+  --ifm-color-primary-dark: #5bc0d5;
+  --ifm-color-primary-darker: #4cbad1;
+  --ifm-color-primary-darkest: #30a3bb;
+  --ifm-color-primary-light: #99d8e5;
+  --ifm-color-primary-lighter: #a8dee9;
+  --ifm-color-primary-lightest: #d7f0f5;
+}
+
+/* Page furniture */
+.markdown {
+  max-width: 44rem;
+}
+.markdown > h2 {
+  margin-top: 2.75rem;
+}
+.navbar__link,
+.menu__link,
+.table-of-contents__link,
+.pagination-nav__link,
+.navbar__brand,
+.hash-link {
+  text-decoration: none;
+}
+.atlas-table {
+  margin-bottom: var(--ifm-leading);
+  overflow-x: auto;
+}
+.atlas-table table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-table :is(td, th) {
+  min-width: 6.5rem;
+  border-width: 0 0 1px;
+  text-align: start;
+  vertical-align: top;
+}
+.atlas-table thead tr {
+  border-bottom: 2px solid var(--atlas-ink);
+  background: none;
+}
+:focus-visible {
+  outline: 3px solid var(--atlas-brand);
+  outline-offset: 2px;
+}
+
+/* Diagrams drawn by plugins/remark-mermaid.ts */
+.atlas-diagram {
+  margin: 1.75rem 0;
+  overflow-x: auto;
+  --mermaid-background: var(--atlas-bg);
+  --mermaid-mainBkg: var(--atlas-surface);
+  --mermaid-primaryBorderColor: var(--atlas-line-strong);
+  --mermaid-nodeBorder: var(--atlas-line-strong);
+  --mermaid-nodeTextColor: var(--atlas-ink);
+  --mermaid-primaryTextColor: var(--atlas-ink);
+  --mermaid-textColor: var(--atlas-ink);
+  --mermaid-titleColor: var(--atlas-ink);
+  --mermaid-lineColor: var(--atlas-muted);
+  --mermaid-arrowheadColor: var(--atlas-muted);
+  --mermaid-strokeWidth: 1.5px;
+  --mermaid-dropShadow: none;
+  --mermaid-edgeLabelBackground: var(--atlas-bg);
+  --mermaid-flowchartEdgeLabelBackground: var(--atlas-bg);
+  --mermaid-flowchartEdgeLabelColor: var(--atlas-ink);
+  --mermaid-stateBkg: var(--atlas-surface);
+  --mermaid-stateLabelColor: var(--atlas-ink);
+  --mermaid-stateEdgeLabelColor: var(--atlas-ink);
+  --mermaid-stateEdgeLabelBackground: var(--atlas-bg);
+  --mermaid-transitionColor: var(--atlas-muted);
+  --mermaid-transitionLabelColor: var(--atlas-ink);
+  --mermaid-actorBkg: var(--atlas-surface);
+  --mermaid-actorBorder: var(--atlas-line-strong);
+  --mermaid-actorTextColor: var(--atlas-ink);
+  --mermaid-actorLineColor: var(--atlas-line);
+  --mermaid-signalColor: var(--atlas-muted);
+  --mermaid-signalTextColor: var(--atlas-ink);
+  --mermaid-noteBkgColor: var(--atlas-wait-soft);
+  --mermaid-noteBorderColor: var(--atlas-wait);
+  --mermaid-noteTextColor: var(--atlas-ink);
+}
+.atlas-diagram svg {
+  display: block;
+  min-width: 32rem; /* scrolls sideways on a phone instead of shrinking the text */
+  margin: 0 auto;
+}
+.atlas-diagram .cluster rect {
+  fill: transparent;
+  stroke: var(--atlas-line);
+}
+
+.atlas-button {
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--atlas-line-strong);
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-bg);
+  color: var(--atlas-ink);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.atlas-button:hover:not(:disabled, [data-primary]) {
+  background: var(--atlas-surface);
+}
+.atlas-button[data-primary]:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.atlas-button[data-primary] {
+  border-color: var(--atlas-brand);
+  background: var(--atlas-brand);
+  color: var(--atlas-on-brand);
+  font-weight: 700;
+}
+.atlas-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Pagefind search dialog */
+:root {
+  --pf-font: var(--ifm-font-family-base);
+  --pf-text: var(--atlas-ink);
+  --pf-text-secondary: var(--atlas-muted);
+  --pf-text-muted: var(--atlas-muted);
+  --pf-background: var(--atlas-bg);
+  --pf-border: var(--atlas-line);
+  --pf-border-focus: var(--atlas-brand);
+  --pf-outline-focus: var(--atlas-brand);
+  --pf-hover: var(--atlas-surface);
+  --pf-mark: var(--atlas-brand);
+}

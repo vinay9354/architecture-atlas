@@ -1,0 +1,21 @@
+.header {
+  margin-bottom: 2rem;
+  font-size: 0.95rem;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--atlas-muted);
+}
+.reviewed,
+.unreviewed {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-brand-soft);
+}
+.unreviewed {
+  background: var(--atlas-wait-soft);
+}

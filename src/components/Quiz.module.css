@@ -1,0 +1,35 @@
+.quiz {
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--atlas-line);
+  border-radius: var(--atlas-radius);
+}
+.quiz fieldset {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+}
+.question {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+.option {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+.option input {
+  flex: none;
+  accent-color: var(--atlas-brand);
+}
+.result p {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-stop-soft);
+}
+.result p[data-correct='true'] {
+  background: var(--atlas-brand-soft);
+}

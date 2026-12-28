@@ -1,0 +1,14 @@
+{
+  // Used by editors and `pnpm typecheck`; Docusaurus compiles the site itself.
+  "extends": "@docusaurus/tsconfig",
+  "compilerOptions": {
+    "ignoreDeprecations": "6.0", // baseUrl, which Docusaurus still relies on
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "allowImportingTsExtensions": true,
+    "baseUrl": ".",
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "exclude": ["build", ".docusaurus", "node_modules"]
+}
