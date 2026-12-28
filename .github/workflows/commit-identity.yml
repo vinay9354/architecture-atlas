@@ -1,4 +1,4 @@
-# Fails when any commit has an unexpected author or committer, or credits an AI tool as co-author.
+# Fails when the maintainer used a wrong address, or when a commit credits an AI tool as co-author.
 name: Commit identity
 on:
   push:

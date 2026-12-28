@@ -3,15 +3,13 @@
 An open-source, visual learning platform for technology architecture, from fundamentals to
 enterprise and AI systems.
 
-This is version 2, under construction. The current site is at
-<https://vinay9354.github.io/architecture-atlas/>.
+**Read it here: <https://vinay9354.github.io/architecture-atlas/>**
 
 ## Working on this repository
 
 You need Node 22.18 or later. Corepack, which comes with Node 22 and 24, supplies the right pnpm.
 
 ```bash
-git config core.hooksPath .githooks   # commit checks, once per clone
 corepack enable
 pnpm install
 pnpm start                            # live preview; search needs a full build
@@ -33,8 +31,8 @@ address: `pnpm test:browser pages -g consensus-with-raft`.
 
 The labs are tested apart from the site and need Python: see [`tests/examples/`](tests/examples/README.md).
 
-The commit checks refuse commits from an address that is not in
-[`.github/commit-identities.txt`](.github/commit-identities.txt). CI runs the same check.
+Maintainers also run `git config core.hooksPath .githooks` once per clone. It refuses commits from an address that is
+not in [`.github/commit-identities.txt`](.github/commit-identities.txt).
 
 ## How the content is made
 

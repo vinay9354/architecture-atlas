@@ -15,6 +15,9 @@ For a new lesson, case study or visual, open an issue before you write, so that 
 The [README](README.md) shows how to run the site. Run `pnpm check` before you open a pull request. It runs the
 same checks as CI, except the labs. [Lab tests](tests/examples/README.md) need Python.
 
+AI tools may help you, and you stay responsible for the result. Do not list a tool as co-author of a commit; a check
+refuses that.
+
 ## Writing a lesson
 
 [Consensus with Raft](docs/learn/distributed-systems/consensus-with-raft.mdx) is the example to follow.

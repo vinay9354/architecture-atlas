@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Refuses commits made with an unexpected identity, or that credit an AI tool as a co-author.
+# Refuses commits that the maintainer makes with a wrong identity, or that credit an AI tool as a co-author.
+# Commits by other people pass in CI.
 #   check-commit-identity.sh pending             identity Git would use for the next commit
 #   check-commit-identity.sh message <file>      co-author lines in a commit message
 #   check-commit-identity.sh range <rev-args...> commits that already exist (CI and pre-push)
@@ -7,6 +8,8 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 allowed="$root/.github/commit-identities.txt"
 
+# The maintainer's name or address appears in it, so the address must be one of the allowed ones.
+is_maintainer() { grep -qi 'vinay' <<< "$1"; }
 is_allowed() { grep -v '^#' "$allowed" | grep -qixF -- "$1"; }
 ai_coauthor() { grep -qiE '^co-authored-by:.*(noreply@anthropic\.com|\[bot\]|copilot|chatgpt)'; }
 
@@ -30,14 +33,16 @@ case "${1:-}" in
     commits="$(git rev-list "$@")"
     for sha in $commits; do
       count=$((count + 1))
-      for email in $(git show -s --format='%ae %ce' "$sha"); do
-        is_allowed "$email" || { echo "Commit ${sha:0:9}: <$email> is not an allowed identity." >&2; bad=1; }
-      done
+      while IFS=$'\t' read -r name email; do
+        if is_maintainer "$name $email" && ! is_allowed "$email"; then
+          echo "Commit ${sha:0:9}: the maintainer used an address that is not allowed." >&2; bad=1
+        fi
+      done < <(git show -s --format='%an%x09%ae%n%cn%x09%ce' "$sha")
       if git show -s --format=%B "$sha" | ai_coauthor; then
         echo "Commit ${sha:0:9}: credits an AI tool as co-author." >&2; bad=1
       fi
     done
     [ "$bad" -eq 0 ] || exit 1
     echo "Commit identity: $count commit(s) checked." ;;
-  *) sed -n '2,5p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,6p' "$0" >&2; exit 2 ;;
 esac
