@@ -1,0 +1,5 @@
+# Email addresses allowed as commit author or committer, one per line.
+# Used by scripts/check-commit-identity.sh, locally and in CI.
+86845057+vinay9354@users.noreply.github.com
+# Committer that GitHub records for merges made on the website.
+noreply@github.com

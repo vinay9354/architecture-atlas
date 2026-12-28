@@ -1,0 +1,6 @@
+#!/bin/sh
+# Checks every commit about to be pushed that the remote does not have yet.
+check="$(git rev-parse --show-toplevel)/scripts/check-commit-identity.sh"
+while read -r _ local_sha _ _; do
+  case "$local_sha" in *[!0]*) "$check" range "$local_sha" --not --remotes="$1" || exit 1 ;; esac
+done

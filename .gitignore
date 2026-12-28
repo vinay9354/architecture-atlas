@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+.docusaurus/
+build/
+.cache/
+# Python (labs)
+.venv/
+__pycache__/
+*.pyc
+# Test output
+test-results/
+playwright-report/
+coverage/
+# Local files
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+.claude/

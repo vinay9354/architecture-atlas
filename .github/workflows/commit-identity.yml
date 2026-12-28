@@ -1,0 +1,19 @@
+# Fails when any commit has an unexpected author or committer, or credits an AI tool as co-author.
+name: Commit identity
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: scripts/check-commit-identity.sh range HEAD
+      - run: tests/commit-identity.test.sh
