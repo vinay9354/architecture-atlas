@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch: # checks and publishes again without a new commit
 permissions:
   contents: read
 concurrency:
@@ -116,7 +117,7 @@ jobs:
   publish:
     name: Publish
     needs: [code, site, labs, secrets]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
