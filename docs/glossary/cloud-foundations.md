@@ -1,6 +1,6 @@
 ---
 title: "Glossary: cloud foundations"
-description: "33 terms, each with one short definition."
+description: "34 terms, each with one short definition."
 sidebar_label: "Cloud foundations"
 sidebar_position: 17
 ---
@@ -136,3 +136,7 @@ A set of preventive policies that let only trusted identities, from expected net
 ## Tenant isolation
 
 Keeping one customer's data, performance, and failures from affecting another customer on a shared platform.
+
+## Autoscaling
+
+Adding and removing computing power automatically, following a measurement such as processor use. It reacts with a delay. See [Autoscaling, and why it is always late](../learn/cloud-and-platforms/autoscaling.mdx).

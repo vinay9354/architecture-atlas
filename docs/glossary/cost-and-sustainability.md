@@ -1,6 +1,6 @@
 ---
 title: "Glossary: cost and sustainability"
-description: "16 terms, each with one short definition."
+description: "17 terms, each with one short definition."
 sidebar_label: "Cost and sustainability"
 sidebar_position: 26
 ---
@@ -68,3 +68,7 @@ The unit of useful output a carbon score is divided by.
 ## Power usage effectiveness (PUE)
 
 Total facility energy divided by the energy delivered to IT equipment.
+
+## Total cost of ownership (TCO)
+
+Everything an option costs over a chosen period, from the start to leaving it, including the time of people. See [Comparing costs, build or buy, and vendors](../learn/architecture-practice/comparing-costs-and-vendors.mdx).

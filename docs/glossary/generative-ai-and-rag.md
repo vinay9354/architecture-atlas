@@ -1,6 +1,6 @@
 ---
 title: "Glossary: generative ai and rag"
-description: "63 terms, each with one short definition."
+description: "69 terms, each with one short definition."
 sidebar_label: "Generative AI and RAG"
 sidebar_position: 32
 ---
@@ -256,3 +256,27 @@ A planted document with a unique phrase whose appearance proves a leak.
 ## Groundedness
 
 The degree to which each statement in an answer is supported by its cited source.
+
+## Large language model (LLM)
+
+A program that has learned from a huge amount of text to predict the next token, and writes by doing this again and again. See [How a language model works](../learn/generative-ai/llm-fundamentals.mdx).
+
+## Tokenizer
+
+The part that cuts text into tokens from a fixed list, the vocabulary, before the model sees it. See [How a language model works](../learn/generative-ai/llm-fundamentals.mdx).
+
+## Base model
+
+A language model that has only learned to continue text and has not yet been trained to follow instructions. See [How a language model works](../learn/generative-ai/llm-fundamentals.mdx).
+
+## Fine-tuning
+
+Continuing the training of an existing model with your own examples. It suits a style or a task better than teaching facts. See [Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx).
+
+## Embedding model
+
+A model that turns a text or an image into a vector, so that things with a similar meaning lie close together. See [Embeddings and vector search](../learn/generative-ai/embeddings-and-vector-indexes.mdx).
+
+## Diffusion model
+
+An image generator that begins with random noise and removes some of it in each step, steered by a text. See [How image generation works](../learn/generative-ai/image-generation-and-diffusion.mdx).

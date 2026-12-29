@@ -119,7 +119,7 @@ The smallest platform layer that delivers consistency, built mostly on managed s
 
 ## DORA metrics
 
-DORA's software delivery measures of throughput and instability, meant to be applied per service.
+Five measures of software delivery from the DORA research program, in two groups: throughput and instability. They are meant to be applied per service.
 
 ## SPACE framework
 

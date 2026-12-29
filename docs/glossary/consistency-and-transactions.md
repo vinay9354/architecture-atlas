@@ -1,6 +1,6 @@
 ---
 title: "Glossary: consistency and transactions"
-description: "13 terms, each with one short definition."
+description: "17 terms, each with one short definition."
 sidebar_label: "Consistency and transactions"
 sidebar_position: 13
 ---
@@ -56,3 +56,19 @@ An action that semantically undoes an earlier committed step, such as refunding 
 ## Inbox (idempotent consumer)
 
 A table of processed message IDs that a consumer checks inside its own transaction so redelivered messages have no second effect.
+
+## Multiversion concurrency control (MVCC)
+
+Keeping older versions of changed rows, so that readers and writers do not wait for each other. See [Transaction isolation and row versions](../learn/data/isolation-and-mvcc.mdx).
+
+## Write skew
+
+A mistake in which two transactions read the same facts and change different rows, and only together break a rule. See [Transaction isolation and row versions](../learn/data/isolation-and-mvcc.mdx).
+
+## Causal consistency
+
+A guarantee that nobody sees an effect before its cause, such as an answer before its question. Unrelated changes may appear in any order. See [Consistency models](../learn/distributed-systems/consistency-models.mdx).
+
+## Optimistic locking
+
+Working without a lock and checking at the moment of writing whether someone else was faster; if so, read again and retry. See [Race conditions, locks and deadlocks](../learn/foundations/programming-paradigms-and-concurrency.mdx).

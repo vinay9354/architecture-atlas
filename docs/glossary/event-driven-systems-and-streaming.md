@@ -11,7 +11,7 @@ The time an event actually happened at its source, as opposed to when the pipeli
 
 ## Domain event
 
-An event belonging to one bounded context's internal model that may change whenever that model changes.
+Something that happened and matters to the business, named in the past tense, such as "quote accepted". It belongs to one bounded context and may change with that context's model.
 
 ## Integration event
 
@@ -47,7 +47,7 @@ A partition copy that is alive and caught up with the leader within a configured
 
 ## Hopping / sliding / session window
 
-Overlapping fixed-size windows / windows aligned to record timestamps / per-key windows that close after a gap of inactivity.
+Windows of fixed length that overlap, because each starts before the last one ends / windows aligned to the time of each record / windows for each key that close after a pause. The lessons, like many texts, call the first kind sliding.
 
 ## Consumer group
 
@@ -71,7 +71,7 @@ The columns PostgreSQL writes as the old-row key in update and delete events so 
 
 ## Tombstone
 
-A record with a key and a null value that marks the key deleted, so log compaction can drop the key's earlier records.
+A marker that says a record was deleted. A log keeps it as a key with an empty value so that compaction can drop earlier records; a replicated store keeps it until every copy has seen the deletion.
 
 ## Log compaction
 

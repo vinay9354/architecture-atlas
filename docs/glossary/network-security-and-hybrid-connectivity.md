@@ -1,6 +1,6 @@
 ---
 title: "Glossary: network security and hybrid connectivity"
-description: "19 terms, each with one short definition."
+description: "22 terms, each with one short definition."
 sidebar_label: "Network security and hybrid connectivity"
 sidebar_position: 19
 ---
@@ -80,3 +80,15 @@ A network of edge caches that serves static and cacheable content close to users
 ## Flow registry
 
 A reviewed list of allowed network flows between segments, each with an owner and an expiry, from which firewall rules are generated.
+
+## Firewall
+
+Anything that enforces rules about which network connections are allowed. A stateful one remembers a request and lets its reply through. See [Firewalls and segmentation](../learn/networking-and-security/network-security.mdx).
+
+## Segmentation
+
+Splitting a network into parts and permitting only the necessary connections between them, so a break-in does not spread. See [Firewalls and segmentation](../learn/networking-and-security/network-security.mdx).
+
+## Distributed denial-of-service attack (DDoS)
+
+An attempt by many machines together to use up something a service needs, so that its real users cannot reach it. See [Surviving a flood of traffic (DDoS)](../learn/networking-and-security/ddos-defense.mdx).

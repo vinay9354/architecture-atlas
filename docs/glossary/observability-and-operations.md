@@ -1,6 +1,6 @@
 ---
 title: "Glossary: observability and operations"
-description: "23 terms, each with one short definition."
+description: "26 terms, each with one short definition."
 sidebar_label: "Observability and operations"
 sidebar_position: 24
 ---
@@ -96,3 +96,15 @@ A registry of services with owners, on-call, tier, SLOs, runbooks, and dependenc
 ## Severity level
 
 An impact-based incident grade that decides who is engaged and how often updates go out.
+
+## Telemetry
+
+The data a system sends out about itself, mainly metrics, traces, and logs. See [Logs, metrics and traces](../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
+
+## Histogram
+
+Counts of measurements in fixed ranges. Unlike finished percentiles, they can be added up across servers. See [Tail latency](../learn/reliability-and-operations/tail-latency.mdx).
+
+## Site reliability engineering (SRE)
+
+An approach from Google that treats running a service as a software problem with measured targets. See [Running an incident](../learn/reliability-and-operations/incidents-and-sre.mdx).

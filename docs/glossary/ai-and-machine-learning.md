@@ -1,6 +1,6 @@
 ---
 title: "Glossary: AI and machine learning"
-description: "51 terms, each with one short definition."
+description: "61 terms, each with one short definition."
 sidebar_label: "AI and machine learning"
 sidebar_position: 31
 ---
@@ -208,3 +208,43 @@ Randomly splitting users between variants to measure a change's effect.
 ## Exploration slot
 
 A list position reserved for items with little data, so they can earn exposure.
+
+## Deep learning
+
+Machine learning with neural networks of many layers, in which later layers combine the simple signals that earlier ones found. See [How neural networks learn](../learn/ai-and-machine-learning/deep-learning.mdx).
+
+## Regression / classification
+
+Predicting a number, such as a price / predicting a category, such as "late" or "on time". See [Learning from tables with lines, trees and groups](../learn/ai-and-machine-learning/classical-machine-learning.mdx).
+
+## Decision tree
+
+A model that sorts cases with a series of yes-or-no questions and answers with the average, or the most common result, of the training cases in the same group. See [Learning from tables with lines, trees and groups](../learn/ai-and-machine-learning/classical-machine-learning.mdx).
+
+## Accuracy
+
+The share of all predictions that are correct. It says little when one outcome is much more common than the other. See [Precision, recall and the threshold](../learn/ai-and-machine-learning/precision-and-recall.mdx).
+
+## Decision threshold
+
+The score from which a model's output counts as a yes. Raising it usually gives fewer false alarms and more missed cases. See [Precision, recall and the threshold](../learn/ai-and-machine-learning/precision-and-recall.mdx).
+
+## Confusion matrix
+
+A table that counts predictions against what really happened, so hits, misses, and false alarms can be read separately. See [Precision, recall and the threshold](../learn/ai-and-machine-learning/precision-and-recall.mdx).
+
+## Training, validation, and test set
+
+Three separate parts of the data: one to learn from, one to compare models and settings, and one kept back to estimate how good the chosen model is. See [Testing a model honestly](../learn/ai-and-machine-learning/testing-a-model.mdx).
+
+## Federated learning
+
+Training a shared model on many devices or in many companies that keep their data and send only changes to the model. Those changes can still reveal something about the data. See [When a computer should learn from examples](../learn/ai-and-machine-learning/learning-paradigms.mdx).
+
+## Softmax
+
+A calculation that turns a list of scores into positive shares that add up to 1, with the highest score getting the largest share. See [Attention and transformers](../learn/generative-ai/attention-and-transformers.mdx).
+
+## Checkpoint (training)
+
+A saved state of a training job, with its parameters and its position in the data, from which the job continues after a failure. See [Training on many GPUs](../learn/generative-ai/training-on-many-gpus.mdx).

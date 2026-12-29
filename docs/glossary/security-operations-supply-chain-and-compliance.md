@@ -1,6 +1,6 @@
 ---
 title: "Glossary: security operations, supply chain, and compliance"
-description: "23 terms, each with one short definition."
+description: "25 terms, each with one short definition."
 sidebar_label: "Security operations, supply chain, and compliance"
 sidebar_position: 21
 ---
@@ -96,3 +96,11 @@ Where data is stored, processed, and accessed from; a design choice sometimes re
 ## Write-once retention (WORM)
 
 Storage that blocks overwriting or deleting an object until its retention period ends; in compliance mode not even administrators can shorten it.
+
+## Ransomware
+
+An attack that encrypts the victim's data and demands money, often after copying the data and searching for the backups. See [Responding to a security incident](../learn/networking-and-security/security-incident-response.mdx).
+
+## MITRE ATT&CK
+
+A public collection of the methods that real attackers use, which helps to find gaps in detection. See [Detecting attacks](../learn/networking-and-security/security-operations.mdx).

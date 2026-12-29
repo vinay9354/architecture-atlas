@@ -1,6 +1,6 @@
 ---
 title: "Glossary: computers, concurrency, and algorithms"
-description: "22 terms, each with one short definition."
+description: "25 terms, each with one short definition."
 sidebar_label: "Computers, concurrency, and algorithms"
 sidebar_position: 10
 ---
@@ -92,3 +92,15 @@ A single thread that runs many tasks, switching to another whenever the current 
 ## Garbage collection pause
 
 A period when a language runtime stops application threads to reclaim unreachable memory; it shows up as tail latency.
+
+## Process / thread
+
+A running program with its own memory / one line of work inside it, which shares that memory with the other threads. See [Processes, threads and waiting](../learn/foundations/processes-and-threads.mdx).
+
+## System call
+
+A request from a program to the kernel, for example to read a file or send data. See [How a computer runs your program](../learn/foundations/computers-and-operating-systems.mdx).
+
+## Bloom filter
+
+A small row of bits that answers "surely not seen" or "maybe seen" for an item, without storing the items. See [Approximate counting](../learn/system-design/approximate-counting.mdx).

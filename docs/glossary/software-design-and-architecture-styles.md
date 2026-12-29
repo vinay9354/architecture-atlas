@@ -1,6 +1,6 @@
 ---
 title: "Glossary: software design and architecture styles"
-description: "29 terms, each with one short definition."
+description: "32 terms, each with one short definition."
 sidebar_label: "Software design and architecture styles"
 sidebar_position: 11
 ---
@@ -87,7 +87,7 @@ A server-side API tailored to one kind of client, owned by that client's team.
 
 ## Service mesh
 
-Sidecar proxies plus a control plane that handle mutual TLS, retries, timeouts, and telemetry for service-to-service traffic.
+A layer of proxies, beside each instance or on each node, plus a control plane; it handles mutual TLS, retries, timeouts, and telemetry for calls between services.
 
 ## Service discovery
 
@@ -120,3 +120,15 @@ Storing a large payload elsewhere and passing only a reference to it through the
 ## Competing consumers
 
 Several consumers reading one queue so that each message is processed by only one of them.
+
+## Monolith
+
+One program that is released as a whole, usually with a single database. See [Architecture styles](../learn/software-and-apis/architecture-styles.mdx).
+
+## Domain-driven design
+
+Building software around the language of the people who do the work, with a separate model for each area. See [Finding boundaries with event storming](../learn/software-and-apis/finding-service-boundaries.mdx).
+
+## Stateless / stateful
+
+Keeping nothing between two requests, so any copy can answer / owning data, so copies cannot simply be exchanged. See [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx).

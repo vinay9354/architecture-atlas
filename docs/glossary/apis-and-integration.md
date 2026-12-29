@@ -1,6 +1,6 @@
 ---
 title: "Glossary: APIs and integration"
-description: "10 terms, each with one short definition."
+description: "14 terms, each with one short definition."
 sidebar_label: "APIs and integration"
 sidebar_position: 9
 ---
@@ -55,3 +55,19 @@ organizations, still common with carriers, retailers, and suppliers.
 
 Comparing two systems' records after the fact to find and repair differences that event delivery
 missed.
+
+## REST
+
+A style of API in which each thing has its own address and a few standard HTTP methods work on all of them. See [API design](../learn/software-and-apis/api-design.mdx).
+
+## gRPC
+
+A way to call functions in another program over HTTP/2, with code for both sides generated from one description file. See [Choosing a protocol](../learn/networking-and-security/protocols.mdx).
+
+## Backward / forward compatible
+
+New receivers can still read old messages / old receivers can already read new messages. See [Changing event schemas between teams](../learn/software-and-apis/changing-event-schemas.mdx).
+
+## Polling
+
+Asking for news or a status again and again at intervals, instead of being told. See [Long-running operations and webhooks](../learn/software-and-apis/long-running-operations.mdx).

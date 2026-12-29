@@ -1,6 +1,6 @@
 ---
 title: "Glossary: databases and storage"
-description: "27 terms, each with one short definition."
+description: "32 terms, each with one short definition."
 sidebar_label: "Databases and storage"
 sidebar_position: 28
 ---
@@ -112,3 +112,23 @@ Rules on a bucket that move objects to cheaper tiers and delete them by age or c
 ## Content-addressable storage
 
 Storing data under the hash of its bytes, so identical content has one address.
+
+## Primary key / foreign key
+
+The value that identifies exactly one row / a column that holds the primary key of a row in another table. See [Relational databases: tables, keys and joins](../learn/data/relational-databases.mdx).
+
+## LSM tree
+
+Log-structured merge tree: a storage design that only writes new sorted files and merges them later, instead of changing pages in place. See [How databases store data on disk](../learn/data/storage-engines.mdx).
+
+## Row store / column store
+
+Keeping all values of a row together, which suits reading and writing single records / keeping all values of a column together, which suits sums over many rows. See [Why analytics stores data by column](../learn/data/column-storage.mdx).
+
+## NoSQL
+
+A loose name for databases that are not built around tables and joins, and mostly store data in the form in which it will be read. See [NoSQL databases: key-value, document and wide-column](../learn/data/nosql-databases.mdx).
+
+## Materialized view
+
+The stored result of a query, which must be refreshed when the data behind it changes. See [Precomputing results](../learn/system-design/precomputing-results.mdx).

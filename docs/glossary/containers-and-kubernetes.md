@@ -1,6 +1,6 @@
 ---
 title: "Glossary: containers and kubernetes"
-description: "30 terms, each with one short definition."
+description: "35 terms, each with one short definition."
 sidebar_label: "Containers and Kubernetes"
 sidebar_position: 18
 ---
@@ -39,7 +39,7 @@ The API server, etcd, scheduler, and controller managers that store desired stat
 
 ## Controller / reconciliation loop
 
-A process that repeatedly compares declared state with actual state and acts to close the gap; the core mechanism of Kubernetes (not the same as data reconciliation above).
+A process that repeatedly compares the declared state with the actual state and acts to close the gap; the core mechanism of Kubernetes. It has nothing to do with reconciling data.
 
 ## Request / limit
 
@@ -124,3 +124,23 @@ A directory that points at base manifests and patches them for one environment.
 ## kind
 
 A tool that runs a Kubernetes cluster with each node as a Docker container.
+
+## Cluster / node
+
+A group of machines that Kubernetes manages together / one machine in it. See [Kubernetes: pod, deployment, service](../learn/cloud-and-platforms/kubernetes.mdx).
+
+## Scheduler (Kubernetes)
+
+The part of Kubernetes that chooses a node for each new Pod. See [How Kubernetes chooses a node](../learn/cloud-and-platforms/kubernetes-scheduling.mdx).
+
+## Deployment / ReplicaSet
+
+A Kubernetes object that states the version and number of copies of a service / the object it creates to keep that number of identical Pods. See [Controllers and operators in Kubernetes](../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx).
+
+## eBPF
+
+A way to run small, checked programs inside the Linux kernel without changing or restarting it. See [eBPF, small programs inside the kernel](../learn/cloud-and-platforms/ebpf.mdx).
+
+## WebAssembly (Wasm)
+
+A compact program format, first made for browsers, that runs in a closed box inside another program. See [WebAssembly on servers](../learn/cloud-and-platforms/webassembly-on-servers.mdx).

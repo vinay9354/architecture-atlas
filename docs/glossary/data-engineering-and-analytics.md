@@ -1,6 +1,6 @@
 ---
 title: "Glossary: data engineering and analytics"
-description: "44 terms, each with one short definition."
+description: "46 terms, each with one short definition."
 sidebar_label: "Data engineering and analytics"
 sidebar_position: 29
 ---
@@ -151,7 +151,7 @@ A searchable register of datasets with owners, meanings, classifications, lineag
 
 ## Compaction
 
-Rewriting many small data files of a table into fewer large ones to cut metadata, request, and query-planning overhead.
+Merging many small data files into fewer large ones. In a table it cuts metadata, requests, and planning work; in an LSM-tree database it also drops outdated values.
 
 ## Snapshot expiry
 
@@ -180,3 +180,11 @@ A join that attaches to each training example the feature values as they were at
 ## Label maturity
 
 The age after which a decision's outcome label is treated as final for training.
+
+## Orchestrator (data pipeline)
+
+A program that starts the tasks of a pipeline in the right order, repeats failed ones, and shows what is late. See [Data pipelines](../learn/data/data-pipelines.mdx).
+
+## Copy on write / merge on read
+
+Two ways to change a table made of files: write the affected file again, which keeps reading fast / note the change in an extra file, which keeps writing fast. See [Open table formats](../learn/data/open-table-formats.mdx).

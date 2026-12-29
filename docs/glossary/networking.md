@@ -1,6 +1,6 @@
 ---
 title: "Glossary: networking"
-description: "16 terms, each with one short definition."
+description: "21 terms, each with one short definition."
 sidebar_label: "Networking"
 sidebar_position: 6
 ---
@@ -85,3 +85,23 @@ firewall rule.
 
 A component that spreads requests across instances and removes unhealthy ones. Layer 4 balances
 connections; layer 7 understands HTTP and can route by path or header.
+
+## Resolver (DNS)
+
+The server that looks up a name on behalf of a device and keeps the answer for a while. See [How DNS works](../learn/networking-and-security/how-dns-works.mdx).
+
+## Flow control / congestion control
+
+Two limits on how much a TCP sender may have on the way: what the receiver has room for / what the network seems able to carry. See [How TCP works](../learn/networking-and-security/how-tcp-works.mdx).
+
+## Reverse proxy
+
+A server in front of your services that receives every client request and passes it to the right one. See [The front door, reverse proxy and API gateway](../learn/system-design/reverse-proxy-and-api-gateway.mdx).
+
+## WebSocket
+
+A connection that starts as an HTTP request and then stays open, so client and server can both send at any time. See [Real-time connections](../learn/system-design/real-time-connections.mdx).
+
+## Origin
+
+The server from which a content delivery network fetches the original content when it has no valid copy. See [Content delivery network](../learn/system-design/content-delivery-network.mdx).

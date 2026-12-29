@@ -1,6 +1,6 @@
 ---
 title: "Glossary: enterprise architecture, migration, and frameworks"
-description: "33 terms, each with one short definition."
+description: "34 terms, each with one short definition."
 sidebar_label: "Enterprise architecture, migration, and frameworks"
 sidebar_position: 27
 ---
@@ -136,3 +136,7 @@ A server-side marker that keeps write-ahead log until a replica confirms receipt
 ## Hypercare
 
 A fixed period of heightened monitoring and support right after go-live, during which rollback stays possible.
+
+## Point of no return
+
+The moment in a migration after which going back would lose data that exists only in the new system. See [Move many systems in waves](../learn/enterprise-and-industry/migration-waves-and-cutover.mdx).

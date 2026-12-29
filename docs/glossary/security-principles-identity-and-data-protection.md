@@ -1,6 +1,6 @@
 ---
 title: "Glossary: security principles, identity, and data protection"
-description: "38 terms, each with one short definition."
+description: "48 terms, each with one short definition."
 sidebar_label: "Security principles, identity, and data protection"
 sidebar_position: 20
 ---
@@ -156,3 +156,43 @@ A bundle of group memberships and application rights for one purpose, with an ap
 ## SCIM (System for Cross-domain Identity Management)
 
 A standard protocol (RFC 7643 and RFC 7644) that an identity provider uses to create, update, and remove user accounts in other applications.
+
+## Authentication / authorization
+
+Finding out who is calling / deciding whether that caller may do this particular thing. See [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
+
+## RBAC / ABAC
+
+Role-based access control gives rights to jobs, such as "support". Attribute-based access control decides with conditions, such as the country of the user and of the order. See [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
+
+## Multi-factor authentication (MFA)
+
+Signing in with two different kinds of proof, for example something you know and something you have. See [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
+
+## Passkey
+
+A key pair that replaces the password for one website: the private key stays with the user, and the site stores only the public key. See [Passkeys](../learn/networking-and-security/passkeys.mdx).
+
+## Access token
+
+A text that a client sends with each request to an API. It is limited to certain actions, one API, and a short time. See [OAuth 2.0 and OpenID Connect](../learn/networking-and-security/oauth-and-openid-connect.mdx).
+
+## Refresh token
+
+A longer-lived token that a client shows only to the login service in order to get new access tokens. See [OAuth 2.0 and OpenID Connect](../learn/networking-and-security/oauth-and-openid-connect.mdx).
+
+## ID token
+
+The OpenID Connect token that tells the client who signed in and when. It is not meant for calling an API. See [OAuth 2.0 and OpenID Connect](../learn/networking-and-security/oauth-and-openid-connect.mdx).
+
+## Certificate / certificate authority (CA)
+
+A signed statement that a name belongs to a public key / the organization that checks control of the name and signs the statement. See [TLS and QUIC](../learn/networking-and-security/tls-and-quic.mdx).
+
+## Secrets manager
+
+A service that stores passwords and keys encrypted and hands them only to programs with the right identity. See [Encryption and keys](../learn/networking-and-security/encryption-and-keys.mdx).
+
+## Post-quantum cryptography (PQC)
+
+Encryption and signature methods that run on ordinary computers and are believed to resist attacks by quantum computers. See [Moving to post-quantum cryptography](../learn/networking-and-security/post-quantum-cryptography.mdx).

@@ -1,6 +1,6 @@
 ---
 title: "Glossary: data and caching"
-description: "11 terms, each with one short definition."
+description: "14 terms, each with one short definition."
 sidebar_label: "Data and caching"
 sidebar_position: 7
 ---
@@ -59,3 +59,15 @@ partition that holds it.
 ## Working set
 
 The data that is actively used over a period; if it fits in the cache, hit rates can be high.
+
+## Hit ratio
+
+The share of requests that a cache answers itself. The rest reach the database or the origin. See [Content delivery network](../learn/system-design/content-delivery-network.mdx).
+
+## Cache key
+
+The parts of a request that decide whether two requests may share one stored answer. See [Content delivery network](../learn/system-design/content-delivery-network.mdx).
+
+## Eviction
+
+Removing entries from a full cache to make room, for example those that were not used for the longest time. See [Caching](../learn/data/caching.mdx).

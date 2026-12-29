@@ -1,6 +1,6 @@
 ---
 title: "Glossary: reliability and disaster recovery"
-description: "28 terms, each with one short definition."
+description: "32 terms, each with one short definition."
 sidebar_label: "Reliability and disaster recovery"
 sidebar_position: 23
 ---
@@ -116,3 +116,19 @@ A tier's RTO minus the work that follows a failover declaration: the latest mome
 ## Capacity reservation
 
 Compute capacity held in a region in advance, so scale-out during a regional event does not depend on on-demand availability.
+
+## High availability
+
+Designing a system so that it keeps working when single parts fail. See [High availability in numbers](../learn/reliability-and-operations/high-availability.mdx).
+
+## Disaster recovery
+
+The plan and preparation for restoring a service after an event too large for normal redundancy, such as the loss of a region. See [Disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx).
+
+## Chaos engineering
+
+Causing a small failure on purpose, as a planned experiment, to see whether the system copes. See [Chaos experiments and game days](../learn/reliability-and-operations/reliability-engineering.mdx).
+
+## Fencing
+
+Making sure that a replaced server can change nothing any more, for example by cutting its power or its access to storage. See [Failover](../learn/reliability-and-operations/failover.mdx).

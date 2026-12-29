@@ -1,6 +1,6 @@
 ---
 title: "Glossary: resilience mechanics"
-description: "10 terms, each with one short definition."
+description: "13 terms, each with one short definition."
 sidebar_label: "Resilience mechanics"
 sidebar_position: 14
 ---
@@ -44,3 +44,15 @@ Liveness asks whether a process should be restarted; readiness asks whether it s
 ## Poison message
 
 A message that fails processing every time it is delivered; without a receive limit and a dead-letter queue it blocks or wastes consumers forever.
+
+## Deadline
+
+The time by which a whole request must be finished, passed along so that each service knows what is left. See [Timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+
+## Retry budget
+
+A common limit for the retries of all requests, for example 10% of the normal traffic. See [Timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+
+## Goodput
+
+The number of requests per second that are finished in time to be useful, as opposed to all finished requests. See [Load shedding and backpressure](../learn/system-design/load-shedding-and-backpressure.mdx).

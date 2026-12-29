@@ -1,6 +1,6 @@
 ---
 title: "Glossary: messaging and distributed systems"
-description: "18 terms, each with one short definition."
+description: "23 terms, each with one short definition."
 sidebar_label: "Messaging and distributed systems"
 sidebar_position: 8
 ---
@@ -94,3 +94,23 @@ which produces conflicting state.
 
 A way for nodes to spread membership and state information by periodically exchanging it with
 random peers, without a central coordinator.
+
+## Raft
+
+A consensus algorithm, designed to be understandable, in which an elected leader puts all changes into one order for the other servers. See [Consensus with Raft](../learn/distributed-systems/consensus-with-raft.mdx).
+
+## Heartbeat
+
+A short message sent at regular intervals to show that a server is still there. Silence can mean a crash, but also a slow network. See [Failure detection and membership](../learn/distributed-systems/failure-detection-and-membership.mdx).
+
+## Concurrent events
+
+Two events of which neither could have known about the other. They need not happen at the same moment. See [Logical and hybrid clocks](../learn/distributed-systems/logical-and-hybrid-clocks.mdx).
+
+## Hybrid logical clock
+
+A logical clock whose values also stay near the real time, so a cause always has a smaller timestamp than its effect. See [Logical and hybrid clocks](../learn/distributed-systems/logical-and-hybrid-clocks.mdx).
+
+## Topic
+
+A named stream of events of one kind, usually split into partitions. See [Event streaming with a log](../learn/software-and-apis/event-streaming.mdx).

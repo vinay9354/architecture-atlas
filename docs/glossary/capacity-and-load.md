@@ -1,6 +1,6 @@
 ---
 title: "Glossary: capacity and load"
-description: "22 terms, each with one short definition."
+description: "23 terms, each with one short definition."
 sidebar_label: "Capacity and load"
 sidebar_position: 5
 ---
@@ -110,3 +110,7 @@ periods and therefore under-reports tail latency.
 
 A recorded measurement of normal latency, throughput, and utilization under a known load, used to
 detect regressions.
+
+## Amdahl's law
+
+The part of a job that cannot be shared out limits the total speedup: if 5% must run alone, more workers can never make it over 20 times faster. See [Scaling laws and queues](../learn/reliability-and-operations/scaling-laws-and-queues.mdx).

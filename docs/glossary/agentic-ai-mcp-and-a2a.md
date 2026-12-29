@@ -1,6 +1,6 @@
 ---
 title: "Glossary: agentic ai, mcp, and a2a"
-description: "56 terms, each with one short definition."
+description: "57 terms, each with one short definition."
 sidebar_label: "Agentic AI, MCP, and A2A"
 sidebar_position: 33
 ---
@@ -228,3 +228,7 @@ OpenTelemetry's standard names and meanings for span, metric, and attribute data
 ## JSON Lines
 
 A text format with one JSON value per line, convenient for append-only logs and traces.
+
+## Multi-agent system
+
+Several agents that work on one job, each with its own instructions, tools, and conversation. See [Agent patterns, alone and in teams](../learn/generative-ai/agent-and-multi-agent-patterns.mdx).
