@@ -12,7 +12,7 @@ builds a booking system for sports halls. The team is invented, and so are all n
 
 **Questions:** 15 (5 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** “The booking page must be reliable,” says the manager of the sports halls. Which different things can
 this mean? Why can you not build anything from this sentence?
@@ -104,7 +104,7 @@ assumption as a fact is comfortable until week 15, when a two-day problem has be
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **6.** 800,000 bookings a month, and 99.9% shall succeed. On Sunday at 18:00, bookings fail for ten minutes,
 120 a minute. How much of the error budget is gone? Why is “ten minutes of downtime” not enough to answer
@@ -199,7 +199,7 @@ reason still holds.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **11.** Build: two people for four months at 10,000 a month each, then 4,000 a month. Buy: 10,000 for the
 start, 120 a month for each hall, and 1,000 a month of own work. Compare both over three years for 40 halls

@@ -26,13 +26,11 @@ property of the loop and its settings, not of the repository.
 ## Concepts practiced
 
 - GitOps reconciliation, drift, pruning, pull versus push
-  ([Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx)).
+  ([GitOps](../../learn/cloud-and-platforms/gitops.mdx)).
 - Controllers and the desired-versus-actual loop
-  ([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx)).
-- The GitOps app as one step of the platform's "new service" golden path
-  ([Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx)).
-- Rollback, deployment safety, and change failure
-  ([CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx)).
+  ([Controllers and operators in Kubernetes](../../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx)).
+- Going back to an earlier version
+  ([Rolling, blue-green and canary releases](../../learn/cloud-and-platforms/releasing-safely.mdx)).
 
 ## Prerequisites
 
@@ -93,7 +91,7 @@ The simulated cluster starts empty with a list of images CI has "pushed" to the 
 image is not in that list is **Degraded** with `ImagePullBackOff`, which is how experiment c's bad
 release shows up.
 
-**Figure 1 — What one poll of the reconciler does.** The same decisions as Argo CD's automated sync
+**Figure 1: What one poll of the reconciler does.** The same decisions as Argo CD's automated sync
 with its `selfHeal` and `prune` options.
 
 ```mermaid title="What one poll of the reconciler does"
@@ -130,7 +128,7 @@ All commands run from `labs/local/lab-13-gitops-reconciliation/`. Short form use
 `R="--repo $LAB13/atlas-config --cluster $LAB13/cluster.json"` (in zsh, write `${=R}` instead of
 `$R` so the shell splits it).
 
-### Step 1 — First sync
+### Step 1: First sync
 
 ```bash
 R="--repo $LAB13/atlas-config --cluster $LAB13/cluster.json"
@@ -142,7 +140,7 @@ python3 gitops_reconciler.py sync $R
 ends with `result: Synced to <commit>, app health Healthy`. Why is the health `Missing` before the
 sync and not `Degraded`?
 
-### Step 2 — Experiment a: a new commit converges the cluster
+### Step 2: Experiment a: a new commit converges the cluster
 
 Change the Tracking API image from 1.4.0 to 1.5.0, but do **not** commit yet, and sync:
 
@@ -162,7 +160,7 @@ python3 gitops_reconciler.py watch --interval 1 --iterations 2 $R
 Poll 1 shows one field changing (`containers[0].image`) and `deployment.apps/tracking-api
 configured`; poll 2 finds nothing to do. Why did the first `sync` ignore your edit?
 
-### Step 3 — Experiment b: drift
+### Step 3: Experiment b: drift
 
 Somebody scales the Tracking API down by hand "to save cost" and lengthens the cache TTL:
 
@@ -177,7 +175,7 @@ Without `--self-heal` the poll lists both drifted fields, says `not applied`, an
 `OutOfSync`. With it, both objects are `configured` back to Git's values. What would on-call see if
 self-heal stayed off for a week, and why might a team still choose to keep it off?
 
-### Step 4 — Experiment c: a bad commit and a rollback
+### Step 4: Experiment c: a bad commit and a rollback
 
 Release 1.6.0, whose image CI never pushed, then try to fix it on the cluster, then fix it in Git:
 
@@ -196,7 +194,7 @@ Read the three `result:` lines. The first is `Synced` but `Degraded`: the cluste
 Git is wrong. The hand fix is undone by the next poll. The revert makes a new commit, which the
 reconciler applies like any release. Write down three reasons the revert is the better fix.
 
-### Step 5 — Experiment d: pruning
+### Step 5: Experiment d: pruning
 
 Retire the legacy poller by deleting its manifest:
 
@@ -211,7 +209,7 @@ python3 gitops_reconciler.py history --cluster "$LAB13/cluster.json"
 The first sync leaves the Deployment running and reports `requires pruning`; the second deletes
 it. Why do real tools ship with pruning off?
 
-### Step 6 — The whole lab in one command
+### Step 6: The whole lab in one command
 
 ```bash
 python3 gitops_reconciler.py demo
@@ -340,7 +338,7 @@ alternative; its `Kustomization` has `prune` as a required field.
 Docker, kind, and Argo CD were not run for this lab; the commands follow the Argo CD getting
 started and automated sync documentation and are untested here. Argo CD also needs the
 repository on a Git server it can reach (for example a local Git server Pod), which is
-beyond this sketch. Please report the actual results.
+beyond this sketch.
 
 :::
 
@@ -372,18 +370,18 @@ cluster unless you point them at images that exist, such as the tracking stub fr
   and health is a registry lookup. Real health checks watch rollouts, probes, and conditions.
 - The diff compares whole objects except `status`; real tools compare only fields they manage and
   ignore defaults the API server adds.
-- Drift detection runs only when the loop polls. Argo CD's self-heal retries after a configurable
-  self-heal timeout; check its documentation for current defaults and triggers.
+- Drift detection runs only when the loop polls. Argo CD's self-heal acts about five
+  seconds after it notices a manual change, by default.
 - No sync waves, hooks, health-based rollback, or multi-cluster targeting.
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [OpenGitOps principles](https://opengitops.dev/) — CNCF GitOps Working Group | Principles (declarative, versioned, pulled, continuously reconciled) | 2026-11-27 |
-| [Automated sync policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) — Argo CD | Official documentation (no pruning by default, self-heal, sync per commit) | 2026-11-27 |
-| [Getting started](https://argo-cd.readthedocs.io/en/stable/getting_started/) — Argo CD | Official documentation (installation) | 2026-11-27 |
+| [OpenGitOps principles](https://opengitops.dev/), CNCF GitOps Working Group | Principles (declarative, versioned, pulled, continuously reconciled) | 2026-11-27 |
+| [Automated sync policy](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/), Argo CD | Official documentation (no pruning by default, self-heal, sync per commit) | 2026-11-27 |
+| [Getting started](https://argo-cd.readthedocs.io/en/stable/getting_started/), Argo CD | Official documentation (installation) | 2026-11-27 |
 | [Argo CD v3.6.3 release](https://github.com/argoproj/argo-cd/releases/tag/v3.6.3) and [Flux v2.10.1 release](https://github.com/fluxcd/flux2/releases/tag/v2.10.1) | Release pages (version pins) | 2026-11-27 |
-| [Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/) — Flux | Official documentation (`.spec.prune` garbage collection) | 2026-11-27 |
-| [`git revert`](https://git-scm.com/docs/git-revert) — Git documentation | Official documentation | 2026-11-27 |
+| [Kustomization](https://fluxcd.io/flux/components/kustomize/kustomizations/), Flux | Official documentation (`.spec.prune` garbage collection) | 2026-11-27 |
+| [`git revert`](https://git-scm.com/docs/git-revert), Git documentation | Official documentation | 2026-11-27 |
 | [kind](https://kind.sigs.k8s.io/) and [kind v0.33.0 release](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0) | Official documentation and release page | 2026-11-27 |

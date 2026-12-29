@@ -1,5 +1,5 @@
 ---
-title: "Case study 13: Real-time fraud detection pipeline"
+title: Real-time fraud detection pipeline
 description: "Halvane Pay scores every card authorization for fraud inside a 150 ms budget: a scoring service over streaming features, per-tier fallback, auditable decisions, and a chargeback feedback loop."
 level: advanced
 minutes: 90-120
@@ -13,10 +13,10 @@ checked: 2026-11-27
 > after the decision.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
-[Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx),
-[Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx),
+[What a message broker does](../learn/software-and-apis/message-queues-and-brokers.mdx),
+[Event streaming with a log](../learn/software-and-apis/event-streaming.mdx),
+[Processing data on many machines](../learn/data/processing-engines-and-table-formats.mdx),
+[Transactions across services](../learn/distributed-systems/transactions-and-sagas.mdx),
 and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx). Every number
 is a labelled **Halvane assumption** or arithmetic from one; no rule, threshold, score, or rate comes
 from any real company. Machine learning is at definition depth only ([machine learning](../learn/ai-and-machine-learning/index.md) and [AI platforms](../learn/generative-ai/index.md) go deeper).
@@ -166,7 +166,7 @@ Option B. The rule in one sentence: **everything slow happens before the authori
 (aggregates are precomputed by the stream processor) **or after it leaves** (audit, labels,
 training), so the synchronous path is one batched key read, rule evaluation, and one inference.
 
-**Figure 1 — System context (C4 level 1).** Halvane, its users, and its external systems.
+**Figure 1: System context (C4 level 1).** Halvane, its users, and its external systems.
 
 ```mermaid title="System context (C4 level 1)"
 flowchart TB
@@ -186,7 +186,7 @@ flowchart TB
 How to read it: the decision happens between the merchant's request and the acquirer request.
 The dispute feed, the only truth about fraud, arrives weeks late.
 
-**Figure 2 — Containers (C4 level 2).** Grouped by when they run relative to the authorization.
+**Figure 2: Containers (C4 level 2).** Grouped by when they run relative to the authorization.
 
 ```mermaid title="Containers (C4 level 2)"
 flowchart TB
@@ -240,7 +240,7 @@ precomputed state; arrows into the log are at-least-once, and duplicates do no h
 Open-source examples (names checked 2026-11-27): Apache Kafka (log), Apache Flink (processor),
 Feast (feature definitions, point-in-time joins), Apache Iceberg (table format, time travel).
 
-**Figure 3 — Deployment in one region, three zones.** Network segments match trust boundaries.
+**Figure 3: Deployment in one region, three zones.** Network segments match trust boundaries.
 
 ```mermaid title="Deployment in one region, three zones"
 flowchart TB
@@ -297,7 +297,7 @@ to 40 + 50 + 15 = 105 ms, inside the caller's 150 ms, so normally the scoring se
 
 ### Happy path: an authorization scored within budget
 
-**Figure 4 — A card authorization at seasonal peak.** Nothing waits for the event log.
+**Figure 4: A card authorization at seasonal peak.** Nothing waits for the event log.
 
 ```mermaid title="A card authorization at seasonal peak"
 sequenceDiagram
@@ -337,7 +337,7 @@ A shard of the online store degrades (a noisy neighbour, a long pause): reads ta
 first the 40 ms feature deadline returns "unscored" quickly; as slow calls pile up, the scoring
 service's bulkhead fills and queued requests outlive the caller's 150 ms deadline.
 
-**Figure 5 — Slow features, timeout, and the per-tier fallback.** The breaker caps the damage.
+**Figure 5: Slow features, timeout, and the per-tier fallback.** The breaker caps the damage.
 
 ```mermaid title="Slow features, timeout, and the per-tier fallback"
 sequenceDiagram
@@ -381,7 +381,7 @@ caught only by re-score. Attackers who slow the fraud system get this free: fall
 
 ## Data model and storage decisions
 
-**Figure 6 — The decision record.** One immutable row per decision; labels attach later.
+**Figure 6: The decision record.** One immutable row per decision; labels attach later.
 
 ```mermaid title="The decision record"
 erDiagram
@@ -436,7 +436,7 @@ effectively-once result, the first route on the
 [delivery guarantees page](../learn/distributed-systems/idempotency-and-delivery.mdx).
 Relay duplicates are dropped earlier by keyed state on `authorization_id`, kept 24 hours.
 
-**Figure 7 — From authorization event to online feature.** Each stage removes duplicates or disorder.
+**Figure 7: From authorization event to online feature.** Each stage removes duplicates or disorder.
 
 ```mermaid title="From authorization event to online feature"
 flowchart TB
@@ -542,7 +542,7 @@ lakehouse.
 - **Stateless scoring and model servers** scale out; the online store is sharded by key; reads
   are one batched round trip and never scan.
 - **Merchant features are cached** in the scoring service for 1 s, since many requests a second
-  read the same merchant key (see [caching architecture](../learn/data/caching.mdx)).
+  read the same merchant key (see [Caching](../learn/data/caching.mdx)).
 - **At 10×** (6,000/s): 30,000 store reads/s and 24,000 writes/s, still a modest sharded store;
   the processor and log scale by partitions. The first limits are hot merchant keys and model CPU
   (6,000 × 10 ms = 60 vCPU busy): a smaller model or batched inference are the levers.
@@ -688,9 +688,9 @@ model, so cross-network signal is added while policy, explanation, and fallback 
 
 ## Related topics
 
-- **Before:** [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Alongside:** [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx); [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Case study 12: data lakehouse with batch and streaming ingestion](./data-lakehouse-with-batch-and-streaming-ingestion.md); [Case study 10: multi-region disaster recovery](./multi-region-disaster-recovery.md); [Exercise: real-time analytics](../practice/design-exercises/real-time-analytics.md); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx).
-- **Next:** [ML lifecycle](../learn/ai-and-machine-learning/ml-lifecycle.mdx); [MLOps](../learn/ai-and-machine-learning/mlops.mdx); [Model serving and inference](../learn/generative-ai/model-serving.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.mdx).
+- **Before:** [What a message broker does](../learn/software-and-apis/message-queues-and-brokers.mdx); [Transactions across services](../learn/distributed-systems/transactions-and-sagas.mdx); [Timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Alongside:** [Event streaming with a log](../learn/software-and-apis/event-streaming.mdx); [Event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx); [Processing data on many machines](../learn/data/processing-engines-and-table-formats.mdx); [Warehouse, lake or lakehouse](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Compliance for architects](../learn/networking-and-security/compliance.mdx); [Data lakehouse with batch and streaming ingestion](./data-lakehouse-with-batch-and-streaming-ingestion.md); [Multi-region disaster recovery](./multi-region-disaster-recovery.md); [Exercise: real-time analytics](../practice/design-exercises/real-time-analytics.md); [What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx).
+- **Next:** [From a business question to a model in use](../learn/ai-and-machine-learning/ml-lifecycle.mdx); [MLOps](../learn/ai-and-machine-learning/mlops.mdx); [Model serving](../learn/generative-ai/model-serving.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.mdx).
 
 ## References
 

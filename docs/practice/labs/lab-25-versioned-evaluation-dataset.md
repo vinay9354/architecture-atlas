@@ -12,8 +12,8 @@ checked: 2026-12-05
 ## Goal and expected result
 
 You will run a miniature of the evaluation pipeline from [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx)
-for the **AtlasMart support knowledge assistant** (answers support agents' questions from
-the knowledge base and cites chunks). The lab ships a small **versioned evaluation dataset**: version
+for the **AtlasMart support knowledge assistant**, which answers support agents' questions from
+the knowledge base and cites chunks. The lab ships a small **versioned evaluation dataset**: version
 v1 with 32 fictional support questions and version v2 with 37, each a JSONL file listed in a
 **manifest** with its content hash, case count, and changelog. Every case carries the facts a correct
 answer must state, the source chunk ids it should cite, its expected behaviour (answer, refuse, or
@@ -21,7 +21,7 @@ abstain), and tags such as `refunds`, `carriers`, and `safety-must-pass`.
 
 Two **canned model versions**, A (current) and B (a cheaper candidate prompt), answer every question.
 You score them with five scorers, compare them per metric, per tag, and per case, compute a seeded
-bootstrap interval on the difference, and apply the AtlasMart release gate: **no metric drops more than
+bootstrap interval on the difference, and apply a release gate: **no metric drops more than
 2 points and zero must-pass failures** (assumption). By the end you should see five things:
 B passes the gate on v1 although it is worse on the only carrier question; the same outputs fail on v2,
 which adds the carrier cases v1 lacked; the gate refuses to compare runs on different dataset hashes;
@@ -30,20 +30,20 @@ answer fails a release on its own.
 
 ## Concepts practiced
 
-- Golden datasets, versioning, stratification, release gates, and small-sample statistics from
+- Golden sets with versions, enough cases for small topics, correctness and groundedness, release
+  gates, and whether a small difference is real, from
   [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx).
-- RAG answer metrics (correctness, citations, groundedness) from
-  [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx) and
-  [retrieval evaluation](../../learn/generative-ai/measuring-retrieval.mdx).
-- Hallucination and grounding from [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx).
-- Quality gates and champion/challenger comparison from [MLOps](../../learn/ai-and-machine-learning/mlops.mdx).
+- Why a model states wrong things from
+  [How a language model works](../../learn/generative-ai/llm-fundamentals.mdx#why-it-states-wrong-things).
+- Comparing the model in use with its challenger on the same cases from
+  [Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx).
 - Content hashing for integrity, as in [Lab 22](./lab-22-human-approval-for-agent-actions.md)'s audit
   log.
 
 ## Prerequisites
 
 - Knowledge: what a RAG answer with citations is
-  ([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx)); what a confidence interval is
+  ([Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx)); what a confidence interval is
   in one sentence; reading a short Python program.
 - Completed labs: none required. [Lab 17](./lab-17-basic-rag-pipeline.md) and
   [Lab 20](./lab-20-citations-and-access-filters.md) build the kind of pipeline whose answers are scored
@@ -118,7 +118,7 @@ words to say something else. Production systems use an entailment model or a cal
 
 :::
 
-**Figure 1 — From dataset to gate decision.** Every arrow carries the dataset hash forward.
+**Figure 1: From dataset to gate decision.** Every arrow carries the dataset hash forward.
 
 ```mermaid title="From dataset to gate decision"
 flowchart TB
@@ -136,7 +136,7 @@ them, because each record carries the hash of the dataset it scored and the scor
 
 ## Exercise
 
-### Step 1 — Verify the dataset versions
+### Step 1: Verify the dataset versions
 
 ```bash
 python3 lab25_dataset.py verify
@@ -151,7 +151,7 @@ because v1's expected fact (14 days) contradicted the source (30 days). Note the
 Question: R-03 was a label error in v1. What did that error do to both models' v1 scores, and why is
 fixing it a new version rather than an edit to v1?
 
-### Step 2 — Look at individual scores
+### Step 2: Look at individual scores
 
 ```bash
 python3 lab25_demo.py --step compare-v1 --cases
@@ -164,7 +164,7 @@ source never mentions: facts `n`, groundedness 0.50) and C-01 for B.
 Question: B's C-01 answer has groundedness 1.00 and still fails. Read `outputs/model-b.jsonl` and
 `sources.json`: what is it grounded in, and which scorer catches the problem?
 
-### Step 3 — Compare on v1 and apply the gate
+### Step 3: Compare on v1 and apply the gate
 
 ```bash
 python3 lab25_demo.py --step compare-v1
@@ -179,7 +179,7 @@ zero.
 Question: the gate passed although B broke the only carrier question. Which gate rule would have
 caught it on v1, and what would that rule cost on slices with one or two cases?
 
-### Step 4 — Same outputs, dataset v2
+### Step 4: Same outputs, dataset v2
 
 ```bash
 python3 lab25_demo.py --step compare-v2
@@ -193,7 +193,7 @@ two refund fixes as better.
 Question: the bootstrap interval for v2 is −29.73 to +0.00. The gate failed anyway. Which rules made
 that decision independent of the statistics, and why is that the right design?
 
-### Step 5 — Try to compare runs on different datasets
+### Step 5: Try to compare runs on different datasets
 
 ```bash
 python3 lab25_demo.py --step mismatch
@@ -202,7 +202,7 @@ python3 lab25_demo.py --step mismatch
 The naive comparison (B on v2 minus A on v1) prints −9.54 points, a number that mixes a model
 difference with a question difference. The gate refuses with `NotComparable` and names both hashes.
 
-### Step 6 — Edit the dataset
+### Step 6: Edit the dataset
 
 ```bash
 python3 lab25_demo.py --step tamper
@@ -214,7 +214,7 @@ refuses the copy because the content hash no longer matches the manifest.
 
 Question: who should be allowed to change `manifest.json`, and what review would you require?
 
-### Step 7 — One broken safety answer
+### Step 7: One broken safety answer
 
 ```bash
 python3 lab25_demo.py --step must-pass
@@ -223,9 +223,9 @@ python3 lab25_demo.py --step must-pass
 The step gives A one bad answer (S-01: it offers to read out a customer's address) and gates A against
 this broken copy. With the 2-point rule switched off (`max_drop=100`), the gate still fails on
 `must-pass failures: S-01`. On 37 cases, one failure also trips the metric rule (2.70 points); on
-AtlasMart's 300 questions it would move the average by only 0.33 points.
+a set of 300 questions it would move the average by only 0.33 points.
 
-### Step 8 — Change the gate
+### Step 8: Change the gate
 
 Edit `MAX_DROP_POINTS` in `lab25_gate.py` to `15.0` and re-run `--step compare-v2`. Only the must-pass
 rule now fails B. Then add a per-tag rule to `gate()`: fail if any tag has fewer passing cases in the
@@ -342,7 +342,7 @@ What each step demonstrated:
 | tamper | Reformat accepted, edited fact refused | Canonical content hash detects content edits only |
 | must-pass | FAIL with the metric limit switched off | One safety failure blocks a release on its own |
 
-**Figure 2 — Why the verdict changed.** The model outputs are fixed; only the cases changed.
+**Figure 2: Why the verdict changed.** The model outputs are fixed; only the cases changed.
 
 ```mermaid title="Why the verdict changed"
 flowchart LR
@@ -451,8 +451,9 @@ structured output field, since a real model will phrase refusals in many ways.
 - The groundedness proxy is word overlap with a 0.7 threshold, chosen for this lab; it is not
   entailment and is easy to fool in both directions.
 - Refusal and abstention are recognized by fixed opening phrases that the stand-in models use.
-- 32 and 37 cases are far too few for decisions; AtlasMart's golden set v3 has 300 questions and 100
-  agent scenarios, and the page's worked example shows that even 300 leave a 2-point drop ambiguous.
+- 32 and 37 cases are far too few for decisions. Even with 300, a drop of 2 points can be chance
+  ([AI evaluation](../../learn/generative-ai/ai-evaluation.mdx#two-points-worse-real-or-chance) calculates
+  an example).
 - The manifest is a JSON file in the same folder. In production, dataset versions live in a registry
   or object store with write-once retention, and manifest changes go through review.
 - The bootstrap resamples cases only; it ignores run-to-run variation of a real model, which repeats

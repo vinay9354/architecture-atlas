@@ -4,223 +4,244 @@ description: "Twelve self-assessment questions across three levels for databases
 sidebar_label: "Quiz: Databases and storage"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the Tracking
-Event Store, the Status Cache, and AtlasMart's storage map from the [databases and
-storage](../../learn/data/index.md) pages.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Where the behavior depends on the
+product, the answers mean PostgreSQL. The numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
-**1.** A large table has an index on the column a query filters on, yet the plan shows a sequential
-scan. Give three reasons this can happen, and explain why stale statistics can produce a bad plan even
-when every index is right.
+**1.** There is an index on the column `status`, and still the database reads the whole table. Name two good
+reasons and one bad one.
 
 <details>
 <summary>Answer</summary>
 
-The predicate may not be index-usable (a function on the column, a type mismatch, a leading
-wildcard); the column may have low selectivity, so the query returns enough of the table that
-scanning is cheaper; or the planner estimates it so. The planner never reads the data, only
-statistics about it, so after a bulk load its row estimates can be far off, and a join strategy
-chosen on a wrong estimate is usually the real problem. Compare estimated and actual rows.
-([Relational databases and SQL internals](../../learn/data/relational-databases.mdx))
+Good: nearly all rows have the status that you ask for. Then jumping back and forth between index and table
+costs more than reading once from start to end. Or the table is tiny.
+
+Bad: the statistics are old, for example right after a large import, and the database expects the wrong number
+of rows. Another frequent cause is a function in the condition. An index on `email` does not help with
+`lower(email)`. First look at the plan and compare expected and actual rows. An index on each column “to be
+safe” makes every write slower, and it does not replace one on two columns together.
+
+([Indexes and query plans](../../learn/data/indexes-and-query-plans.mdx))
 
 </details>
 
-**2.** Why is a NoSQL data model designed from the access patterns rather than from the entities, and
-why is the choice of partition key close to irreversible?
+**2.** In a document database, a recipe shall contain its ingredients and also all its comments. Why is that
+right for the one and wrong for the other?
 
 <details>
 <summary>Answer</summary>
 
-The key layout is the only index the store maintains for free: an efficient query must name one
-partition key value, and anything else is a scan or an extra index. So the hot questions, with
-their rates, decide the keys. Changing the partition key later means writing every item again
-under new keys, through a backfill and a dual-write period. Unsupported questions get a named home
-(an index, a search index, an analytics copy).
-([NoSQL databases](../../learn/data/nosql-databases.mdx))
+The ingredients are always read with the recipe, there are few of them, and they have no meaning alone. One
+read brings everything.
+
+Comments have no limit. Every view would load all of them to show five, and at some point the document reaches
+its largest permitted size and refuses the next one. So keep them in a collection of their own, and copy the
+newest five into the recipe if you like. Ask in each case: is it read together, how many can there be, does it
+change by itself? Building the same tables as in a relational database would be the other extreme. Then your
+program must join them itself.
+
+([NoSQL databases: key-value, document and wide-column](../../learn/data/nosql-databases.mdx))
 
 </details>
 
-**3.** Distinguish a crash-consistent from an application-consistent snapshot, and explain why
-neither a snapshot nor replication is, on its own, a backup.
+**3.** You take a snapshot of the disk of a running database. Can you start the database from it? Why is this
+still not a backup?
 
 <details>
 <summary>Answer</summary>
 
-Crash-consistent captures the disk as if the power were cut; a database with a write-ahead log
-recovers from it, but only if the data and log volumes were captured at the same instant.
-Application-consistent tells the application to flush and mark a consistent point first, so it
-restores without crash recovery. Replication copies deletions and corruption faithfully, and a
-snapshot in the same account dies with it; a backup needs an independent, locked, cross-region,
-restore-tested copy.
-([Storage architecture](../../learn/data/storage.mdx))
+Usually yes. A snapshot looks as if somebody had pulled the plug, and a database with a log is built for that.
+The log must be part of it. If data and log are on two disks, both snapshots must show the same moment. A slow
+copy of the files with an ordinary command is something else. The first file is then older than the last.
+
+It is not a backup because it is usually in the same account. Whoever deletes the disk can delete it too. And
+you only get back to the moments at which you made one. For a failed update this evening, it is just right.
+
+([Snapshots, old versions and lifecycle rules](../../learn/data/snapshots-and-lifecycle.mdx) and [Backups that can be restored](../../learn/reliability-and-operations/backups.mdx))
 
 </details>
 
-**4.** Compare cache-aside, write-through, and write-behind by when a write reaches the database. Which
-one makes the cache part of the durability story, and what does that demand?
+**4.** When a price changes, should the program put the new price into the cache or delete the entry? Why do
+you need an expiry time as well?
 
 <details>
 <summary>Answer</summary>
 
-Cache-aside: the application writes the database and then deletes the cache entry. Write-through:
-every write goes to the cache and synchronously to the database, so written keys are never staler
-than the source. Write-behind: the cache acknowledges and the database is updated later, often in
-batches. Only write-behind puts unflushed writes solely in the cache, so it needs a durable write
-log or an explicit tolerance for losing them.
-([Caching architecture](../../learn/data/caching.mdx))
+Delete it. Two changes can overtake each other: the later price is saved first in the cache, and the earlier
+one overwrites it. If both only delete, the next reader loads what the database says. First save, then delete,
+not the other way round.
+
+The expiry time catches what nobody thought of: the nightly import, the repair by hand, a delete that got
+lost. Choose it by asking: “How old may this be before it hurts someone?” For the payment itself, the answer
+is zero, so read the database there. A cache from which nothing expires is right for months, and then wrong
+for an equally long time.
+
+([Caching](../../learn/data/caching.mdx))
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
-**5.** The Tracking API scales to 9 pods plus 1 rollout surge, each with a pool of 10; the Event
-Processor runs 2 plus 1 surge with pools of 5; 10 connections are reserved for migrations and on-call.
-With 20% headroom, what must the primary's connection limit C be (r = reserved slots)? How many are
-busy at peak if 210 reads/s and 70 events/s each hold a connection for 5 ms? What does a central pooler
-with 20 server connections change?
+**5.** A web service grows to 30 copies on busy days, each with 8 database connections. There are also 4
+workers with 5 each and 10 connections for people. The database allows 200. When does it fail? 600 queries of
+4 ms arrive per second. How many connections are really busy?
 
 <details>
 <summary>Answer</summary>
 
-Direct total = 10 × 10 + 3 × 5 + 10 = 125. The rule 125 ≤ 0.8 × (C − r) gives C ≥ 157 + r. Busy:
-210 × 0.005 + 70 × 0.005 = 1.05 + 0.35 = 1.4, so over 98% of the 125 sit idle and all 115
-application connections reconnect at once after a failover. With the pooler, 20 + 10 = 30 ≤
-0.8 × (C − r), so C ≥ 38 + r, and a failover reconnects 20 server connections, at the cost of a hop
-and transaction-mode rules.
-([Advanced database architecture](../../learn/data/advanced-databases.mdx))
+30 × 8 + 20 + 10 = 270. So it fails on the busiest day, when the service has grown, and not in the test.
+
+Really busy are 600 × 0.004 = 2.4 on average. Even with much room for waves, 20 or 30 would do. So give each
+copy fewer connections or put a pooler in between. If it returns them after each transaction, settings that
+belong to a connection no longer work, so test that. Raising the limit to 500 is the obvious way. It only
+moves the waiting from in front of the database into it.
+
+([Running a relational database](../../learn/data/running-a-relational-database.mdx))
 
 </details>
 
-**6.** The log archive receives 300 GB of logs a day, compressed 5:1 and kept one year. Using the
-page's illustrative rates (standard 0.05, archive 0.005 CU per GB-month), compare keeping everything in
-standard with 30 days in standard and the rest in archive. What condition makes the cheaper policy
-safe?
+**6.** Query A takes 30 ms and runs 400 times a second. Query B takes 20 seconds and runs once an hour. Which
+do you look at first? A page with 80 entries needs 162 ms, although each of its queries takes only 2 ms. What
+is going on?
 
 <details>
 <summary>Answer</summary>
 
-300 ÷ 5 = 60 GB a day; 60 × 365 = 21,900 GB held. All standard: 21,900 × 0.05 = 1,095 CU/month.
-Tiered: 60 × 30 = 1,800 GB in standard (90 CU) plus 20,100 GB in archive (20,100 × 0.005 = 100.5
-CU) = 190.5 CU, a saving of 1 − 190.5 ÷ 1,095 ≈ 83%. It is safe only if investigators rarely need
-logs older than 30 days, because archive reads need a restore step and retrieval charges.
-([Storage architecture](../../learn/data/storage.mdx))
+A causes 400 × 0.03 = 12 seconds of work in each second. B is only annoying for the person who waits for it.
+So take A, although nobody complains about it.
+
+162 ÷ 2 = 81 queries: one for the list, and one more for each entry. No single one appears in the list of slow
+queries. One query for all 80, or a join, takes a few milliseconds. Count the queries of a page, not only
+their duration. An index would hardly change anything here. Each query is already fast, and the time is spent
+on the way back and forth.
+
+([Indexes and query plans](../../learn/data/indexes-and-query-plans.mdx))
 
 </details>
 
-**7.** In the 50× scenario (3,500 scan events/s), a support index is keyed `CAR#<carrier>#<day>` across
-12 carriers, and carrier-a carries 40% of sale-day events. With a 500 writes/s per-partition design
-budget, how hot is carrier-a's key, how many write shards do you choose, and what do readers pay?
+**7.** In a key-value store, a shop has 20,000 orders of 2 KB each, 50 of them open. A page shows the open
+ones by filtering all orders of the shop. How much is read? How do you do it better?
 
 <details>
 <summary>Answer</summary>
 
-0.40 × 3,500 = 1,400 writes/s against an even share of 3,500 ÷ 12 ≈ 292/s (4.8× its share), and
-1,400 ÷ 500 = 2.8× over budget. Three or four suffixes look sufficient on paper (467 or 350/s), but
-suffixes share physical partitions with other keys, so choose 8: 1,400 ÷ 8 = 175/s, 35% of budget.
-Readers of the logical key now issue 8 queries and merge, acceptable for a query run a few times
-an hour; a calculated suffix lets a reader who knows the shipment go straight to one.
-([NoSQL databases](../../learn/data/nosql-databases.mdx))
+The filter works only after reading. So 40 MB are read to show 100 KB, 400 times too much, and you pay for
+what was read.
+
+Build an index that contains only open orders: a field such as “open since” is present only as long as the
+order is open, and the index is sorted by it. When the order is finished, the program removes the field. The
+price: more writes, and the index is a moment behind. In a test with 30 orders, the filter looks perfect. So
+compare how many entries were read and how many returned. The status as a key would gather all open orders of
+all shops in one place.
+
+([Modeling by access pattern](../../learn/data/modeling-by-access-pattern.mdx))
 
 </details>
 
-**8.** 300,000 shipments are in transit; each is read about 4 times and scanned about 1.6 times a day,
-hours apart, and cached for 30 s with delete-on-write. Estimate the average read and write rates on
-the database, the cache's working set at 4 KB per entry, and what the cache is really for.
+**8.** 200 shops have opening hours that are read 1,000 times a second. Each entry is valid for 20 seconds.
+How many reads reach the database? Why does the same cache do nothing for a page on which each customer sees
+their own parcel four times a day?
 
 <details>
 <summary>Answer</summary>
 
-Reads: 300,000 × 4 ÷ 86,400 ≈ 14 per second; writes: 300,000 × 1.6 ÷ 86,400 ≈ 5.6 per second.
-Working set: 300,000 × 4 KB ≈ 1.2 GB, about 1.8 GB with overhead, one small node. Because reads of
-one shipment are hours apart, a 30 s entry has almost always expired, so the average read misses;
-the database is sized for these tens of reads per second. The cache protects bursts: refreshes, a
-notification wave, the sale-day 210 reads/s, and a viral order at 150 reads/s on one key.
-([Caching architecture](../../learn/data/caching.mdx))
+At most 200 ÷ 20 = 10 a second, so 99% are answered by the cache. This assumes that only one request loads an
+expired entry.
+
+For the parcels, each key is read again only hours later, and by then it has long expired. The total number of
+reads does not matter. What matters is how often the same key is read within its time. A longer time would
+show an old status, so it is no way out. There, a good index helps more. And test what happens when the cache
+is empty: can the database bear 1,000 a second?
+
+([Caching](../../learn/data/caching.mdx))
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
-**9.** A new feature lets customers book a delivery slot, and each slot may hold at most 20 bookings.
-Two requests each count 19 bookings and insert one. Design how the invariant is enforced.
+**9.** A course has 20 places. The program counts the bookings, sees 19, and inserts one. In the test, that
+works. In September, there are 22 participants. Why? Name two repairs and one that does not help.
 
 <details>
 <summary>Answer</summary>
 
-A strong answer names the anomaly: write skew (or a phantom), which Read Committed allows. A
-common decision is a slot row holding a counter, incremented in the same transaction as the
-booking insert with a conditional update (`booked < 20`), or locked with `SELECT ... FOR UPDATE`,
-so writers serialize on one row. Serializable with a retry loop is the alternative when no natural
-row to lock exists. Trade-off accepted: contention on popular slots. What would change it: very
-hot slots (split the counter) or an invariant spanning many rows.
-([Relational databases and SQL internals](../../learn/data/relational-databases.mdx))
+Two requests counted 19 at the same time, and both inserted. In between, nobody was stopped, even though both
+ran in a transaction. The default level does not check whether something you have read has changed.
+
+Repair one: keep the number of free places in the row of the course, and reduce it in one statement only if it
+is above zero. Then look at how many rows changed. Repair two: lock the row of the course before counting, or
+use the strictest level and repeat after an error. Counting twice does not help, nor does a faster server. The
+gap gets smaller and the error rarer, and then it is harder to find.
+
+([Transaction isolation and row versions](../../learn/data/isolation-and-mvcc.mdx))
 
 </details>
 
-**10.** Support wants a search index over tracking data, fed by change data capture from the Tracking
-Event Store. Design the CDC path, including retention and failure behaviour.
+**10.** A column in a table with 30 million rows shall be replaced by two new ones. The service must not stop.
+Plan it. How long does filling take in portions of 2,000 rows with 0.3 seconds each?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer reads committed changes through a logical replication slot: snapshot first, then
-stream, with idempotent upserts keyed on primary key and log position because a restart replays.
-It alerts on slot lag and decides deliberately between capping retained WAL (protect the primary,
-re-snapshot) and never losing the stream. DDL is not replicated, so schema changes follow
-expand-migrate-contract with the consumer, and weekly partition drops never reach the index, which
-must enforce the 180-day rule itself. Trade-off: one more copy to secure, retain, and monitor.
-([Advanced database architecture](../../learn/data/advanced-databases.mdx))
+Add the new columns, empty. Release a program that writes both forms and still reads the old one. Fill the old
+rows: 15,000 × 0.3 = 4,500 seconds, or 75 minutes. Compare. Then read the new ones, and only later stop
+writing the old one. Delete the old column in a release of its own.
+
+Up to the last step, you can go back at any time, because old and new programs run side by side during every
+release. A single command for all rows would hold its locks until the end. Even the short command at the
+beginning can block if a long query is running, so give it a time limit.
+
+([Running a relational database](../../learn/data/running-a-relational-database.mdx))
 
 </details>
 
-**11.** Carriers will upload proof-of-delivery photos, read mostly during disputes in the first 30 days
-and kept 180 days. Design where and how they are stored.
+**11.** A service writes 40 GB of logs a day. They are searched for 30 days, and the contract demands a year.
+The cheap class costs a quarter. Compare “keep everything in the normal class for a year” with a better plan.
+What do you check before you switch the rule on?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer picks object storage: write-once blobs, no in-place edits, lifecycle features. A
-lifecycle rule moves objects to an infrequent tier after 30 days and expires them at 180; not the
-archive tier, because a dispute needs a photo in minutes. Photos are personal data, so: EU
-regions only (C-4), customer-managed keys, no compliance-mode WORM that would block erasure on
-request, and noncurrent-version expiry if versioning is on. Trade-off: retrieval charges on cooler
-reads. What would change it: a legal duty to keep proof (lock plus per-subject encryption).
-([Storage architecture](../../learn/data/storage.mdx))
+A year in the normal class is 14,600 GB. With 30 days normal and 335 days cheap, it is 1,200 + 13,400 ÷ 4 =
+4,550, so 69% less.
+
+Check whether “delete” really deletes. If old versions are kept, they stay on the bill and in the storage. Are
+the files large enough, or do the fees for moving and the smallest sizes eat up the saving? How long does it
+take to get something back from the cheap class, and what does it cost? And do the logs contain names? Then
+there is also a date by which they must be gone. Try the rule on one folder first.
+
+([Snapshots, old versions and lifecycle rules](../../learn/data/snapshots-and-lifecycle.mdx) and [Storage: blocks, files and objects](../../learn/data/storage.mdx))
 
 </details>
 
-**12.** At 09:00 the Event Processor writes "out for delivery" for 60,000 shipments, deleting their
-cache entries, and a push notification sends those customers to the tracking page within minutes.
-Design the caching and database behaviour for this wave.
+**12.** An app stores 3 million measurements a day, 300 bytes each, for two years. Deleting old ones takes
+hours each night. The team wants to distribute the table over four servers. What do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer sees that delete-on-write empties exactly the keys about to be read, so the wave
-is many cold keys, each read a few times, not one hot key. Options: populate the entry after
-commit with a version guard (so an older value cannot overwrite a newer one), stagger the
-notifications, single-flight or serve-stale per key for refresh bursts, and keep the fail-open
-path behind a per-instance concurrency limit with short timeouts and a circuit breaker. Trade-off:
-more write-path logic. What would change it: a database sized to absorb the wave unaided.
-([Caching architecture](../../learn/data/caching.mdx))
+3 million a day are 35 a second and 0.9 GB. In two years, that is about 660 GB. One server can hold that. The
+problem is the deleting, not the size.
+
+Divide the table inside the server by month. Dropping an old month takes a moment, and queries for last week
+skip the rest. The price: a query without a date searches all 24 pieces, and somebody must create next month's
+piece in time. Distributing over servers costs joins, simple transactions and quiet nights. It is right when
+the writes are too much for the largest server. “We will grow” is no measurement. Write down the number at
+which you will think again.
+
+([Beyond one ordinary database](../../learn/data/advanced-databases.mdx) and [Modeling time series and places](../../learn/data/time-series-and-geospatial-modeling.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: you are ready for the
-  [data engineering](../../learn/data/data-modeling-and-governance.mdx) and
-  [messaging and streaming](../../learn/software-and-apis/message-queues-and-brokers.mdx) domains.
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 06: indexing and query plans](../labs/lab-06-indexing-and-query-plans.md) and
-  [Lab 02: cache hit and miss](../labs/lab-02-cache-hit-and-miss.md).
-- Under 6: start again from
-  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
-  and do [Lab 07: SQL versus NoSQL access patterns](../labs/lab-07-sql-vs-nosql-access-patterns.md)
-  and [Lab 09: replication lag](../labs/lab-09-replication-lag.md) rather than reading only.
+- 10 to 12 explained without opening the answers: design the [Exercise: design a distributed cache](../design-exercises/distributed-cache.md), or read [How databases store data on disk](../../learn/data/storage-engines.mdx) and explain question 12 again with what you learned.
+- 6 to 9: read the lessons behind the answers you missed. [Lab 06: Database indexing and query plans](../labs/lab-06-indexing-and-query-plans.md) and [Lab 02: Add a cache and compare hit/miss behavior](../labs/lab-02-cache-hit-and-miss.md) let you measure the answers to questions 1 and 8.
+- Under 6: start with [Relational databases: tables, keys and joins](../../learn/data/relational-databases.mdx), then [Indexes and query plans](../../learn/data/indexes-and-query-plans.mdx). [Lab 05: Reproduce a race condition and fix it with synchronization](../labs/lab-05-race-condition.md) shows the error of question 9.

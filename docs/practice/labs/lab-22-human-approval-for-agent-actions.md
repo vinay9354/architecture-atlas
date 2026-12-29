@@ -11,8 +11,8 @@ checked: 2026-12-04
 
 ## Goal and expected result
 
-You will run a small version of the **AtlasMart support agent assistant** (the knowledge assistant, extended into an agent that acts for one of
-AtlasMart's 400 human support agents). The agent can read orders, tracking, and refund eligibility
+You will run a small version of the **AtlasMart support agent assistant**, an agent that acts for a
+person in customer support. The agent can read orders, tracking, and refund eligibility
 freely, but its two write tools, `create_refund_request` and `open_carrier_claim`, sit behind an
 **approval gate**. When the agent wants to write, the gate creates a pending **approval record**:
 who proposed it, the exact arguments, a risk class, and an expiry 15 minutes later on a clock you
@@ -29,25 +29,21 @@ deletion, or rewrite.
 
 ## Concepts practiced
 
-- Tool authorization, approvals, idempotency, and auditing of actions from
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx), and the approvals and audit-log components
-  from [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx).
-- Human-in-the-loop as a pattern from
-  [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx); what an agent is
-  from [Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx).
-- Idempotency keys and retries after a lost response from
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
-  and [Lab 04](./lab-04-idempotency-and-duplicates.md).
-- Separation of duties, least privilege, and audit from
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx)
-  and [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
-- Indirect prompt injection through a tool result from
-  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
+- An approval for one exact action, a key that belongs to the approval, and what to write down from
+  [Identity and approvals for agents](../../learn/generative-ai/agent-identity-and-approvals.mdx).
+- Why approvals are stored outside the loop from
+  [The agent runtime](../../learn/generative-ai/agent-components-and-runtime.mdx).
+- Idempotency keys and repeats after a lost response from
+  [Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx).
+- As few rights as possible, and two people for a dangerous step, from
+  [Principles of secure design](../../learn/networking-and-security/secure-design-principles.mdx).
+- A planted instruction in a tool result from
+  [Designing tools for an agent](../../learn/generative-ai/tools-and-actions.mdx).
 
 ## Prerequisites
 
 - Knowledge: what a tool-calling agent does
-  ([Agent fundamentals](../../learn/generative-ai/agent-fundamentals.mdx)); what an idempotency key is; reading a
+  ([What an AI agent is](../../learn/generative-ai/agent-fundamentals.mdx)); what an idempotency key is; reading a
   short Python program.
 - Completed labs: none required. [Lab 21](./lab-21-tool-calling-agent.md) builds a read-only
   tool-calling agent; this lab adds the controls a write needs.
@@ -86,7 +82,7 @@ threshold are fictional lab assumptions; customer fields in the fixture are alre
 | `lab22_agent.py` | `ScriptedPlanner.next_step()` and `AgentRun.step_until_pause()`, which pauses at a proposal |
 | `lab22_demo.py` | One function per scenario; each builds a fresh `World` |
 
-The policy, chosen for this lab and matching the AtlasMart agent assumptions:
+The policy, chosen for this lab:
 
 | Tool | Risk class | Approvals required |
 |---|---|---|
@@ -110,7 +106,7 @@ planner, which is the point.
 
 :::
 
-**Figure 1 — Where the gate sits.** The agent runtime can call read tools directly. It has no
+**Figure 1: Where the gate sits.** The agent runtime can call read tools directly. It has no
 reference to the write side at all: a write call becomes a proposal, and only the gate can execute it.
 
 ```mermaid title="Where the gate sits"
@@ -129,7 +125,7 @@ reference to `ActionStore`, so "the agent wrote without approval" is not a code 
 rather than a rule the agent is asked to follow. Every arrow into the gate and every read also writes
 an audit entry.
 
-**Figure 2 — Life of one approval record.** Only `executed` means the store was written.
+**Figure 2: Life of one approval record.** Only `executed` means the store was written.
 
 ```mermaid title="Life of one approval record"
 stateDiagram-v2
@@ -151,7 +147,7 @@ store recognizes the idempotency key; an `executed` record refuses a second exec
 
 ## Exercise
 
-### Step 1 — Approved: the happy path, with an early attempt
+### Step 1: Approved: the happy path, with an early attempt
 
 ```bash
 python3 lab22_demo.py --scenario approved
@@ -166,7 +162,7 @@ resumes, and the refund is created once. A second execute (a double click) is re
 Answer in writing: the approval card shows raw arguments, not the agent's summary of them. Why does
 that matter when the agent's summary is model-generated text?
 
-### Step 2 — Rejected
+### Step 2: Rejected
 
 ```bash
 python3 lab22_demo.py --scenario rejected
@@ -179,7 +175,7 @@ nothing was written, and a direct execute call is refused.
 Question: the agent had the tracking result before it proposed the claim. What would you change so that
 the proposal shows ana the evidence it was based on?
 
-### Step 3 — Expired, twice
+### Step 3: Expired, twice
 
 ```bash
 python3 lab22_demo.py --scenario expired
@@ -193,7 +189,7 @@ thing soon, not a token that keeps forever.
 Question: should an approved-but-not-executed refund expire? Argue both sides (stale context versus
 a human having to approve the same thing twice).
 
-### Step 4 — Above the threshold: two different approvers
+### Step 4: Above the threshold: two different approvers
 
 ```bash
 python3 lab22_demo.py --scenario two-approvals
@@ -209,7 +205,7 @@ The smoke test also checks the case the demo does not print: when sam's own agen
 240.00 refund, sam gives the requester approval and **cannot** also give the supervisor approval
 (`the same person cannot give two approvals`). That is separation of duties in one line of code.
 
-### Step 5 — Tampered arguments
+### Step 5: Tampered arguments
 
 ```bash
 python3 lab22_demo.py --scenario tampered-args
@@ -229,7 +225,7 @@ its own copy of the hash that person approved.
 Question: which OWASP risks does this scenario touch? (LLM01 Prompt Injection, and LLM03 Excessive
 Agency: see References.) Which part of the defence would still work if the planner were a real model?
 
-### Step 6 — Duplicate retry
+### Step 6: Duplicate retry
 
 ```bash
 python3 lab22_demo.py --scenario duplicate-retry
@@ -243,7 +239,7 @@ The control at the end repeats the fault with a client that makes a new key for 
 Question: the gate assigned the key when the proposal was created, so the key is part of the approved
 arguments. What would go wrong if the runtime generated the key at execution time instead?
 
-### Step 7 — Tamper with the audit log
+### Step 7: Tamper with the audit log
 
 ```bash
 python3 lab22_demo.py --scenario audit-tamper
@@ -257,7 +253,7 @@ hash. The chain catches the first two by itself. The third fools the chain, beca
 recomputed it, and is caught only by the anchor. The second command prints every entry with its
 `prev` and `hash` values so you can follow the chain.
 
-### Step 8 — Change the policy
+### Step 8: Change the policy
 
 Change `SUPERVISOR_THRESHOLD` in `lab22_gate.py` to `money("40.00")`, or `APPROVAL_TTL_MINUTES` to 2,
 and run `python3 lab22_demo.py` again. Which scenarios now report `UNEXPECTED`, and is each one a bug in
@@ -386,7 +382,7 @@ Summary of a correct run:
 | duplicate-retry | 1 refund from 2 store calls (control: 2 refunds) | The approved idempotency key makes the retry safe |
 | audit-tamper | n/a | The chain catches edits and deletions; only an anchor catches a full rewrite |
 
-**Figure 3 — The duplicate-retry scenario.** The refund commits before the response is lost, so the
+**Figure 3: The duplicate-retry scenario.** The refund commits before the response is lost, so the
 runtime cannot know whether it exists; the key makes asking again harmless.
 
 ```mermaid title="The duplicate-retry scenario"
@@ -453,8 +449,8 @@ with `git checkout -- labs/local/lab-22-human-approval-for-agent-actions/`.
    `tempfile` directory. Show that truncating the last few entries is detected.
 4. **Compensation.** Add `cancel_refund_request(refund_id)` as a gated write, and make an approved
    refund cancellable within 10 minutes. Which approvals should a cancellation need?
-5. **Approval fatigue.** Count how many approvals ana gives per hour at AtlasMart's assumed 500 refund
-   proposals a day across 400 support agents. Then propose an auto-approve rule for low-risk refunds and
+5. **Approval fatigue.** Count how many approvals ana gives per hour if 400 support agents share 500 refund
+   proposals a day (assumption). Then propose an auto-approve rule for low-risk refunds and
    the evidence you would need before allowing it.
 
 ## Solution and hints

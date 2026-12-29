@@ -1,513 +1,155 @@
 ---
 title: "Exercise: design a GPU inference cluster"
-description: "Size and design a self-hosted open-weight LLM cluster for AtlasMart's two assistants in the EU: throughput and KV-cache arithmetic, batching, autoscaling, fallback, isolation, and hosted versus self-hosted break-even."
+description: "Decide with numbers whether a shop should run its own language model on GPUs, and design the cluster for the day when the answer is yes. With hints, a rubric and a case study to compare with."
 sidebar_label: "Exercise: GPU inference cluster"
 level: advanced
-minutes: 75-90
-checked: 2026-12-05
+minutes: 60-75
+checked: 2026-12-29
 ---
 
-> Renting tokens from a hosted API is a variable cost that is easy to reason about. Running your
-> own model turns it into a fixed cost that is only cheap when the GPUs stay busy, and an
-> operational duty that is only safe when a fallback exists. The design question is not just "how
-> many GPUs?" but "at what throughput, utilization, and volume does this beat the API, and what
-> happens at 10:00 on the busiest day when it does not keep up?".
+Buying tokens costs money for each answer. Owning GPUs costs money for each hour, busy or not. Your task has two halves: design a small cluster that
+would work, and find out whether anybody should build it.
 
-**Hardware and throughput:** symbols and illustrative values only, as on [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx).
+## The problem
 
-## Problem statement
+[AtlasMart](../../case-studies/atlasmart.md) is a fictional online shop in one cloud region in the EU, with 400 support agents. Two assistants help them:
 
-AtlasMart (fictional) is an online retailer in one EU cloud region with the constraint that EU
-customer data stays in the EU (C-4). It runs two LLM applications for its 400 support agents: the
-**support knowledge assistant** (10,000 RAG questions a day) and the **support agent assistant**
-(3,000 agent tasks a day, three model calls each). Every model call goes through the internal
-**model gateway** to a hosted LLM API with an EU-region endpoint
-([The model gateway](../../learn/generative-ai/model-gateway.mdx)).
-Together they send **53.5M input and 4.3M output tokens a day**, about **35.35 CU/day** at the
-course's illustrative rates.
+- The **knowledge assistant** answers 10,000 questions a day from the shop's documents.
+- The **agent assistant** works through 3,000 tasks a day and calls the model three times for each.
 
-The chief technology officer asks the platform team to **evaluate self-hosting**: serve an
-open-weight model on GPUs in the EU region for both assistants, sized for today's volume with the
-busiest hour carrying 15% of the day's traffic. Reasons offered: control of model versions, prompts
-that never leave AtlasMart's network, and an expectation that volume will grow. The hosted API stays
-the default until the numbers say otherwise.
+All calls go through an internal [model gateway](../../learn/generative-ai/model-gateway.mdx) to a provider that processes them in the EU. The head of technology asks the platform team to
+examine a model of their own, with open weights, on GPUs in the same region. The reasons: control over versions, prompts that stay in the house, and the expectation of growth.
 
-Design the **GPU inference cluster**: serving engine, capacity and memory sizing, autoscaling, model
-weight distribution, routing through the existing gateway, fallback to the hosted API, GPU node
-pools and isolation, release of new model versions, observability, and a break-even analysis
-between hosted and self-hosted in cost units (CU). The platform team (5 engineers, assumption) would
-own it, with the ML team (2 ML engineers) owning model choice and evaluation.
+Five engineers would run the cluster. None of them has run GPUs before. Two more look after models and their tests. Until the numbers say otherwise, the
+provider stays.
 
 ## Your task
 
-**Time:** 50 minutes, alone, before you read past the scale assumptions. See [how to
-work](./index.md#how-to-work-on-an-exercise). Include the [decisions for AI
-systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems).
+**Time:** 50 minutes, alone. See [how to work](./index.md#how-to-work-on-an-exercise). Produce:
 
-Produce at least: peak tokens per second, GPUs needed in symbols and in one illustrative instantiation, the KV-cache
-memory check, a container diagram, the request path with fallback, an autoscaling signal and cold-start plan, and a
-break-even line in CU.
+- the tokens per second at the peak, and the number of GPUs;
+- a check whether the conversations fit into the memory;
+- a diagram, and the way of a request when the cluster is full or broken;
+- a signal for adding copies, and a plan for the minutes until a new one is ready;
+- the way of a new model version to the users, and back;
+- the cost of both ways, the point where they are equal, and **a recommendation**.
 
 ## Requirements
 
-### Functional requirements
+What it does:
 
-1. **FR-1 Serve.** Answer both assistants' model calls with streaming output through the existing
-   gateway API; applications do not change.
-2. **FR-2 Route and fall back.** The gateway routes a configurable share of each application's
-   calls to the self-hosted pool and falls back to the hosted EU API on overload, errors, or
-   timeouts.
-3. **FR-3 Release models.** A new model version or configuration goes live only after passing the
-   evaluation gate, then through a canary.
-4. **FR-4 Scale.** Capacity follows demand within the day, including a cold-start plan for new GPU
-   nodes.
-5. **FR-5 Observe and meter.** Per-call traces, tokens, latency, and cost per application; GPU and
-   engine health.
-6. **FR-6 Isolate.** The serving pool runs only approved images and weights, is reachable only from
-   the gateway, and keeps prompts and outputs in the EU region.
-7. **FR-7 Report.** Monthly cost per million tokens, hosted versus self-hosted, against the
-   break-even.
+1. Both assistants get their answers as a stream, through the gateway they use today. The applications do not change.
+2. The gateway can send any share of the calls of each assistant to the cluster, and the rest to the provider.
+3. A new version reaches users only after a test.
+4. Every month there is a report: what did a million tokens cost, here and there?
 
-### Non-functional requirements
+How well it does it:
 
-| ID | Requirement | Target |
-|---|---|---|
-| NFR-1 | Time to first token (assumption) | p95 ≤ 1.5 s at the busiest hour |
-| NFR-2 | Output speed per sequence (assumption) | p50 ≥ 20 tokens/s, so a 250-token answer streams in about 12 s |
-| NFR-3 | Availability of the model route (assumption) | 99.9% including fallback; a GPU or zone loss degrades to the hosted API, not to errors |
-| NFR-4 | Scale-up (assumption) | A new GPU replica serves within 15 minutes; overflow goes to the hosted API meanwhile |
-| NFR-5 | Residency | Engine, weights, logs, and traces in the EU region (C-4) |
-| NFR-6 | Quality | The self-hosted model passes the release gate (assumption): no metric more than 2 points below the current model on golden set v3 (300 support questions, 100 agent scenarios), zero failures on the 25 must-pass safety cases |
-| NFR-7 | Cost | Show cost per million tokens and the break-even; self-hosting is recommended only below the hosted cost or for a stated non-cost reason |
+| Quality | Target |
+|---|---|
+| First token | Within 1.5 s for 95 of 100, in the busiest hour |
+| Speed of the text | At least 20 tokens a second for half of the answers |
+| Availability | 99.9% a month, the provider included |
+| A further copy is ready | Within 15 minutes |
+| Place of processing | Model, logs and measurements in the EU |
+| Answers compared with today | At most 2 points worse on 300 questions and 100 tasks; no failure in 25 safety cases |
 
-### Clarifying questions a good candidate asks
+### Questions to ask first
 
-- Which model? (Here: one open-weight model whose licence permits this use, chosen by evaluation;
-  no specific model is assumed. Its size enters only as the symbol `Ψ`.)
-- Must both assistants move together? (Here: no; routing is per application, so the RAG assistant
-  can move first.)
-- Is the hosted API still allowed as fallback? (Here: yes; it already has EU processing terms.)
-- Are tool-calling and structured output needed? (Here: yes for the agent assistant; the engine and
-  model must support them, which the evaluation must cover.)
-- Is there a GPU reservation in the region? (Here: on-demand GPU capacity is not guaranteed; a
-  small reservation is possible, assumption.)
-- Who is on call? (Here: nobody runs GPUs today; this is a staffing cost even if no CU line shows it.)
+Write down your own questions before you open the list.
 
-## Scale assumptions
+<details>
+<summary>Questions and answers</summary>
 
-### Stated assumptions
+- **Which model?** One with open weights whose license allows this use. The tests choose it.
+- **Must both assistants move together?** No. Each can move alone.
+- **May the provider remain as a second way?** Yes. The contract exists.
+- **Must the model call tools and return fixed formats?** Yes, for the agent assistant.
+- **Is there always a free GPU in the region?** No. A small reservation is possible.
+- **Who is on call at night?** Nobody today. Say what that means for your recommendation.
 
-Values from earlier pages are cited; new ones are **exercise assumptions**. Hardware values are
-illustrative symbols, not product specifications, and rates are not prices.
+</details>
 
-| Id | Assumption | Value |
-|---|---|---|
-| E1 | Daily volume (both assistants) | 19,000 model calls: 53.5M input, 4.3M output tokens |
-| E2 | Average call | 53.5M ÷ 19,000 ≈ 2,816 input, 4.3M ÷ 19,000 ≈ 226 output tokens |
-| E3 | Busiest hour | 15% of the day |
-| E4 | Burst inside the busiest hour (assumption) | 2× the hour's average for a few minutes |
-| E5 | Growth (assumption) | 3× by year 2 |
-| E6 | Hosted rates (illustrative) | `p_in = 0.5` CU and `p_out = 2` CU per million tokens |
-| E7 | GPU cost (assumption) | 1 GPU-hour = `c_gpu = 40` CU |
-| E8 | Per-GPU throughput | `T` tokens/s (input plus output, on AtlasMart's mix, within NFR-1 and NFR-2); **illustrative `T = 5,000`**, to be measured |
-| E9 | Target load per GPU (assumption) | `ρ = 0.7` of `T`, leaving headroom for bursts and long prompts |
-| E10 | Illustrative GPU and model (as on the topic page) | `M = 80` GB; `Ψ = 8 × 10^9` parameters at 16 bits (16 GB); KV cache `κ = 2 · L · n_kv · d_head · b_kv` with `L = 32`, `n_kv = 8`, `d_head = 128`, `b_kv = 2`, so 128 KiB per token |
-| E11 | Mean time in the engine per call (assumption) | `W = 10` s (first token plus streaming 226 tokens) |
-| E12 | Context limit configured (assumption) | 16,384 tokens per call |
+## Numbers to assume
 
-### The estimate
+CU is the cost unit of this site for AtlasMart. It is not a real price.
 
-- **Peak token rate:** busiest hour = 0.15 × 53.5M = 8.025M input and 0.15 × 4.3M = 0.645M output
-  tokens. Per second: **2,229 input + 179 output ≈ 2,408 tokens/s**; burst 2× ≈ **4,817 tokens/s**.
-  Calls: 0.15 × 19,000 = 2,850 an hour = **0.79/s**, burst **1.58/s**. Year 2 (3×): 7,225 tokens/s,
-  burst 14,450.
-- **GPUs for load:**
-
-    ```text
-    G_load = ceil( λ_tokens ÷ (T · ρ) )
-    year 1 burst: ceil( 4,817 ÷ (5,000 × 0.7) ) = ceil(1.38) = 2
-    year 2 burst: ceil( 14,450 ÷ 3,500 )        = ceil(4.13) = 5
-    ```
-
-- **Where T comes from.** Prefill and decode cost differently, so measure them on the real mix. With
-  prefill rate `P` (input tokens/s) and aggregate decode rate `D` (output tokens/s across the batch),
-  one call costs `g = n_in ÷ P + n_out ÷ D` GPU-seconds, and `T = (n_in + n_out) ÷ g`. Illustrative
-  `P = 10,000` and `D = 700` give `g = 0.282 + 0.323 = 0.605` s and `T ≈ 5,030`, which is where E8
-  comes from. Check: 1.58 calls/s × 0.605 s ≈ 0.96 GPUs busy at burst, the same as 4,817 ÷ 5,000.
-- **In flight (Little's law):** 1.58/s × 10 s ≈ **16 calls** at burst, about 48 in year 2.
-- **KV-cache check:** an average call holds 3,042 tokens × 128 KiB ≈ **0.40 GB**; 16 calls ≈ 6.4 GB.
-  Per GPU, `0.9 × 80 − 16 = 56` GB is free for cache, about 140 average calls or three calls at the
-  16,384-token limit (2.1 GB each) plus the rest. **Memory is not the constraint here; throughput
-  is.** With a model several times larger, or without grouped-query attention, redo this line first.
-- **Availability floor:** two zones need at least one replica each, so **2 GPUs always on**. With one
-  zone lost, one GPU carries `T · ρ = 3,500` tokens/s, above the 2,408 average of the busiest hour;
-  the burst above that spills to the hosted API.
-- **Hosted cost today:** `53.5 × 0.5 + 4.3 × 2 = 26.75 + 8.6 =` **35.35 CU/day**; blended
-  `35.35 ÷ 57.8 ≈ 0.612` CU per million tokens.
-- **Self-hosted floor:** `2 × 24 × 40 =` **1,920 CU/day**, about 54 times the hosted bill, before
-  scale-out, CPU, storage, and people.
+| Assumption | Value |
+|---|---|
+| Model calls a day, both assistants | 19,000 |
+| Tokens a day | 53.5 million in, 4.3 million out |
+| Busiest hour | 15% of the day, with bursts of twice its average |
+| Growth | 3 times as much in two years |
+| Provider | 0.5 CU for a million tokens in, 2 CU for a million out |
+| One GPU | 40 CU an hour, 80 GB of memory, 90% of it usable |
+| Tokens per second of one GPU, in and out together | 5,000 in a load test; plan with 70% of that |
+| Model | 8 billion parameters with 2 bytes each; 131,072 bytes of cache for each token |
+| Duration of a call | 10 seconds |
+| Longest call | 16,384 tokens |
 
 ## Hints
 
 <details>
-<summary>Hint 1: which resource runs out first?</summary>
+<summary>Hint 1: which limit do you hit first?</summary>
 
-Compute three numbers for the busiest minute: tokens per second against `T`, calls in flight
-against the KV-cache budget, and replicas needed for zone failure. Whichever is largest sets the
-floor. At AtlasMart's volume one of them dominates by a wide margin.
-
-</details>
-
-<details>
-<summary>Hint 2: what does an idle GPU cost?</summary>
-
-The busiest hour is 15% of the day, so the average hour is `1/24 ≈ 4.2%`. Capacity sized for
-the peak is busy about `4.2 ÷ 15 ≈ 28%` of its peak capacity on average, before any floor. Write
-self-hosted cost per million tokens as a function of `T` and utilization `u`, and set it equal to
-the hosted rate.
+Calculate three numbers for the worst minute: tokens per second, calls at the same time with their memory, and copies needed so that a data center may fail. The
+largest result decides the number of GPUs. One of the three has nothing to do with load.
 
 </details>
 
 <details>
-<summary>Hint 3: the shape of a good answer</summary>
+<summary>Hint 2: what does an empty GPU cost?</summary>
 
-A serving engine with continuous batching and a paged KV cache on a tainted GPU node pool across
-two zones; the existing model gateway routes a share of traffic to it and spills to the hosted
-API on queue time or errors; autoscaling on waiting requests and KV-cache usage, not on device
-activity; weights pinned by digest in EU object storage and cached on nodes; a release gate with
-the golden set and a canary through the gateway; a break-even showing that, at these numbers,
-the cluster stays designed but not built.
+If the busiest hour has 15% of the day, how busy is a cluster on average that is just large enough for this hour? Write the cost of a million tokens on your own GPU as a
+formula with the busy share in it. Then set it equal to the price of the provider.
 
 </details>
 
-## Reference solution
+<details>
+<summary>Hint 3: the cluster is full. Who helps?</summary>
 
-"Stay on the hosted API, with this cluster designed and a trigger to build it" is a defensible conclusion if the
-arithmetic supports it; "self-host because it is cheaper" without a utilization figure is not.
+A new GPU machine takes minutes, if there is one. Who could answer in these minutes? What must have been tested for that, and how large must the limit at the provider be if the whole cluster disappears?
 
-### The twelve steps, briefly
+</details>
 
-| Step | Decision |
-|---|---|
-| 1 Problem | Decide whether and how to serve both assistants from GPUs AtlasMart runs, without hurting availability or quality |
-| 2 Requirements | FR-1 to FR-7; NFR-3 (fallback), NFR-6 (quality gate), and NFR-7 (cost) shape the design more than raw volume |
-| 3 Estimate | 2,408 tokens/s at peak, 4,817 at burst; 2 GPUs for load and 2 for availability; 16 calls in flight; 1,920 CU/day floor versus 35.35 CU/day hosted |
-| 4 Boundaries | Platform team owns the pool, engine, autoscaling, and gateway routes; ML team owns model choice, evaluation, and release approval; application teams unchanged |
-| 5 Contracts | The gateway's internal chat API unchanged; engine speaks an HTTP chat-completions style API inside the cluster; streaming on both legs |
-| 6 Data | Weights and engine images in EU object storage and registry, pinned by digest; no prompt storage in the engine; traces and metrics per the observability rules |
-| 7 Style | Gateway-fronted model pool with fallback (a router plus a capacity pool), not a new client-facing service |
-| 8 Deployment | One EU region, two zones, dedicated GPU node pool (min 2, max 6 nodes of one GPU each, assumption) |
-| 9 Security | Tainted pool, gateway-only ingress, no egress except storage, signed images and checksummed weights, EU only |
-| 10 Resilience | Spill to hosted API on queue time, errors, or a zone loss; circuit breaker per route |
-| 11 Operations | Engine metrics, DCGM device metrics, traces, cost per million tokens, release gate and canary |
-| 12 Decisions | Break-even table; recommendation to keep the hosted default and build only when a trigger fires |
+<details>
+<summary>Hint 4: what is a release?</summary>
 
-### Containers
+The weights are not the only thing that can change answers or speed. List everything else. Then find a way back that needs no installation.
 
-**Figure 1 — Container diagram of the self-hosted route.** The gateway decides, per call, whether the
-pool or the hosted API answers.
+</details>
 
-```mermaid title="Container diagram of the self-hosted route"
-flowchart TB
-    subgraph APPS["Applications (unchanged)"]
-        RAG["Support knowledge<br/>assistant"] ~~~ AGT["Support agent<br/>assistant"]
-    end
-    GW["Model gateway<br/>routes, quotas, spill, metering"]
-    subgraph POOL["GPU node pool, two zones"]
-        E1["Serving engine replica<br/>zone A, 1 GPU"] ~~~ E2["Serving engine replica<br/>zone B, 1 GPU"]
-    end
-    HOST["Hosted LLM API<br/>EU endpoint (fallback)"]
-    AS["Autoscaler<br/>waiting requests, KV usage"]
-    OBJ[("EU object storage<br/>weights by digest")]
-    OBS[("Metrics, traces,<br/>DCGM exporter")]
-    APPS --> GW
-    GW --> POOL
-    GW --> HOST
-    OBJ --> POOL
-    POOL --> OBS
-    OBS --> AS
-    AS --> POOL
-```
+## Compare your answer
 
-How to read it: applications see only the gateway. The pool holds identical engine replicas; the
-hosted API is always configured as the second target. The autoscaler reads engine metrics, not CPU
-or "GPU utilization". Weights flow from storage to nodes, never from the internet at start-up.
+Read the case study [GPU inference platform](../../case-studies/model-serving-platform-on-kubernetes.mdx). It designs a larger platform for a company that may not send its texts away, so its
+decision differs from yours. Compare how it calculates memory, refuses requests, releases versions and finds the point where owning pays. The result for this shop is in its section [The answer to the
+exercise](../../case-studies/model-serving-platform-on-kubernetes.mdx#the-answer-to-the-exercise).
 
-### Serving engine
-
-Choose an engine that provides, at least (feature names verified on the vLLM documentation on
-2026-12-05; other engines are compared on [Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx)):
-
-- **Continuous batching:** iteration-level scheduling, introduced by Orca (Yu et al., OSDI 2022),
-  lets new requests join and finished ones leave the batch at every decode step instead of waiting
-  for the whole batch. With calls whose outputs range from a few tokens to 300, this is what keeps
-  `D` high.
-- **Paged KV cache:** PagedAttention (Kwon et al., 2023) allocates the cache in fixed-size blocks, so
-  memory is not lost to fragmentation and more sequences fit; it also allows sharing cache blocks
-  between requests.
-- **Prefix caching:** both assistants send long identical prefixes (system prompt, the agent's
-  tool schemas). Reusing their cached keys and values saves prefill work, which is most of this
-  workload's tokens (2,229 of 2,408 tokens/s are input).
-- **Streaming, structured output, and tool calling** as the agent assistant uses today.
-- **Prometheus metrics** for waiting and running requests, KV-cache usage, time to first token,
-  inter-token latency, and preemptions.
-
-One model per replica, one GPU per replica: the illustrative model fits one GPU, so no tensor
-parallelism and no cross-GPU traffic. A model too large for one GPU would use tensor parallelism
-across the GPUs of one node, as the [topic page](../../learn/generative-ai/training-on-many-gpus.mdx#four-ways-to-split-the-work)
-explains, and change every cost line below.
-
-### Routing, spill, and fallback through the gateway
-
-The gateway already authenticates callers, applies quotas, and meters tokens. It gains a **route**
-per application with two targets: `self-hosted` (weight `w`) and `hosted-eu` (weight `1 − w`, and
-always the fallback).
-
-**Figure 2 — A burst: queueing, spill to the hosted API, and scale-up.**
-
-```mermaid title="A burst"
-sequenceDiagram
-    participant A as Support assistant
-    participant G as Model gateway
-    participant E as Engine pool
-    participant H as Hosted EU API
-    participant S as Autoscaler
-    A->>G: chat call, 2,800 input tokens
-    G->>E: route self-hosted
-    E-->>G: stream tokens, first token 0.6 s
-    S->>E: waiting requests above threshold for 60 s
-    S->>S: request one more GPU node
-    A->>G: next chat call
-    G->>G: pool queue time estimate above 1 s
-    G->>H: spill to hosted, same prompt
-    H-->>G: stream tokens
-    G-->>A: stream, route recorded as spill
-    S-->>E: new replica ready after node, image, weights
-    G->>E: spill ends, route self-hosted
-```
-
-How to read it: the gateway spills **before** a user waits, using the engine's waiting-request
-count and its own queue-time estimate against NFR-1; spill also happens on 5xx, timeouts, and an
-open circuit breaker. Spilled calls use the hosted model, so its prompts and evaluation results
-must stay current: NFR-6 applies to both targets. A call never switches target mid-stream; if a
-stream breaks, the application sees an error and retries, as today.
-
-**Migration path:** `w` starts at 0 (shadow: send copies of 1% of calls and compare offline), then
-5%, 25%, and 100% for the RAG assistant, then the agent assistant, each step gated by the release
-gate and a week of online metrics (assumption).
-
-### Capacity, autoscaling, and warm capacity
-
-- **Floor:** 2 replicas, one per zone (availability, not load).
-- **Ceiling:** 6 replicas (year-2 burst needs 5, plus one for upgrades), assumption.
-- **Signal:** scale out when `vllm:num_requests_waiting` stays above 2 per replica for 60 s or KV
-  usage `vllm:kv_cache_usage_perc` stays above 0.8 (assumption); scale in after 30 minutes below
-  half of target (GPU start-up is slow, so scale in cautiously). An event-driven autoscaler such as
-  KEDA's Prometheus scaler can feed these to the Horizontal Pod Autoscaler; a node autoscaler adds
-  the GPU node.
-- **Why not device activity:** a decode-heavy engine reports high engine activity at low and high
-  load alike (see [measuring utilization](../../learn/generative-ai/gpus-and-distributed-training.mdx#what-100-percent-means)).
-- **Cold start, in symbols:** `t_ready = t_node + t_image + Ψ · b_w ÷ B_pull + t_warm`. The node
-  takes minutes, so NFR-4's 15 minutes is mostly node provisioning; with weights pre-cached on the
-  node image or a local volume, the weight term disappears. Illustrative: 16 GB at
-  `B_pull = 1 GB/s` is 16 s.
-- **Warm pool or spill?** A warm idle GPU node costs the same 40 CU/hour as a running replica, so a
-  "warm pool" here means **running the floor** and letting the hosted API absorb the minutes of
-  scale-up. A scheduled scale-out 30 minutes before the known busiest hour (assumption: weekday
-  mornings) is cheaper than permanent headroom.
-
-### Model weights and releases
-
-- **Storage:** weights in EU object storage, registered in the model registry with licence, source,
-  checksum, and evaluation results ([MLOps](../../learn/ai-and-machine-learning/mlops.mdx)); engine images in the
-  container registry pinned by digest.
-- **Distribution:** a node-level cache (pre-pulled when the node joins) so replicas start from local
-  disk; all replicas of a release load the same digest.
-- **Release:** a change to weights, quantization, engine version, or engine settings (batch limits,
-  context limit) is a release: run golden set v3 offline against the current model, require the
-  NFR-6 gate, then canary through the gateway at 5% with online metrics, then promote. Rollback is a
-  gateway weight change back to the previous route, not a redeploy.
-
-### GPU node pool and isolation
-
-**Figure 3 — Deployment in the EU region.**
-
-```mermaid title="Deployment in the EU region"
-flowchart TB
-    subgraph ZA["Zone A"]
-        GA["GPU node, taint gpu=serving<br/>engine replica, cached weights"]
-        CA["General node pool<br/>gateway replicas"]
-    end
-    subgraph ZB["Zone B"]
-        GB["GPU node, taint gpu=serving<br/>engine replica, cached weights"]
-        CB["General node pool<br/>gateway replicas"]
-    end
-    ZA ~~~ ZB
-    CA --> GA
-    CA --> GB
-    CB --> GA
-    CB --> GB
-```
-
-How to read it: gateway replicas in both zones can reach engine replicas in both zones, so losing
-one GPU node loses half the pool, not a zone's traffic. Controls:
-
-- **Dedicated pool:** taint plus toleration and node affinity, so only the serving engine lands on
-  GPU nodes; device drivers, device plugin, and DCGM exporter installed by the GPU operator, versions
-  pinned with the engine image. Whole GPUs, no time-slicing (no memory or fault isolation between
-  slices).
-- **Network:** namespace network policy admits only the gateway; egress only to the object storage
-  endpoint and telemetry collectors. The engine's own API and metrics are never exposed outside the
-  cluster.
-- **Identity and supply chain (LLM04):** images signed and verified at admission; weights accepted
-  only with a matching checksum from the registry; weight formats that cannot execute code on load.
-- **Data:** the engine does not log prompts; trace bodies follow the observability rules (30 days,
-  customer fields masked, assumption); everything stays in the EU region.
-- **Abuse (LLM06):** the gateway's per-application token quotas and per-agent limits apply to both
-  targets, and the agent assistant's per-task limits (8 model calls, 30,000 tokens) still bound runs.
-
-### Observability
-
-| Layer | Signals | Used for |
-|---|---|---|
-| Gateway | Calls, tokens in and out, route taken (self-hosted, spill, fallback), latency, errors per application | Metering, spill rate, SLOs |
-| Engine | Waiting and running requests, KV-cache usage, time to first token, inter-token latency, preemptions | Autoscaling, NFR-1 and NFR-2 |
-| Device | DCGM engine, tensor, and DRAM activity, memory used, health events | Capacity planning, failing GPUs |
-| Traces | One trace per model call across gateway and engine (OpenTelemetry, as on [AI observability](../../learn/generative-ai/ai-observability.mdx)) | Debugging slow calls |
-| Cost | GPU-hours × 40 CU ÷ tokens served; hosted CU for spilled tokens | FR-7 report, break-even tracking |
-
-The measured `T` (tokens served per GPU-second at the SLO) replaces the illustrative 5,000 in
-every formula after the first week of shadow traffic.
-
-### Break-even: hosted versus self-hosted
-
-**In symbols.** Hosted cost per million tokens is the blended rate
-`p_blend = (V_in · p_in + V_out · p_out) ÷ (V_in + V_out)`. A GPU at average utilization `u` of `T`
-serves `3,600 · T · u` tokens an hour, so self-hosted cost per million tokens is
-`c_gpu · 10^6 ÷ (3,600 · T · u)`. They are equal at:
-
-```text
-T · u  =  c_gpu · 10^6 ÷ (3,600 · p_blend)
-```
-
-**Instantiated with the illustrative values:**
-
-| Quantity | Arithmetic | Year 1 |
-|---|---|---|
-| Hosted cost per day | 26.75 + 8.6 | 35.35 CU |
-| Blended hosted rate | 35.35 ÷ 57.8 | 0.612 CU per million tokens |
-| Self-hosted floor per day | 2 GPUs × 24 × 40 | 1,920 CU |
-| Daily capacity of the floor at `T = 5,000` | 2 × 5,000 × 86,400 | 864M tokens |
-| Utilization of the floor | 57.8M ÷ 864M | 6.7% |
-| Self-hosted cost per million tokens, as sized | 1,920 ÷ 57.8 | 33.2 CU (54× hosted) |
-| Best case, `u = 1` | 40 × 10^6 ÷ (3,600 × 5,000) | 2.22 CU (3.6× hosted) |
-| Break-even `T · u` | 40 × 10^6 ÷ (3,600 × 0.612) | about 18,200 tokens/s per GPU |
-| Year 2 (3×) self-hosted with scale-out | about 2,300 CU/day (floor plus extra replicas in busy hours, assumption) versus 106 CU hosted | about 22× hosted |
-
-Reading it: under these illustrative rates self-hosting never breaks even on tokens alone, because
-even a fully busy GPU at `T = 5,000` costs 3.6 times the hosted rate, and AtlasMart's daily shape
-(busiest hour 15%) caps average utilization near 28% of peak capacity even with perfect
-autoscaling. Break-even needs `T · u` of about 18,200: for example a much smaller or quantized model
-with `T` near 36,000 at `u = 0.5`, or a hosted rate several times higher than the illustrative
-one. Staff time (on call for GPUs, about one engineer's share, not priced here) only widens the
-gap. Real prices and a measured `T` can change the answer, so recompute with the
-[FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) method before deciding.
-
-**Recommendation.** Keep the hosted API as the default (ADR GA-1 stands). Keep this design ready and
-run a two-week, one-GPU shadow pilot only when one trigger fires: measured `T · u` above the
-break-even, a non-cost requirement (prompts may not leave AtlasMart's network, a fine-tuned model
-that wins on golden set v3, or the hosted model being withdrawn without an EU replacement), or
-volume growth that fills GPUs around the clock, for example batch workloads in the troughs.
-
-## Alternatives and trade-offs
-
-| Choice | Favor when | Avoid when |
-|---|---|---|
-| Hosted API only (current, reference recommendation) | Volume modest and diurnal; acceptable EU model terms | Weights or prompts must stay inside your network |
-| Reserved capacity on a managed platform | Steady high volume, no GPU skills in-house | Utilization would be as low as here: same idle cost, less control |
-| Managed GPU endpoint for an open-weight model | You want your own weights without running nodes and drivers | You need custom engines, node-level control, or the lowest unit cost |
-| Self-hosted pool with hosted spill (reference design) | Busy GPUs, need for control, a team on call | Low utilization; no evaluation discipline for two models |
-| Self-hosted only, no fallback | Air-gapped or legally required | Anything else: one bad release or GPU shortage becomes an outage |
-| Smaller or quantized model | Quality verified on the golden set; raises `T` and lowers memory | Quality loss unmeasured |
-| MIG partitions for a small model | Several small models (embeddings, rerankers) share a device with isolation | An LLM that needs the whole device's memory and bandwidth |
-| Separate pools for prefill and decode | Very large volume where the two phases interfere | Two replicas: the extra moving parts cost more than they save |
-
-## Failure modes and how the design handles them
-
-- **GPU node or device fails.** Detect: device health events, engine readiness probe. Handle: the
-  device plugin marks it unhealthy, the replica is rescheduled, the gateway's circuit breaker spills
-  its share to hosted meanwhile.
-- **Zone loss.** Handle: the surviving replica carries up to 3,500 tokens/s; the rest spills;
-  autoscaler adds a node in the surviving zone if capacity exists.
-- **No GPU capacity in the region during scale-out.** Detect: pending Pods and node-provisioning
-  errors. Handle: spill continues; a small reservation covers the floor (assumption); never depend
-  on on-demand GPUs for availability.
-- **KV-cache exhaustion from long prompts.** Detect: KV usage near 1 and preemptions. Prevent: the
-  16,384-token context limit, per-agent and per-task limits, scaling on KV usage.
-- **Cold start during a spike.** Handle: spill to hosted; scheduled pre-scaling before the busy
-  hour; cached weights.
-- **Spill storm exhausts the hosted quota.** Detect: hosted 429s rising together with spill. Prevent:
-  the hosted quota covers 100% of peak traffic, since the pool can disappear; alert on spill rate.
-- **Quality regression from a new model, quantization, or engine version.** Prevent: the release gate
-  on golden set v3 and the canary; rollback by gateway weight.
-- **Driver and engine mismatch after a node-image upgrade.** Prevent: pinned driver, toolkit, and
-  engine sets; upgrade one zone at a time with the other zone and the hosted API carrying traffic.
-- **Tampered or wrong weights.** Prevent: checksum and signature checks at load; weights only from
-  the EU registry.
-- **Idle pool burning CU.** Detect: the FR-7 report shows utilization below the break-even. Handle:
-  the decision is reviewed monthly; turning the route off is a gateway change.
-
-## Evaluation rubric
+## Rubric
 
 | Area | Weak answer | Strong answer |
 |---|---|---|
-| Requirements | "Buy GPUs and run the model" | Asks which model and licence, tool-calling needs, fallback rules, capacity reservations, and who is on call |
-| Estimation | No numbers, or GPUs from a benchmark | 2,408 and 4,817 tokens/s, `G = ceil(λ ÷ (T · ρ))` with `T` labelled, `T` derived from prefill and decode rates, Little's law, KV-cache check from the formula |
-| Engine | "A web server with the model" | Continuous batching, paged KV cache, prefix caching, streaming, metrics |
-| Scaling | CPU or GPU-activity autoscaling | Waiting requests and KV usage, slow scale-in, cold-start formula, spill while scaling, scheduled pre-scaling |
-| Resilience | Self-hosted only | Gateway spill and fallback to the hosted EU API, two zones, circuit breaker, hosted quota sized for full traffic |
-| Release | Swap weights in place | Release gate on golden set v3, canary by gateway weight, rollback without redeploy |
-| Isolation | Shared nodes, open egress | Tainted pool, gateway-only ingress, egress allow-list, signed images, checksummed weights, EU only |
-| Cost | Ignored, or "self-hosting is cheaper" | Break-even in symbols and CU, utilization of the floor, diurnal cap, staff cost noted, a clear recommendation with triggers |
+| Requirements | “Buy GPUs and run the model” | Asks about license, tools, reservations, the second way and the nights |
+| Estimate | No numbers, or a speed from an advertisement | Average and burst per second, calls at the same time, memory for the caches, and a load test to confirm the speed |
+| Number of GPUs | Only from the load | From load, memory and a failed data center, and says which one decides |
+| Engine | “A web server with the model” | Names what it needs: requests join and leave at any time, memory in blocks, reuse of equal beginnings, measurements |
+| Growing | Watches the processor or “GPU use” | Watches waiting requests and memory, shrinks slowly, and bridges the start of a machine |
+| Failures | The cluster stands alone | The provider takes over on errors and long waits, and its limit is large enough for everything |
+| Release | Replaces the weights | Tests every change, begins with a small share, goes back in the gateway |
+| Protection | Shared machines, open network | Only the gateway gets in, checked weights, no prompts in logs, all in the EU |
+| Cost | “Our own is cheaper” | Compares both with the busy share, adds the people, and gives a clear recommendation with the events that would change it |
 
-## Extensions
+## Go further
 
-1. **Multi-adapter serving.** The ML team wants three LoRA adapters (tone per team) on one base model.
-   How do engine support for several adapters, memory, and the release gate change?
-2. **Embeddings and reranking.** Move the embedding model and a cross-encoder reranker onto the pool.
-   Would you use MIG partitions, a separate small-GPU pool, or CPUs, and what numbers decide?
-3. **Fill the troughs.** Offline evaluation runs and nightly summarization could use the pool between
-   18:00 and 08:00. Recompute `u` and the break-even.
-4. **Second region.** Add disaster recovery in another EU region. What replicates (weights, images,
-   routes), and does the hosted fallback make a second GPU pool unnecessary?
-5. **Customer-facing assistant.** A customer chat assistant would multiply volume tenfold. Redo the
-   estimate and the break-even, and say which NFRs tighten.
+1. **Three tones.** Each support team wants its own small addition to the model (LoRA). What changes in memory, tests and releases?
+2. **Small models too.** Search needs a model that turns text into numbers, and one that sorts results. A part of a GPU, a GPU of their own, or ordinary processors?
+3. **Fill the night.** Which work could run between 18:00 and 08:00? Calculate the busy share and the cost again.
+4. **An assistant for customers.** It brings ten times as many calls. Which of your three limits decides now?
 
-## Related topics
+## Lessons that help
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx)
-  — memory budgets, the memory-bound decode argument, sharing and scheduling GPUs;
-  [Model serving and inference](../../learn/generative-ai/model-serving.mdx) —
-  batching, KV cache, quantization, and GPU autoscaling in depth;
-  [Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx).
-- [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx) — the hosting
-  decision, ADR GA-1, and the model gateway; [AI gateway exercise](./ai-gateway.md) — quotas and
-  fallback across providers; [AI platform exercises](./ai-platform-exercises.md).
-- [Case study 22: model-serving platform on Kubernetes](../../case-studies/model-serving-platform-on-kubernetes.md)
-  — the same pattern where utilization justifies it; [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx)
-  — golden set v3 and the release gate; [AI observability](../../learn/generative-ai/ai-observability.mdx).
-- [Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx)
-  — taints, tolerations, and autoscaling; [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx).
-
-## References
-
-| Source | Type | Checked |
-|---|---|---|
-| W. Kwon et al., [Efficient Memory Management for Large Language Model Serving with PagedAttention](https://arxiv.org/abs/2309.06180) (2023) | Paper (paged KV cache, vLLM) | 2026-12-05 |
-| G.-I. Yu et al., [Orca: A Distributed Serving System for Transformer-Based Generative Models](https://www.usenix.org/conference/osdi22/presentation/yu), OSDI 2022 | Paper (iteration-level scheduling, continuous batching) | 2026-12-05 |
-| vLLM documentation: [overview](https://docs.vllm.ai/en/latest/), [Production Metrics](https://docs.vllm.ai/en/latest/usage/metrics/), [Automatic Prefix Caching](https://docs.vllm.ai/en/latest/design/prefix_caching/), [Parallelism and Scaling](https://docs.vllm.ai/en/latest/serving/parallelism_scaling/) | Official project documentation (features, metric names, parallelism guidance) | 2026-12-05 |
-| Kubernetes documentation: [Schedule GPUs](https://kubernetes.io/docs/tasks/manage-gpus/scheduling-gpus/), [Dynamic Resource Allocation](https://kubernetes.io/docs/concepts/scheduling-eviction/dynamic-resource-allocation/), [Horizontal Pod Autoscaling](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/), [Node Autoscaling](https://kubernetes.io/docs/concepts/cluster-administration/node-autoscaling/) | Official documentation | 2026-12-05 |
-| KEDA, [Prometheus scaler](https://keda.sh/docs/latest/scalers/prometheus/) | Official project documentation (scaling on Prometheus queries) | 2026-12-05 |
-| NVIDIA, [Time-Slicing GPUs in Kubernetes](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html) and [DCGM feature overview](https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/feature-overview.html) | Vendor documentation (no isolation between time-sliced replicas, device activity metrics) | 2026-12-05 |
-| OWASP Gen AI Security Project, [LLM06:2026 Unbounded Consumption](https://genai.owasp.org/llm2026/llm062026-unbounded-consumption/) | Standard | 2026-12-05 |
+- [Model serving](../../learn/generative-ai/model-serving.mdx) and [scaling it](../../learn/generative-ai/scaling-model-serving.mdx)
+- [GPUs for language models](../../learn/generative-ai/gpus-and-distributed-training.mdx) and [serving technologies](../../learn/generative-ai/serving-technologies.mdx)
+- [Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx)
+- [Unit cost and allocation](../../learn/reliability-and-operations/unit-cost-and-allocation.mdx)
+- The [AI gateway exercise](./ai-gateway.md), for the part in front of the cluster

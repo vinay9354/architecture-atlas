@@ -13,7 +13,7 @@ other designs can be just as good. All numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A support chat and a counter that shows the remaining stock both keep connections to thousands of
 browsers open. Why are these two different problems?
@@ -87,7 +87,7 @@ good plan as well, if it has passed the same tests before.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** 100 tasks a second arrive in a queue. 85% need 2 seconds, 15% need 40. How many are being worked on at
 the same moment? How many of them are long? What does that mean for your design?
@@ -162,7 +162,7 @@ March, customer 812”, which may exist only once. Then a second start after a c
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** 150,000 people want a message when a sold-out toy is back. Only 400 pieces arrive. You can send 500
 messages a second. Design the sending.

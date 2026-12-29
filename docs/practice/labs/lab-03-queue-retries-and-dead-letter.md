@@ -24,17 +24,17 @@ failing dependency, and why a visibility timeout shorter than the processing tim
 
 - Visibility timeouts, acknowledgments (deletes), competing consumers, poison messages, and
   dead-letter queues
-  ([Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx)).
+  ([Queues and logs](../../learn/system-design/queues-and-logs.mdx)).
 - Retries with exponential backoff and full jitter, retry synchronization, and retry amplification
-  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
+  ([Timeouts and retries](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
 - At-least-once delivery and why a handler can run twice for one message (Lab 04 shows how to make
   that harmless).
-- Percentiles of time-to-process, from [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
+- Percentiles of time-to-process ([Tail latency](../../learn/reliability-and-operations/tail-latency.mdx)).
 
 ## Prerequisites
 
 - Knowledge: how to run a Python script from a terminal; what a message queue is (the first sections
-  of [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx) are enough).
+  of [Queues and logs](../../learn/system-design/queues-and-logs.mdx) are enough).
 - Completed labs: none required. [Lab 01](./lab-01-latency-and-throughput.md) helps with percentiles.
 
 ## Tools and versions
@@ -75,7 +75,7 @@ The fixed scenario, all of it lab assumptions rather than measurements of any re
 
 ## Exercise
 
-### Step 1 — Run the default configuration
+### Step 1: Run the default configuration
 
 ```bash
 python3 queue_sim.py
@@ -90,7 +90,7 @@ most retried messages that became visible again in the same simulated second).
 
 Check that `processed + DLQ = 300`: every message ends up handled or parked, none vanish.
 
-### Step 2 — Compare no jitter with full jitter
+### Step 2: Compare no jitter with full jitter
 
 ```bash
 python3 queue_sim.py --jitter none full
@@ -105,7 +105,7 @@ Questions to answer in writing:
    the ceiling.)
 4. Did full jitter send any healthy message to the DLQ? Explain how that can happen during an outage.
 
-### Step 3 — Compare a maximum receive count of 1 with 5
+### Step 3: Compare a maximum receive count of 1 with 5
 
 ```bash
 python3 queue_sim.py --max-receives 1 5
@@ -117,7 +117,7 @@ dependency is down for the first two seconds. Then check the second command, wit
 many healthy messages are parked for a 5% transient failure rate, and what happens to `drain s` for
 the poison message as the receive limit rises? Try `--max-receives 10` as well.
 
-### Step 4 — Compare one consumer with four
+### Step 4: Compare one consumer with four
 
 ```bash
 python3 queue_sim.py --consumers 1 4
@@ -126,7 +126,7 @@ python3 queue_sim.py --consumers 1 4
 Compare p50, p99, and drain time. Then compare `retried`: how many more failing calls did four
 consumers make against the dependency while it was down, and why?
 
-### Step 5 — Make the visibility timeout too short
+### Step 5: Make the visibility timeout too short
 
 ```bash
 python3 queue_sim.py --consumers 16 --visibility-timeout 0.1 5
@@ -136,7 +136,7 @@ With a 0.1 s visibility timeout, about half of the 50-150 ms processing runs out
 message reappears, another idle consumer receives it, and the handler runs twice. Compare the
 `duplicates` column, and the `DLQ ok msg` column: redeliveries also consume the receive count.
 
-### Step 6 — Change the seed
+### Step 6: Change the seed
 
 Repeat Step 2 with `--seed 1` and `--seed 2`. Individual numbers change; the direction of every
 comparison should not. Use `--json results.json` if you want the numbers in a file.
@@ -158,7 +158,7 @@ messages=300 outage=2.0s failure_rate=0.05 poison=1 process=100ms slow_rate=0.01
 Without jitter all 300 first retries land in the same simulated second; with full jitter the peak
 drops, p99 falls from 17.6 s to 14.1 s, and the queue drains about 14 s sooner.
 
-**Figure 1 — The life of one message in the simulation.** Every message starts visible and ends
+**Figure 1: The life of one message in the simulation.** Every message starts visible and ends
 either deleted or in the dead-letter queue.
 
 ```mermaid title="The life of one message in the simulation"
@@ -268,9 +268,9 @@ timeout shorter than processing time produces duplicates and burns receive count
 
 | Source | Type | Checked |
 |---|---|---|
-| [Amazon SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html) — AWS | Official documentation | 2026-11-20 |
-| [Amazon SQS dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) — AWS | Official documentation | 2026-11-20 |
-| Marc Brooker, [Exponential backoff and jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/) — AWS Architecture Blog | Article (simulation of jitter strategies) | 2026-11-20 |
-| [Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) — Amazon Builders' Library | Article | 2026-11-20 |
-| [Competing Consumers pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers) — Azure Architecture Center | Pattern description | 2026-11-20 |
+| [Amazon SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html), AWS | Official documentation | 2026-11-20 |
+| [Amazon SQS dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html), AWS | Official documentation | 2026-11-20 |
+| Marc Brooker, [Exponential backoff and jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/), AWS Architecture Blog | Article (simulation of jitter strategies) | 2026-11-20 |
+| [Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), Amazon Builders' Library | Article | 2026-11-20 |
+| [Competing Consumers pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers), Azure Architecture Center | Pattern description | 2026-11-20 |
 | [Python `heapq` documentation](https://docs.python.org/3/library/heapq.html) | Official documentation (the event loop's priority queue) | 2026-11-20 |

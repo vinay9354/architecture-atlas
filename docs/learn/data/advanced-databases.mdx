@@ -133,8 +133,7 @@ database** finds the nearest ones to a given vector.
 Do the arithmetic first. 100,000 texts with 768 numbers of 4 bytes are 100,000 × 768 × 4 = 307 MB. That fits in the memory of a small
 server, and pgvector, an extension of PostgreSQL, can compare a question with all of them and give the exact answer. For many
 millions you need an approximate index. It is much faster and misses some results. Your filters, such as “only documents this user may
-see”, must work together with it, so test that. More in [Embeddings and vector
-indexes](../generative-ai/embeddings-and-vector-indexes.mdx).
+see”, must work together with it, so test that. More in [Embeddings and vector search](../generative-ai/embeddings-and-vector-indexes.mdx).
 
 ## Which one, if any?
 

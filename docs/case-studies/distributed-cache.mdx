@@ -1,0 +1,623 @@
+---
+title: Distributed cache as a shared service
+description: How a travel company gives 40 product teams one cache service in which no team can evict another, and why a dead machine does not take a database with it.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseDistributedCache} from '@site/src/viz/scenarios/case-distributed-cache';
+
+It is noon, and the summer ferries go on sale. One server of the cache dies. It held only a few of the prices, but the
+programs that miss them now ask the database, all at once. It answers slowly, so they ask again. A minute later
+the cache is healthy, and the database is not.
+
+This case study designs a cache in which the story ends differently. The company, **Tidewick**, is fictional. It sells ferry and
+train journeys, and 40 product teams each run a service of their own. Its numbers are assumptions unless a source is named,
+and everything else is calculated from them.
+
+[Caching](../learn/data/caching.mdx) explains hits, misses and the time to live (TTL). Two more words are used here. A **tenant** is one team's service as a customer of the cache. The **source** is the place where the tenant's
+real data lives, usually its database.
+
+To try a similar problem yourself first, take the [exercise](../practice/design-exercises/distributed-cache.md).
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What 40 private caches cost](#what-40-private-caches-cost) |
+| 2. Requirements | [What the service promises](#what-the-service-promises-and-what-it-does-not) |
+| 3. Scale | [80 lookups for every page](#80-lookups-for-every-page) |
+| 4. Architecture selection | [Take the engine, build the rules](#take-the-engine-build-the-rules-around-it) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs), [library or proxy](#a-library-instead-of-a-proxy) |
+| 6. APIs | [One call](#one-call-get-it-or-load-it) |
+| 7. Data | [Eviction](#a-team-can-only-evict-itself), [shards](#every-shard-has-an-address-in-three-halls), [copies](#a-second-copy-protects-the-database-not-the-data), [invalidation](#delete-it-and-delete-it-again) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Who may read whose entries](#who-may-read-whose-entries) |
+| 11. Availability and recovery | [What fails, and what people notice](#what-fails-and-what-people-notice), [an empty cache](#starting-with-an-empty-cache) |
+| 12. Performance | [0.7 milliseconds](#07-milliseconds-and-ten-times-the-load), [hot keys](#one-ferry-40000-reads-per-second) |
+| 13. Observability | [The first alarm](#the-first-alarm-a-reader-who-got-nothing) |
+| 14. Deployment | [Restarting 241 processes](#restarting-241-processes-without-losing-the-entries) |
+| 15. Cost | [The bill](#the-bill-is-mostly-people) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What 40 private caches cost
+
+Today every team runs its own pair of cache servers, and three things hurt:
+
+- **Work.** Each team spends about two days a month on updates, alarms and passwords. For 40 teams this is 80 days, or four full-time people.
+- **Memory.** Each pair is sized for the worst day of its team. Together they reserve 640 GB and use about 100.
+- **Outages.** In spring, a team restarted its pair for an update. The cache came back empty, and the database
+  behind it was unusable for 50 minutes.
+
+The head of engineering pays for one shared service if it reaches these numbers:
+
+| Goal | Number |
+| --- | --- |
+| Work for running caches, all teams together | At most 2 full-time people instead of 4 |
+| Outages of a database because of the cache | 0 |
+| Hit ratio of each tenant | Not lower than with its own pair |
+
+## What the service promises, and what it does not
+
+A tenant can read, store and delete entries by key, and read up to 100 keys in one call. Each tenant has a memory quota.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Time for a lookup | 2 ms for 99 of 100, measured in the tenant's program | A page makes several rounds of lookups; a query to a database takes 20 ms |
+| Isolation | A tenant that misbehaves costs the others no entries | Otherwise the teams keep their own caches |
+| One machine dies | Its keys are back within 10 seconds, and the databases stay below their limit | The spring outage |
+| One data hall is lost | The service continues | The databases survive it too |
+| Age of an entry | At most the tenant's TTL plus 1 second. Older copies are marked | The team must be able to say how old its data can be |
+
+**Not promised: that an entry is still there.** Every tenant must work, more slowly, when any entry is gone. This sentence makes the
+design possible, so each team agrees to it.
+
+Left out on purpose: counters, locks and queues, because losing one is an error and not a miss.
+
+## 80 lookups for every page
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Pages a day | 3 million visitors × 20 | 60 million |
+| Busiest hour | 10% of the day ÷ 3,600 s | 1,667 pages per second |
+| Start of a sale | × 3 | 5,000 pages per second |
+| **Reads** | × 80 lookups in all services behind a page | **400,000 per second** |
+| Writes and deletes | 10% of the reads | 40,000 per second |
+| Traffic | 400,000 × 1.5 KB | 600 MB/s, or 4.8 Gbit/s |
+
+An entry has 1.5 KB on average, and the cache needs about 100 bytes more to manage it. So we count 1.6 KB.
+
+How much memory does a tenant need? Take the largest one, **Offers**, with prices and free seats. At the peak it gets 150,000 reads per
+second, and 96% are hits. So 6,000 entries per second are loaded, and each lives for 30 minutes:
+
+```text
+6,000 per second × 1,800 seconds = 10.8 million entries
+10.8 million × 1.6 KB            = 17 GB, so the quota is 24 GB
+```
+
+| Tenant | Quota | Copies | With copies | Reads per second |
+| --- | ---: | ---: | ---: | ---: |
+| Offers | 24 GB | 2 | 48 GB | 150,000 |
+| Sessions of logged-in travelers | 10 GB | 2 | 20 GB | 50,000 |
+| Traveler profiles | 12 GB | 2 | 24 GB | 40,000 |
+| Page parts, ready to send | 30 GB | 1 | 30 GB | 60,000 |
+| 24 smaller tenants | 30 GB | 2 | 60 GB | 100,000 for both rows |
+| 12 smaller tenants | 14 GB | 1 | 14 GB | |
+| **Sum** | **120 GB** | | **196 GB** | **400,000** |
+
+120 GB hold 75 million entries. That would fit into one large server. The difficulty is that 40 teams share it, and that their databases have learned to live behind it.
+
+## Take the engine, build the rules around it
+
+“Build or buy?” sounds like one question. It is three.
+
+| Layer | Decision | Why |
+| --- | --- | --- |
+| The engine: a program that keeps keys in memory, copies and evicts | **Take** Valkey, which is open source | Nothing about Tidewick's problem needs another one |
+| The machines and their operation | **Run them ourselves** | Tidewick's services and databases are in its own data halls. The nearest cloud region is 8 ms away, so a page with four rounds of lookups would wait 32 ms |
+| The rules: quotas, placement, protection of databases | **Build** | This is what the 40 pairs lack, and no product knows Tidewick's databases |
+
+In a cloud region, the middle row would be different, as [the bill](#the-bill-is-mostly-people) shows. The next question is what the tenants share:
+
+| | A. One large cache | B. Own processes, shared machines | C. Own machines for each team |
+| --- | --- | --- | --- |
+| Shared | Memory, processes, machines | Machines only | Nothing |
+| One tenant stores too much | Entries of all others are evicted | It evicts its own entries | It evicts its own entries |
+| Effort | We would have to write quotas into the engine | A program must place the processes | 40 systems, as today |
+
+**B wins.** In Valkey, the memory limit belongs to a whole process, and all keys in it compete for the space. In B, the
+limit of the process **is** the quota. Twitter reported in 2020 that its cache works in a similar way: each
+team gets clusters of its own, made of many small containers, and one machine runs many of them. ([Tenants in shared software](../learn/software-and-apis/saas-tenancy.mdx) describes this choice in general.)
+
+## The parts and their jobs
+
+```mermaid title="The cache service"
+flowchart TB
+  T["Tenant's program<br/>with cache library"] -->|"reads and writes"| P["Cache processes<br/>of this tenant"]
+  T -->|"loads after a miss,<br/>limited"| S[("Tenant's database")]
+  S -->|"changes"| I["Invalidation worker"]
+  I -->|"deletes"| P
+  G["Catalogue:<br/>one file per tenant"] --> C["Controller"]
+  C -->|"starts, places, moves"| P
+  C -->|"limits and settings"| T
+```
+
+- **Cache processes** are ordinary Valkey processes. Those of one tenant form one cluster, which finds and replaces dead members by itself.
+- **The library** runs inside the tenant's program. It finds the right process, and it decides what happens after a miss.
+- **The catalogue** is a folder of reviewed files. It says who gets what.
+- **The controller** compares the catalogue with reality and corrects the difference. It is an
+  [operator](../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx) in the Kubernetes cluster that Tidewick already has.
+- **The invalidation worker** deletes entries whose data has changed.
+
+If the controller is down for an hour, reads, writes and even the replacement of a dead process continue. Only new wishes have to wait.
+
+## One call: get it, or load it
+
+A cache usually offers “get” and “set”, and each team writes the part between them. That part is where databases die. So the library contains it:
+
+```ts
+const offer = await cache.getOrLoad('offers:v3:TLL-HEL:2027-07-01', {
+  ttl: '30m',
+  load: () => db.readOffer('TLL-HEL', '2027-07-01'),
+});
+// {value: {...}, state: 'fresh', ageSeconds: 412}
+```
+
+| State | Meaning | What the program should do |
+| --- | --- | --- |
+| `fresh` | From the cache, or just loaded | Use it |
+| `spare` | The shard is dead. This copy lay in the program's memory for up to 5 minutes | Show it, but do not book with it |
+| `refused` | No copy, and the source must not get more load now | Show the page without this part. **Do not repeat** |
+
+```mermaid title="What the library does with one read"
+flowchart TB
+  A["Read a key"] --> B{"Shard<br/>answers in 20 ms?"}
+  B -->|"yes, hit"| F["fresh"]
+  B -->|"yes, but a miss"| D{"Load permit<br/>free?"}
+  B -->|"no, or known as dead"| C{"Spare copy<br/>in own memory?"}
+  C -->|"yes"| E["spare"]
+  C -->|"no"| D
+  D -->|"yes"| L["Load from source,<br/>store: fresh"]
+  D -->|"no, after 50 ms"| R["refused"]
+```
+
+A **load permit** is the right to send one query to the source. The database of Offers handles 10,000 of these queries per second (measured
+in a load test, we assume). We allow 9,000, and one takes 20 ms. So at most 9,000 × 0.02 = **180 loads** may run at the same time. Offers has 60 instances (running copies of its
+program), so each gets 3 permits.
+
+The 180 belong to the database, so they are divided by the number of instances that run now. If each
+simply had 3, twice the instances would mean twice the load. And permits count **running** queries. When the database needs 40 ms instead of 20,
+they let only 4,500 per second through.
+
+There are also `getMany` for up to 100 keys, `set` and `delete`. The library shortens each TTL by a random part of up to 10%, and lets one load serve all readers of the same key in an
+instance. [Cache tiers and hot keys](../learn/system-design/cache-tiers-and-hot-keys.mdx) explains both.
+
+### A file instead of a meeting
+
+A team that wants a cache proposes this file:
+
+```yaml
+tenant: offers
+owner: team-offers
+quota: 24GB
+copies: 2
+max_ttl: 30m
+eviction: least-recently-used
+near_copy: 1s            # popular entries may stay in the program for 1 second
+spare_copy: 5m           # and may be used for 5 minutes if something fails
+source_loads: 180        # at the same time, all instances together
+personal_data: false
+```
+
+Up to 5 GB, a check by a program is enough. Above that, a person of the platform team looks at the calculation.
+
+## A team can only evict itself
+
+A quota is divided into **shards**, each at most 2 GB, and each shard is one process with a fixed memory limit. When it is full, it removes entries that
+have not been read for a long time. Offers has 12 shards of 2 GB.
+
+Suppose a bug in Offers stores every search result under a new key. In one large cache, millions of useless entries would push out sessions and profiles.
+Here the 12 processes throw away older offers. The hit ratio of Offers falls, its team hears about it, and nobody else notices.
+
+Memory is not the only thing that tenants share:
+
+| Shared | Limit | Set by |
+| --- | --- | --- |
+| Memory | 2 GB for each process | The engine |
+| Processor | One core for each process, less for small tenants | The container |
+| Network | 1 Gbit/s for each process | The container's network |
+| Size of an entry | 256 KB | The library; the engine refuses above 1 MB, the lowest limit that it allows |
+
+Most tenants evict what was **least recently** used. Page parts evicts what is used **least frequently**, because every night a search engine reads all pages once.
+
+**When is a quota too small?** Look at how entries leave. If most reach the end of their TTL, the quota is large enough. If most are evicted earlier, more memory may bring more hits.
+
+Why such small processes? To make a new copy, the engine takes a snapshot in a second process, which may need up to as much memory again. With 2 GB that is
+harmless. A process of 24 GB would need a machine that is half empty.
+
+## Every shard has an address in three halls
+
+Which shard holds a key? Valkey calculates one of 16,384 slots from the key, and each shard owns a range of slots. When a shard is added, some slots move and all others
+stay. [Consistent hashing](../learn/system-design/consistent-hashing.mdx) compares this with a hash ring. We take slots because the engine has them.
+
+If the quota of Offers grows from 24 to 26 GB, a thirteenth shard takes over a thirteenth of the slots. Since version 9, Valkey sends such slots as a snapshot
+with the changes that follow, and then switches. The database notices nothing. A client that asks the old shard gets the new address:
+
+```text
+GET offers:v3:TLL-HEL:2027-07-01
+-MOVED 8121 10.3.0.7:7012
+```
+
+Where do the processes run? Tidewick rents space in three **data halls** in one city, each with its own power and network. This is the smallest tenant,
+with three shards and two copies:
+
+```mermaid title="A small tenant in three halls"
+flowchart LR
+  subgraph A["Hall A"]
+    P1["Shard 1<br/>primary"]
+    R3["Shard 3<br/>copy"]
+  end
+  subgraph B["Hall B"]
+    P2["Shard 2<br/>primary"]
+    R1["Shard 1<br/>copy"]
+  end
+  subgraph C["Hall C"]
+    P3["Shard 3<br/>primary"]
+    R2["Shard 2<br/>copy"]
+  end
+  P1 -->|"changes"| R1
+  P2 -->|"changes"| R2
+  P3 -->|"changes"| R3
+```
+
+The **primary** answers all reads and writes. The copy only follows. The controller obeys three rules:
+
+1. **A primary and its copy are never in the same hall.**
+2. **The primaries of a tenant are spread over as many machines as possible.** Then a dead machine takes 1 of the 12 shards of Offers, not 3.
+3. **No hall has half or more of a tenant's primaries.**
+
+The third rule is easy to miss. When a primary dies, the **other primaries vote** on its replacement, and more than half of all must agree. So if one hall holds two of three primaries and fails, the third cannot decide alone. The copies are alive, and nobody may promote them.
+
+This state arises by itself: after a failure, a copy in another hall becomes the primary, and now that hall may have two. So the controller moves primaries back as soon as new copies are ready.
+
+## A second copy protects the database, not the data
+
+Copies are updated **after** the client has got its answer. So a crash loses the last few milliseconds of writes, which a cache can bear. But if every entry may be lost, why pay for a copy at all?
+
+Because of the time after the crash. Take one dead shard of Offers, with 2 GB or 1.25 million entries:
+
+| | Two copies | One copy |
+| --- | --- | --- |
+| Entries lost | Almost none | 1.25 million |
+| Extra queries for the database | 12,000 per second, for about 8 seconds | 12,000 per second at first |
+| Back to normal | After 8 seconds | At 3,000 spare queries per second, up to 7 minutes |
+
+So the question is: **can the source carry the misses of one dead shard for some minutes?** The database of Offers cannot. The servers that build page parts can: a dead shard means at most 4,000 more per second.
+
+The 8 seconds are 5 seconds of silence until the others call a primary dead, 1 or 2 for the vote according to Valkey's documentation, and one as a reserve. The default for the silence is 15 seconds. We chose 5, and not 1, because a short pause of a machine should not start a
+replacement. [Failure detection](../learn/distributed-systems/failure-detection-and-membership.mdx) explains this choice.
+
+What if the old primary is only cut off? After 5 seconds without contact to the majority, it refuses writes. When it comes back, it sees that the new primary has a higher number,
+the **epoch**, and becomes its copy.
+
+One default must be changed: the whole cluster stops when a single slot has no owner. For a cache, 14 of 15 shards are better than none.
+
+## A library instead of a proxy
+
+Who knows which shard has a key? Either each program, or a **proxy**, a server in the middle to which all programs talk.
+
+| | Library in the program | Proxy |
+| --- | --- | --- |
+| Way of a read | One hop | Two hops, about 0.5 ms more (assumption) |
+| Additional servers | None | A group that carries all 4.8 Gbit/s, twice: in and out |
+| Copies in the program's memory | Possible | Not possible |
+| A new version | 40 teams must release | The platform team releases alone |
+
+**The library wins**, because spare copies and permits work best inside the program. With three
+languages, this means three thin layers above ordinary Valkey clients.
+
+The price is the row “a new version”. So the library contains no numbers: timeouts and permits come from the
+catalogue and change within seconds.
+
+## One ferry, 40,000 reads per second
+
+The night ferry on Midsummer's Eve goes on sale, and one key gets 40,000 reads per second. Its shard also has its normal 12,500. We assume that a process manages 50,000. More shards would not help, since one key has one shard.
+
+Each library therefore counts the keys in a small sample of its reads. It keeps popular entries in its own memory and uses them for 1 second, if the
+catalogue allows it. Each of the 60 instances then asks once per second, so 40,000 reads become **60**. ([Hot keys](../learn/system-design/cache-tiers-and-hot-keys.mdx) have other cures too.)
+
+These entries stay in memory for 5 minutes, although they are normally used for only 1 second. If the shard dies, they are the **spare copies** of the diagram
+above. 100 MB hold about 60,000 of them. Sessions have none, because someone who has logged out must stay logged out.
+
+## Delete it, and delete it again
+
+When a price changes, the basic rule is: save first, then [delete the entry](../learn/data/caching.mdx). But three things can go wrong here:
+
+- The program crashes between saving and deleting.
+- The shard dies after confirming the deletion, and before its copy has heard of it. The new primary still has the old price.
+- A slow reader loaded the old price just before the change, and stores it just after the deletion.
+
+So the program writes a note into an [outbox](../learn/distributed-systems/outbox-and-inbox.mdx), a table in the same database, together with the change:
+
+```mermaid title="Every change is deleted twice"
+sequenceDiagram
+  participant P as Program
+  participant D as Database
+  participant W as Worker
+  participant C as Shard
+  P->>D: new price and a note, one transaction
+  W->>D: any new notes?
+  D-->>W: price of TLL-HEL changed
+  W->>C: delete the entry
+  Note over W,C: 15 seconds later
+  W->>C: delete it again
+  W->>D: note is done
+```
+
+The second deletion repairs both the lost deletion and the slow reader. After 15 seconds, a replacement (8 seconds) and any load (at most 1 second)
+are over. It costs at most one additional load.
+
+| Situation | How old can a price on the page be? |
+| --- | --- |
+| Normal | About 1 second for the worker, plus 1 second in the program's memory |
+| A deletion was lost, or a slow reader came in between | About 16 seconds |
+| The worker is down | 30 minutes, the TTL. An alarm comes after 1 minute |
+
+Even two seconds are too old for money, so the booking service reads the price from the database. **A cache may help people choose, but not decide what they pay.**
+
+## What runs where
+
+196 GB have to fit, even without one hall.
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Machine | 32 GB, 4 cores; 8 GB stay free for system, connections and snapshots | 24 GB for shards |
+| Needed when two halls are left | 196 ÷ 24 = 8.2 | 9 machines, so 5 in each hall |
+| **Machines** | 3 halls × 5 | **15** |
+| Memory in use, normally | 196 ÷ (15 × 24) | 54% |
+| With one hall lost | 196 ÷ (10 × 24) | 82% |
+| Processes | 122 GB ÷ 2 for the large tenants; 24 × 6 + 12 × 3 for the small ones | 241, about 16 on each machine |
+| Work for each machine | 440,000 ÷ 15 | 29,000 operations per second; 44,000 with a hall lost |
+| Traffic for each machine | 4.8 Gbit/s ÷ 15 | 0.32 Gbit/s; 0.48 |
+
+Memory decides the size; the processors are far from busy. If the tenants grow by 20% a year, they need 235 GB
+after one year. That just fits into 240, so then each hall gets a sixth machine.
+
+Three huge servers would also do, but a dead one would take a third of everything. The machines are virtual, each on a different physical server.
+
+**The way of a request.** The program keeps encrypted connections open to all shards of its tenant. Two of three reads go to another hall. That costs little: the halls are less than 20 km
+apart, and light in a glass fiber needs about 0.2 ms for the way there and back. No part of the service has a public address, and a network rule lets each program reach only the
+processes of its own tenant.
+
+## Who may read whose entries
+
+| Threat | What stops it |
+| --- | --- |
+| A team reads the entries of another one | Own processes, own user and password for each tenant, and the network rule |
+| A stolen password | It changes every 30 days. The engine accepts two at a time, so nothing stops during the change |
+| **An error in the engine** | Users may not run scripts or administrative commands, and an urgent update reaches all processes in one day |
+| Personal data on a disk | No snapshots on disk, copies are loaded directly into memory, swapping and crash dumps are off |
+| Personal data in a key | Keys appear in logs and alarms. The library refuses keys with an @, and teams use internal numbers |
+
+The third row is not theoretical. In October 2025, an error became public in the script function that Valkey inherited from Redis: a logged-in user could run any code on the server. Turning scripts off protected until the update.
+
+## What fails, and what people notice
+
+| Failure | What travelers notice | Time to recover (RTO) | Lost (RPO) |
+| --- | --- | --- | --- |
+| One process or machine, two copies | Up to 2% of offers without a price | 8 seconds | The last milliseconds of writes |
+| The same, one copy | Some pages are slower | Some minutes | Entries of this shard; they are loaded again |
+| One hall | About 14% of offers without a price at the peak | 8 seconds, then minutes for tenants with one copy | As above |
+| Invalidation worker | Older prices, corrected when booking | Minutes | Nothing, the notes wait in the database |
+| All three halls | The company moves to its second city | 30 minutes after the databases are ready there | All entries |
+
+RTO is the longest time until it works again, and RPO is what may be lost. ([Service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)) [The failure below](#a-failure-step-by-step-noon-and-one-machine-less) explains the 2% and the 14%.
+
+The cache is not copied to the second city, because nobody could say which deletions are missing there. An empty cache is slow but correct.
+
+## 0.7 milliseconds, and ten times the load
+
+A lookup takes about **0.7 ms**: 0.1 in the library, 0.4 for the network to another hall and back with encryption, 0.1 in the process and 0.1 to read the answer.
+These are assumptions for the load test. A page that asks for its 80 entries one after the other waits 80 × 0.7 = 56 ms. In
+four rounds of 20, it waits about 3 ms. So `getMany` matters more than any setting of the engine.
+
+At **ten times the load**, with 4 million reads per second and 1.2 TB of quotas, this breaks first:
+
+1. **The rounds.** A `getMany` with 20 keys touches about 10 of 12 shards. With 120 shards it touches 18 or 19, so nearly each key becomes a request of its own, and the slowest one
+   decides ([tail latency](../learn/reliability-and-operations/tail-latency.mdx)). The answer is larger shards of 8 GB for the largest tenants, and keys that are read together get a common
+   part that puts them into the same slot.
+2. **The databases.** With the same hit ratio they get ten times as many loads. Offers then needs a longer TTL or a divided database.
+3. **Updates.** What takes two hours today would take most of a day, so several machines of one hall must be replaced at the same time.
+
+The engine is not on the list. Its cluster is designed for up to about 1,000 processes, and Offers would have 240.
+
+## The first alarm: a reader who got nothing
+
+| Signal, for each tenant | Normal | Alarm |
+| --- | --- | --- |
+| **Reads with the state `refused`** | 0 | Above 0.1% for 1 minute |
+| Load permits in use | Up to 67% at the peak | 90% for 5 minutes |
+| Time for a lookup, 99 of 100, measured in the library | 2 ms | 5 ms for 5 minutes |
+| Oldest note that waits for its deletion | 1 second | 1 minute |
+| Shards without their second copy | 0 | 10 minutes |
+| Hit ratio | Like last week | 5 points lower: a message to the team, no call at night |
+
+The first row is the first alarm to build, because each `refused` is a traveler who does not see a price. The second row warns earlier: it shows how close a database is to its limit. ([Monitoring and alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx))
+
+## Restarting 241 processes without losing the entries
+
+Everything is in memory, so a restart means an empty process. Restarting a machine would send up to 27,000 reads per second to the databases. So processes are never restarted. They are **replaced**:
+
+1. The controller starts a new process with the new version, in a hall that the rules allow.
+2. The new process becomes an additional copy of the shard and loads all entries.
+3. If the old process is a primary, the new one takes over in a planned way: the primary stops for a moment, the copy catches up with the last write, and then they change roles. No write is lost.
+4. The old process ends. This also works for tenants with one copy, because for some minutes they have two.
+
+A machine holds 13 GB. At 100 MB/s, a speed that leaves the network free for readers, this takes 131 seconds. Then we watch for 5 minutes. For 15 machines, one after the other, it is
+**1.8 hours**. To go back, the same steps run with the old version. Two test tenants always go first.
+
+### Starting with an empty cache
+
+After a move to the second city, there is nothing to copy from. The permits protect the databases, but only by refusing most readers. So the door opens slowly:
+
+1. **Load the favorites first.** Every night, the 200,000 most popular keys of each large tenant are saved, without values. With all 9,000 loads per second, they are back in 22 seconds.
+2. **Let in as many as the database can carry.** Suppose these favorites get 60% of the reads. The other 40% must stay below 9,000 per second, so the tenant can take 22,500 reads, or 15% of its peak. The website lets in 15% of the visitors and shows
+   the others a waiting page.
+3. **Open further** whenever fewer than 80% of the permits are in use.
+
+At this rate, all 15 million entries that fit into the quota are back after 28 minutes. Snapshots on disk would be faster, but they would bring back entries that were deleted in the meantime.
+
+### The risky migration
+
+When a team moves from its own pair to the service, the new cache must not be empty.
+
+1. The library writes to **both** caches, and deletes in both. Reads still come from the old pair.
+2. It waits for the longest TTL of the tenant, 30 minutes for Offers. After that, every entry in the old pair was also written to the new cache.
+3. For 1% of the reads it compares both answers. A difference usually means that some code forgot to delete.
+4. Reads move: 1%, 10%, 50%, 100%. The way back is a setting, because both caches are still written.
+5. After a week, the old pair is switched off.
+
+## The bill is mostly people
+
+Tidewick's machines are in its own halls. As a yardstick we take a public price: a rented machine with 4 cores and 32 GB (r7g.xlarge) costs 0.2584 dollars an hour at AWS in Frankfurt in December
+2026, without tax and discount. For 730 hours that is 189 dollars.
+
+| Part | Calculation | USD a month | Share |
+| --- | --- | ---: | ---: |
+| Cache machines | 15 × 189 | 2,829 | 13% |
+| Controller, monitoring, test system | Assumption: half as much | 1,415 | 6% |
+| People | 2 × 9,000 (assumption) | 18,000 | 81% |
+| **Total** | | **22,244** | |
+
+At the same prices, the 40 pairs cost 3,773 dollars for 640 GB and 36,000 for four people. The service saves about 17,500 dollars a month, nearly all of it work.
+
+Each team pays for its reserved memory. Offers has 48 of 196 GB, so it pays 24%, and nobody asks for too much.
+
+**And if Tidewick were in a cloud region?** Then a bought cache would compete. We take the serverless offer for Valkey in the same region as an example. It is paid by use:
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Memory | 96 GB (80% of the quotas) × 0.101 × 730 hours | 7,078 |
+| Requests | 60 million pages × 88 × 30 days × 1.5 KB × 0.0027 for each million KB | 642 |
+| People: library and catalogue remain | 1 × 9,000 (assumption) | 9,000 |
+| **Total** | | **16,720** |
+
+Our own design would become more expensive there, because AWS charges 0.01 dollars per GB on both sides when data moves between zones, as data halls are called there. For two thirds of the 216 TB that are read, that is 2,880 dollars more, 25,124 in total. **In the cloud, buying
+wins**, and with these numbers it does so until the service is about 15 times as large.
+
+## A failure, step by step: noon and one machine less
+
+At 12:00 a sale begins. A machine in hall A dies. Among its 16 processes is the primary of shard 7 of Offers.
+
+<FlowPlayer scenario={caseDistributedCache} />
+
+Shard 7 had 12,500 reads per second, of which 96% were hits. These 12,000 now need another answer.
+
+```text
+normal misses                               6,000 per second
++ lost hits of shard 7                     12,000
+= without protection                       18,000   (the database can do 10,000)
+× 3 tries for each query that times out    up to 54,000
+```
+
+The dangerous part comes afterwards. After 8 seconds, shard 7 is back, and only the 6,000 normal misses remain. But by now the database is so slow that they time out too. With three tries each, they are 18,000, still more than 10,000. And a program that gave up
+stores nothing. **The cause is gone, and the outage feeds itself.** This is called a [metastable failure](../learn/system-design/load-shedding-and-backpressure.mdx).
+
+Four things break the chain:
+
+| Link | What stops it | Effect |
+| --- | --- | --- |
+| All wait for a dead shard | A [circuit breaker](../learn/distributed-systems/circuit-breakers-and-bulkheads.mdx) for each shard, which opens after 10 failures | At 208 reads per second for each instance, this takes about 70 ms |
+| All lost hits go to the database | Spare copies in the programs | We assume half of the reads: 6,000 instead of 12,000 |
+| The database gets more than it can do | 180 load permits | 9,000 of the 12,000 wanted loads pass, 3,000 are `refused` |
+| Refused requests come back | No repeats, neither in the library nor above it | 3,000 stay 3,000 |
+
+So for 8 seconds, 3,000 of 150,000 reads, or 2%, get no price. The database works at 90%.
+
+If the whole hall fails, 4 of the 12 shards are gone. Then 48,000 hits are lost, half are saved by spare copies, and 24,000 + 6,000 − 9,000 = 21,000 reads are refused. That is 14%, also for 8 seconds.
+
+**What the design changed because of it.** The first draft had copies and a breaker, but no permits. But 8 seconds can push the
+database over the edge. Therefore the call is `getOrLoad` and not `get`: only a library that does the loading can limit it.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| A machine is slow, not dead | It still answers the other processes, so nobody replaces it | The breaker counts slow answers as failures; the libraries report it, and the controller moves the shards |
+| A release of a tenant changes the format of its entries | Every key is new, so everything is a miss | The version in the key (`v3`) lets old and new programs work side by side, and the release goes to one instance at a time |
+| The controller has a bug and stops processes | Entries of several tenants disappear | It may change only one shard at a time, and stops when a second copy is missing |
+
+## A simpler design: buy one cache for each team
+
+Without own data halls, or with ten teams, we would not run any cache processes:
+
+```mermaid title="The simpler design: bought caches, own library"
+flowchart TB
+  F["Catalogue:<br/>one file per tenant"] -->|"creates, sets limits"| M1["Managed cache<br/>of team 1"]
+  F -->|"creates, sets limits"| M2["Managed cache<br/>of team 2"]
+  T1["Program 1<br/>with library"] -->|"reads, writes"| M1
+  T2["Program 2<br/>with library"] -->|"reads, writes"| M2
+  T1 -->|"limited loads"| D1[("Database 1")]
+  T2 -->|"limited loads"| D2[("Database 2")]
+```
+
+The provider replaces dead servers, installs updates and spreads the copies. A tenant's quota is a maximum in the settings of its cache. In the offer above, the cache then evicts entries that have a TTL.
+
+Three parts of the big design stay, since no provider knows your database: the library with permits and spare copies, the double deletion, and the slow opening.
+
+This is the better choice for most companies. What you give up: you cannot look into the machines, and the price grows with each gigabyte. Check it again when the additional price is higher than the salaries it saves.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Engine | Valkey, unchanged | Writing our own | Nothing in the problem needs it | A rule cannot be built around the engine |
+| Operation | Own machines | A managed service | Services and databases are in our halls, 8 ms from the cloud | We move to a cloud region: then buy |
+| Separation | Own processes for each tenant | One cache with key prefixes | The memory limit of a process is a real quota | Thousands of tiny tenants |
+| Copies | Two or one, chosen by the strength of the source | Two for all | A copy pays only if it saves a database | Memory becomes much cheaper |
+| Access | Library | Proxy | One hop, and protection inside the program | Many languages, or programs we cannot change |
+| After a miss | Limited loads, some refused | Always ask the source | 2% without a price are better than 100% | Never |
+| Deletion | By a worker, twice | By the program, once | Survives a crash and a replacement | The engine confirms copies before it answers |
+
+## Your turn
+
+**1. Tidewick gives up one of the three halls. Two remain, with enough machines. What is the problem?**
+
+<details>
+<summary>One possible answer</summary>
+
+The vote. With two halls, one of them always has at least half of a tenant's primaries. If that hall fails, the other cannot reach a majority, and no copy is promoted, although all copies are alive.
+
+You need a third place that can vote: a small server at another location, with one tiny primary for each tenant that owns only a few slots. Its power and network must not depend on either hall. The other primaries are spread evenly over the halls.
+
+</details>
+
+**2. The team for shopping carts wants to keep carts only in the cache, “because it has two copies”. A lost cart is annoying, but not a disaster. Do you agree?**
+
+<details>
+<summary>One possible answer</summary>
+
+No. Two copies protect against one dead machine. They do not protect against eviction: when the quota is full, the oldest carts disappear, without any failure. A quota without eviction would refuse new carts instead. And when the service moves to the second city, all
+carts are gone.
+
+The carts belong in a database, with the cache in front.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Valkey, [Cluster specification](https://valkey.io/topics/cluster-spec/): 16,384 slots, redirection, detection of dead primaries, votes and epochs, the time for a replacement, refused writes in a minority, about 1,000 nodes.
+- Valkey, [Cluster tutorial](https://valkey.io/topics/cluster-tutorial/): at least three primaries, updates with planned replacement, copying after the answer. [CLUSTER FAILOVER](https://valkey.io/commands/cluster-failover/): how a planned change of roles avoids lost writes, and
+  promotion without a majority.
+- Valkey, [Atomic slot migration](https://valkey.io/topics/atomic-slot-migration/): moving slots since version 9.
+- Valkey, [Key eviction](https://valkey.io/topics/lru-cache/): the memory limit and the policies. [Access control](https://valkey.io/topics/acl/): several passwords for one user, forbidden groups of commands.
+- Valkey, [commented configuration file](https://raw.githubusercontent.com/valkey-io/valkey/unstable/valkey.conf): defaults for the timeout (15 seconds), full coverage, the largest value, and loading copies without a disk.
+- Juncheng Yang, Yao Yue and K. V. Rashmi, [A large scale analysis of hundreds of in-memory cache clusters at Twitter](https://www.usenix.org/conference/osdi20/presentation/yang), 2020: clusters for single teams, small containers (sections 2.1 and 2.2).
+- Open Source Vulnerabilities, [CVE-2025-49844 in Valkey](https://osv.dev/vulnerability/BIT-valkey-2025-49844): the error in the script function.
+- Amazon Web Services, [prices of virtual machines](https://aws.amazon.com/ec2/pricing/on-demand/) (also traffic between zones), [ElastiCache prices](https://aws.amazon.com/elasticache/pricing/) and its [price file for
+  Frankfurt](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/eu-central-1/index.csv), December 2026; [scaling limits of serverless caches](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Scaling-serverless.html).

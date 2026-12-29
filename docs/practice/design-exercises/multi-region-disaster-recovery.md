@@ -25,11 +25,10 @@ AtlasMart's architects for a plan that recovers the platform from the loss of it
 different targets for different services, at a standing cost Finance can see, and with evidence
 that it works rather than a document that says it should.
 
-[Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)
-already chose the strategy per tier and proved tier 1 for one service, Order Tracking. This
-exercise is the portfolio: classify all 40 services, recover them in the right order and at the
+[Disaster recovery](../../learn/reliability-and-operations/disaster-recovery.mdx) explains the four
+strategies and checks the plan for tier 1 with a clock. This exercise is about the whole platform: classify all 40 services, recover them in the right order and at the
 right time, keep cross-service data consistent after the failover, and fail back. Contrast
-[Case study 10](../../case-studies/multi-region-disaster-recovery.md), which designs
+[Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md), which designs
 one system's consistency across two live regions; here no service runs active-active, and the hard
 parts are breadth, ordering, and reconciliation.
 
@@ -90,26 +89,27 @@ gates, a reconciliation plan, a failback plan, and a test calendar.
 
 ### Stated assumptions
 
-Values from earlier pages are cited; new ones are **exercise assumptions**.
+The basic numbers of AtlasMart are on [its own page](../../case-studies/atlasmart.md). All other values are
+assumptions for this exercise.
 
 | Id | Assumption | Value |
 |---|---|---|
 | S1 | Services per tier (assumption) | Tier 1: 10, tier 2: 12, tier 3: 18 |
-| S2 | Tier 1 databases (assumption, except tracking) | 6: tracking events 143 GB per copy (fixed: the capacity page's 430 GB ÷ 3), orders 300 GB, payments 100 GB, catalogue 60 GB, customer accounts 40 GB, inventory 20 GB |
+| S2 | Tier 1 databases (assumption, except tracking) | 6: tracking events 143 GB per copy (430 GB ÷ 3 copies), orders 300 GB, payments 100 GB, catalogue 60 GB, customer accounts 40 GB, inventory 20 GB |
 | S3 | Tier 2 and tier 3 data (assumption) | Tier 2: 8 databases, 1.6 TB; tier 3: 4 TB, 5% changing per day |
 | S4 | Product images and documents in object storage (assumption) | 2 TB, 10 GB new per day |
 | S5 | Tier 1 change (write-ahead log) volume per day (assumption) | 6 GB; sale-day peak hour runs at 10× the daily average rate |
 | S6 | Tier 2 change volume per day (assumption) | 4 GB |
 | S7 | Logs (brief) and share that must survive in region B (assumption) | 300 GB/day; 20% (audit and security) |
 | S8 | Usable cross-region bulk copy rate (assumption) | 500 Mbit/s |
-| S9 | Restore throughput ([DR strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)) | 200 MB/s |
+| S9 | Restore throughput (assumption) | 200 MB/s |
 | S10 | Node size and allocatable CPU (node from the platform; allocatable is an assumption) | 4 vCPU / 16 GiB, 3.5 vCPU allocatable |
 | S11 | Tier 1 CPU requests (assumption): minimum replicas, normal evening peak, sale-day peak | 9, 20, 40 vCPU |
 | S12 | Tier 2 CPU requests after recovery; tier 3 (assumption) | 24 vCPU; 12 vCPU |
 | S13 | Sale days per month (assumption) | 4 |
 | S14 | Cost rate (illustrative) | 1 vCPU-hour = 1 CU |
 
-The DR strategies page fixes the rest: region B is a second EU region with prod `10.11.0.0/16`;
+Also given: region B is a second EU region with prod `10.11.0.0/16`;
 tier 1 warm standby is a 3-node cluster; replica lag normally ≤ 5 s, alert above 60 s for
 2 minutes; WAL archived every 60 s plus about 10 s upload; the tier 1 runbook's critical path is
 40 minutes; tier 2 recovers in 2.5 hours.
@@ -134,7 +134,7 @@ tier 1 warm standby is a 3-node cluster; replica lag normally ≤ 5 s, alert abo
   failback: 663 × 8,000 ÷ 500 = 10,608 s ≈ **2.9 hours**.
 - **Tier 3 restore:** 4,000,000 MB ÷ 200 MB/s = 20,000 s ≈ **5.6 hours** of pure data restore, if
   nothing else competes for the throughput.
-- **Standby capacity:** tier 1 minimum 9 vCPU ÷ 3.5 = 2.6, so **3 nodes** (the DR page's warm
+- **Standby capacity:** tier 1 minimum 9 vCPU ÷ 3.5 = 2.6, so **3 nodes** (the warm
   standby, with 1.5 vCPU spare); normal evening peak 20 ÷ 3.5 → **6 nodes**; sale-day peak
   40 ÷ 3.5 → **12 nodes**. Tier 2: 24 ÷ 3.5 → 7 nodes; tier 3: 12 ÷ 3.5 → 4 nodes.
 - **Orders at risk:** an average 60,000 ÷ 86,400 ≈ 0.7 orders/s × 5 s normal lag ≈ **4 orders**; at the
@@ -167,7 +167,7 @@ external system knows the truth about money?
 <summary>Hint 3: the shape of a good answer</summary>
 
 A tier register driven by dependency evidence (traces), a foundation layer always running in
-region B, per-tier strategies from the DR page, recovery in gated waves (foundation check, tier 1
+region B, one strategy per tier, recovery in gated waves (foundation check, tier 1
 data, compute, traffic, reconciliation, then tier 2 and tier 3 on their own decision deadlines),
 reconciliation against the PSP and the carrier replay, failback as a planned switchover after
 re-seeding, and a calendar of drills that measures each tier.
@@ -225,7 +225,7 @@ picking from orders already downloaded; it needs pre-built VPN tunnels from the 
 to region B's hub (part of the foundation), because today its only path to the cloud runs through
 region A's hub.
 
-**Figure 1 — Tier map with the dependency rule applied.** Solid arrows are synchronous calls; the
+**Figure 1: Tier map with the dependency rule applied.** Solid arrows are synchronous calls; the
 dashed arrow is the asynchronous outbox that keeps tier 1 independent of the OMS.
 
 ```mermaid title="Tier map with the dependency rule applied"
@@ -269,8 +269,8 @@ backend's service graph: any new synchronous edge from tier 1 to tier 2 or 3 fai
 
 | Tier | Copy in region B | RPO path and arithmetic | Running in region B |
 |---|---|---|---|
-| 1 | Asynchronous cross-region replica of each of the 6 databases; WAL archived to region B every 60 s | Lag normally ≤ 5 s; archive bound about 70 s; both inside 300 s (as proved for tracking on the DR page) | Replicas (24 vCPU in total, assumption) |
-| 2 | Small running replicas of the 8 databases | Lag of seconds; the 1 h RPO is met with wide margin, and promotion fits the DR page's 30-minute data step | Replicas (16 vCPU in total, assumption) |
+| 1 | Asynchronous cross-region replica of each of the 6 databases; WAL archived to region B every 60 s | Lag normally ≤ 5 s; archive bound about 70 s; both inside 300 s (worked out in [Disaster recovery](../../learn/reliability-and-operations/disaster-recovery.mdx#and-the-data)) | Replicas (24 vCPU in total, assumption) |
+| 2 | Small running replicas of the 8 databases | Lag of seconds; the 1 h RPO is met with wide margin, and promotion fits a 30-minute data step | Replicas (16 vCPU in total, assumption) |
 | 3 | Nightly immutable backups copied to a region B vault account | 24 h by construction | Nothing |
 | Objects | Asynchronous object replication | Minutes | Storage only |
 | Logs | Audit and security logs (20%) replicated; application logs not | Seconds to minutes | Storage only |
@@ -280,7 +280,7 @@ history (part of S3, assumption) would then need 900,000 ÷ 200 = 4,500 s = 75 m
 before log replay, breaking the 2.5-hour tier 2 plan. The replicas are bought for the RTO, not the
 RPO. Every tier keeps immutable backups as well, because replication copies corruption faithfully.
 
-**Figure 2 — Region B by tier before a disaster.** What runs, what waits, and what is only data.
+**Figure 2: Region B by tier before a disaster.** What runs, what waits, and what is only data.
 
 ```mermaid title="Region B by tier before a disaster"
 flowchart TB
@@ -330,7 +330,7 @@ Recovery is one workflow, started per tier by the IC, whose mechanical steps are
 whose gates are checks, not opinions. Waves follow the dependency order of
 [recovery sequencing](../../learn/reliability-and-operations/failure-containment.mdx#coming-back-in-the-right-order).
 
-**Figure 3 — Recovery waves for the portfolio.** Each arrow is a gate that must pass before the next
+**Figure 3: Recovery waves for the portfolio.** Each arrow is a gate that must pass before the next
 wave starts; tiers 2 and 3 wait for their own declarations.
 
 ```mermaid title="Recovery waves for the portfolio"
@@ -362,7 +362,7 @@ its own decision: a region that returns at T+1 h saves a tier 2 failover and its
 **Decision deadlines.** Each tier's latest declaration time is its RTO minus the work that follows
 the declaration:
 
-| Tier | RTO | Work after declaring (assumption from the DR page) | Latest declaration |
+| Tier | RTO | Work after declaring (assumption) | Latest declaration |
 |---|---|---|---|
 | 1 | 60 min | 40 − 5 (detect) − 15 (decide) = 20 min | T+40 min (target T+20) |
 | 2 | 4 h | 2.5 h − 15 min = 2 h 15 min | T+1 h 45 min |
@@ -385,7 +385,7 @@ point** in time. Orders may stop 3 seconds before the failure and payments 1 sec
 replication setting fixes this across independent databases; reconciliation does, against external
 sources of truth.
 
-**Figure 4 — Reconciliation after tier 1 promotion.** Time runs downward; the cut points are
+**Figure 4: Reconciliation after tier 1 promotion.** Time runs downward; the cut points are
 recorded in wave 1.
 
 ```mermaid title="Reconciliation after tier 1 promotion"
@@ -417,9 +417,9 @@ tracking against the carriers. Each step is idempotent, so the job can run twice
   capture call carries the order id as its idempotency key.
 - **Inventory.** Reservations are recomputed from the orders that exist in region B. A few units
   may be oversold; a retailer backorders and apologises, which is why AtlasMart can accept an
-  asynchronous RPO where [Case study 10](../../case-studies/multi-region-disaster-recovery.md)
+  asynchronous RPO where [Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md)
   could not.
-- **Tracking.** The carrier replay from the DR page closes the regional queue gap.
+- **Tracking.** The carriers send the last 15 minutes again, which closes the regional queue gap.
 - **Tier 2 catch-up.** When tier 2 recovers, the OMS adapter drains the outbox from checkout's
   database; orders placed during the outage reach the OMS in order, deduplicated by order id.
 
@@ -454,7 +454,7 @@ Standing DR compute per month at 1 vCPU-hour = 1 CU (illustrative):
 
 | Line | Arithmetic | CU per month |
 |---|---|---|
-| Tier 1 warm cluster (DR page) | 3 nodes × 4 vCPU × 730 h | 8,760 |
+| Tier 1 warm cluster | 3 nodes × 4 vCPU × 730 h | 8,760 |
 | Reserved capacity to 6 nodes | 3 × 4 × 730 | 8,760 |
 | Sale-day scheduled reservation | 6 × 4 × 24 × 4 | 2,304 |
 | Tier 1 database replicas (assumption, 24 vCPU) | 24 × 730 | 17,520 |
@@ -474,7 +474,7 @@ price.
 | Tiering by dependency (reference) | Services call each other synchronously; tiers must be credible | Never; tiering by importance alone produces tier 1 services that cannot start |
 | Decouple a slow-tier dependency with an outbox (reference, OMS) | The dependency is expensive to promote and the caller can confirm later | The caller needs the answer before replying (a price, a stock check) |
 | Warm standby for tier 1 (reference) | RTO about an hour; normal peak served by a small footprint | RTO of minutes, or sale-day capacity must be instant: then hot standby |
-| Active-active for browse and catalogue reads | Regional outages must be invisible to browsing; reads dominate | The team has not yet run one region well; see case study 10 for the cost |
+| Active-active for browse and catalogue reads | Regional outages must be invisible to browsing; reads dominate | The team has not yet run one region well; see the case study [Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md) for the cost |
 | Running replicas for tier 2 (reference) | Restore plus replay would exceed the tier's recovery plan | Tier 2 data is small enough to restore in minutes |
 | Separate tier 2 cluster built from IaC (reference) | Tier 2 rebuild must not compete with tier 1 for nodes | Cluster build time dominates the tier 2 plan; then scale the tier 1 cluster instead |
 | One database cluster for orders, payments, and inventory | A consistent cut point at failover matters more than service ownership | Teams need independent schemas and release cadences |
@@ -525,7 +525,7 @@ price.
 ## Extensions
 
 1. **Active-active browsing.** Serve the storefront and catalogue reads from both regions while
-   checkout stays single-writer, as in case study 10. What changes in the tier register, the cost,
+   checkout stays single-writer, as in the case study [Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md). What changes in the tier register, the cost,
    and the DNS design?
 2. **Ransomware first.** Assume the attacker held administrator rights in region A for 9 days. Which
    tier 1 data can be recovered to a clean point within 24 hours, and from which copies?
@@ -538,32 +538,25 @@ price.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx)
-  — strategies per tier, tier 1 proof for Order Tracking, backups, runbooks.
-- [Advanced resilience and failure containment](../../learn/reliability-and-operations/failure-containment.mdx)
-  — split brain, recovery sequencing, degraded modes.
-- [High availability design](../../learn/reliability-and-operations/high-availability.mdx) and
-  [Reliability engineering](../../learn/reliability-and-operations/reliability-engineering.mdx) — zone
-  design and game days.
-- [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md)
-  — one system's active-active and single-writer split.
-- [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
-  — the outbox and idempotent reconciliation.
-- [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) —
-  showback by tag; [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
-  — the brief this exercise expands.
-- **Next:** [NoSQL and multi-region data stores](../../learn/data/nosql-databases.mdx);
-  [event-driven architecture and replay](../../learn/software-and-apis/event-driven-architecture.mdx).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Disaster recovery](../../learn/reliability-and-operations/disaster-recovery.mdx): two numbers, four strategies, and a plan checked with a clock.
+- [Static stability](../../learn/reliability-and-operations/failure-containment.mdx): static stability, and coming back in the right order.
+- [Failover](../../learn/reliability-and-operations/failover.mdx): why two in charge are worse than none.
+- [Backups that can be restored](../../learn/reliability-and-operations/backups.mdx): restore tests.
+- [Chaos experiments and game days](../../learn/reliability-and-operations/reliability-engineering.mdx): game days.
+- [Outbox and inbox](../../learn/distributed-systems/outbox-and-inbox.mdx): no event lost between two systems.
+- [Reads and writes in several regions](../../learn/system-design/multi-region-reads-and-writes.mdx): designs in which both regions work.
+- [Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md): one system in two live regions.
+- [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [Disaster recovery options in the cloud](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) and [Testing disaster recovery](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/testing-disaster-recovery.html) — AWS whitepaper *Disaster Recovery of Workloads on AWS* | Whitepaper | 2026-11-27 |
-| [Plan for Disaster Recovery (DR)](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html) — AWS Well-Architected Framework, Reliability Pillar | Official guidance (DR objectives per workload, testing) | 2026-11-27 |
-| [Architecture strategies for disaster recovery](https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery) — Microsoft Azure Well-Architected Framework | Official guidance | 2026-11-27 |
-| [About recovery plans in Azure Site Recovery](https://learn.microsoft.com/en-us/azure/site-recovery/recovery-plan-overview) — Microsoft | Official documentation (ordered recovery groups, an example of orchestration) | 2026-11-27 |
-| [Disaster recovery planning guide](https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide) — Google Cloud Architecture Center | Official guidance | 2026-11-27 |
-| [SP 800-34 Rev. 1, Contingency Planning Guide for Federal Information Systems](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) — NIST | Standard guidance (business impact analysis, recovery priorities, testing) | 2026-11-27 |
-| [Data Integrity: Principles and Best Practices](https://sre.google/sre-book/data-integrity/) — Google SRE book | Book chapter (restores, not backups) | 2026-11-27 |
+| [Disaster recovery options in the cloud](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) and [Testing disaster recovery](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/testing-disaster-recovery.html), AWS whitepaper *Disaster Recovery of Workloads on AWS* | Whitepaper | 2026-11-27 |
+| [Plan for Disaster Recovery (DR)](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html), AWS Well-Architected Framework, Reliability Pillar | Official guidance (DR objectives per workload, testing) | 2026-11-27 |
+| [Architecture strategies for disaster recovery](https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery), Microsoft Azure Well-Architected Framework | Official guidance | 2026-11-27 |
+| [About recovery plans in Azure Site Recovery](https://learn.microsoft.com/en-us/azure/site-recovery/recovery-plan-overview), Microsoft | Official documentation (ordered recovery groups, an example of orchestration) | 2026-11-27 |
+| [Disaster recovery planning guide](https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide), Google Cloud Architecture Center | Official guidance | 2026-11-27 |
+| [SP 800-34 Rev. 1, Contingency Planning Guide for Federal Information Systems](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final), NIST | Standard guidance (business impact analysis, recovery priorities, testing) | 2026-11-27 |
+| [Data Integrity: Principles and Best Practices](https://sre.google/sre-book/data-integrity/), Google SRE book | Book chapter (restores, not backups) | 2026-11-27 |

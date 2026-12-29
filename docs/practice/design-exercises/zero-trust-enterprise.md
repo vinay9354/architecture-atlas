@@ -169,7 +169,7 @@ SCIM and session revocation for leavers; phased migration with the VPN shrinking
 
 ## Reference solution
 
-The application-level counterpart is [case study 15](../../case-studies/zero-trust-application-architecture.md), which
+The application-level counterpart is [Zero-trust application architecture](../../case-studies/zero-trust-application-architecture.md), which
 redesigns one application's internals. This exercise is about the whole workforce reaching many applications it does
 not own, so its hard parts are devices, lifecycle, and data paths.
 
@@ -192,7 +192,7 @@ not own, so its hard parts are devices, lifecycle, and data paths.
 
 ### Containers
 
-**Figure 1 — Pellora workforce access, container view.** Dashed boxes are external; every path to a
+**Figure 1: Pellora workforce access, container view.** Dashed boxes are external; every path to a
 private resource goes through the broker or a virtual desktop.
 
 ```mermaid title="Pellora workforce access, container view"
@@ -250,7 +250,7 @@ protection), **T3 unmanaged** (any contractor device, or any device that fails T
 Every cell is also scoped by project membership (FR-5): a contractor on project Halden reaches
 Halden's share and Halden's SaaS workspace, nothing else.
 
-**Figure 2 — How the broker decides one request.** The same request gets different outcomes on
+**Figure 2: How the broker decides one request.** The same request gets different outcomes on
 different devices.
 
 ```mermaid title="How the broker decides one request"
@@ -292,7 +292,7 @@ Two paths, chosen per firm:
 Either way the contractor receives **access packages**: bundles of group memberships for one project
 with a sponsor, an end date no later than the contract end, and a maximum of 90 days before renewal.
 
-**Figure 3 — Contractor lifecycle.** Access ends on a date unless a person decides otherwise.
+**Figure 3: Contractor lifecycle.** Access ends on a date unless a person decides otherwise.
 
 ```mermaid title="Contractor lifecycle"
 stateDiagram-v2
@@ -326,7 +326,7 @@ The arithmetic decides it: 32 seconds per file at home fails NFR-4 before overhe
   with a local encrypted cache for their active projects, so only changed blocks cross the internet
   after the first sync.
 
-**Figure 4 — A contractor opens a confidential assembly.** The drawing never leaves the data centre.
+**Figure 4: A contractor opens a confidential assembly.** The drawing never leaves the data centre.
 
 ```mermaid title="A contractor opens a confidential assembly"
 sequenceDiagram
@@ -446,31 +446,24 @@ change, so check each provider's current documentation.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Case study 15: Zero-trust application architecture](../../case-studies/zero-trust-application-architecture.md)
-  — one application's internals rather than the whole workforce.
-- [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx)
-  — Zero Trust tenets and logical components.
-- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) —
-  federation, lifecycle, JIT, break-glass.
-- [Network security architecture](../../learn/networking-and-security/network-security.mdx) — VPN
-  versus ZTNA, NAC, endpoint protection.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) — classification
-  and DLP.
-- [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx) — what the VPN does
-  today.
-- [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md) — the [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
-  collection this exercise belongs to.
-- **Next:** [enterprise architecture and modernization](../../learn/enterprise-and-industry/index.md).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Zero trust networks](../../learn/networking-and-security/zero-trust-networks.mdx): the access service, and how to move there step by step.
+- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx): people who join, move, and leave; powerful access for an hour.
+- [Firewalls and segmentation](../../learn/networking-and-security/network-security.mdx): firewalls and segments.
+- [Connecting an office to the cloud](../../learn/networking-and-security/hybrid-connectivity.mdx): what the VPN does today.
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx): labels with consequences, and data loss prevention.
+- [Passkeys](../../learn/networking-and-security/passkeys.mdx)
+- [Zero-trust application architecture](../../case-studies/zero-trust-application-architecture.md): the inside of one application instead of the whole workforce.
+- [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [NIST SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) — NIST, August 2020 | Standard (tenets, deployment models, contractor and satellite-site use cases) | 2026-11-21 |
-| [Zero Trust Maturity Model, version 2.0](https://www.cisa.gov/zero-trust-maturity-model) — CISA, April 2023 | Government guidance (pillars and maturity stages) | 2026-11-21 |
-| [NIST SP 1800-35: Implementing a Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/1800/35/final) — NIST NCCoE, June 2025 | Practice guide (example implementations with commercial products) | 2026-11-21 |
-| [NIST SP 800-46 Rev. 2: Guide to Enterprise Telework, Remote Access, and BYOD Security](https://csrc.nist.gov/pubs/sp/800/46/r2/final) — NIST | Standard (remote access methods, unmanaged devices) | 2026-11-21 |
-| [NIST SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html) — NIST | Standard (phishing-resistant authenticators) | 2026-11-21 |
-| [RFC 7644: System for Cross-domain Identity Management (SCIM) Protocol](https://www.rfc-editor.org/rfc/rfc7644) — IETF | Standard (provisioning and deprovisioning) | 2026-11-21 |
+| [NIST SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final), NIST, August 2020 | Standard (tenets, deployment models, contractor and satellite-site use cases) | 2026-11-21 |
+| [Zero Trust Maturity Model, version 2.0](https://www.cisa.gov/zero-trust-maturity-model), CISA, April 2023 | Government guidance (pillars and maturity stages) | 2026-11-21 |
+| [NIST SP 1800-35: Implementing a Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/1800/35/final), NIST NCCoE, June 2025 | Practice guide (example implementations with commercial products) | 2026-11-21 |
+| [NIST SP 800-46 Rev. 2: Guide to Enterprise Telework, Remote Access, and BYOD Security](https://csrc.nist.gov/pubs/sp/800/46/r2/final), NIST | Standard (remote access methods, unmanaged devices) | 2026-11-21 |
+| [NIST SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html), NIST | Standard (phishing-resistant authenticators) | 2026-11-21 |
+| [RFC 7644: System for Cross-domain Identity Management (SCIM) Protocol](https://www.rfc-editor.org/rfc/rfc7644), IETF | Standard (provisioning and deprovisioning) | 2026-11-21 |
 | Rory Ward and Betsy Beyer, ["BeyondCorp: A New Approach to Enterprise Security"](https://research.google/pubs/beyondcorp-a-new-approach-to-enterprise-security/), ;login:, 2014 | Paper (device inventory and access tiers in practice) | 2026-11-21 |

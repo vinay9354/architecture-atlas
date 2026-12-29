@@ -5,6 +5,16 @@ enterprise and AI systems.
 
 **Read it here: <https://vinay9354.github.io/architecture-atlas/>**
 
+- **275 short lessons** in 12 areas, from how a computer runs a program to multi-region systems and AI platforms. Each has
+  a worked example, questions with explanations, and dated sources.
+- **18 large case studies**, from a URL shortener to a multi-agent platform. Each one goes from the business problem to the
+  bill and walks through a failure step by step.
+- **Simulators and step-by-step visuals** that run in your browser: Raft, load balancing, autoscaling, a packet's journey,
+  token generation and more. All of them also work as text and with the keyboard.
+- **25 labs** for your own computer, without a cloud account, and 30 quizzes, design exercises and a glossary.
+
+Not sure where to begin? Take one of the [learning paths](docs/paths.md).
+
 ## Working on this repository
 
 You need Node 22.18 or later. Corepack, which comes with Node 22 and 24, supplies the right pnpm.

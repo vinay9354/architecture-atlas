@@ -13,7 +13,7 @@ assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** An assistant names its source, every sentence is supported by that source, and the answer is still
 wrong. How can that be? Which test finds it, and which does not?
@@ -87,7 +87,7 @@ because nobody can comply with a list of weaknesses. Say which ones you have che
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A set has 400 questions. The old version answers 360 correctly, the new one 352. In detail, the new
 version repaired 5 answers and broke 13. Is it worse? What do you do before you decide?
@@ -162,7 +162,7 @@ only serve to compare. What counts is the sentence behind them, the owner, and a
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A company sells software that sorts job applications with a language model from a large provider. “The
 provider takes care of the law,” says the manager. What do you say about the EU AI Act? What do you build now,

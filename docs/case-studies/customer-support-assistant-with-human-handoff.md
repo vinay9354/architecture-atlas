@@ -1,7 +1,6 @@
 ---
-title: "Case study 17: Customer-support assistant with human handoff and auditable actions"
+title: Customer-support assistant with human handoff
 description: "Lumora Mobile puts an LLM assistant in front of customers: plan changes and goodwill credits only through verified, confirmed, approved actions, and handoff to human agents with full context."
-sidebar_label: "Case study 17: Customer-support assistant with human handoff"
 level: advanced
 minutes: 90-120
 checked: 2026-12-04
@@ -14,12 +13,12 @@ checked: 2026-12-04
 > that a customer who needs a human reaches one without repeating their story.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx),
-[Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx),
-[Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx),
-[Tools and actions](../learn/generative-ai/tools-and-actions.mdx),
+[What an AI agent is](../learn/generative-ai/agent-fundamentals.mdx),
+[The agent runtime](../learn/generative-ai/agent-components-and-runtime.mdx),
+[Agent patterns, alone and in teams](../learn/generative-ai/agent-and-multi-agent-patterns.mdx),
+[Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx),
 [Agent memory](../learn/generative-ai/agent-memory.mdx),
-[RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx), and
+[Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx), and
 [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
 [Lab 22](../practice/labs/lab-22-human-approval-for-agent-actions.md) runs the core action mechanisms
 (approval records bound to arguments, expiry, two-person approval, idempotent execution, a
@@ -112,7 +111,7 @@ account takeover, which is why they stay with trained people and stronger identi
 
 NFR-1 is zero, not a rate: one credit applied to the wrong account, or one plan changed by someone
 who is not the account holder, is an incident Lumora must report internally and correct. As in
-[case study 16](./enterprise-document-rag-with-access-control.md), a zero target becomes a property
+[Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx), a zero target becomes a property
 to test continuously, which is why reconciliation runs daily rather than at audit time.
 
 ## Workload assumptions and capacity estimates
@@ -173,7 +172,7 @@ Option B. The rule in one sentence: **the model may say anything (after guards) 
 but only the action service can change an account, and only for the verified customer of this session,
 for the exact arguments the customer confirmed and any required human approved.**
 
-**Figure 1 — System context (C4 level 1).** The assistant sits between customers and Lumora's systems
+**Figure 1: System context (C4 level 1).** The assistant sits between customers and Lumora's systems
 of record; humans stay reachable through the contact centre.
 
 ```mermaid title="System context (C4 level 1)"
@@ -198,7 +197,7 @@ flowchart TB
 How to read it: customers never reach billing directly, and the model endpoint never reaches
 anything: it returns text and tool-call requests, which the assistant's services decide whether to act on.
 
-**Figure 2 — Containers (C4 level 2).** Conversation path on top, actions and handoff in the middle,
+**Figure 2: Containers (C4 level 2).** Conversation path on top, actions and handoff in the middle,
 evidence at the bottom.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -243,7 +242,7 @@ an account.
 - **Conversation orchestrator:** a ReAct-style loop (reason, act, observe; see Yao et al.) with hard
   limits (L-10), the handoff trigger rules, and a **conversation state** object: verification level,
   detected intents, failure counters, pending actions. It is the agent runtime of
-  [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx).
+  [The agent runtime](../learn/generative-ai/agent-components-and-runtime.mdx).
 - **Guard service:** an input classifier for sensitive intents and injection patterns, PII redaction
   before anything is logged, and output checks (no links outside `lumora.example`, no account data
   for an unverified session, no promises of credits the action service has not created).
@@ -255,7 +254,7 @@ an account.
 - **Handoff service:** builds the handoff packet, picks the queue by skill and intent, reports wait
   time, books callbacks out of hours.
 
-**Figure 3 — Deployment.** One in-country region, three zones; the model endpoint is reached over a
+**Figure 3: Deployment.** One in-country region, three zones; the model endpoint is reached over a
 private connection.
 
 ```mermaid title="Deployment"
@@ -300,7 +299,7 @@ retention in a separate account that the application identities can append to bu
 
 ### Happy path: a plan change with step-up and confirmation
 
-**Figure 4 — A verified customer moves to a cheaper plan.** The model proposes; the action service
+**Figure 4: A verified customer moves to a cheaper plan.** The model proposes; the action service
 renders the confirmation card, checks the step-up, and executes the exact stored arguments.
 
 ```mermaid title="A verified customer moves to a cheaper plan"
@@ -343,7 +342,7 @@ A customer had no data for two days. The network status service confirms an outa
 one day; the customer asks for a credit of 25.00. The policy allows 10.00 automatically for a
 confirmed outage, so the credit needs a human agent's approval.
 
-**Figure 5 — Handoff with context and a pending action.** The human agent receives the packet and the
+**Figure 5: Handoff with context and a pending action.** The human agent receives the packet and the
 pending action record, and approves or changes it.
 
 ```mermaid title="Handoff with context and a pending action"
@@ -392,7 +391,7 @@ it is never the only path.
 
 ### Failure path: a lost response from billing and an injection attempt
 
-**Figure 6 — Billing times out after committing a credit, then the customer tries to redirect it.**
+**Figure 6: Billing times out after committing a credit, then the customer tries to redirect it.**
 The retry is idempotent; the redirect fails at the tool and action layers, not because the model
 refused.
 
@@ -424,7 +423,7 @@ deterministic one). Even if the guard missed it and the model complied, the seco
 
 ## Data model and storage decisions
 
-**Figure 7 — Conversations, actions, approvals, handoffs, and audit entries.**
+**Figure 7: Conversations, actions, approvals, handoffs, and audit entries.**
 
 ```mermaid title="Conversations, actions, approvals, handoffs, and audit entries"
 erDiagram
@@ -689,13 +688,13 @@ in language, where certification of every path matters more than coverage.
 
 ## Related topics
 
-- **Before:** [Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx); [Tools and actions](../learn/generative-ai/tools-and-actions.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Lab 22: Add human approval before an agent performs a simulated write action](../practice/labs/lab-22-human-approval-for-agent-actions.md).
-- **Alongside:** [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Agent and multi-agent patterns](../learn/generative-ai/agent-and-multi-agent-patterns.mdx); [Agent memory](../learn/generative-ai/agent-memory.mdx); [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md).
-- **Next:** [AI platform and LLMOps](../learn/generative-ai/index.md);
+- **Before:** [What an AI agent is](../learn/generative-ai/agent-fundamentals.mdx); [Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Lab 22: Add human approval before an agent performs a simulated write action](../practice/labs/lab-22-human-approval-for-agent-actions.md).
+- **Alongside:** [The agent runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Agent patterns, alone and in teams](../learn/generative-ai/agent-and-multi-agent-patterns.mdx); [Agent memory](../learn/generative-ai/agent-memory.mdx); [Agents that work for days](../learn/generative-ai/advanced-and-long-running-agents.mdx); [Lab 23: agent traces, tokens, and cost](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx); [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Transactions across services](../learn/distributed-systems/transactions-and-sagas.mdx); [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx).
+- **Next:** [Generative AI](../learn/generative-ai/index.md);
   [AI evaluation](../learn/generative-ai/ai-evaluation.mdx);
   [AI observability](../learn/generative-ai/ai-observability.mdx);
   [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx);
-  [advanced AI architectures](../learn/generative-ai/reasoning-models.mdx).
+  [Reasoning models and thinking longer](../learn/generative-ai/reasoning-models.mdx).
 
 ## References
 

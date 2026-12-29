@@ -22,12 +22,11 @@ because absolute times depend on the machine.
 
 ## Concepts practiced
 
-- B-tree indexes, composite column order, covering indexes, selectivity, and reading plans from
-  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx).
-- Index and partition design for the Tracking Event Store from
-  [Advanced database architecture](../../learn/data/advanced-databases.mdx).
-- Measuring medians and comparing ratios from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
+- Composite column order, covering indexes, reading plans, and the write cost of an index from
+  [Indexes and query plans](../../learn/data/indexes-and-query-plans.mdx).
+- B-trees, the structure behind these indexes, from
+  [How databases store data on disk](../../learn/data/storage-engines.mdx).
+- Measuring medians and comparing ratios.
 
 ## Prerequisites
 
@@ -65,7 +64,7 @@ memory for under a minute.
 | `lab06_data.py` | `SCHEMA` (one table, no addresses or customer data) and `generate()` (8 scans per shipment over a 180-day window) |
 | `lab06_plans.py` | `plan()` (runs `EXPLAIN QUERY PLAN`), `bench()` (median time per query), and one `step_*` function per exercise step |
 
-**Figure 1 — What each step changes.** Every step starts from the bare table, creates only the
+**Figure 1: What each step changes.** Every step starts from the bare table, creates only the
 indexes it needs, prints the plan, and times the query.
 
 ```mermaid title="What each step changes"
@@ -87,7 +86,7 @@ inserts the same rows into new tables to compare write cost.
 Run every step at once with `python3 lab06_plans.py`, or one at a time with `--step N` (each run
 rebuilds the data first). Before each step, write down the plan you expect.
 
-### Step 1 — Look at the data
+### Step 1: Look at the data
 
 ```bash
 python3 lab06_data.py
@@ -98,7 +97,7 @@ Note the row count, the date range, and the table size in pages. `event_id` is a
 KEY`, which in SQLite is the rowid: the table itself is a B-tree keyed by it, and it is the only
 index at this point.
 
-### Step 2 — Full scan versus index search
+### Step 2: Full scan versus index search
 
 ```bash
 python3 lab06_plans.py --step 2
@@ -109,7 +108,7 @@ The query is "all events for shipment 1042". Read the two plans: `SCAN scan_even
 matches. How many times faster is the search on your machine? Why would the ratio grow if the table
 were ten times larger?
 
-### Step 3 — Composite index column order
+### Step 3: Composite index column order
 
 ```bash
 python3 lab06_plans.py --step 3
@@ -121,7 +120,7 @@ on `received_at`. It runs once with only `(received_at, carrier_id)` and once wi
 `(carrier_id=? AND received_at>?)`. Then compare the "index entries walked" line. Which order lets
 the search stop at the first entry that no longer matches?
 
-### Step 4 — Covering index
+### Step 4: Covering index
 
 ```bash
 python3 lab06_plans.py --step 4
@@ -132,7 +131,7 @@ The query returns `received_at` and `status` for the same carrier and week. With
 to fetch `status`. With `(carrier_id, received_at, status)` it says `USING COVERING INDEX`: the index
 alone answers. What does the covering index cost you in exchange?
 
-### Step 5 — Indexes the planner cannot use
+### Step 5: Indexes the planner cannot use
 
 ```bash
 python3 lab06_plans.py --step 5
@@ -151,7 +150,7 @@ Explain each `SCAN` in one sentence. Query 4 is SQLite-specific: its `LIKE` igno
 and the index is in case-sensitive (binary) order, so the planner cannot turn the prefix into a
 range (see the SQLite optimizer overview in the references).
 
-### Step 6 — ORDER BY from an index versus a temporary B-tree
+### Step 6: ORDER BY from an index versus a temporary B-tree
 
 ```bash
 python3 lab06_plans.py --step 6
@@ -162,7 +161,7 @@ timeline ordered by `occurred_at`, with an index on `(shipment_id)` and then on
 `(shipment_id, occurred_at)`. Which plans contain `USE TEMP B-TREE FOR ORDER BY`? Why does the index
 make the latest-20 query hundreds of times faster but the timeline query only slightly faster?
 
-### Step 7 — The write cost of extra indexes
+### Step 7: The write cost of extra indexes
 
 ```bash
 python3 lab06_plans.py --step 7
@@ -175,7 +174,7 @@ would you drop first if the write rate became the problem, and what query would 
 ## Expected output
 
 Times differ on every machine; plans, row counts, and page counts do not (the data is seeded and
-SQLite has no statistics until `ANALYZE` runs). From a real run on the author's machine:
+SQLite has no statistics until `ANALYZE` runs). From a real run on a laptop:
 
 ```text
 == Step 3 - composite index column order ==
@@ -194,7 +193,7 @@ SQLite has no statistics until `ANALYZE` runs). From a real run on the author's 
   equality-first is 18.2x faster on this machine
 ```
 
-Summary of a correct run (times from the author's machine):
+Summary of a correct run (times from the same laptop):
 
 | Step | Plan before | Plan after | Ratio observed |
 |---|---|---|---|
@@ -292,7 +291,7 @@ pages still visit the table), `Bitmap Heap Scan` for many matches, and `Sort` wh
 data grows, unlike this lab's statistics-free SQLite.
 
 ```sql
--- Equivalent statements; not executed by the author.
+-- Equivalent statements; not executed.
 CREATE INDEX idx_carrier_recv ON scan_events (carrier_id, received_at);
 CREATE INDEX idx_carrier_recv_status ON scan_events (carrier_id, received_at) INCLUDE (status);
 CREATE INDEX idx_recv_day ON scan_events (((received_at AT TIME ZONE 'UTC')::date));
@@ -304,7 +303,7 @@ WHERE carrier_id = 7 AND received_at >= '2026-11-17';
 
 :::note[Not executed]
 
-The author had no PostgreSQL server in the lab environment. The `INCLUDE` clause adds non-key
+These statements were not run on a PostgreSQL server. The `INCLUDE` clause adds non-key
 columns to a B-tree index for index-only scans; `text_pattern_ops` lets a B-tree serve
 `LIKE 'prefix%'` when the database collation is not `C`; an expression index must use
 immutable functions, which is why the example casts with an explicit time zone. Expected, not
@@ -328,11 +327,11 @@ observed: `Index Only Scan` for the covering query after a `VACUUM`, and `Index 
 
 | Source | Type | Checked |
 |---|---|---|
-| [The EXPLAIN QUERY PLAN Command](https://www.sqlite.org/eqp.html) — SQLite | Official documentation (plan output, covering index, temp B-tree) | 2026-11-27 |
-| [Query Planning](https://www.sqlite.org/queryplanner.html) — SQLite | Official documentation (how indexes, covering indexes, and sorting work) | 2026-11-27 |
-| [The SQLite Query Optimizer Overview](https://www.sqlite.org/optoverview.html) — SQLite | Official documentation (LIKE and GLOB optimization rules) | 2026-11-27 |
-| [Indexes On Expressions](https://www.sqlite.org/expridx.html) — SQLite | Official documentation | 2026-11-27 |
-| [`sqlite3` — DB-API 2.0 interface for SQLite databases](https://docs.python.org/3/library/sqlite3.html) — Python documentation | Official documentation (`cached_statements`) | 2026-11-27 |
-| [Using EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html) — PostgreSQL documentation | Official documentation | 2026-11-27 |
-| [Index-Only Scans and Covering Indexes](https://www.postgresql.org/docs/current/indexes-index-only-scans.html) — PostgreSQL documentation | Official documentation (`INCLUDE`, visibility map) | 2026-11-27 |
+| [The EXPLAIN QUERY PLAN Command](https://www.sqlite.org/eqp.html), SQLite | Official documentation (plan output, covering index, temp B-tree) | 2026-11-27 |
+| [Query Planning](https://www.sqlite.org/queryplanner.html), SQLite | Official documentation (how indexes, covering indexes, and sorting work) | 2026-11-27 |
+| [The SQLite Query Optimizer Overview](https://www.sqlite.org/optoverview.html), SQLite | Official documentation (LIKE and GLOB optimization rules) | 2026-11-27 |
+| [Indexes On Expressions](https://www.sqlite.org/expridx.html), SQLite | Official documentation | 2026-11-27 |
+| [`sqlite3` — DB-API 2.0 interface for SQLite databases](https://docs.python.org/3/library/sqlite3.html), Python documentation | Official documentation (`cached_statements`) | 2026-11-27 |
+| [Using EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html), PostgreSQL documentation | Official documentation | 2026-11-27 |
+| [Index-Only Scans and Covering Indexes](https://www.postgresql.org/docs/current/indexes-index-only-scans.html), PostgreSQL documentation | Official documentation (`INCLUDE`, visibility map) | 2026-11-27 |
 | Markus Winand, [Use The Index, Luke](https://use-the-index-luke.com/) | Free online book (SQL indexing) | 2026-11-27 |

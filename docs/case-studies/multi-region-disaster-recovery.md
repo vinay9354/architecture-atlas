@@ -1,5 +1,5 @@
 ---
-title: "Case study 10: Multi-region disaster recovery"
+title: Multi-region disaster recovery
 description: "Marlowe Ticketing must survive losing a region mid on-sale without selling a seat twice: active-active queueing and browsing, a single-writer seat ledger with fenced failover."
 level: advanced
 minutes: 90-120
@@ -13,9 +13,9 @@ checked: 2026-11-27
 > and cost of each.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx),
-[High availability design](../learn/reliability-and-operations/high-availability.mdx), and
-[Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.mdx)
+[Disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx),
+[High availability in numbers](../learn/reliability-and-operations/high-availability.mdx), and
+[Static stability](../learn/reliability-and-operations/failure-containment.mdx)
 without repeating them. Every number is a labelled **Marlowe assumption** or arithmetic from one;
 for prices, quotas, limits, and failover times, check the provider's current documentation.
 
@@ -155,14 +155,14 @@ the fan is told "yours". The only choices are *where* the coordination happens (
 everything, or one writer per partition) and *what the fan sees while it is impossible*
 (sales pause). Options C and D are the two honest answers; the PACELC reading is PC/EC for the
 ledger and PA/EL for everything around it (see
-[Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)).
+[Consistency models](../learn/distributed-systems/consistency-models.mdx)).
 
 ## Chosen architecture and rationale
 
 Option C. The rule is one sentence: **if a request can change who owns a seat or who is charged, it
 goes to the single writer; everything else is served by whichever region is closer and healthy.**
 
-**Figure 1 — System context (C4 level 1).** Marlowe, its users, and the external systems on the
+**Figure 1: System context (C4 level 1).** Marlowe, its users, and the external systems on the
 purchase path.
 
 ```mermaid title="System context (C4 level 1)"
@@ -185,7 +185,7 @@ How to read it: the dashed arrow never touches Marlowe, so card data is out of s
 one external system on the purchase path, and it becomes the second source of truth in the failure
 path.
 
-**Figure 2 — Containers (C4 level 2), grouped by replication regime.** The top group runs in both
+**Figure 2: Containers (C4 level 2), grouped by replication regime.** The top group runs in both
 regions and serves from both; the bottom group has one writer at a time.
 
 ```mermaid title="Containers (C4 level 2), grouped by replication regime"
@@ -235,7 +235,7 @@ re-checks on the writer.
 - **Gate scanners** download a signed manifest per event and scan offline (NFR-7): the venue's
   front door does not depend on either region being up at 7 p.m.
 
-**Figure 3 — Deployment across two regions and a witness.** Normal state, with region A holding the
+**Figure 3: Deployment across two regions and a witness.** Normal state, with region A holding the
 writer lease.
 
 ```mermaid title="Deployment across two regions and a witness"
@@ -285,7 +285,7 @@ Names checked against each provider's documentation on 2026-11-27; products chan
 
 ### Happy path: hold, pay, confirm
 
-**Figure 4 — A purchase during an on-sale.** The wait for region B is the line that buys RPO 0 for
+**Figure 4: A purchase during an on-sale.** The wait for region B is the line that buys RPO 0 for
 confirmations.
 
 ```mermaid title="A purchase during an on-sale"
@@ -326,7 +326,7 @@ it, with a 10 s time box. If the wait times out, the order stays `pending` and t
 
 ### Failure path: region A lost ten minutes into an on-sale
 
-**Figure 5 — Region A becomes unreachable at peak.** Read paths shift on their own; the writer moves
+**Figure 5: Region A becomes unreachable at peak.** Read paths shift on their own; the writer moves
 only on the IC's decision, after the old writer's lease has expired.
 
 ```mermaid title="Region A becomes unreachable at peak"
@@ -391,7 +391,7 @@ not all race the clock when sales resume.
 
 ### Failover critical path
 
-**Figure 6 — Sales failover during an on-sale, minutes after the failure.** The war room is already
+**Figure 6: Sales failover during an on-sale, minutes after the failure.** The war room is already
 staffed, so detection and decision are short; every bar is an assumption until a game day measures
 it.
 
@@ -507,7 +507,7 @@ C-3's "list authorizations by time" matters. The promoter is told before the mod
 
 ### Failback
 
-**Figure 7 — Failback as a planned switchover.** Regions are symmetric, so returning is optional and
+**Figure 7: Failback as a planned switchover.** Regions are symmetric, so returning is optional and
 never urgent.
 
 ```mermaid title="Failback as a planned switchover"
@@ -689,8 +689,8 @@ work for reserved seats, where each seat is unique.
 
 ## Related topics
 
-- **Before:** [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx); [High availability design](../learn/reliability-and-operations/high-availability.mdx); [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx); [Case study 01](./highly-available-three-tier-web-application.md) (the single-region baseline).
-- **Alongside:** [Advanced resilience and failure containment](../learn/reliability-and-operations/failure-containment.mdx); [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Reliability engineering](../learn/reliability-and-operations/reliability-engineering.mdx) (game days); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Exercise: multi-region disaster recovery](../practice/design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
+- **Before:** [Disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx); [High availability in numbers](../learn/reliability-and-operations/high-availability.mdx); [Consistency models](../learn/distributed-systems/consistency-models.mdx); [Highly available three-tier web application](./highly-available-three-tier-web-application.md) (the single-region baseline).
+- **Alongside:** [Static stability](../learn/reliability-and-operations/failure-containment.mdx); [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx); [Transactions across services](../learn/distributed-systems/transactions-and-sagas.mdx); [Chaos experiments and game days](../learn/reliability-and-operations/reliability-engineering.mdx) (game days); [Running an incident](../learn/reliability-and-operations/incidents-and-sre.mdx); [What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx); [Exercise: multi-region disaster recovery](../practice/design-exercises/multi-region-disaster-recovery.md) (the portfolio-wide version for AtlasMart).
 - **Next:** [NoSQL and multi-region data stores](../learn/data/nosql-databases.mdx);
   [event-driven architecture](../learn/software-and-apis/event-driven-architecture.mdx).
 
@@ -698,11 +698,11 @@ work for reserved seats, where each seat is unique.
 
 | Source | Type | Checked |
 |---|---|---|
-| [Disaster recovery options in the cloud](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html) — AWS whitepaper *Disaster Recovery of Workloads on AWS* | Whitepaper (warm standby, hot standby, multi-site) | 2026-11-27 |
-| [Architecture strategies for designing for redundancy](https://learn.microsoft.com/en-us/azure/well-architected/reliability/highly-available-multi-region-design) — Microsoft Azure Well-Architected Framework | Official guidance (multi-region active-active and active-passive) | 2026-11-27 |
-| [Disaster recovery planning guide](https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide) — Google Cloud Architecture Center | Official guidance | 2026-11-27 |
+| [Disaster recovery options in the cloud](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html), AWS whitepaper *Disaster Recovery of Workloads on AWS* | Whitepaper (warm standby, hot standby, multi-site) | 2026-11-27 |
+| [Architecture strategies for designing for redundancy](https://learn.microsoft.com/en-us/azure/well-architected/reliability/highly-available-multi-region-design), Microsoft Azure Well-Architected Framework | Official guidance (multi-region active-active and active-passive) | 2026-11-27 |
+| [Disaster recovery planning guide](https://docs.cloud.google.com/architecture/dr-scenarios-planning-guide), Google Cloud Architecture Center | Official guidance | 2026-11-27 |
 | Peter Bailis et al., [Coordination Avoidance in Database Systems](https://arxiv.org/abs/1402.2237) (VLDB 2015, extended version on arXiv) | Research paper (which invariants need coordination; uniqueness does) | 2026-11-27 |
 | Martin Kleppmann, [How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) | Article (leases, clock assumptions, fencing tokens) | 2026-11-27 |
-| [Managing Critical State: Distributed Consensus for Reliability](https://sre.google/sre-book/managing-critical-state/) — Google SRE book | Book chapter (split brain, leader election across sites) | 2026-11-27 |
+| [Managing Critical State: Distributed Consensus for Reliability](https://sre.google/sre-book/managing-critical-state/), Google SRE book | Book chapter (split brain, leader election across sites) | 2026-11-27 |
 | PostgreSQL documentation: [SELECT, the locking clause (`SKIP LOCKED`)](https://www.postgresql.org/docs/current/sql-select.html), [system administration functions (`pg_last_wal_replay_lsn`)](https://www.postgresql.org/docs/current/functions-admin.html), [replication settings (`synchronous_commit`)](https://www.postgresql.org/docs/current/runtime-config-replication.html) | Official documentation | 2026-11-27 |
 | Equivalence table: [AWS Global Accelerator](https://docs.aws.amazon.com/global-accelerator/latest/dg/what-is-global-accelerator.html), [Creating Amazon Route 53 health checks (DNS failover)](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover.html), [Azure Front Door](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-overview), [Azure Traffic Manager](https://learn.microsoft.com/en-us/azure/traffic-manager/traffic-manager-overview), [Application Load Balancer overview](https://cloud.google.com/load-balancing/docs/application-load-balancer), [Configure DNS routing policies and health checks](https://cloud.google.com/dns/docs/zones/manage-routing-policies) | Official documentation | 2026-11-27 |

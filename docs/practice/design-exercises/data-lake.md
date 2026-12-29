@@ -92,7 +92,8 @@ path, and a cost line per workload.
 
 ### Stated assumptions
 
-Values from earlier pages are cited; new ones are **exercise assumptions**.
+The basic numbers of AtlasMart are on [its own page](../../case-studies/atlasmart.md). All other values are
+assumptions for this exercise.
 
 | Id | Assumption | Value |
 |---|---|---|
@@ -102,12 +103,12 @@ Values from earlier pages are cited; new ones are **exercise assumptions**.
 | A4 | Tracking events (existing) | 480,000 a day × 500 B |
 | A5 | Columnar compressed size relative to raw JSON (assumption; measure on a sample) | 25% |
 | A6 | Retention (existing, plus assumptions) | Bronze 90 days for all sources; Silver clickstream 13 months (assumption); Silver orders 7 years (assumption); tracking 180 days after delivery; Gold 25 months |
-| A7 | Bronze writer tasks reading the clickstream topic (assumption; the topic itself has 24 partitions, from the event streaming page) | 12 |
+| A7 | Bronze writer tasks reading the clickstream topic (assumption; the topic itself has 24 partitions) | 12 |
 | A8 | Transform throughput (illustrative; measure) | 2 GB of raw input per vCPU-hour for parse, clean, deduplicate, pseudonymize |
 | A9 | Target data file size after compaction (assumption) | 128 MB |
 | A10 | Active products (assumption) | 50,000 |
 | A11 | Interactive SQL pool (assumption) | 16 vCPU, 10 hours a day, 22 working days a month |
-| A12 | Existing delivery-performance batch ([sustainability page](../../learn/reliability-and-operations/sustainable-architecture.mdx)) | 16 vCPU × 4 h = 64 vCPU-hours a night, due by 16:00 |
+| A12 | Existing delivery-performance batch (assumption) | 16 vCPU × 4 h = 64 vCPU-hours a night, due by 16:00 |
 | A13 | Cost rate (illustrative) | 1 vCPU-hour = 1 CU |
 
 ### The estimate
@@ -199,7 +200,7 @@ is not.
 
 ### Containers
 
-**Figure 1 — Container diagram for the AtlasMart analytics platform.** C4-style container view;
+**Figure 1: Container diagram for the AtlasMart analytics platform.** C4-style container view;
 cylinders are data stores; the OMS is owned by another team.
 
 ```mermaid title="Container diagram for the AtlasMart analytics platform"
@@ -256,7 +257,7 @@ catalog. Nothing reads the OMS directly any more.
 The rule that makes the layers useful is that **each layer has a different promise**: Bronze
 promises completeness (nothing received is lost, so anything can be rebuilt), Silver promises
 correctness and documented meaning, Gold promises stable business definitions. See
-[Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
+[Warehouse, lake or lakehouse](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
 for the pattern in general.
 
 ### Why an open table format
@@ -273,8 +274,8 @@ are expired. That last point is the one that matters for privacy (see erasure be
 
 The reference does not depend on which of the three formats is used; choose by which engines and
 catalogs the platform runs, and check each engine's current support for row-level deletes and
-schema evolution in the format's documentation. Mechanics are on
-[Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx).
+schema evolution in the format's documentation. How they work is in
+[Open table formats](../../learn/data/open-table-formats.mdx).
 
 ### Ingestion
 
@@ -295,7 +296,7 @@ schema evolution in the format's documentation. Mechanics are on
 - **Why the event log, not direct writes to storage.** It decouples the apps and databases from
   the lakehouse (a stalled writer loses nothing for 7 days), and the same topics later feed the
   [real-time analytics](./real-time-analytics.md) path. See
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
+  [Event streaming with a log](../../learn/software-and-apis/event-streaming.mdx).
 
 ### Pseudonymization before Silver
 
@@ -314,7 +315,7 @@ need-to-know access; only Gold aggregates are designed to be non-personal (no ps
 published cell describing fewer than 10 customers, an assumption). The techniques are compared on
 [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
 
-**Figure 2 — Layers, trust boundaries, and who can read what.** The pseudonymization step is the
+**Figure 2: Layers, trust boundaries, and who can read what.** The pseudonymization step is the
 boundary between data few people can see and data many people can see.
 
 ```mermaid title="Layers, trust boundaries, and who can read what"
@@ -353,7 +354,7 @@ answer "which dashboards use this column?" before a producer changes it.
 A **data product contract** is required before a Silver table is published: schema, owner, freshness
 objective, quality checks, classification, retention. The orders team, not the platform team, owns
 the orders data product; the platform team owns the template, the checks runner, and the storage.
-This is the light version of [data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
+This is the light version of [data mesh](../../learn/data/data-mesh.mdx)
 that a 4-engineer platform team can support.
 
 Access is granted by **role and tag**, not table by table: roles for ingestion, transforms (one
@@ -377,7 +378,7 @@ A delete in an open table format writes a new snapshot; the old data files remai
 older snapshots until those expire and the files are removed. Retention and erasure are therefore
 complete only after **snapshot expiry and file cleanup**, which here happen within 7 days.
 
-**Figure 3 — Erasure across the layers.** The erasure ledger is what stops a rebuild from bringing
+**Figure 3: Erasure across the layers.** The erasure ledger is what stops a rebuild from bringing
 the customer back.
 
 ```mermaid title="Erasure across the layers"
@@ -411,7 +412,7 @@ every query, so queries slow down and request charges rise even though the data 
 design attacks it three ways: commit every 5 minutes (enough for NFR-1), compact each closed day
 into files near 128 MB (32 a day), and expire snapshots so the replaced small files can be deleted.
 
-**Figure 4 — The life of a clickstream data file.** Every file passes through these states; a
+**Figure 4: The life of a clickstream data file.** Every file passes through these states; a
 platform that never runs the last three keeps every byte it ever wrote.
 
 ```mermaid title="The life of a clickstream data file"
@@ -461,7 +462,7 @@ the largest batch job is the inherited delivery-performance batch (64 of 112 vCP
 which once it reads 46 GB of compact Silver tables instead of the OMS is worth profiling. Storage
 (about 2 TB plus snapshots) and object-store requests are priced with the provider's calculator;
 the small-files plan matters for the request line. Showback by query tag gives each consuming team
-its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx)).
+its share of the SQL pool (see [Who spends what, and is it worth it?](../../learn/reliability-and-operations/unit-cost-and-allocation.mdx)).
 
 ## Alternatives and trade-offs
 
@@ -541,24 +542,18 @@ its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliab
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
-  — the medallion layers and data products in general.
-- [Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx)
-  — Spark, snapshots, compaction, and schema evolution.
-- [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx)
-  and [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx)
-  — pipelines, quality checks, catalogs, lineage.
-- [OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx)
-  — the star schemas in Gold.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) —
-  pseudonymization, retention, deletion ledgers.
-- [CDC pipeline exercise](./cdc-pipeline.md), [Real-time analytics exercise](./real-time-analytics.md),
-  and [Data platform exercises](./data-platform-exercises.md) — the neighbouring exercises.
-- [Case study 12: data lakehouse with batch and streaming ingestion](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md)
-  — the same pattern for a different company.
-- **Next:** [classical machine learning including recommendations](../../learn/ai-and-machine-learning/classical-machine-learning.mdx);
-  [ML lifecycle and feature stores](../../learn/ai-and-machine-learning/ml-lifecycle.mdx).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Warehouse, lake or lakehouse](../../learn/data/warehouses-lakes-and-lakehouses.mdx): the three layers in general.
+- [Open table formats](../../learn/data/open-table-formats.mdx): snapshots, compaction, and changing columns.
+- [Processing data on many machines](../../learn/data/processing-engines-and-table-formats.mdx): engines such as Spark.
+- [Data pipelines](../../learn/data/data-pipelines.mdx): loading and checking data.
+- [Data models, owners and catalogs](../../learn/data/data-modeling-and-governance.mdx): owners, catalogs, and lineage.
+- [Star schemas for reports](../../learn/data/analytics-and-dimensional-modeling.mdx): the star schemas in Gold.
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx): pseudonyms, and deletion that lasts.
+- [Data lakehouse with batch and streaming ingestion](../../case-studies/data-lakehouse-with-batch-and-streaming-ingestion.md): the same pattern for another company.
+- [CDC pipeline exercise](./cdc-pipeline.md)
+- [Real-time analytics exercise](./real-time-analytics.md)
+- [Data platform exercises](./data-platform-exercises.md)
 
 ## References
 
@@ -567,8 +562,8 @@ its share of the SQL pool (see [Cloud cost models and FinOps](../../learn/reliab
 | Michael Armbrust, Ali Ghodsi, Reynold Xin, and Matei Zaharia, [Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf), CIDR 2021 | Paper (the lakehouse argument) | 2026-11-27 |
 | Michael Armbrust et al., [Delta Lake: High-Performance ACID Table Storage over Cloud Object Stores](https://www.vldb.org/pvldb/vol13/p3411-armbrust.pdf), PVLDB 13(12), 2020 | Paper (transaction log over object storage, small-file and metadata problems) | 2026-11-27 |
 | Apache Iceberg: [Table Spec](https://iceberg.apache.org/spec/), [Maintenance](https://iceberg.apache.org/docs/latest/maintenance/), and [Evolution](https://iceberg.apache.org/docs/latest/evolution/); [Delta Lake documentation](https://docs.delta.io/latest/delta-intro.html); [Apache Hudi overview](https://hudi.apache.org/docs/overview) | Official documentation (snapshots, snapshot expiry, compaction, orphan files, schema evolution) | 2026-11-27 |
-| [Apache Parquet documentation](https://parquet.apache.org/docs/) — Apache Software Foundation | Official documentation (columnar file format) | 2026-11-27 |
-| [Logical replication: Column Lists](https://www.postgresql.org/docs/current/logical-replication-col-lists.html) — PostgreSQL documentation | Official documentation (publishing only listed columns; later columns not added automatically) | 2026-11-27 |
-| [What is the medallion lakehouse architecture?](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion) — Microsoft Learn (Azure Databricks) | Vendor documentation (Bronze, Silver, Gold layers) | 2026-11-27 |
-| [Guidelines 01/2025 on Pseudonymisation](https://www.edpb.europa.eu/our-work-tools/documents/public-consultations/2025/guidelines-012025-pseudonymisation_en) — European Data Protection Board | Regulatory guidance (pseudonymised data remains personal data; keyed techniques) | 2026-11-27 |
-| [About OpenLineage](https://openlineage.io/docs/) — OpenLineage project | Open standard documentation (lineage events from jobs) | 2026-11-27 |
+| [Apache Parquet documentation](https://parquet.apache.org/docs/), Apache Software Foundation | Official documentation (columnar file format) | 2026-11-27 |
+| [Logical replication: Column Lists](https://www.postgresql.org/docs/current/logical-replication-col-lists.html), PostgreSQL documentation | Official documentation (publishing only listed columns; later columns not added automatically) | 2026-11-27 |
+| [What is the medallion lakehouse architecture?](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion), Microsoft Learn (Azure Databricks) | Vendor documentation (Bronze, Silver, Gold layers) | 2026-11-27 |
+| [Guidelines 01/2025 on Pseudonymisation](https://www.edpb.europa.eu/our-work-tools/documents/public-consultations/2025/guidelines-012025-pseudonymisation_en), European Data Protection Board | Regulatory guidance (pseudonymised data remains personal data; keyed techniques) | 2026-11-27 |
+| [About OpenLineage](https://openlineage.io/docs/), OpenLineage project | Open standard documentation (lineage events from jobs) | 2026-11-27 |

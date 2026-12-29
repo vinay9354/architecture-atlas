@@ -24,12 +24,12 @@ predict database load and average latency.
 
 ## Concepts practiced
 
-- Cache-aside, TTL, delete-on-write invalidation, LRU eviction, stampedes, and hot keys from
-  [Caching architecture](../../learn/data/caching.mdx).
-- Working set and read rate from [Capacity estimation](../../learn/system-design/capacity-estimation.mdx).
-- Average latency as a weighted mix of fast and slow paths from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
-- Bounded staleness from [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx).
+- Cache-aside, TTL, delete-on-write invalidation, and LRU eviction from
+  [Caching](../../learn/data/caching.mdx).
+- Stampedes, single-flight, and jittered TTLs from
+  [Cache tiers and hot keys](../../learn/system-design/cache-tiers-and-hot-keys.mdx).
+- Average latency as a weighted mix of fast and slow paths.
+- Bounded staleness from [Consistency models](../../learn/distributed-systems/consistency-models.mdx).
 
 ## Prerequisites
 
@@ -66,30 +66,31 @@ Free, and safe to run: only this machine, no network, no account. It writes no f
 | `lab02_cache_aside.py` | `simulate()`: the read path, delete-on-write, single-flight, and how stale reads are counted |
 | `lab02_run.py` | The five experiments and the arithmetic model |
 
-The AtlasMart framing, with lab assumptions labelled:
+The inputs. The AtlasMart figures come from its [case page](../../case-studies/atlasmart.md):
 
 | Input | Default | Source |
 |---|---|---|
 | Tracking reads | 210 per second | AtlasMart sale-day design peak |
 | Carrier scans (status changes) | 70 per second, uniform over shipments | AtlasMart scan-event peak |
-| Status Cache TTL | 30 s, delete-on-write from the Event Processor | AtlasMart design ([caching page](../../learn/data/caching.mdx)) |
-| Cached entry size | 4 KB | Capacity page |
+| Status Cache TTL | 30 s | AtlasMart |
+| Invalidation | delete-on-write from the Event Processor | Lab assumption |
+| Cached entry size | 4 KB | Lab assumption |
 | Shipments in the lab | 50,000 (a sample of the 300,000 in transit) | Lab assumption |
 | Popularity | Zipf-like, exponent 1.0 | Lab assumption (a skewed burst: campaign, sale day) |
 | Cache hit / database read | 1 ms / 20 ms | Lab assumptions |
-| Viral shipment | 150 reads/s, 200 ms database read | Caching page's illustrative hot key; the 200 ms is a lab assumption |
+| Viral shipment | 150 reads/s, 200 ms database read | Lab assumptions |
 | Campaign | 2,000 customers in 1 s, page refresh every 5 s on average | Lab assumption |
 
 :::note[Why a skewed workload]
 
-The [caching page](../../learn/data/caching.mdx) found that AtlasMart's
-*average* tracking reads (about four per shipment per day, hours apart) cache poorly with a 30 s
-TTL, and that the Status Cache exists for bursts and hot keys. This lab replays the burst case,
-where popularity is skewed, so that cache behavior is visible.
+On an average day each AtlasMart shipment is read about four times, hours apart, so a 30 s TTL
+produces [almost no hits](../../learn/data/caching.mdx#does-it-help-calculate-first). The Status Cache
+is there for bursts and hot keys. This lab replays such a burst, where a few shipments get most of
+the reads.
 
 :::
 
-**Figure 1 — The read path this lab simulates.** Single-flight is a switch; the database query takes
+**Figure 1: The read path this lab simulates.** Single-flight is a switch; the database query takes
 `db_ms` of simulated time, and the cache is filled only when it finishes.
 
 ```mermaid title="The read path this lab simulates"
@@ -117,7 +118,7 @@ by the older value when the slow query finishes.
 
 ## Exercise
 
-### Step 1 — The cache's rules
+### Step 1: The cache's rules
 
 ```bash
 python3 lab02_cache.py
@@ -127,7 +128,7 @@ Predict before running: in a full two-slot cache holding `SHP-1` and `SHP-2`, wh
 read, which entry does inserting `SHP-3` evict? Is an entry written at t = 0 with a 30 s TTL still
 served at t = 30.0 s? Then explain why an expired entry can still occupy a slot.
 
-### Step 2 — The workload's skew
+### Step 2: The workload's skew
 
 ```bash
 python3 lab02_workload.py
@@ -136,7 +137,7 @@ python3 lab02_workload.py
 What share of reads goes to the top 100 shipments (0.2% of keys)? To the top 5,000? Keep the second
 number; Step 3 compares it with a hit ratio.
 
-### Step 3 — Hit ratio versus cache size
+### Step 3: Hit ratio versus cache size
 
 ```bash
 python3 lab02_run.py size
@@ -152,7 +153,7 @@ delete-on-write. Answer in writing:
 4. How many bytes of cache does it take to reach the ceiling, and how does that compare with the
    Status Cache's 1.8 GB?
 
-### Step 4 — TTL, hit ratio, and stale reads
+### Step 4: TTL, hit ratio, and stale reads
 
 ```bash
 python3 lab02_run.py ttl
@@ -163,10 +164,10 @@ is stale when the cached version is older than the database's; staleness is how 
 missed version was committed.
 
 1. How do hit ratio and stale reads move as the TTL grows? What bounds the maximum staleness?
-2. NFR-1 requires a status to be visible within 60 s. Which TTL-only settings break it?
+2. AtlasMart wants 99% of scans visible within 60 s ([NFR-1](../../case-studies/atlasmart.md)). Which TTL-only settings break it?
 3. What does delete-on-write cost, and why does it not drive stale reads to exactly zero?
 
-### Step 5 — A stampede on one hot key
+### Step 5: A stampede on one hot key
 
 ```bash
 python3 lab02_run.py stampede
@@ -174,7 +175,7 @@ python3 lab02_run.py stampede
 
 One viral shipment is read 150 times a second for 300 s; its database query takes 200 ms.
 
-**Figure 2 — One expiry without and with single-flight.** Without coalescing, every reader that
+**Figure 2: One expiry without and with single-flight.** Without coalescing, every reader that
 arrives during the 200 ms load also misses.
 
 ```mermaid title="One expiry without and with single-flight"
@@ -200,7 +201,7 @@ sequenceDiagram
 3. Average latency is lower with single-flight although no read became faster than a hit. Why? Why
    is the worst read 201 ms in both runs?
 
-### Step 6 — Many keys expiring together, and jittered TTL
+### Step 6: Many keys expiring together, and jittered TTL
 
 ```bash
 python3 lab02_run.py jitter
@@ -214,7 +215,7 @@ refreshes every 5 s on average. Each customer reads a different shipment, so thi
    ratio?
 3. Would single-flight help here? Why not?
 
-### Step 7 — From hit ratio to backend load and latency
+### Step 7: From hit ratio to backend load and latency
 
 ```bash
 python3 lab02_run.py arithmetic
@@ -348,8 +349,8 @@ predicts database load and mean latency directly.
   once. A real database slows down under 36 concurrent identical queries, so real stampedes hurt
   more than Step 5 shows.
 - One process, one cache, no network: the cache never fails, never times out, and has no per-node
-  hot-key limit. Failure handling (fail-open with a concurrency limit) is on the caching page, not
-  in this lab.
+  hot-key limit. What the database has to carry when the cache itself is gone is not part of this
+  lab.
 - Capacity is counted in entries, not bytes; every entry is assumed to be 4 KB.
 - Expiry is lazy and LRU is exact. Real engines approximate LRU by sampling and also expire entries
   in the background; their eviction documentation describes how.
@@ -360,9 +361,9 @@ predicts database load and mean latency directly.
 
 | Source | Type | Checked |
 |---|---|---|
-| [Key eviction](https://redis.io/docs/latest/develop/reference/eviction/) — Redis documentation | Official documentation (LRU approximation, policies) | 2026-11-27 |
+| [Key eviction](https://redis.io/docs/latest/develop/reference/eviction/), Redis documentation | Official documentation (LRU approximation, policies) | 2026-11-27 |
 | A. Vattani, F. Chierichetti, K. Lowenstein, ["Optimal Probabilistic Cache Stampede Prevention"](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf), PVLDB 8(8), 2015 | Paper (early expiration, Stretch 3) | 2026-11-27 |
 | R. Nishtala et al., ["Scaling Memcache at Facebook"](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala), NSDI 2013 | Paper (leases against stampedes and stale sets) | 2026-11-27 |
-| [`singleflight` package](https://pkg.go.dev/golang.org/x/sync/singleflight) — Go | Library documentation (request coalescing in practice) | 2026-11-27 |
-| [`collections.OrderedDict`](https://docs.python.org/3/library/collections.html) — Python documentation | Official documentation (`move_to_end`, `popitem(last=False)`) | 2026-11-27 |
-| [`random`](https://docs.python.org/3/library/random.html) — Python documentation | Official documentation (seeding, `expovariate`) | 2026-11-27 |
+| [`singleflight` package](https://pkg.go.dev/golang.org/x/sync/singleflight), Go | Library documentation (request coalescing in practice) | 2026-11-27 |
+| [`collections.OrderedDict`](https://docs.python.org/3/library/collections.html), Python documentation | Official documentation (`move_to_end`, `popitem(last=False)`) | 2026-11-27 |
+| [`random`](https://docs.python.org/3/library/random.html), Python documentation | Official documentation (seeding, `expovariate`) | 2026-11-27 |

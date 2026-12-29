@@ -1,0 +1,656 @@
+---
+title: SaaS platform for many customers
+description: How a software company serves 1,950 small firms and six very large ones with one product, keeps their data apart at every layer, and moves a customer while people work.
+level: advanced
+minutes: 50
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseSaas} from '@site/src/viz/scenarios/case-saas';
+
+A plumber with twelve employees pays 300 euros a month for planning software. A power company with 3,000 technicians wants the same software, but on
+its own servers, with its own key, and it pays 69,000. Both use one product, built by one team.
+
+Give everyone what the power company gets, and you look after thousands of copies. Give the power company what the plumber gets, and it does not sign.
+And one thing may never happen: that the plumber sees the addresses of another firm's clients.
+
+**Tessaline** is a fictional company. Its software is for firms that send technicians to their clients: the office plans visits, technicians
+see them on the phone, and a program calculates good routes, each night or, for Enterprise, five times a day. All its numbers are assumptions or are calculated from them, unless a source is
+named.
+
+A **customer** on this page is a firm that has a contract with Tessaline. The technical word is **tenant**, and in code we write `tenant_id`. The people
+who work at a customer are **users**. [Many customers, one system](../learn/software-and-apis/saas-tenancy.mdx) explains the basic models. Here we decide.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [What the platform must do, and what it leaves out](#what-the-platform-must-do-and-what-it-leaves-out) |
+| 3. Scale | [Six customers bring a third of the load](#six-customers-bring-a-third-of-the-load) |
+| 4. Architecture selection | [Small customers share, large ones pay for walls](#small-customers-share-large-ones-pay-for-walls) |
+| 5. Components | [Thirteen cells and one list](#thirteen-cells-and-one-list) |
+| 6. APIs | [A new customer in two minutes](#a-new-customer-in-two-minutes) |
+| 7. Data | [What is stored, and under which key](#what-is-stored-and-under-which-key), [Leaving](#leaving-export-first-then-delete) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Who is asking? Every layer checks](#who-is-asking-every-layer-checks) |
+| 11. Availability and recovery | [What can fail](#what-can-fail) |
+| 12. Performance | [One customer imports 50,000 visits](#one-customer-imports-50000-visits), [Ten times as many customers](#ten-times-as-many-customers) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [One version for all](#one-version-for-all), [Moving a customer while people work](#moving-a-customer-while-people-work) |
+| 15. Cost | [What a customer costs, and what goes on the bill](#what-a-customer-costs-and-what-goes-on-the-bill) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Today all customers share one set of servers and one database. Each query has a condition with the customer's number, written by hand.
+
+- **A test showed foreign technicians.** Someone forgot the condition in a new search, and a colleague noticed it by chance.
+- **A large contract was lost.** The buyer demanded its own database, its own key and data in the EU.
+- **Mondays are slow.** When one customer imports old data, everybody waits.
+- **Nobody knows what a customer costs.** So nobody knows whether the price is right.
+
+| Goal | Number |
+| --- | --- |
+| Foreign data shown to a customer | 0 cases; if it happens, found within 5 minutes |
+| A new small customer can work | 2 minutes after signing up, without our help |
+| Time in which a moving customer cannot save | At most 30 seconds |
+| Costs that can be assigned to a customer | 95% |
+
+## What the platform must do, and what it leaves out
+
+It creates customers, plans visits, stores the technicians' photos, calculates routes, counts usage and writes bills. At the end of a contract, it
+hands over the data and deletes it.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Availability | 99.9% a month; 99.95% for own servers | 99.9% allows 43 minutes in 30 days, and 99.95% allows 22 |
+| Answer time | 300 ms for 95 of 100 requests, measured for each customer | An average over all hides the one who suffers |
+| Protection from others | If one sends 10 times what is allowed, answers for the others get at most 20% slower | Otherwise the loudest customer decides |
+| Place of the data | All of it in the EU or in the US, as chosen | Contracts, and the law on personal data |
+| Data lost if a data center fails; if a region fails | None; at most 15 minutes | A lost visit is a technician at the wrong door |
+
+Left out on purpose: programs written for one customer and servers in the customer's own building. For language models, see the [AI platform with
+governance](./production-ai-platform-with-governance.md).
+
+## Six customers bring a third of the load
+
+| Plan | Customers | Users each | Users | Visits a day, each | Price a month, each |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | 1,950 | 12 | 23,400 | 120 | 12 × 25 = 300 euros |
+| Business | 44 | 150 | 6,600 | 1,500 | 150 × 22 = 3,300 euros |
+| Enterprise | 6 | 3,000 | 18,000 | 15,000 | 3,000 × 18 + 15,000 = 69,000 euros |
+| **Together** | **2,000** | | **48,000** | **390,000 in all** | **1,144,200 euros in all** |
+
+**0.3% of the customers have 37.5% of the users.** This difference shapes the whole design.
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Requests a day | 48,000 users × 400 | 19.2 million |
+| Average in a working day | ÷ 36,000 seconds (10 hours) | 533 per second |
+| Peak | × 2.5 | **1,333 per second** |
+| Of these, Standard, Business, Enterprise | By users | 650, 183 and 500 |
+| Network at peak | 1,333 × 5 KB | 53 Mbit/s |
+| Processor time at peak | 1,333 × 20 ms | 27 processors busy |
+| Visits in the databases | 390,000 × 10 KB × 21 days × 24 months | 2 TB |
+| Photos | 390,000 × 250 KB × 21 × 24 | 49 TB |
+
+Visits and photos are kept for 24 months, for warranty questions. One large server could handle this load. **The difficulty is keeping 2,000 firms
+apart.**
+
+## Small customers share, large ones pay for walls
+
+| | A. All share everything | B. A copy for each customer | C. The plan decides |
+| --- | --- | --- | --- |
+| Enterprise contracts | Impossible | Possible | Possible |
+| Cost of servers for Standard | 1 | 17 times as much | 1 |
+| Databases to change in each release | 1 | 2,000 | 55 |
+| Damage when one system fails | All 2,000 | 1 | At most 500 |
+| What must be built | Little | Full automation | Automation, and a way to move |
+
+The 17 comes from real prices. The smallest copy with two tiny servers and a small database costs about 49 dollars a month (the
+[prices](#servers-photos-and-people) are below). For all Standard customers together, that is 95,700, against 5,700 when they share.
+
+Even 49 of 300 euros would be bearable. **Money alone does not rule out B. Work does.** If one of 500 database changes needs a person, each release
+leaves four customers waiting for repair.
+
+**C wins.** Every customer gets the walls that the plan pays for:
+
+| Part | Standard | Business | Enterprise |
+| --- | --- | --- | --- |
+| Servers | Shared | Shared | Own |
+| Database | Shared tables, `tenant_id` in each row | Own database on a shared server | Own server |
+| Key | Ours | Ours | The customer's |
+| Account and network at the cloud provider | Shared | Shared | Own |
+| Sign-in, customer list, updates, billing | Shared by all | Shared by all | Shared by all |
+
+The last line belongs in the contract: even an Enterprise customer shares something.
+
+The middle plan exists because a customer with its own database can be restored alone, to any minute of the last weeks.
+
+## Thirteen cells and one list
+
+A [cell](../learn/system-design/cell-based-architecture.mdx) is a complete copy of the system for some of the customers. Tessaline has three kinds,
+which all run the same program:
+
+```mermaid title="One entrance, one list, three kinds of cells"
+flowchart TB
+  U["Users: office,<br/>phones, programs"] --> G["Entrance: checks token,<br/>limits, finds the cell"]
+  L[("Customer list:<br/>plan, cell, key")] -->|"copied every<br/>few seconds"| G
+  G --> P["5 shared cells<br/>Standard"]
+  G --> B["2 cells with own<br/>databases, Business"]
+  G --> E["6 own cells<br/>Enterprise"]
+  C["Control: create, move,<br/>delete, count, bill"] --> L
+```
+
+- **Entrance** checks who is asking, applies limits, and passes the request to the right cell. Each region has one.
+- **Customer list** says where each customer lives. The entrance keeps a copy in memory and can work without the list.
+- **Control** creates, moves and deletes customers. It never sees a visit or a photo.
+- **Cell** does the work: program, database, cache, a queue and workers for long tasks.
+
+A shared cell takes at most 500 customers. The 1,073 in the EU need 3 cells with about 358 each, and the 877 in the US need 2 with about 439. Then
+there is one Business cell for each region, and one cell for each of the six.
+
+An address like `https://app.tessaline.example/v1/visits` contains neither the cell nor the plan. So a customer can move, and no program has to
+change.
+
+## Who is asking? Every layer checks
+
+Each layer has its own check, and assumes that the one before has failed.
+
+```mermaid title="The customer's number on its way through the layers"
+flowchart TB
+  A["1. Entrance: number comes<br/>from the signed token"] --> B["2. Program: context,<br/>set once per request"]
+  B --> C["3. Database: shows only<br/>rows of this customer"]
+  B --> D["4. Cache: value carries<br/>its owner"]
+  B --> E["5. Files: key works only<br/>for this customer"]
+  B --> F["6. Queue: message<br/>carries the number"]
+```
+
+| Layer | What it checks | If somebody forgets it here |
+| --- | --- | --- |
+| 1. Entrance | The number comes from the [token](../learn/networking-and-security/oauth-and-openid-connect.mdx), never from the address or the content | The program gets no context and refuses |
+| 2. Program | Every query goes through one library, which takes the number from the context | The database filters |
+| 3. Database | Row-level security in shared tables. The program's role owns nothing and cannot bypass it | Rows of others would be visible only if layer 2 failed as well |
+| 4. Cache | The owner is part of the key **and** of the stored value. On reading, both must match the context | The comparison fails: treated as “not in the cache”, plus an alarm |
+| 5. Files | The path begins with the number, and each customer's files have their own data key | The key service refuses to open the key for another customer |
+| 6. Queue | The worker opens the context from the message, then layers 2 to 5 apply | No context, no work: the message goes aside |
+
+[The lesson](../learn/software-and-apis/saas-tenancy.mdx#the-tenant-travels-with-each-request) explains row-level security. Two decisions are special
+here:
+
+- **Business and Enterprise databases have the same tables and the same rule**, although only one customer is in them. So the program never asks
+  “which plan is this?”, and a move needs no conversion.
+- **Layer 4 exists because layer 3 cannot help it.** A cache sits in front of the database. What it returns, the database never sees. [The failure
+  below](#a-failure-step-by-step-the-foreign-report) shows it.
+
+### How we know that it works
+
+1. **With each build**, a test signs in as customer A and tries every call of the API with numbers of B. The only right answer is 404, “not found”.
+2. **With each change to the database**, a test looks for tables without the rule.
+3. **All day**, two test customers live in each cell that customers share. Every 5 minutes, a small program signs in as each of them and opens every
+   kind of list and report. It knows all its own rows. **Any row that it does not know is an alarm.**
+
+### Who else could get in
+
+| Threat | What stops it |
+| --- | --- |
+| A user's stolen password | Second proof at sign-in; larger customers use their own company's sign-in |
+| Someone tries many visit numbers | Random numbers, 404, and an alarm after 30 misses in 5 minutes |
+| Our own support staff | Access to one customer for one hour, with a support case, and written down. The six layers apply. Enterprise customers must agree first |
+| A technician's lost phone | Holds only this week's visits, and can be signed out from the office |
+
+## One customer imports 50,000 visits
+
+A customer whose work slows down the others is called a **noisy neighbor**. A shared cell has three brakes.
+
+**1. A limit for each customer at the entrance.** Standard may send 10 requests per second. A typical customer needs 0.33 at peak. But 500 customers ×
+10 is 5,000 per second, and a shared cell can do 600 at most. Sixty busy customers could fill it, each within its limit.
+
+**2. A fair share when the cell is full.** Above 80% of what the cell can do, customers with more than their share of the requests in progress get the
+answer 429, with a time to try again.
+
+**3. A line for each customer in front of the workers.** In an average cell, the nightly routes of all customers need 390 × 120 visits × 0.5 seconds =
+23,400 seconds of processor time. With 16 workers, that is 24 minutes. One evening, a customer imports 50,000 old visits, and they need 25,000
+seconds:
+
+| | One line for all | A line for each customer |
+| --- | ---: | ---: |
+| Rule | First come, first served | At most 2 of 16 workers for one customer while others wait |
+| All others are done after | 50 minutes | **28 minutes** |
+| The importer is done after | 26 minutes | 50 minutes |
+
+As soon as nobody else waits, the importer gets all 16.
+
+[Rate limiting](../learn/system-design/rate-limiting.mdx) and [job scheduling](../learn/system-design/job-scheduling.mdx) explain how to build these
+brakes.
+
+## A new customer in two minutes
+
+Creating a customer takes several steps, and any of them can fail. So Control treats it as an [operation with its own
+address](../learn/software-and-apis/long-running-operations.mdx):
+
+```http
+POST /control/v1/customers
+Idempotency-Key: signup-7c1e
+Content-Type: application/json
+
+{"name": "Adler Heating", "plan": "standard", "region": "eu", "admin_email": "office@adler.example"}
+```
+
+```http
+HTTP/1.1 202 Accepted
+Location: /control/v1/operations/op-551
+
+{"operation": "op-551", "tenant_id": "0b6e41d2-8f0c-4c53-9a77-5d1f0e2a9c14", "status": "creating"}
+```
+
+| Step | Standard | Enterprise |
+| --- | --- | --- |
+| 1. Write into the list, as “creating” | 1 second | 1 second |
+| 2. Choose the place | The emptiest shared cell of the region | Build a cell from the template: about 90 minutes |
+| 3. Keys | A new data key for the files | Test that we may use the customer's key |
+| 4. First rows: settings, administrator, limits | 1 second | 1 second |
+| 5. Test: sign in, create a visit, delete it | 10 seconds | 5 minutes, with all tests of a release |
+| 6. Status “active”, send the invitation | 1 second | After a check by a person |
+
+Each step can be repeated without harm: “create the key, if there is none”. If step 4 fails, Control tries again from step 4. After 10 minutes, a
+person is told. Most of the two minutes is waiting for someone to open the confirmation mail.
+
+All cells come from the same template, written as [code](../learn/cloud-and-platforms/infrastructure-as-code.mdx). None is changed by hand.
+
+In the ordinary calls, three answers matter here:
+
+| Answer | Meaning | What to do |
+| --- | --- | --- |
+| 404 | Not there, or not yours | Do not try again |
+| 429 with `Retry-After` | Your limit, or your share of a full cell | Wait, then repeat |
+| 503 with `Retry-After` | You are being moved, a matter of seconds | Repeat with the same [idempotency key](../learn/distributed-systems/idempotency-and-delivery.mdx) |
+
+## What is stored, and under which key
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Visits, technicians, clients | By day and technician, always for one customer | PostgreSQL in the cell | 24 months |
+| Photos | Written once, opened by link | Object storage of the region; Enterprise has its own | 24 months |
+| Finished reports | Read often within minutes | Cache in the cell | 10 minutes |
+| Usage | One row for each customer, day and kind | Database of Control | 10 years, with the bills |
+| Customer list | Read with each request, from memory | Database of Control, copied to the entrances | While there is a contract |
+
+In shared tables, every primary key starts with the customer: `(tenant_id, visit_id)`. So one customer's rows can be copied out without reading the
+rest. The move below depends on it.
+
+### Three kinds of keys
+
+Data is encrypted with a data key, and that key is locked with a main key in a key service ([envelope
+encryption](../learn/networking-and-security/encryption-and-keys.mdx#envelope-encryption-a-key-for-the-data-and-a-key-for-the-key)). What differs is
+who gets an own key:
+
+- **Disk of a shared database: one key for the cell.** An own key for each customer would mean encrypting each field in the program, and then the
+  database could no longer search or sort by it.
+- **Photos: one data key for each customer.** It is locked with a main key of the region, together with the customer's number. AWS, for example, calls
+  this the **encryption context**, and opens a key only if the same context is given again. So the key of customer A cannot be opened in the name of
+  B.
+- **Enterprise: the main key is in the customer's hands.** It lies in their account. They can withdraw it at any time.
+
+What happens when they do? At first, nothing, because a running database holds its data key in memory. At AWS, the database service stops it only 2
+hours after noticing. The contract promises 15 minutes. So the cell asks the key service every 5 minutes to open a small test value. After three clear
+refusals, the program stops answering. “No reply” does not count as a refusal, or a short failure of the key service would stop the customer.
+
+There is a trap. An AWS database that has a read copy cannot be woken up again after its key was blocked, only restored from a backup. So our
+Enterprise databases have no read copies.
+
+## What runs where
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Shared cell, 5 times | 6 programs with 2 processors each, in three data centers | 500 customers make 167 requests per second × 20 ms = 3.3 busy processors. At half load, that is 6.7. If a data center fails, 8 remain |
+| Business cell, twice | 3 programs with 2 processors | 24 customers in the EU, 100 per second: 4 processors at half load, and 4 remain |
+| Enterprise cell, 6 times | 3 programs with 2 processors | 83 per second: 3.3 at half load, and 4 remain |
+| Database in each cell | 4 processors, 16 GB, a standby in a second data center | 300 GB in a full shared cell, 180 in the Business cell, 76 for Enterprise |
+| Workers | Up to 16 in a cell, only while there is work | 104 hours of processor time a day for all cells |
+
+An Enterprise cell uses 28% of its processors at its busiest hour. Nobody else can use the rest. **That is what “own” means.**
+
+**The way of a request.** Users call the public address of their region. The entrance passes the request on through a private network. Cells and
+databases have no public address. An Enterprise cell is in its own cloud [account](../learn/cloud-and-platforms/multi-account-strategy.mdx), and only
+requests from the entrance and updates may enter. Photos go directly between the phone and the object storage, with a link that is valid for 5
+minutes.
+
+EU and US share only the program and a directory that says which customer belongs to which region.
+
+## Moving a customer while people work
+
+Brandt Lifts signed up with 20 users. Now there are 140, and it changes to Business. Its 7 GB must leave the shared tables and go into a database of
+its own, at eleven in the morning.
+
+```mermaid title="From the shared tables to an own database"
+sequenceDiagram
+  participant C as Control
+  participant O as Old cell
+  participant N as New database
+  participant G as Entrance
+  C->>N: create, same tables
+  O->>N: copy Brandt's rows, then every change
+  C->>C: compare counts and checksums
+  C->>O: Brandt is "moving": no more writes
+  O->>N: last changes arrive
+  C->>G: Brandt lives in the new cell
+  C->>N: Brandt is "active"
+  Note over G,N: about 10 s without saving, reading works
+```
+
+1. **Copy.** PostgreSQL can publish only the rows that match a condition, here `tenant_id = Brandt`. It copies them, and then passes on every change.
+   For updates and deletions, the condition may only use columns that identify the row. Ours does, because the key begins with `tenant_id`. At 20 MB
+   per second, the copy takes 6 minutes.
+2. **Compare.** For each table, the number of rows and a checksum, taken at the same point of the stream, must agree. If not, the move stops, and
+   nobody has noticed.
+3. **Stop writing.** This is the dangerous part. An entrance may have an old copy of the customer list. If it sends a change to the old cell after the
+   switch, that change is lost. So **the old database itself must refuse**:
+
+```sql
+-- Every transaction that writes begins with this:
+SELECT state FROM tenant WHERE tenant_id = :t FOR SHARE;  -- must be 'active'
+
+-- Control stops the customer with this. It waits until running writes are done:
+UPDATE tenant SET state = 'moving' WHERE tenant_id = :t;
+```
+
+4. **Switch.** The last changes arrive, the list is changed, and the new database accepts writes. During these 10 seconds or so, the web page and the
+   phone app get 503, wait and repeat with the same key. After 30 seconds without success, Control sets the old cell back to “active” and tries again
+   another day.
+5. **Keep the way back.** For two days, changes flow back into the old rows. After 14 days, these rows are deleted.
+
+The photos stay where they are. Only for a move to Enterprise are they copied beforehand and encrypted with the customer's key.
+
+**We use the same tool every week** to balance the shared cells, so we know that it works.
+
+## One version for all
+
+The power company wants an additional field, approval by two people, and no updates in winter. With a separate version for each of the six, every
+security fix would have to be made and tested seven times.
+
+So there is one program, with four ways to be different:
+
+| Wish | Answer |
+| --- | --- |
+| “We need a field for the meter number” | **Own fields**: each customer can define up to 50. They are data, not code |
+| “Two people must approve” | **A setting** that every customer can switch on |
+| “It must talk to our warehouse system” | **API and webhooks**. The customer's own program runs on the customer's side |
+| “No updates in winter” | **A window**: choose the hour, and wait at most 14 days |
+
+The code never contains a customer's name. A wish that fits none of the four gets a friendly no. That can cost a contract, so management decides.
+
+**How a change goes out.** First to a test cell with invented customers. Two hours later to one shared cell, on the next day to the other four, then
+Business, then Enterprise in its window. Before each step, the test customers and the error rate must look good. Going back means starting the old
+version again. So a database change must fit [both versions](../learn/cloud-and-platforms/releasing-safely.mdx#the-database-has-to-fit-both-versions),
+and there are never more than two. Security fixes do not wait for the window.
+
+**The risky migration** was switching on row-level security in the old system. A program part that forgets to name the customer suddenly sees no rows.
+
+1. The program signs in with a new role that owns nothing.
+2. Each transaction names the customer. A counter records those that do not. Nothing is filtered yet.
+3. When the counter has been zero for 14 days, including the end of a month, the rule is switched on for one small table, then for more each day.
+4. The way back is one command for each table.
+
+## What a customer costs, and what goes on the bill
+
+Two counters must not be mixed:
+
+| | For the bill | For our own costs |
+| --- | --- | --- |
+| Question | What does the customer owe? | What does the customer cost us? |
+| Counted | Active users; own servers | Processor time, database time, storage, support hours |
+| Source | The database of the product | Measurements and logs |
+| May be wrong | Never | By 5% |
+| If an event is missing | Count again from the source | It does not matter |
+
+**The bill** needs one row for each customer, day and kind, for example “Adler, 14 March, 12 users”. It is calculated from the user table each night,
+and a repeated run changes nothing. A correction is a new row, never an edit. Never take bills from logs: they are often sampled when things get busy.
+
+**Our costs** need less care. Each request notes its processor and database time with the customer's number, and the cloud provider's bill is divided
+by these shares. An Enterprise cell has its own account. ([Unit cost and
+allocation](../learn/reliability-and-operations/unit-cost-and-allocation.mdx))
+
+### Servers, photos and people
+
+List prices of AWS for Frankfurt, December 2026, without tax and discount, 730 hours a month, used for the US cells as well. Euro and dollar are
+treated as equal.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Shared cells | 5 × (398 programs + 585 database + 137 storage + 20 load balancer) | 5,697 |
+| Business cells | 2 × (199 + 585 + 82 + 20) | 1,771 |
+| Enterprise cells | 6 × (199 + 585 + 41 + 20) | 5,067 |
+| Workers for the routes | 104 hours × 21 × 0.045 | 99 |
+| Photos | 49,140 GB × 0.0245 | 1,204 |
+| Control and entrances (assumed like two Business cells) | | 1,771 |
+| Sum | | 15,610 |
+| Backups, logs, cache, network, test cell (assumption) | As much again | 15,610 |
+| **Total** | | **About 31,200** |
+
+That is 2.7% of the 1,144,200 euros that customers pay. For a single customer, with support at 60 euros an hour:
+
+| A month | Standard | Business | Enterprise |
+| --- | ---: | ---: | ---: |
+| Share of the infrastructure | 7.50 | 101 | 2,023 |
+| Support (assumed 10 minutes, 3 hours, 40 hours) | 10.00 | 180 | 2,400 |
+| **Together** | **17.50** | **281** | **4,423** |
+| Price | 300 | 3,300 | 69,000 |
+| Share of the price | 6% | 9% | 6% |
+
+**A Standard customer's questions cost more than its servers.** And averages hide much: a customer with 12 users and ten hours of support a month
+costs twice what it pays. Not included are the people who build and sell the product.
+
+## Leaving: export first, then delete
+
+In the EU, leaving is a right: the Data Act applies since September 2025 and names software as a service. The notice period may be two months at most,
+the change to another provider normally 30 days, and after that the data must remain available for at least 30 days. From 12 January 2027, the
+provider may not charge for the change. The GDPR adds that personal data is deleted or returned at the end, as the customer chooses. Lawyers must
+check what applies.
+
+| Day | What happens |
+| --- | --- |
+| Any day | The administrator can start an export: tables as CSV and JSON, photos in folders. A Standard customer has about 15 GB of photos |
+| 0 | The contract ends. Users can read, but not change |
+| 30 | Rows, photos, cache and own fields are deleted. An Enterprise cell is removed as a whole |
+| 65 | The last backup with these rows expires (backups are kept for 35 days) |
+| 66 | The customer gets a confirmation with dates. We keep the bills as long as tax law demands |
+
+A restored backup would bring a deleted customer back, so Control keeps a list of deleted numbers and [applies it after each
+restore](../learn/networking-and-security/data-security-and-privacy.mdx#deleting-and-staying-deleted). And a key cannot be destroyed at once: at AWS,
+there is a waiting period of 7 to 30 days.
+
+Each month, a test customer is filled and deleted, and a program searches everywhere for its number.
+
+## What can fail
+
+| Failure | Who notices | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| Database or data center | One cell, or a part of each | 2 minutes | None |
+| Customer list or Control | Nobody who is signed in. No new customers, no moves | 1 hour | None |
+| A bad version | One shared cell, at most 500 customers | 10 minutes | None |
+| One customer deletes its own data by mistake | That customer | Business: 1 hour. Standard: 4 hours | None |
+| A whole region | All customers there | 4 hours, Enterprise first | At most 15 minutes |
+
+([RTO and RPO](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)) For the last line, backups and database logs are copied to
+a second region in the same part of the world: from Frankfurt to Ireland, never to the US.
+
+The line before it is typical for sharing: you cannot reset 500 customers because one made a mistake. So we restore the backup separately and copy
+back only this customer's rows, with the tool for moving.
+
+## Ten times as many customers
+
+The page that is opened most shows today's visits. It takes 136 of the allowed 300 ms: network 40, entrance 6, program 25, database 45, sending the
+answer 20. (These are assumptions; a load test must confirm them.) A report takes 3 seconds, so its result is kept in the cache for 10 minutes.
+
+With 20,000 customers, there are simply 50 shared cells instead of 5. Other things break first:
+
+1. **The Business database server.** Today, 24 databases × 3 programs × 5 connections are 360 connections. With 240 databases there would be 3,600,
+   too many for a server of this size. We would add Business cells with at most 40 databases each.
+2. **The releases.** With about 130 cells, the system itself must decide from the numbers whether the next wave may start.
+3. **Support.** 19,500 Standard customers × 10 minutes are 3,250 hours a month, the work of about 20 people. No server solves this.
+
+## What wakes somebody up
+
+| Signal | Alarm |
+| --- | --- |
+| **A test customer sees an unknown row** | Immediately, day and night |
+| Owner in the cache differs from the context | Immediately |
+| Errors or slow answers for **one** customer | More than 2% errors for 10 minutes |
+| Daily usage row is missing | At 6 in the morning |
+
+The first row is the first alarm to build. For the third, we record only requests, errors and time for each customer; the rest is in the logs.
+([Telemetry cost](../learn/reliability-and-operations/opentelemetry-and-telemetry-cost.mdx#metrics-every-combination-of-labels-costs))
+
+## A failure, step by step: the foreign report
+
+This story is invented, but the pattern is real. In March 2023, some ChatGPT users saw titles of other people's chats, because of a bug in the library
+for the cache.
+
+Tessaline's reports are slow, so a developer stores them in the cache. The key is `report:week:14`. The customer is missing.
+
+<FlowPlayer scenario={caseSaas} />
+
+**Why did the earlier barriers not hold?**
+
+- **The tests of the build** try numbers of other customers. This report has no number. And each test began with an empty cache.
+- **The test cell** never saw the new cache. It was behind a [feature flag](../learn/cloud-and-platforms/feature-flags.mdx), and someone switched it
+  on directly in the cell EU-1.
+- **Row-level security** worked. The error came afterwards.
+
+**What limited the damage?** The cell: 358 customers could be affected, not 2,000. And the test customers, which found the error after 4 minutes and
+switched off the cache without waiting for a person.
+
+**What is told to whom?** The log shows who computed each report and who received it:
+
+- **Adler** learns within two hours what was visible (28 visits with names and addresses), to whom, for how long, and what we did. In the words of the
+  GDPR, Adler is the **controller**, which decides about the data, and we are the **processor**. We must inform Adler without undue delay, and details
+  may follow later. Then Adler has 72 hours to inform the authority, unless a risk for people is unlikely.
+- **Birke** hears that the report was not theirs, and is asked to delete copies and confirm this in writing.
+- **All others** in the cell are told what happened, and that the log shows no other case.
+
+**What the design changed because of it.** The draft had one wall at the cache, the number in the key, and one forgotten word removed it. Now:
+
+1. The cache library no longer accepts a key from the developer alone. It adds the customer itself, from the context.
+2. It writes the owner **into the value** and compares on reading. Even with a wrong key, Birke would have received a slow, correct report. OpenAI
+   added a similar check after its incident.
+3. Flags go through the same waves as versions, beginning with the test cell.
+4. The build opens each page twice, as two customers in turn, without emptying the cache.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| An entrance has an old copy of the list | It sends a moved customer to the old cell | The old database refuses writes, and the entrance fetches the list again |
+| A customer blocks its key by mistake | Its cell stops after 15 minutes | Both sides get a message at the first refusal; practiced twice a year |
+| A backup is restored and brings back a deleted customer | Data that should be gone is there again | The list of deleted numbers is applied before users can sign in |
+
+## A simpler design for a smaller company
+
+Suppose you have 300 small customers, one region and four developers. Then build only the shared cell, once:
+
+```mermaid title="The simpler design: one shared system"
+flowchart TB
+  U["Users of all customers"] --> P["One program:<br/>token, context, limits"]
+  P --> D[("One database:<br/>row-level security")]
+  P --> C["Cache library:<br/>owner in the value"]
+  P --> F["Photos: path and<br/>data key per customer"]
+  T["Two test customers,<br/>every 5 minutes"] --> P
+```
+
+Everything that keeps customers apart stays, since it is cheap at the beginning and expensive later. What you leave out is the machinery: the list,
+the cells, the moves, the template.
+
+When does the larger design pay? Assume that it needs a platform team of 7 people instead of 3, at 9,000 euros a month each. That is 36,000 euros
+more. One Enterprise contract brings 69,000 and costs 4,423. **So the first signed contract of this size pays for it, and before that you do not need
+it.**
+
+And if all your customers are large, such as hospitals or banks, build only own cells and no shared tables.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| How much is shared | The plan decides | All shared, or a copy for each | Large customers pay for walls, small ones cannot | All customers are of one kind |
+| Separation | Six layers, each with a check | A condition in each query | One forgotten check must not be enough | Never |
+| Where a customer lives | A list, invisible in the address | The cell's name in the address | Customers can move | Never |
+| Keys | Per cell; per customer for photos; own for Enterprise | An own key for each customer everywhere | Search and sorting must work in shared tables | A law or contract demands it for small customers |
+| Second region | Backups only | Read copies | A blocked key would make the database unusable | 4 hours without service are too long |
+| Special wishes | Fields, settings, API, a window of 14 days | Own versions | Every fix is made once | Someone pays for a second team, for years |
+| Moving | A pause of seconds, enforced by the old database | Writing to both places | Simple to prove that nothing is lost | A customer cannot accept even seconds |
+
+## Your turn
+
+**1. An Enterprise customer wants to pay less: own database, own key, but shared servers. Do you offer it?**
+
+<details>
+<summary>One possible answer</summary>
+
+Its database would still need its own server, because the key belongs to the disk of a server and not to a single database.
+
+You save 199 of 845 dollars a month, which is little compared with the price. And you get a fourth kind of place, which must be tested with each
+release. So rather give a discount than a new plan.
+
+</details>
+
+**2. The management wants a weekly report about all customers: how many visits in total, by plan. Row-level security shows only one customer. What do
+you do?**
+
+<details>
+<summary>One possible answer</summary>
+
+Do not create a role that sees everything. Each cell calculates its own daily numbers for each customer, in the context of that customer, and sends
+them to Control as usage rows. That makes 2,000 small rows a day, without names or addresses.
+
+For more detail, copy selected fields without personal data into a separate system for analysis.
+
+</details>
+
+**3. A technician was in a cellar without a network when the customer was moved. After 20 minutes, the phone sends its changes. What happens?**
+
+<details>
+<summary>One possible answer</summary>
+
+Nothing special. The phone sends to the same address, and the entrance passes the changes to the new place. Each change has its own key, so a repeated
+one is recognized. For this, the stored keys must have moved along with the rows.
+
+If somebody in the office changed the same visit meanwhile, you need a rule for that, with or without a move: see [offline-first mobile
+apps](../learn/software-and-apis/offline-first-mobile-apps.mdx).
+
+</details>
+
+## Sources
+
+All were opened on 29 December 2026.
+
+- Amazon Web Services, SaaS Lens: [Silo, Pool, and Bridge
+  Models](https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/silo-pool-and-bridge-models.html): the three models, and what customers with
+  own servers still share.
+- Microsoft, [Measure consumption](https://learn.microsoft.com/en-us/azure/architecture/guide/multitenant/considerations/measure-consumption): costs
+  and bills as two reasons for counting, estimates, and why sampled measurements are no basis for bills.
+- PostgreSQL 19: [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), who is filtered and what happens without a
+  rule; [Row Filters](https://www.postgresql.org/docs/current/logical-replication-row-filter.html), copying only some rows, and the condition for
+  updates and deletions; [Explicit Locking](https://www.postgresql.org/docs/current/explicit-locking.html), `FOR SHARE`; [ALTER
+  TABLE](https://www.postgresql.org/docs/current/sql-altertable.html), the lock for switching the rule.
+- OWASP, [Broken Object Level Authorization](https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization): numbers of other
+  customers, random numbers, and tests against it.
+- AWS Key Management Service: [encryption context](https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html), [what an unusable key
+  means for data](https://docs.aws.amazon.com/kms/latest/developerguide/unusable-kms-keys.html) and [deleting
+  keys](https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html), 7 to 30 days.
+- Amazon RDS, [Encrypting resources](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html): a blocked key stops the
+  database 2 hours after detection, and databases with read copies cannot be woken again.
+- OpenAI, [March 20 ChatGPT outage](https://openai.com/index/march-20-chatgpt-outage), 2023: the bug in the cache library, and the added check that
+  the data belongs to the user.
+- European Union, [Regulation 2016/679 (GDPR)](https://eur-lex.europa.eu/eli/reg/2016/679/oj): articles 28(3)(g), 33 and 34.
+- European Data Protection Board, [Guidelines 9/2022, version
+  2.0](https://www.edpb.europa.eu/system/files/2023-04/edpb_guidelines_202209_personal_data_breach_notification_v2.0_en.pdf): when a processor should
+  inform the controller (paragraphs 44 and 45).
+- European Union, [Regulation 2023/2854 (Data Act)](https://eur-lex.europa.eu/eli/reg/2023/2854/oj): article 25 (periods), article 29 (charges),
+  article 50 (start), and recital 81 (software as a service).
+- Amazon Web Services, price files for Frankfurt:
+  [databases](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv),
+  [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv), [object
+  storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv) and [load
+  balancers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/eu-central-1/index.csv).

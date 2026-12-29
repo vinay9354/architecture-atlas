@@ -9,9 +9,12 @@ import styles from './FlowPlayer.module.css';
 const readingTime = (text: string): number => 2000 + text.split(/\s+/).length * 300;
 
 /** On the line, or beside it when the line is upright: on the side that has more room. */
-const labelPlace = (a: {x: number; y: number}, b: {x: number; y: number}, width: number) => {
+const labelPlace = (a: {x: number; y: number}, b: {x: number; y: number}, width: number, label: string) => {
   const x = (a.x + b.x) / 2;
   const y = (a.y + b.y) / 2 + 4;
+  // On a short level line the label would hide the arrow, so it goes above.
+  const hides = Math.abs(a.y - b.y) < 10 && Math.abs(a.x - b.x) < label.length * 6 + 30;
+  if (hides) return {x, y: y - 12, textAnchor: 'middle' as const};
   if (Math.abs(a.x - b.x) >= 20) return {x, y, textAnchor: 'middle' as const};
   return x > width * 0.75 ? {x: x - 12, y, textAnchor: 'end' as const} : {x: x + 12, y, textAnchor: 'start' as const};
 };
@@ -70,7 +73,7 @@ export default function FlowPlayer({scenario}: {scenario: FlowScenario}) {
                   r={6}
                   style={{'--dx': `${b.x - a.x}px`, '--dy': `${b.y - a.y}px`} as React.CSSProperties}
                 />
-                <text {...labelPlace(a, b, width)} className={styles.label}>
+                <text {...labelPlace(a, b, width, message.label)} className={styles.label}>
                   {message.label}
                 </text>
               </g>

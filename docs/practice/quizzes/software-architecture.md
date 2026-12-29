@@ -12,7 +12,7 @@ are invented, and so are their numbers.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** In a meeting, two people argue: “hexagonal architecture or microservices?” Why is this not a choice?
 Which four questions should they answer instead?
@@ -86,7 +86,7 @@ read model as well. So these are two decisions, and saying yes to one does not m
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** Two options get points from 1 to 5. Releasing alone: A 2, B 5. Little work to operate: A 4, B 2.
 Surviving failures: A 3, B 4. Calculate both sums with the weights 40, 40, 20, and then with 20, 60, 20. What
@@ -163,7 +163,7 @@ tables last. Tearing down the walls as well would bring back the old tangle.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A car rental company wants the services Customer, Car, Contract and Invoice. “These are the things in
 our business,” says the developer. How do you test this before anyone builds it? What would you try as an
@@ -243,7 +243,7 @@ its age, and never decide a payment with it. If an index solves the problem, sto
 
 ## Scoring yourself
 
-- 10 to 12 explained without opening the answers: read how a shop divides its program in [Case study 02: Monolith to modular monolith and then microservices modernization](../../case-studies/monolith-to-modular-monolith-and-microservices.md), and look for a step
+- 10 to 12 explained without opening the answers: read how a shop divides its program in [Monolith to modular monolith and microservices](../../case-studies/monolith-to-modular-monolith-and-microservices.md), and look for a step
   that you would not take.
 - 6 to 9: read the lessons behind the answers you missed. Then see in [Lab 16: Build a simple event-driven workflow](../labs/lab-16-event-driven-workflow.md) how services work together through events.
 - Under 6: start with [Architecture styles](../../learn/software-and-apis/architecture-styles.mdx) and

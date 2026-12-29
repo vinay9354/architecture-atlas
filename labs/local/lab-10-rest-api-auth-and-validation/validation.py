@@ -12,7 +12,7 @@ writing the checks by hand here makes each rule visible. The rules:
 
 NFR-6 (no delivery addresses stored) is enforced by construction: there is no address field, and an
 unknown field such as "address" is rejected instead of being silently ignored and stored. The free-text
-"instructions" field is the remaining risk; see the lab page for the trade-off.
+"instructions" field is the remaining risk; leaving it out would be the safest choice.
 
 Errors are collected, not raised on the first one, so the client can fix everything in one round trip.
 Each error has a JSON Pointer (RFC 6901) to the offending member, which the API returns inside an

@@ -26,8 +26,8 @@ from lab23_tracer import Tracer, read_jsonl
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-TASKS_PER_DAY = 3_000            # AtlasMart assumption
-PLAN_IN, PLAN_OUT = 9_000, 600   # AtlasMart per-task planning assumption: 3 calls x (3,000 in / 200 out)
+TASKS_PER_DAY = 3_000            # lab assumption
+PLAN_IN, PLAN_OUT = 9_000, 600   # per-task planning assumption: 3 calls x (3,000 in / 200 out)
 
 
 def default_out():

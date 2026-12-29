@@ -11,9 +11,8 @@ checked: 2026-12-04
 
 ## Goal and expected result
 
-You will run a small version of the **AtlasMart support agent assistant** (the running
-example: the support knowledge assistant extended into an agent that looks up orders and tracking
-and proposes refunds and carrier claims for a human support agent to approve). A **scripted
+You will run a small version of the **AtlasMart support agent assistant**, an agent that looks up
+orders and tracking for a person in customer support. A **scripted
 planner** stands in for the LLM and four simulated read tools answer from fictional fixture files.
 Five tasks run one after another, and each becomes **one trace**: a task span with one child span per
 model call and per tool call, written as one JSON object per line (JSON Lines). Every model-call span
@@ -31,15 +30,18 @@ why?".
 
 ## Concepts practiced
 
-- The agent loop, the runtime, and execution limits from
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) and
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
-- Traces, spans, parent ids, and percentiles from
-  [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
+- One answer as a trace, standard names for its steps, and the cost of a call from
+  [AI observability](../../learn/generative-ai/ai-observability.mdx).
+- The agent loop and its limits from
+  [What an AI agent is](../../learn/generative-ai/agent-fundamentals.mdx) and
+  [The agent runtime](../../learn/generative-ai/agent-components-and-runtime.mdx).
+- Traces, spans, and parents from
+  [Logs, metrics and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx); percentiles from
+  [Tail latency](../../learn/reliability-and-operations/tail-latency.mdx).
 - Tokens and why counts differ by tokenizer from
-  [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx#a-model-reads-and-writes-tokens);
+  [How a language model works](../../learn/generative-ai/llm-fundamentals.mdx#a-model-reads-and-writes-tokens);
   context budgets from [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
-- Conversation history as working memory, and why it grows, from
+- Why the history of a task grows with each step, and how to shorten it, from
   [Agent memory](../../learn/generative-ai/agent-memory.mdx).
 
 ## Prerequisites
@@ -89,7 +91,7 @@ directory (or a path you give with `--out`); the program refuses to write inside
 | `lab23_demo.py` | The command line |
 
 Lab assumptions, chosen for the exercise and labelled as such: per-task budgets of **8 model calls,
-12 tool calls, and 30,000 total tokens** (the AtlasMart assumptions); illustrative rates
+12 tool calls, and 30,000 total tokens**; illustrative rates
 **p_in = 0.5 CU and p_out = 2 CU per million tokens** (not real prices); simulated model latency of
 250 ms + 0.04 ms per input token + 12 ms per output token, multiplied by a seeded random factor
 between 0.85 and 1.35, with one call in ten 2.5 times slower; tool base latencies of 45-140 ms with
@@ -101,7 +103,7 @@ The planner is **a scripted stand-in for an LLM: it shows the control loop, not 
 reasoning**. It matches keywords in the task text and returns the JSON a model would return. The
 token counter is **approximate: one token per four characters, rounded up**. Real tokenizers
 differ by model, language, and identifier, so a real system records the usage the provider
-returns ([LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx#a-model-reads-and-writes-tokens)).
+returns ([How a language model works](../../learn/generative-ai/llm-fundamentals.mdx#a-model-reads-and-writes-tokens)).
 Latency is **simulated** from a formula and a seeded random generator; nothing sleeps.
 
 :::
@@ -129,7 +131,7 @@ adds its own under a made-up `atlasmart.` prefix: `atlasmart.cost.cu`, `atlasmar
 repeated call without copying content into telemetry. `gen_ai.provider.name` is the custom value
 `atlasmart.local`, because no well-known provider value fits a scripted planner.
 
-**Figure 1 — One task becomes one trace.** The task span is the root; model calls and tool calls are
+**Figure 1: One task becomes one trace.** The task span is the root; model calls and tool calls are
 its children, in the order they ran.
 
 ```mermaid title="One task becomes one trace"
@@ -150,7 +152,7 @@ used here; the `gen_ai.tool.call.id` ties each tool span to the model call that 
 
 ## Exercise
 
-### Step 1 — Run the five tasks and read the summary
+### Step 1: Run the five tasks and read the summary
 
 ```bash
 python3 lab23_demo.py
@@ -164,7 +166,7 @@ for both budgets.
 Answer in writing: T5 made 2.75 times as many model calls as T2 but used about 4.9 times the
 tokens. Why?
 
-### Step 2 — Read one trace
+### Step 2: Read one trace
 
 ```bash
 python3 lab23_demo.py --show-trace T2
@@ -178,7 +180,7 @@ with `finish=tool_calls` is followed by an `execute_tool` span; the last chat en
 Questions: `get_order` and `check_refund_eligibility` have the same `args_hash`. Why is that correct,
 and why would the same hash on two consecutive spans of the *same* tool be interesting?
 
-### Step 3 — Find where the runaway task's tokens went
+### Step 3: Find where the runaway task's tokens went
 
 ```bash
 python3 lab23_demo.py --show-trace T5
@@ -187,14 +189,14 @@ python3 lab23_demo.py --show-trace T5
 Each search adds three articles to the conversation, and every later model call sends the whole
 conversation again: input tokens per call climb from 1,380 to 4,441. The sum over calls grows roughly
 with the square of the number of steps. Notice that the planner never repeats a query, so a loop
-detector that looks for three identical calls in a row (the AtlasMart rule) never fires; only the
+detector that looks for three identical calls in a row never fires; only the
 budget catches this task.
 
 Questions: what would summarizing older tool results (see
 [Agent memory](../../learn/generative-ai/agent-memory.mdx)) do to the slope? Which budget would trip first if
 each search returned ten articles?
 
-### Step 4 — Enforce the budget
+### Step 4: Enforce the budget
 
 ```bash
 python3 lab23_demo.py --enforce --show-trace T5
@@ -207,7 +209,7 @@ because the budget check happens only before model calls.
 
 Question: where else should the check run, and what should the user see when a task is stopped?
 
-### Step 5 — Change the seed
+### Step 5: Change the seed
 
 ```bash
 python3 lab23_demo.py --seed 7
@@ -219,7 +221,7 @@ service. With five tasks, the task p95 is simply the slowest task (nearest rank:
 Question: how many tasks would you need before a p95 says something about the system rather than
 about one task?
 
-### Step 6 — Change a task
+### Step 6: Change a task
 
 Add a sixth task to `tasks.json` (for example "Where is order AM-1003?"), or change `top=3` in
 `Tools.search_kb()` to `top=5`, and run Step 1 again. Which rows change, does T5 still break both
@@ -277,7 +279,7 @@ Summary of a correct run:
 | `--enforce` | 8 | 19,063 | `ERROR`, `budget_exceeded.model_calls` | unchanged | Enforcing stops it; one tool result is wasted |
 | `--seed 7` | 11 | 31,634 | flagged | same tokens, different latency | Tokens come from text, latency from the service |
 
-**Figure 2 — How the runtime records one step of a task.** The recorder writes each span when it
+**Figure 2: How the runtime records one step of a task.** The recorder writes each span when it
 ends; the task span is written last, with the sums.
 
 ```mermaid title="How the runtime records one step of a task"
@@ -344,8 +346,8 @@ edited `tasks.json` or the fixtures, restore them with
    using the tool's expected result size, so the wasted eighth search in Step 4 never runs.
 2. **Compact the history.** After each search, replace older tool results in the conversation with
    a one-line summary. Plot input tokens per call for T5 before and after.
-3. **Loop detection.** Add the AtlasMart rule (three identical calls in a row, same name and
-   arguments, stop the task) using `atlasmart.tool.args_hash`. Show that it does not catch T5, then
+3. **Loop detection.** Stop a task after three identical calls in a row (same name and
+   arguments) using `atlasmart.tool.args_hash`. Show that it does not catch T5, then
    change one runaway query so that it does.
 4. **Metrics from traces.** Compute a per-tool histogram of durations and a "tokens per task"
    distribution from the JSON Lines file only, the way a telemetry pipeline would derive metrics
@@ -399,14 +401,14 @@ are the point of the lab.
 ## Simplifications
 
 - One tool call per model call; real agents may request several tool calls in one response, which
-  is why the AtlasMart planning assumption (3 model calls and 4 tool calls per task) has more tool
-  calls than model calls.
-- The lab's prompts are smaller than the AtlasMart planning assumption of 3,000 input and 200 output
-  tokens per call, so its CU per day (8.28) is lower than the planning figure (17.10).
+  is why a task can have more tool calls than model calls.
+- The lab's prompts are smaller than its planning assumption of 3 calls with 3,000 input and 200 output
+  tokens each, so its CU per day (8.28) is lower than the planning figure (17.10).
 - Latency is a formula, not a measurement: there is no queueing, rate limiting, streaming, or
   network time, and the model formula ignores time to first token.
 - Spans are written to a local file; a real system batches them through an SDK and a collector,
-  samples them, and applies retention ([Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx)).
+  samples them, and applies retention
+  ([Telemetry that you can afford](../../learn/reliability-and-operations/opentelemetry-and-telemetry-cost.mdx)).
 - Cost covers model tokens only; tools, retrieval, and the runtime's own compute are left out.
 
 ## References

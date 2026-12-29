@@ -5,7 +5,7 @@ below is copied from a real run, trimmed only of trailing blank lines. The lab u
 and counts simulated milliseconds instead of sleeping, so every number here is reproducible: the same
 seed gives the same output on any machine. The lab steps under the macOS system Python 3.9.6 produced
 byte-identical output. The whole `python3 lab02_run.py all` took about 8.5 seconds of real time on
-the author's machine. A second seed (3) is shown at the end to separate the lesson from the luck.
+that laptop. A second seed (3) at the end shows what is luck and what is not.
 
 ## Step 1 — The cache's rules: LRU eviction and lazy TTL expiry
 
@@ -96,8 +96,7 @@ Answers:
    time (0.6, 4.6, 29.7, 118.3, 594.1 s): the TTL is the bound on staleness when nothing invalidates.
 2. Against NFR-1 (status visible within 60 s): TTL only at 120 s or 600 s breaks it outright (a
    reader saw a status 118 s old). TTL only at 30 s keeps the cache's share of the delay under 30 s
-   and leaves the other 30 s for the queue and the Event Processor, which is exactly the budget split
-   on the caching page.
+   and leaves the other 30 s for the queue and the Event Processor.
 3. Delete-on-write removes almost all staleness at every TTL (0 to 13 stale reads out of 126,259)
    and costs a little hit ratio at long TTLs (79.2% against 82.2% at 600 s), because every scan
    throws away a copy that would otherwise have been served (stale).
@@ -106,7 +105,7 @@ Answers:
    on whether a scan happens to land inside one of the 20 ms loads, not on how long entries live.
    With a 600 s TTL none happened to; with a 120 s TTL thirteen reads saw a value stored by a racing
    load, one of them 106.4 s after the newer version committed. The TTL is still what bounds such a
-   race's damage, which is why the AtlasMart design keeps both.
+   race's damage, which is why it is wise to use both.
 
 ## Step 5 — A stampede on one hot key, and single-flight
 
@@ -191,10 +190,10 @@ Answers:
 2. At AtlasMart's sale-day design peak of 210 reads/s, a 90% hit ratio leaves 21 database reads per
    second and an average of 3 ms; 99% leaves 2.1 reads per second. Going from 90% to 99% cuts
    database load by a factor of 10, which is why hit ratio is discussed in "nines".
-3. Caution from the caching page: AtlasMart's real tracking reads are about four per shipment per
+3. A caution: AtlasMart's real tracking reads are about four per shipment per
    day, hours apart, so the real per-shipment hit ratio with a 30 s TTL is low. The Zipf workload in
    this lab models the skewed bursts (campaigns, sale days, a viral parcel) that the Status Cache
-   exists to absorb; the database is sized to serve the average read rate without the cache.
+   exists to absorb; the database is sized as if every read misses, 210 reads/s.
 
 ## A second seed
 

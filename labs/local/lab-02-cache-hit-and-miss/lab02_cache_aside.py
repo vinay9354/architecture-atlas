@@ -15,7 +15,7 @@ For each tracking read at time t:
 
 A carrier scan (write) updates the database. With `invalidate=True` it also deletes the cache entry
 (delete-on-write). A load that read the old version before the write and finishes after it still
-stores the old value: the race the caching page describes, counted here as stale reads.
+stores the old value. The reads that then get it are counted here as stale.
 """
 import heapq
 import random

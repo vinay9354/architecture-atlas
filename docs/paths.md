@@ -87,7 +87,8 @@ You have used computers and perhaps written some code, but you have never design
 
 - Exercise: [Exercise: design a URL shortener](./practice/design-exercises/url-shortener.md)
 - Exercise: [Exercise: design a rate limiter](./practice/design-exercises/rate-limiter.md)
-- Case study: [Case study 01: Highly available three-tier web application](./case-studies/highly-available-three-tier-web-application.md)
+- Case study: [URL shortener](./case-studies/url-shortener.mdx)
+- Case study: [Highly available three-tier web application](./case-studies/highly-available-three-tier-web-application.md)
 - Case study: [Payment processing platform](./case-studies/payment-processing-platform.mdx)
 
 ## Software engineer to system designer
@@ -148,6 +149,7 @@ You write software for a living and want to design systems that many people use 
 
 - Exercise: [Exercise: design a URL shortener](./practice/design-exercises/url-shortener.md)
 - Exercise: [Exercise: design a distributed cache](./practice/design-exercises/distributed-cache.md)
+- Case study: [Distributed cache as a shared service](./case-studies/distributed-cache.mdx)
 - Case study: [Chat application](./case-studies/chat-application.mdx)
 - Case study: [Social media platform](./case-studies/social-media-platform.mdx)
 - Case study: [Video streaming platform](./case-studies/video-streaming-platform.mdx)
@@ -208,8 +210,9 @@ You run systems already. This path adds the reasons behind them: requirements, s
 
 - Exercise: [Exercise: design a multi-account landing zone](./practice/design-exercises/multi-account-landing-zone.md)
 - Exercise: [Exercise: multi-region disaster recovery for a retail platform](./practice/design-exercises/multi-region-disaster-recovery.md)
-- Case study: [Case study 08: Multi-account landing zone and hub-and-spoke network](./case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md)
-- Case study: [Case study 11: Enterprise Kubernetes platform with GitOps](./case-studies/enterprise-kubernetes-platform-with-gitops.md)
+- Case study: [Application in several regions](./case-studies/multi-region-application.mdx)
+- Case study: [Enterprise cloud landing zone](./case-studies/multi-account-landing-zone-and-hub-and-spoke-network.mdx)
+- Case study: [Internal platform on Kubernetes](./case-studies/enterprise-kubernetes-platform-with-gitops.mdx)
 
 ## AI architect
 
@@ -275,8 +278,10 @@ You want to build systems around models. You need some experience with software.
 
 - Exercise: [Exercise: design an enterprise RAG knowledge assistant](./practice/design-exercises/enterprise-rag.md)
 - Exercise: [Exercise: design a GPU inference cluster](./practice/design-exercises/gpu-inference-cluster.md)
-- Case study: [Case study 16: Enterprise document RAG with access control](./case-studies/enterprise-document-rag-with-access-control.md)
-- Case study: [Case study 22: Model-serving platform on Kubernetes with GPU scheduling and autoscaling](./case-studies/model-serving-platform-on-kubernetes.md)
+- Case study: [AI developer assistant](./case-studies/ai-developer-assistant.mdx)
+- Case study: [Multi-agent platform](./case-studies/multi-agent-research-workflow.mdx)
+- Case study: [Enterprise RAG platform](./case-studies/enterprise-document-rag-with-access-control.mdx)
+- Case study: [GPU inference platform](./case-studies/model-serving-platform-on-kubernetes.mdx)
 
 ## System design interview
 

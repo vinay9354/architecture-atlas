@@ -2,7 +2,7 @@
 
 It captures spelling overlap, not meaning: "refund" and "refunded" look similar to it, but "refund"
 and "money back" do not. It is here so the lab runs offline and deterministically and so you can
-see every step. A real embedding model is a trained neural network (see the embeddings page).
+see every step. A real embedding model is a trained neural network.
 
 How a text becomes a vector:
 1. lower-case, keep letters and digits, split into words

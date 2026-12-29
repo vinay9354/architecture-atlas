@@ -12,7 +12,7 @@ Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** Two departments want to share one GPU. Each has a small model and has promised its users a certain
 speed. The GPU can be divided in hardware, or the jobs can take turns. What do you choose, and why?
@@ -88,7 +88,7 @@ exist. Keeping only the prompt in Git feels orderly, but it does not bring Tuesd
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A model has 13 billion parameters. How much memory do its weights need with 2 bytes each? How much does
 training need with 16 bytes for each parameter? Does either fit on a GPU with 80 GB? What does LoRA change,
@@ -165,7 +165,7 @@ them.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A chat runs on your own GPUs. Since the legal department uploads contracts of 50,000 tokens, the text
 of all other users stops for a second or two now and then. What is happening? What do you try first, and what

@@ -1,7 +1,7 @@
 # Lab 22 — sample results
 
 Runs on a laptop (macOS, Python 3.14.7; the same output, byte for byte, was also produced with Python
-3.9.6). Every block below is copied from a real run of the commands on the lab page, from inside
+3.9.6). Every block below is copied from a real run of the lab's commands, from inside
 `labs/local/lab-22-human-approval-for-agent-actions/`. Nothing in the lab is random: the clock is
 advanced by hand, ids are sequential, and hashes are SHA-256 over canonical JSON, so the same command
 prints the same hashes on any machine. Each scenario builds a fresh `World` (clock, store, gate, audit

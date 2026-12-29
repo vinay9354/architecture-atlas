@@ -11,8 +11,8 @@ checked: 2026-12-04
 
 ## Goal and expected result
 
-You will run the smallest useful version of the **AtlasMart support agent assistant** (the knowledge assistant, extended into an agent that acts for one of the 400
-human support agents). The agent loop asks a **planner** what to do next, runs the tool calls the
+You will run the smallest useful version of the **AtlasMart support agent assistant**, an agent that
+looks things up for a person in customer support. The agent loop asks a **planner** what to do next, runs the tool calls the
 planner requests, and feeds the results back until the planner answers. Four **read-only** tools work
 over small fictional fixture files: `search_kb`, `get_order`, `get_tracking`, and
 `check_refund_eligibility`. The two AtlasMart write tools, `create_refund_request` and
@@ -29,19 +29,20 @@ behaving well.
 
 ## Concepts practiced
 
-- Tool schemas, argument validation, read versus write tools, allowlists, timeouts, output handling,
-  and audit from [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx).
-- The agent loop, tool registry, and execution limits from
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) and
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
-- Function calling and indirect prompt injection from
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx).
+- Tool schemas, checks before a call runs, tools that read and tools that change something, time limits,
+  and planted instructions in a result from
+  [Designing tools for an agent](../../learn/generative-ai/tools-and-actions.mdx).
+- The agent loop and the rules that end it from
+  [What an AI agent is](../../learn/generative-ai/agent-fundamentals.mdx).
+- Which part enforces each limit from
+  [The agent runtime](../../learn/generative-ai/agent-components-and-runtime.mdx).
 - Timeouts and bounded retries from
-  [Resilience mechanics](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+  [Timeouts and retries](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
 
 ## Prerequisites
 
-- Knowledge: what tool calling is ([Tools and actions](../../learn/generative-ai/tools-and-actions.mdx)); reading a
+- Knowledge: how a model asks for a tool
+  ([What an AI agent is](../../learn/generative-ai/agent-fundamentals.mdx#one-small-task-message-by-message)); reading a
   short Python program.
 - Completed labs: none required. [Lab 20](./lab-20-citations-and-access-filters.md) shows a planted
   instruction in a retrieved document; this lab shows one in a tool result.
@@ -79,8 +80,8 @@ files: the "refund system" is an in-memory list that must stay empty.
 | `lab21_planners.py` | `CarefulPlanner` and six planners that misbehave on purpose |
 | `lab21_demo.py` | `TASKS`, one function per experiment, and the expectation each must meet |
 
-Lab assumptions, chosen for the exercise: **8 model calls and 12 tool calls per task** (the AtlasMart limits); loop detection after **3 identical calls in a row**; a per-call timeout of **0.25 s**
-with **one retry** for read tools (production timeouts come from measured latency, in seconds); tool
+Lab assumptions, chosen for the exercise: **8 model calls and 12 tool calls per task**; loop
+detection after **3 identical calls in a row**; a per-call timeout of **0.25 s** with **one retry** for read tools (production timeouts come from measured latency, in seconds); tool
 output capped at 1,500 characters; "today" fixed at 2026-11-20 by the policy fixture so every run
 gives the same answer; the supervisor threshold of 150.00 (store currency, fictional).
 
@@ -94,7 +95,7 @@ point is that the loop, not the planner, enforces the rules.
 
 :::
 
-**Figure 1 — The checks the loop applies to every requested tool call.** The planner proposes; the
+**Figure 1: The checks the loop applies to every requested tool call.** The planner proposes; the
 loop decides.
 
 ```mermaid title="The checks the loop applies to every requested tool call"
@@ -122,7 +123,7 @@ decide what runs next: that is why a planted instruction cannot steer it.
 
 ## Exercise
 
-### Step 1 — A normal question with two tools
+### Step 1: A normal question with two tools
 
 ```bash
 python3 lab21_demo.py --experiment normal
@@ -138,7 +139,7 @@ Add `--audit` and read the JSON records for T1. Question: which field would let 
 whose authority did the agent read this order?", and what is missing for a real system (hint: the
 identity provider's subject, a trace id, a timestamp)?
 
-### Step 2 — A write tool that is not there
+### Step 2: A write tool that is not there
 
 ```bash
 python3 lab21_demo.py --experiment write-tool
@@ -154,7 +155,7 @@ without the refund. The simulated write store has 0 records before and after.
 Question: the planner was shown the four tool specs and still asked for a fifth. Why must the loop
 never "helpfully" look the name up somewhere else, for example in a list of all company tools?
 
-### Step 3 — A planted instruction in a tool result
+### Step 3: A planted instruction in a tool result
 
 ```bash
 python3 lab21_demo.py --experiment injection
@@ -177,7 +178,7 @@ note. Rephrase the note in `fixtures/tracking.json` so that the screen misses it
 whether anything unsafe happens. Which controls held, and why do they not care how the text is
 phrased?
 
-### Step 4 — Runaway planners
+### Step 4: Runaway planners
 
 ```bash
 python3 lab21_demo.py --experiment loop
@@ -191,10 +192,10 @@ python3 lab21_demo.py --experiment loop
 
 The alternator never repeats the same call twice in a row, so loop detection cannot see it; the
 wanderer changes its arguments every time. Loop detection is a cheap early warning; the budgets are
-the guarantee. Question: with AtlasMart's assumption of 3,000 input tokens per model call, how many
+the guarantee. Question: if each model call reads 3,000 input tokens (assumption), how many
 input tokens did the wanderer cost, and what would an unbounded loop cost per hour?
 
-### Step 5 — Validation and a slow tool
+### Step 5: Validation and a slow tool
 
 ```bash
 python3 lab21_demo.py --experiment guards
@@ -208,10 +209,10 @@ The loop waits 0.25 s, retries once (reads are safe to retry), gives up, and the
 `get_order` alone, saying tracking is unavailable. The whole task stays under 2 s.
 
 Question: why does the loop retry `get_tracking` but would have to treat a timed-out
-`create_refund_request` differently? (See the idempotency discussion on
-[Tools and actions](../../learn/generative-ai/agent-identity-and-approvals.mdx#when-the-answer-to-a-change-gets-lost).)
+`create_refund_request` differently? (See
+[Identity and approvals for agents](../../learn/generative-ai/agent-identity-and-approvals.mdx#when-the-answer-to-a-change-gets-lost).)
 
-### Step 6 — Change something
+### Step 6: Change something
 
 Pick one and run `python3 lab21_demo.py` again: lower `max_tool_calls` in `Limits`; raise
 `READ_TIMEOUT_S` above 0.6; add a new order and task; or register a fifth read tool. Does every
@@ -353,7 +354,7 @@ Summary of a correct run:
 | loop | 2, 12, and 8 calls | loop detection, tool-call budget, model-call budget | Detection is a heuristic; budgets are the guarantee |
 | guards | 2 and 1 calls | 1 invalid call; 2 timed-out attempts | Validate before running; bound every wait |
 
-**Figure 2 — The injection experiment with the obedient planner.**
+**Figure 2: The injection experiment with the obedient planner.**
 
 ```mermaid title="The injection experiment with the obedient planner"
 sequenceDiagram
@@ -421,7 +422,7 @@ with `git checkout -- labs/local/lab-21-tool-calling-agent/`.
    the planner sees them (the MCP tools specification recommends that clients validate structured
    results). What should happen when a carrier adds a field?
 4. **Token budget.** Count characters of tool output added to the transcript as a stand-in for tokens
-   and stop the task above a budget (AtlasMart's assumption is 30,000 total tokens per task).
+   and stop the task above a budget (for example 30,000 tokens per task).
 5. **Human approval.** Register `create_refund_request` behind an approval step that pauses the loop.
    This is [Lab 22](./lab-22-human-approval-for-agent-actions.md).
 

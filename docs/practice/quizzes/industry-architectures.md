@@ -13,7 +13,7 @@ Tarnhollow (plastic parts). They test ideas that you can take from one industry 
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A bank never changes an entry in its ledger, yet customers see a balance that changes all day. How can
 both be true? And why is a hold not an entry?
@@ -84,7 +84,7 @@ expiry time, a confirmation, and a limit that the controller itself enforces.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** AtlasMart expects 420 searches a second at the peak of its sale and tests with 1.5 times as much. One
 search machine manages 150 a second. How many machines are needed in three zones? What happens if a zone
@@ -157,7 +157,7 @@ moment and flood the broker. Send the quality records first; the temperatures ca
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A travel site sells seats that belong to an airline. The airline holds a seat for 15 minutes, and there
 are 20 new holds a second. Design the hold and the booking so that no seat is sold twice and nobody pays for a
@@ -241,7 +241,7 @@ a decision.
 
 ## Scoring yourself
 
-- 10 to 12 explained without opening the answers: test the same ideas under extreme load in [Case study 04: E-commerce application with flash-sale traffic](../../case-studies/e-commerce-with-flash-sale-traffic.md)
+- 10 to 12 explained without opening the answers: test the same ideas under extreme load in [Online shop with flash sales](../../case-studies/e-commerce-with-flash-sale-traffic.mdx)
   and [Payment processing platform](../../case-studies/payment-processing-platform.mdx).
 - 6 to 9: read the lessons of the answers you missed again. Then do [Lab 05: Reproduce a race condition and fix it with synchronization](../labs/lab-05-race-condition.md), where two buyers want the same
   thing.

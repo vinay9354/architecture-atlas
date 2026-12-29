@@ -1,6 +1,6 @@
-# Root example: AtlasMart's production address plan, as documented on the page
-# "Networking fundamentals: IP, CIDR, routing, and DNS" (worked example, Steps 2 and 3).
-# AtlasMart is a fictional company; every value below is a documented course assumption.
+# Root example: AtlasMart's production address plan, as in the lesson
+# "Planning a cloud network" (docs/learn/networking-and-security/cloud-network-plan.mdx, Step 2).
+# AtlasMart is a fictional company; every value below is an assumption.
 #
 #   prod virtual network   10.10.0.0/16
 #   zone blocks            a 10.10.0.0/18, b 10.10.64.0/18, c 10.10.128.0/18, 10.10.192.0/18 reserved

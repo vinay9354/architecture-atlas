@@ -2,16 +2,14 @@
 
 This file has two kinds of output, and they are labelled differently:
 
-- **Captured by the author** (Steps 1 and the smoke test): real output from a laptop on 2026-11-21
-  (macOS, Python 3.14.7). The stub server and the smoke test need only Python, so they were run.
-- **Expected shape, not captured by the author** (Steps 2-9): Docker was installed but not running
-  on the author's machine and kind was not installed, so the cluster was never created. The blocks
-  in those sections are **illustrative**: they show the columns and the kind of values to look for,
+- **Real output** (Step 1 and the smoke test): from a laptop on 2026-11-21 (macOS, Python 3.14.7).
+  Both need only Python.
+- **Expected shape, not run** (Steps 2-9): the cluster was not created. The blocks in those sections
+  are **illustrative**: they show the columns and the kind of values to look for,
   written from the manifests and the Kubernetes and kind documentation. Pod names, IP addresses,
-  ages, and hashes on your machine will differ. If you run the lab, please replace these blocks with
-  your captured output.
+  ages, and hashes on your machine will differ.
 
-## Step 1 — Run the stub on your laptop (captured by the author)
+## Step 1 — Run the stub on your laptop (real output)
 
 ```text
 $ POD_NAME=local-stub NODE_NAME=laptop python3 app/tracking_stub.py
@@ -83,7 +81,7 @@ exit 1
 (In that run `POD_NAME` was not set, so the stub fell back to the machine's hostname; it is replaced
 by a placeholder here.)
 
-## Smoke test (captured by the author)
+## Smoke test (real output)
 
 ```text
 $ python3 -m unittest tests.examples.test_lab12 -v
@@ -119,7 +117,7 @@ OK
 
 (Test ids are shortened with `...`.)
 
-## Steps 2-9 — the cluster (expected shape, not captured by the author)
+## Steps 2-9 — the cluster (expected shape, not run)
 
 > **Illustrative only.** Nothing in this section was produced by running the commands. It is the
 > shape a correct run should have, derived from the manifests and the cited documentation.

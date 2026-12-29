@@ -12,7 +12,7 @@ assumptions. Each question contains the ones you need.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A product owner wants temperature 0, “so that the assistant stops inventing things and our tests can
 compare exact texts”. What does temperature 0 do, and what does it not do? What helps against invented facts?
@@ -85,7 +85,7 @@ there and clear do you work on the instructions. Writing “VERY IMPORTANT” do
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** In a chat, each question has 100 tokens and each answer 400. How many tokens does the application send
 with the eighth question? How many with all eight together, although the user typed only 800?
@@ -161,7 +161,7 @@ are not worth their place: you pay for them with each request, so test with and 
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A new model leads a public ranking. The management wants to use it for the summaries of 8,000 letters a
 day. How do you choose?
@@ -241,7 +241,7 @@ business use, and say that the picture is generated.
 ## Scoring yourself
 
 - 10 to 12 explained without opening the answers: go on with the [quiz on RAG](./rag-and-vector-search.md), or
-  see many teams share their models in [Case study 18: Multi-model AI gateway with routing, fallback, quotas, and cost controls](../../case-studies/multi-model-ai-gateway.md).
+  see many teams share their models in [Multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md).
 - 6 to 9: read the lessons behind the answers you missed. Then calculate the example with 1,000 stable tokens
   in [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx) again with
   your own numbers.

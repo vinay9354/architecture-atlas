@@ -19,7 +19,7 @@ from lab02_cache_aside import Settings, simulate
 from lab02_workload import campaign_workload, hot_key_workload, tracking_workload
 
 N_KEYS = 50_000                 # shipments in the lab (a sample of AtlasMart's 300,000 in transit)
-ENTRY_KB = 4                    # cached status payload, from the capacity page
+ENTRY_KB = 4                    # cached status payload (lab assumption)
 SIZES = [100, 500, 1_000, 2_000, 5_000, 10_000, 50_000]
 TTLS = [1, 5, 30, 120, 600]
 

@@ -1,7 +1,6 @@
 ---
-title: "Case study 25: Production AI platform with governance, security, tenant isolation, and audit trails"
+title: Production AI platform with governance
 description: "Marrowind Group runs one AI platform for four business units with tenant isolation, risk-tiered use-case approval, runtime policy enforcement, regional data planes, tamper-evident audit, and cost allocation."
-sidebar_label: "Case study 25: Production AI platform with governance"
 level: advanced
 minutes: 90-120
 checked: 2026-12-05
@@ -16,9 +15,9 @@ checked: 2026-12-05
 **NIST AI RMF:** 1.0 (January 2023), revision announced (checked 2026-12-05)
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx),
+[AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx),
 [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx),
-[NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx),
+[Managing AI risk](../learn/generative-ai/ai-risk-frameworks.mdx),
 [AI observability](../learn/generative-ai/ai-observability.mdx),
 [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), and
 [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx). Every number is a
@@ -157,7 +156,7 @@ Option D. In one sentence: **decide once, centrally; enforce in every request pa
 where the data lives; and isolate each tenant per resource, with dedicated cells where the data is
 special-category.**
 
-**Figure 1 — System context (C4 level 1).** The platform sits between BU applications and model
+**Figure 1: System context (C4 level 1).** The platform sits between BU applications and model
 providers, with governance and audit as first-class users.
 
 ```mermaid title="System context (C4 level 1)"
@@ -183,7 +182,7 @@ How to read it: model providers are outside the trust boundary and reached only 
 deployments per region (C-4). Governance users act on the platform (approve, suspend, query), not
 on applications.
 
-**Figure 2 — Containers (C4 level 2).** A global control plane holds decisions and no customer
+**Figure 2: Containers (C4 level 2).** A global control plane holds decisions and no customer
 data; each region runs a data plane.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -221,7 +220,7 @@ How to read it: the control plane publishes signed policy bundles and approval s
 regional PDP; nothing flows the other way except aggregated metrics. Every enforcement point asks
 the local PDP, so a request never leaves its region to be authorized.
 
-**Figure 3 — Deployment.** Two regional data planes, a disaster-recovery region in each
+**Figure 3: Deployment.** Two regional data planes, a disaster-recovery region in each
 jurisdiction, and dedicated cells for Consumer Health.
 
 ```mermaid title="Deployment"
@@ -253,7 +252,7 @@ digests (hashes, no personal data) to the anchor store in a separate security ac
 
 ### Tenant isolation, resource by resource
 
-**Figure 4 — What is shared and what is per tenant.** One tenant (Logistics EU) and the dedicated
+**Figure 4: What is shared and what is per tenant.** One tenant (Logistics EU) and the dedicated
 Consumer Health EU cell below the shared services.
 
 ```mermaid title="What is shared and what is per tenant"
@@ -313,7 +312,7 @@ sum to the remainder (OWASP LLM06:2026 Unbounded Consumption).
 | 3 High | Customer-facing output, write actions, special-category data, or support for decisions about individuals | + AI risk committee; red-team exercise; human oversight design | Human approval for writes; 2% human review of outputs; 6-month re-review |
 | Prohibited (group policy) | Decisions with legal or similarly significant effect on a person without human review; health data outside Consumer Health | Not approvable | Gateway has no route |
 
-**Figure 5 — Use-case lifecycle.** The approval id exists only in the Approved and Active states,
+**Figure 5: Use-case lifecycle.** The approval id exists only in the Approved and Active states,
 and the gateway checks it on every call.
 
 ```mermaid title="Use-case lifecycle"
@@ -344,7 +343,7 @@ The Generative AI Profile, NIST AI 600-1 (July 26, 2024), adds generative-AI-spe
 actions. On December 9, 2026 NIST published a draft successor for public comment, renamed the
 Super Intelligence Risk Management Framework (SI RMF 2.0) (checked 2026-12-12). Until that draft
 is final, the mapping below uses the 1.0 subcategories read on the AIRC core page; the detailed treatment is on
-[NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx).
+[Managing AI risk](../learn/generative-ai/ai-risk-frameworks.mdx).
 
 | Function | Marrowind practice | Evidence the platform produces |
 |---|---|---|
@@ -359,7 +358,7 @@ is final, the mapping below uses the 1.0 subcategories read on the AIRC core pag
 |---|---|---|
 | AI gateway | Tenant from workload identity; active approval id; model allowlist by tier, data class, and region; quotas and budgets; kill switch; redaction of configured patterns | Closed |
 | Retrieval service | Index belongs to caller's tenant (or a valid grant); document ACL pre-filter with the end user's groups | Closed |
-| Tool and MCP gateway | Tool granted to the use case; per-tool scopes; human approval for writes ([Tools and actions](../learn/generative-ai/tools-and-actions.mdx)) | Closed |
+| Tool and MCP gateway | Tool granted to the use case; per-tool scopes; human approval for writes ([Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx)) | Closed |
 | Output guard | Masking of personal-data patterns; classification of restricted content; citation check for Tier 2 and 3 | Closed for Tier 3, flag for Tier 1 |
 | Release pipeline | Approval state and evaluation gate before an alias moves | Closed |
 | Kubernetes admission | Namespace ownership, signed images, Health workloads only on Health nodes | Closed |
@@ -372,7 +371,7 @@ event invalidates caches.
 
 ### Happy path: a Tier 2 customs assistant answer
 
-**Figure 6 — A Logistics EU employee asks the customs assistant (use case UC-L07, Tier 2).**
+**Figure 6: A Logistics EU employee asks the customs assistant (use case UC-L07, Tier 2).**
 
 ```mermaid title="A Logistics EU employee asks the customs assistant (use case UC-L07, Tier 2)"
 sequenceDiagram
@@ -411,7 +410,7 @@ A new batch of HR documents is ingested with the label `all-staff` instead of `h
 HR policy assistant (UC-G03, Tier 2) starts quoting salary bands. This is sensitive information
 disclosure (OWASP LLM02:2026) caused by data labelling, not by the model.
 
-**Figure 7 — Detect, contain, scope, and recover.**
+**Figure 7: Detect, contain, scope, and recover.**
 
 ```mermaid title="Detect, contain, scope, and recover"
 sequenceDiagram
@@ -447,7 +446,7 @@ Industrial Services index. The retrieval PEP compares the index's tenant tag wit
 tenant, finds no sharing grant, refuses, and records a policy denial; security operations receive a
 cross-tenant alert. Even if that check were missing, the index is readable only by
 Industrial's service identity, so the query fails at the vector cluster: two independent layers,
-as on [case study 16](./enterprise-document-rag-with-access-control.md).
+as on [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx).
 
 ## Data model and storage decisions
 
@@ -523,7 +522,7 @@ per-tenant key rotation and re-encryption of the remaining records.
 - **Provider quota per region is the bottleneck:** about 0.98M input tokens a minute at EU peak.
   Per-tenant quotas sum to 80% of the regional quota; the rest absorbs bursts.
 - **At 10×** (a group-wide assistant), quotas move to reserved capacity or self-hosted serving per
-  [Model serving and inference](../learn/generative-ai/model-serving.mdx),
+  [Model serving](../learn/generative-ai/model-serving.mdx),
   and the audit pipeline (about 13.5 GB a day) needs partitioned writers per tenant.
 
 ## Observability and operations
@@ -535,7 +534,7 @@ per-tenant key rotation and re-encryption of the remaining records.
 
 ### Incident response for AI incidents
 
-Incidents follow the group process ([Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx)),
+Incidents follow the group process ([Running an incident](../learn/reliability-and-operations/incidents-and-sre.mdx)),
 aligned with NIST SP 800-61 Rev. 3, which frames incident response within the CSF 2.0. AI-specific
 playbooks:
 
@@ -551,7 +550,7 @@ playbooks:
 ## Deployment and release strategy
 
 - **Use-case releases** use the bundle pipeline from
-  [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx): gate on the use
+  [AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx): gate on the use
   case's golden set (no metric down more than 2 points, zero must-pass failures), canary, alias
   rollback. The pipeline refuses to move an alias unless the use case is Approved or Active.
 - **Policy releases** are code: each bundle ships with an allow/deny test matrix (tenant × use case ×
@@ -682,8 +681,8 @@ capabilities (managed model hosting is used inside Option D).
 
 ## Related topics
 
-- **Before:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx).
-- **Alongside:** [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 11: enterprise Kubernetes platform](./enterprise-kubernetes-platform-with-gitops.md); [Security operations](../learn/networking-and-security/security-operations.mdx).
+- **Before:** [AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [Compliance for architects](../learn/networking-and-security/compliance.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx).
+- **Alongside:** [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Managing AI risk](../learn/generative-ai/ai-risk-frameworks.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Multi-model AI gateway](./multi-model-ai-gateway.md); [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx); [Secure MCP server for enterprise tools](./secure-mcp-server-for-enterprise-tools.md); [Internal platform on Kubernetes](./enterprise-kubernetes-platform-with-gitops.mdx); [Detecting attacks](../learn/networking-and-security/security-operations.mdx).
 - **Next:** [advanced AI architectures, agent identity and governance](../learn/generative-ai/reasoning-models.mdx).
 
 ## References

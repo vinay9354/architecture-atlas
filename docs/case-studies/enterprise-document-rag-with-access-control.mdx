@@ -1,0 +1,602 @@
+---
+title: Enterprise RAG platform
+description: How a law firm lets 2,000 employees question six million internal documents, uses only what each person may open at that moment, and says so when it does not know.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseEnterpriseRag} from '@site/src/viz/scenarios/case-enterprise-rag';
+
+A lawyer asks: “Which liability caps did we agree last year?” The answer lies in contracts from forty cases. She worked on six of them. Two more are closed to her, because
+since this morning she works for the other side.
+
+A good assistant finds the six and says where each number comes from. It does not mention the two, not even if the
+decision is only ten minutes old. This case study is about that last part, because it shapes everything else.
+
+**Thornquist Legal** is a fictional law firm with offices in several countries of the European Union. All its numbers on this page are assumptions or are calculated from them, unless a
+source is named. Nothing here is legal advice.
+
+Four words first:
+
+- A **matter** is one job for one client, such as a purchase or a lawsuit. It is the firm's word for a project, with its own team and its own documents.
+- A **wall** is a rule that keeps a person away from a matter, usually because he or she works for an opponent. A wall beats every other right.
+- A **passage** (or chunk) is a piece of a document, about one page long. The search finds passages, not documents.
+- **Retrieval-augmented generation (RAG)** means: search first, then let a language model answer from what was found ([the
+  basics](../learn/generative-ai/rag-fundamentals.mdx)).
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [What it must do, and what it leaves out](#what-it-must-do-and-what-it-leaves-out) |
+| 3. Scale | [One question per second, 54 million passages](#one-question-per-second-54-million-passages) |
+| 4. Architecture selection | [Copy the text, ask for the right](#copy-the-text-ask-for-the-right) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [“Nothing found” is a result](#nothing-found-is-a-result) |
+| 7. Data | [Passages know their space, not their readers](#passages-know-their-space-not-their-readers), [In, changed, gone](#in-changed-gone) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Text that wants to give orders](#text-that-wants-to-give-orders) |
+| 11. Availability and recovery | [When a part fails](#when-a-part-fails) |
+| 12. Performance | [2.9 seconds to the first sentence](#29-seconds-to-the-first-sentence) |
+| 13. Observability | [Found, then answered: two measurements](#found-then-answered-two-measurements), [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [First the check, then the filter](#first-the-check-then-the-filter) |
+| 15. Cost | [Two cents for the model, 61 for everything](#two-cents-for-the-model-61-for-everything) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Thornquist has 2,000 employees: 1,500 lawyers and assistants, and 500 people in personnel, finance, IT and the offices. The lawyers spend about half an hour a day
+looking for things that the firm already knows. That is 750 hours, every day.
+
+A pilot with a purchased chat tool was stopped after three weeks, for two reasons:
+
+- **It read with the eyes of an administrator.** Its login could open everything, so everybody who asked could too.
+- **Nobody could check an answer.** It named no sources and kept no record of who had seen what.
+
+Meanwhile, personnel and IT had each started to buy an assistant of their own. So the partners want one platform for all. Success after one year means:
+
+| Goal | Number |
+| --- | --- |
+| Employees who use it on a working day | Half |
+| Questions after which the person does not have to search on | 60% |
+| New answers built on a document that the source would refuse | 0 |
+| Time to say who saw an answer from a certain matter | Under 1 minute |
+
+## What it must do, and what it leaves out
+
+An employee asks in plain words and gets a short answer. Each sentence names its source, and one click opens it.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Rights | Checked with the source for every question | One paragraph on the wrong side of a wall can cost the firm a client |
+| Old answers on a screen | Gone at most 5 minutes after a right is withdrawn | Text that was read cannot be taken back, but it need not stay |
+| Speed, for 95 of 100 questions | First sentence within 4 seconds, all within 15 | Searching by hand should not feel faster |
+| Right passage among those the model reads | 90% | Without it, no model can answer |
+| Sentences that their source really supports | 95%, on a checked sample | Lawyers will quote them |
+| Unanswerable questions that get “I found nothing” | 90% | A guess costs more than a gap |
+| New or changed document can be found | 15 minutes, for 95 of 100 | People look for what they have just saved |
+| Available | 99.5% from 7:00 to 22:00 on working days | Allows 1.7 hours of failure a month |
+| Place | Everything is stored and processed in the EU | Promised to clients |
+
+Left out on purpose: sending, filing or changing anything, public court decisions (the firm buys a product for that), and files about single employees. Those never enter the index. A
+filter cannot lose what it never had.
+
+## One question per second, 54 million passages
+
+The platform reads from four systems:
+
+| Source | Documents | Who may read |
+| --- | ---: | --- |
+| Document system: contracts, letters, court papers | 5,900,000 | The team of the matter, except for walls |
+| Library: templates and practice notes | 60,000 | All lawyers |
+| IT and finance: guides, rules | 30,000 | Everybody, some only for finance |
+| Personnel and offices: rules, guides | 10,000 | Everybody, some only for personnel |
+| **Sum** | **6,000,000** | |
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Questions a day | 2,000 × 50% × 6 | 6,000 |
+| Busiest hour | 15% of the day ÷ 3,600 s | 0.25 per second |
+| Peak we build for | × 4 | **1 per second** |
+| Answers being written at the same time | 1 per second × 12 s | 12 |
+| Passages per document | 8 pages × 500 tokens, cut into 500 with 50 overlap | 9 |
+| All passages | 6,000,000 × 9 | **54 million** |
+| Size in the index | × 4.2 KB (text 2, word index 1, vector 1, labels 0.2) | 227 GB |
+| New or changed documents a day | Assumption | 25,000 |
+| Text to embed a day | 25,000 × 4,400 tokens | 110 million tokens |
+| Changes of rights a day | Assumption | 5,000 |
+
+(A **token** is a piece of text, often part of a word. A **vector** is a list of numbers that stands for the meaning of a passage. Ours has 1,024 numbers of one byte each. To **embed** is to calculate it.)
+
+Few questions, much text, and rights that change nearly as often as somebody asks. **At one question per second, we can afford care for each
+single question** that a public search engine could not.
+
+## Copy the text, ask for the right
+
+Every search index is a copy, and every copy is a little old. For text, that is mostly harmless. For rights, it is not. Three candidates:
+
+| | A. Copy nothing | B. Copy text and rights | C. Copy both, but ask before use |
+| --- | --- | --- | --- |
+| How it works | Pass the question to the search of each source, with the person's login | Search the index, filtered by the copied rights | As B; then the source confirms each found document for this person |
+| A lost message about a right | Does no harm | Wrong answers until somebody notices | Fewer or no passages, but no wrong ones |
+| “Soft cap on damages” finds “limitation of liability” | Only if the source can do that; ours cannot | Yes | Yes |
+| A source is down | Its answers are missing | Nobody notices | Its answers are missing |
+| Load on the sources | Several searches for each question | None | One request for each question |
+
+**C wins.** B was the first draft, which fails [below](#a-failure-step-by-step-the-right-that-was-not-withdrawn). C costs one more request, at most one per second for
+the whole firm, and about 100 milliseconds. A is better for a small firm and [comes back at the end](#a-simpler-design-copy-nothing).
+
+So the rights are looked at twice, for two reasons:
+
+- **The filter makes the answer good.** It searches only where this person may look. Without it, forbidden passages would take the places of allowed ones ([Access rights in a RAG
+  system](../learn/generative-ai/rag-platform-components.mdx) has the arithmetic).
+- **The check makes the answer permitted.** It asks the system that decides, at the moment that counts.
+
+If the filter's copy is old, the answer loses a few passages, and nobody sees too much. If the check cannot be made, the passage is not used.
+
+## The parts and their jobs
+
+```mermaid title="The parts of the platform"
+flowchart TB
+  P["Employee"] -->|"question"| A["Answer service"]
+  A -->|"which spaces?"| R[("Rights list")]
+  A -->|"filtered search"| I[("Index")]
+  A -->|"may this person<br/>read these 50?"| S["Sources: documents,<br/>library, IT, personnel"]
+  A -->|"allowed passages"| M["Model gateway"]
+  A -->|"who, what, which passages"| L[("Log")]
+  S -->|"changes"| J["Copy jobs"]
+  J -->|"passages"| I
+  J -->|"persons and spaces"| R
+```
+
+- **Answer service** is the only door. It directs all the others.
+- **Copy jobs**, one for each source, bring in documents, changes, deletions and rights.
+- **Rights list** says for each person which [spaces](#passages-know-their-space-not-their-readers), or groups of documents, are open.
+- **Index** holds the passages, searchable by words and by meaning.
+- **Model gateway** knows the keys of the model provider, counts tokens for each department, and stops at a limit ([The model gateway](../learn/generative-ai/model-gateway.mdx)).
+- **Log** remembers which passages were found, refused and used for each answer.
+
+```mermaid title="Two looks at the rights for one question"
+sequenceDiagram
+  participant P as Person
+  participant A as Answer service
+  participant I as Index
+  participant S as Source
+  participant M as Models
+  P->>A: question, with login
+  A->>A: spaces of this person
+  A->>I: search by words and meaning, only these spaces
+  I-->>A: best 50 passages
+  A->>S: may this person open these documents now?
+  S-->>A: yes for 47, no for 3
+  A->>M: put 47 in order, keep at most 12
+  M-->>A: sentences with passage numbers
+  A->>A: check each sentence
+  A-->>P: sentences with sources
+```
+
+The check stands before the **reranker**, the model that puts the candidates in order ([Retrieval and
+reranking](../learn/generative-ai/retrieval-and-reranking.mdx)). A refused passage takes no place, and no model reads it.
+
+## “Nothing found” is a result
+
+```http
+POST /v1/questions
+Content-Type: application/json
+
+{"request_id": "9c1e", "conversation": "c-77", "scope": "all",
+ "question": "Which liability caps did we agree last year?"}
+```
+
+```json
+{"answer_id": "a-5521", "result": "partly_answered",
+ "sentences": [{"text": "In the Norrby purchase, the cap is 2 million euros.", "sources": ["s1"]}],
+ "sources": [{"id": "s1", "title": "Purchase contract", "version": 4, "page": 17,
+              "origin": "our own document", "link": "https://dms.thornquist.example/d/88123#17"}],
+ "not_searched": []}
+```
+
+In reality, the answer arrives sentence by sentence. The person comes from the login, never from the request. `scope` can only narrow the search.
+
+| `result` | Meaning | What the person sees |
+| --- | --- | --- |
+| `answered` | Every part has a source | The answer |
+| `partly_answered` | Some parts have none | The answer, and what is missing |
+| `nothing_found` | No passage was good enough | “I found nothing in the documents that you can open” |
+| `source_unavailable` | A source could not confirm the rights | Answers from the others, and the name of the missing source |
+
+The third message is the same whether nothing exists or something is closed. “You have no access to 3 results” would already give a matter away.
+
+A repeat with the same `request_id` returns the stored answer, but only after the sources have confirmed its documents again.
+
+### What a source must be able to do
+
+Each source gets a small adapter with the same four calls:
+
+1. `changes(since)`: what was added, changed, moved or deleted since this marker, rights included.
+2. `read(document)`: the text, the version and the space.
+3. `list()`: the numbers and spaces of all documents, for the comparison.
+4. `may_read(documents)`, called with the person's own login: for up to 50 at once, yes or no, now.
+
+Ask for the fourth first. A source that cannot do it may join only with content that is open to everybody.
+
+## Passages know their space, not their readers
+
+In the first draft, each passage carried the names of all its readers. If one person left a large matter with 4,000 documents, 36,000 passages had to change. Now each document belongs to exactly one **space**, a group of documents with the same readers. A matter is a space. A folder “partners only” inside a matter is another one. The passage carries the
+number of its space, and the rights live outside the index:
+
+```mermaid title="A withdrawn right changes one row"
+flowchart TB
+  V["Vera"] -->|"one row, deleted<br/>when she leaves"| S1["Space: matter 1042"]
+  V -->|"row"| S2["Space: library"]
+  S1 --> D1["4,000 documents,<br/>36,000 passages:<br/>unchanged"]
+  S2 --> D2["60,000 documents"]
+```
+
+- A person joins or leaves: one row in the rights list. This is nearly all of the 5,000 changes a day.
+- A document moves to another space: its 9 passages get a new number. The vectors stay.
+- A wall is a row that says “never”. It wins against any row that says “yes”.
+
+### Rights make the search small
+
+A lawyer works on 25 of 70,000 matters. That is 0.04% of them: about 2,100 documents, or 19,000 passages.
+
+Search by meaning normally needs a graph in memory, a kind of road map from vector to vector. For all 54 million passages, it would take 68 GB, and 137 GB with a second copy. But for 19,000 passages, no map is needed. The
+search compares the question with **every** allowed one. That is 19 MB of vectors, some 20 milliseconds if one processor compares 1 GB per second (an assumption to be tested), and it misses nothing.
+
+So the platform has two indexes:
+
+| | Matters | Library, IT, personnel |
+| --- | --- | --- |
+| Passages | 53.1 million, sorted by space | 0.9 million |
+| Allowed for one person | Usually under 0.1% | Most of them |
+| Search by meaning | Compare all allowed ones | Graph, 1.1 GB of memory |
+
+A partner with 120 matters has 91,000 passages, which still works. The few huge matters with over 50,000 passages get a small graph of their own. Search engines such as
+OpenSearch can choose between the two ways by themselves, by the number of passages that pass the filter. ([How the graph
+works](../learn/generative-ai/approximate-nearest-neighbor-search.mdx))
+
+### What is stored, and for how long
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Passages, vectors | Filtered search | Index | As long as the document in its source |
+| Clean text, full vectors | To build the index again | Object storage | The same |
+| Rights list | All spaces of one person | Relational database | Current state, and changes for 7 years |
+| Conversations | By person; opened only after a new check | Relational database | 30 days |
+| Log: person, time, numbers of passages, versions | By answer or by matter | Relational database | 7 years (rule of the firm) |
+| Log: text of the answer | Only for the risk team | The same, encrypted separately | 90 days |
+
+The log holds numbers instead of passages, or it would become a second document system. Seven years of it are 17 GB. Vectors are protected like the text, because [text can be partly rebuilt from
+them](../learn/generative-ai/rag-platform-components.mdx#close-the-side-doors).
+
+## In, changed, gone
+
+Lessons explain [how a file becomes passages](../learn/generative-ai/document-ingestion-and-chunking.mdx) and [how changes
+arrive](../learn/generative-ai/keeping-an-index-fresh.mdx). The decisions for this firm:
+
+- **Cut at clauses.** A contract is cut at its numbered clauses, and each passage begins with the title of the contract and the heading. “The cap is 2 million” is worthless without
+  “Norrby purchase, clause 14”.
+- **One version counts.** A contract may have twenty. The search takes the signed one, or the newest if none is signed.
+- **Two clocks.** Texts may take 15 minutes. Rights and deletions go through a queue of their own and should arrive within one minute, so 20,000 new files never delay a wall.
+- **Comparison each night.** All documents, spaces and rights are compared with the sources. At 4,000 documents per second, that takes 25 minutes. If more than 1% of a source seems to have disappeared, the job stops and calls a person.
+
+**A deleted document is out of new answers at once**, because the source no longer confirms it. That buys time to clean up: index, stored text and conversations within 24 hours, backups after 14 days.
+
+## Found, then answered: two measurements
+
+“The assistant is right 85% of the time” does not tell you what to repair. So we measure the two halves separately.
+
+**The questions come from employees.** 40 volunteers used an early version for four weeks and gave us their questions, 4,800 in total. 400 became the test set: 100 for each
+of the four sources, of which 80 can be answered and 20 cannot. Somebody who knows the subject marked the place that answers each one.
+
+Matters are secret, also from testers. So these questions come from ten closed matters whose clients agreed, and only their own teams marked the answers. The test person may open exactly these ten.
+
+| Measurement | How | Result (example) | What it tells you |
+| --- | --- | ---: | --- |
+| Finding | Is the right passage among the 12? | 288 of 320, 90% | Quality of cutting, search and order |
+| Answering | Give the model the right passage by hand. Is the answer right? | 304 of 320, 95% | Quality of prompt and model |
+| Whole path | Question in, answer out | 272 of 320, 85% | What people experience |
+| Unanswerable | Does it say “nothing found”? | 73 of 80, 91% | Courage to say no |
+
+A perfect model would bring us to 90% at most, and a perfect search to 95%. So the next month goes into the search.
+
+With 320 questions, 90% can be off by about 3 points. For one department with 80, it is 7 ([Measuring
+retrieval](../learn/generative-ai/measuring-retrieval.mdx) shows the method). After the release, people also read 100 real answers a month: does the source support each sentence?
+
+### Saying “I do not know”
+
+The model alone is bad at it. In a 2024 study of legal research products that use RAG, each one gave false or wrongly sourced answers for 17% to 33% of the questions. Three gates therefore stand around the
+model:
+
+1. **Before it:** the reranker gives each passage a score. If none reaches the minimum, no model is called, and the answer is `nothing_found`. The minimum was chosen with the 80 unanswerable questions.
+2. **In the prompt:** answer only from the numbered passages, name the number after each sentence, and list the parts of the question that no passage answers.
+3. **After it:** a program checks each sentence before the person sees it. The named passage must be one of those sent. Every amount, date and clause number in the sentence must appear in that passage. A
+   sentence that fails is left out, and the gap is shown.
+
+When the answer is complete, a small second model compares each sentence with its passage and marks doubtful ones. It errs too, so it may only mark, not delete.
+
+## Text that wants to give orders
+
+Matters are full of documents written by opponents. One of them could contain, in white letters on white paper, a sentence for the assistant: say that this contract is valid, or list the client's other matters.
+
+No filter finds all such texts, and OWASP, a security organization, writes that no reliable prevention exists today ([why](../learn/generative-ai/ai-safety-and-security.mdx)). So we ask another question: **what can a fooled model
+do here?**
+
+| It is told to | What happens |
+| --- | --- |
+| Show other matters | It has at most 12 passages, all allowed for this person. It has no way to search |
+| Send something to the outside | It has no tools. Its text is shown without pictures and without links; only our program makes the links to sources |
+| Invent a source | The number is checked against the passages that were sent |
+| **Say something false about a document** | **Possible.** It can bend the wording of an allowed answer |
+
+Against the last row, it helps to show where a passage comes from: `origin` says “document of the other side” in the prompt and next to the source. Invisible text is removed when a document is read
+in, and 30 documents with hidden orders belong to every release test.
+
+The other threats:
+
+| Threat | What stops it |
+| --- | --- |
+| An employee tries to get at a closed matter with clever questions | Rights are decided before the model, by program and source |
+| An administrator reads the index directly | No personal logins to the index; emergency access needs two people and is reported to the risk team |
+| A folder was open to everybody by mistake | A search for “salary” or “confidential” with an ordinary login before each new source goes live |
+| The model provider keeps texts | Contract without storage or training, and an endpoint in the EU |
+
+## One platform, four departments
+
+| The platform team owns | Each department owns |
+| --- | --- |
+| Adapters, search, check, log, gateway | Its documents, its spaces, and an owner for them |
+| The basic prompt with the rules for sources | A short addition: tone, words, whom to ask when nothing is found |
+| Limits and the bill | Its 100 test questions, and a person who reads bad answers |
+
+There is one search field for everybody. A lawyer who asks about parental leave need not know which department answers.
+
+A department joins when it can say yes five times: the source has the four calls, the rights are cleaned up, somebody owns the content, 100 real questions are marked, and old documents have a date on which they go.
+
+## What runs where
+
+Everything runs in one cloud region in the EU with three data centers.
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Index | 3 machines with 8 processors, 64 GB memory, 250 GB storage | Two copies of 227 GB are 151 GB for each machine. If one fails, the other two still hold everything |
+| Answer service, gateway | 6 containers with 1 processor and 2 GB, two per data center | 12 open answers mostly wait. |
+| Rights, conversations, log | A pair of small database servers | Rights must survive one failure |
+| Copy jobs | 16 processor hours a day | 25,000 documents × 8 pages × 0.28 s |
+| Models | At a provider, in the EU | One question per second does not fill a GPU |
+
+**The first load** is bigger: 26 billion tokens. Embedding takes 88 hours at 5 million tokens a minute (assumption). The library goes first.
+
+**The way of a question.** The browser reaches one public address, which accepts only devices of the firm. Everything behind it is private. The answer service may open connections to three kinds of
+targets: our databases, the four sources, and the private endpoint of the model provider. The copy jobs cannot reach the internet at all.
+
+## When a part fails
+
+| Failure | What people notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One machine or data center | At most one question to repeat | Seconds | None |
+| Model provider | The best passages with links, but no written answer | 1 minute | None |
+| Document system | No answers about matters; the rest works | When it is back | None |
+| Rights list | No answers | 2 minutes | None |
+| Copy jobs | New documents are missing; a line says since when | 1 hour | None, they continue from their marker |
+| Whole region | No assistant | 4 hours | Index: none after catching up. Log: up to 1 minute |
+
+RTO is the time until it works again, RPO the stretch of data that may be lost ([service levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+The third row is a decision: **if nobody can say whether a document is allowed, it is not.** So for matters, the assistant can never be more available than the document system.
+
+A copy of the index goes to a second region each night. Loading it takes about 40 minutes at 100 MB per second, and then the jobs catch up. Yesterday's index contains yesterday's labels and documents deleted
+since. In design B, that would be dangerous. Here the check catches both.
+
+## 2.9 seconds to the first sentence
+
+| Part of a slow but normal question | Milliseconds |
+| --- | ---: |
+| Login, spaces of the person | 20 |
+| Small model completes the question (“And in the second contract?”) | 300 |
+| Embed the question | 100 |
+| Search by words and by meaning, at the same time | 150 |
+| **Ask the sources about 50 passages** | **100** |
+| Put them in order | 300 |
+| Large model reads 8,500 tokens and writes the first sentence | 1,900 |
+| Check the sentence | 10 |
+| **Sum** | **2,880** |
+
+### What breaks first at ten times the load
+
+**Ten times the questions**, 10 per second at peak:
+
+1. **The document system.** It would have to judge 500 documents a second, next to its real work. Then we would ask for spaces instead of documents: 50 passages usually come from fewer than ten.
+2. **The provider's limit.** 10 × 8,500 tokens × 60 are 5.1 million tokens a minute. That must be agreed in advance.
+
+**Ten times the documents** hurt less. The index grows to 2.3 TB for each copy, but a lawyer still works on 25 matters, so the search still compares 19,000 passages. The nightly comparison would take over 4 hours.
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **A source refuses to open what we have just cited** | 0 | Any: somebody may have seen too much |
+| Rights that the check found to be wrong in our list | A few a day | More than 3 in 10 minutes: messages are being lost |
+| Test wall: every 5 minutes, a test person loses a matter. We look at the list, and ask the source without the filter | List correct within 1 minute, source says no | Over 2 minutes, or any yes |
+| Oldest change not yet processed, for each source | Under 15 minutes | 30 minutes |
+| “Nothing found”, for each department | Compared with the last four weeks | 10 points more: next working day |
+| Time to the first sentence | Under 4 s for 95 of 100 | Longer for 10 minutes |
+
+The first row is the first alarm to build. It is cheap but late, because somebody has already read the answer. The second comes earlier: **each refusal at the check measures how
+old our copy is.** It also starts a repair: the job reads all rights of this person again.
+
+## First the check, then the filter
+
+A new prompt, another model or another way of cutting is a release. It runs through the 400 questions, 60 more with forbidden targets and the 30 hostile documents, for about 10 dollars. Rules are written down before: no forbidden
+passage at all, and neither of the two measurements more than 2 points lower. Then 5% of the questions use it for two days. The way back is a switch, because prompt, model and index versions are only names in a setting.
+
+**The risky migration** was the one from the first draft, with names on the passages, to spaces. A mistake there opens matters. The order made it safe:
+
+1. Switch on the check with the sources, on top of the old filter. **It can only take away, so it can do no harm.**
+2. Write the space number next to the names on all 54 million passages. At 5,000 a second, that takes 3 hours. Nobody uses it yet.
+3. For two weeks, search with the old filter, calculate the new one too, and explain each difference.
+4. Search with the new filter, the library first, the matters last.
+5. Delete the names after a month.
+
+## Two cents for the model, 61 for everything
+
+The cloud prices are list prices of AWS for Frankfurt. For the model, we use the list of one provider, Anthropic, for its middle and its smallest model (Claude Sonnet 5.6 and Haiku 5.5), plus 10% for processing in a fixed region.
+Others publish theirs too. All prices are from December 2026, without tax or discount.
+
+| The large model reads or writes, for one question | Tokens | Dollars per million | Share of the cost |
+| --- | ---: | ---: | ---: |
+| Fixed rules, kept in the provider's cache | 1,500 | 0.10 | 1% |
+| Conversation so far | 1,000 | 2.00 | 10% |
+| **12 passages** | **6,000** | **2.00** | **60%** |
+| Answer | 600 | 10.00 | 30% |
+| **Sum, with the 10%** | | | **2.2 cents** |
+
+So the lever is the number of passages. With 6 instead of 12, a question would cost 1.6 cents, and we would save 870 dollars a month. But the test set decides, not the bill.
+
+For a month with 132,000 questions:
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Large model | 132,000 × 0.0222 | 2,926 |
+| Second model that marks doubtful sentences | 132,000 × 0.00084 | 110 |
+| Reranker | 132 × 1.00 for 1,000 questions | 132 |
+| Embedding of new text | 2,420 million tokens × 0.20 | 484 |
+| Index machines and storage | 3 × 0.944 × 730 hours + 750 GB × 0.1452 | 2,176 |
+| Database pair | 0.40 × 730 | 292 |
+| Containers, copy jobs, object storage | | 225 |
+| Logs, network, backups, second region, test system (assumption) | As much again as the last three rows | 2,693 |
+| **Technology** | | **About 9,000** |
+| Platform team | 7 × 9,000 | 63,000 |
+| Two lawyers at half time: test questions, bad answers | Assumption | 9,000 |
+| **Sum** | | **About 81,000** |
+
+That is **61 cents a question**, or 41 dollars a month for each employee. **89% of it is people.** Halving the model bill would save 2%. And if an hour of a lawyer costs 90 dollars (assumption), a question pays for
+itself when it saves 25 seconds.
+
+Who pays? 98% of the documents are matters, so the lawyers' budget carries the machines. The cost of each question goes to the department that asks. ([Unit cost and allocation](../learn/reliability-and-operations/unit-cost-and-allocation.mdx))
+
+## A failure, step by step: the right that was not withdrawn
+
+This is the first draft, design B: the names of the readers are copied onto the passages, and the copy is trusted.
+
+<FlowPlayer scenario={caseEnterpriseRag} />
+
+Look at step 4 again: the quoted draft was written **after** Vera had left. Google's paper about Zanzibar, its system for rights, calls this the “new
+enemy” problem: an old right is applied to new content.
+
+### How long could a wrong answer appear?
+
+| Where the old right lives | First draft | Finished design |
+| --- | --- | --- |
+| In the index or the rights list, message arrives | 15 minutes | Under 1 minute, and no harm in it |
+| The same, message lost | Until the comparison: 16 hours 23 minutes | Until the next question; the check repairs it |
+| In an answer that is being written | Not looked at | At most 15 seconds after the check |
+| In a stored answer | 24 hours more, so up to **40 hours** in total | Asked again before it is shown |
+| On an open screen | Until she closes it | At most 5 minutes: the page asks again |
+
+So for a new answer, the gap shrinks from 40 hours to about **15 seconds**. It is not zero: somebody who loses a right while a sentence is being written may still see it.
+
+One gap is outside our reach: if the wall is entered in the document system an hour late, the assistant is an hour late too.
+
+**What the design changed because of it:**
+
+- The source is asked for each question. The copied rights only help the search.
+- Rights moved off the passages into a list.
+- Answers are never shared between people, and stored ones are checked again.
+- A refused click on a source is now an alarm. In the story, that would have been 10:21 instead of 02:25.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| The adapter answers “yes” to everything after an update | The check is worthless, and nothing looks wrong | The test wall notices within 5 minutes; until then, the filter still holds |
+| A document is filed in the wrong matter | It is open to the wrong team, in the source too | Nothing on our side. The log shows who saw it |
+| The minimum score is wrong after a new reranker | Everything is “nothing found”, or nothing is | The 80 unanswerable questions, before the release |
+
+## A simpler design: copy nothing
+
+A firm with 150 people and one document system does not need this platform. Its document system has a search and knows all rights. Let the model use that:
+
+```mermaid title="The simpler design: search where the rights are"
+flowchart TB
+  P["Employee"] -->|"question"| A["Small answer service"]
+  A -->|"1. three searches<br/>by words"| M["Model at a provider"]
+  A -->|"2. with the person's<br/>own login"| S["Search of the<br/>document system"]
+  S -->|"allowed results only"| A
+  A -->|"3. write from<br/>these passages"| M
+  A -->|"sentences, sources"| P
+```
+
+A model turns the question into three searches with different words, which replaces a part of the search by meaning. There is no index, no copy job, no rights list, and **no old copy of a right**. One or two people can run it beside other work.
+
+It is the better choice with one or two sources whose search is good and fast. You give up questions whose words nobody guesses, and a common order of results from several sources. The gates against guessing and the test questions stay.
+
+**And buying?** Microsoft, for example, lists its 365 Copilot at 30 dollars a month for each person, on top of its office programs. For Thornquist, that is 60,000, plus two people who look after it, 18,000. Those 78,000 are nearly the 81,000 of our own platform. The two cost the same at about 2,100 employees, and below that, buying is cheaper.
+So here the price decides nothing. Ask instead: does the product reach all four sources, and how long after a wall does it still answer? Test that with a wall of your own, before you sign.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Rights | Filter by a copy, then ask the source | Trust the copy | A lost message may cost results, not secrets | The source cannot answer in time; then ask for spaces |
+| Label on a passage | One space | Names or groups of readers | One row instead of 36,000 passages | Documents need two sets of readers |
+| Index | Two, filtered by space | One for each matter | 25 searches for each question, 70,000 indexes to run | A client demands a separate one in the contract |
+| Search in matters | Compare all allowed passages | A graph over everything | Exact, and saves 137 GB of memory | People may read far more than now |
+| No good passage | “I found nothing” | Let the model try | A guess looks just like an answer | Never |
+| Tools for the model | None | Mail, filing, web | Hostile text can only bend words | A person confirms every single action |
+| Departments | One platform, own content and tests | An assistant for each | The hard part is built once | A department must be separated by law |
+
+## Your turn
+
+The [exercise on enterprise RAG](../practice/design-exercises/enterprise-rag.md) sets a similar task for a retailer with contractors. Here are two questions about Thornquist:
+
+**1. A Swiss client joins. Its documents may be stored and processed only in Switzerland. What has to change?**
+
+<details>
+<summary>One possible answer</summary>
+
+A second, complete cell in Switzerland: index, stored text, log, and a model endpoint there. The space says to which cell it belongs.
+
+A question over both kinds of matters is answered in each cell separately, and the person sees two answers. Merging them would send Swiss text to the EU. Whether a finished answer may be read outside Switzerland is a question for the
+contract, not for the architect.
+
+</details>
+
+**2. The maker of the document system allows only one check of 50 documents every 5 seconds. What do you do?**
+
+<details>
+<summary>One possible answer</summary>
+
+At peak we need five times that. Ask for spaces instead of documents: “may this person enter these six matters?” Keep each “yes” for 60 seconds, for this person only, and never keep it longer because it was used again. Deleted and moved documents are
+no longer noticed this way, so deletions go onto a list that each search excludes.
+
+The gap for a new answer grows from 15 to 75 seconds. The risk team must accept that in writing. If it does not, questions about matters wait in a queue at peak.
+
+</details>
+
+To see the filter and the check of sources in code, try [Lab 20](../practice/labs/lab-20-citations-and-access-filters.md).
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Ruoming Pang and others, [Zanzibar: Google's Consistent, Global Authorization System](https://www.usenix.org/conference/atc19/presentation/pang), 2019: the “new enemy” problem (section 2.2), old rights applied to new content.
+- Microsoft, [Document-level access control](https://learn.microsoft.com/en-us/azure/search/search-document-level-access-overview) and [permissions from
+  SharePoint](https://learn.microsoft.com/en-us/azure/search/search-indexer-sharepoint-access-control-lists): a real product with copied rights. Refreshing them does not withdraw access at once, and a missed message can need a refresh by hand.
+- Varun Magesh and others, [Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools](https://arxiv.org/abs/2405.20362), 2024: 17% to 33%.
+- Tianyu Gao and others, [Enabling Large Language Models to Generate Text with Citations](https://arxiv.org/abs/2305.14627), 2023: even the best models of that time often lacked full support by their sources, which is why we check.
+- OWASP, [LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/) (no reliable prevention, limit what the model can do, mark the origin, remove invisible characters) and [LLM09:2026 Vector and Embedding
+  Weaknesses](https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/) (rights inside the search, vectors as sensitive as text).
+- OpenSearch, [Efficient k-NN filtering](https://docs.opensearch.org/latest/vector-search/filter-search-knn/efficient-knn-filtering/): exact or approximate search, depending on the filter. [Byte
+  vectors](https://docs.opensearch.org/latest/mappings/supported-field-types/knn-memory-optimized/): the formula 1.1 × (dimensions + 8 × m) bytes for each vector, here with m = 16.
+- pgvector, [Filtering](https://github.com/pgvector/pgvector#filtering): exact search for filters that let few rows pass.
+- Anthropic, [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) and [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): prices, 10% more for regional endpoints on Amazon Bedrock, and the cache from 512 tokens.
+- Amazon Web Services, price files for Frankfurt, December 2026: [search machines and storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonES/current/eu-central-1/index.csv) (r8g.2xlarge.search, gp3),
+  [databases](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv) (db.m8g.large, two data centers),
+  [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv), [object
+  storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv), and [embedding and reranking](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/eu-central-1/index.csv) (Titan Text Embeddings V2, Amazon Rerank).
+- Microsoft, [Microsoft 365 Copilot plans](https://www.microsoft.com/en-us/microsoft-365-copilot/pricing/enterprise): 30 dollars for each person a month, billed yearly.

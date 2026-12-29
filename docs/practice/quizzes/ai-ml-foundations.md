@@ -12,7 +12,7 @@ and support messages. Everything you need for a calculation is in the question, 
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A table holds the average delivery time for each carrier and weekday, calculated from past parcels. Why
 is that machine learning, while the rule “add two days at weekends” is not? What do both need before you use
@@ -83,7 +83,7 @@ somebody who has looked at nothing. For a distance, bring the features to one sc
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** Of 1,000 parcels, 100 are late. A model raises 150 warnings, and 80 of them are right. Calculate
 accuracy, precision and recall. Which number would you not put into the report alone?
@@ -154,7 +154,7 @@ curve is the same for both carriers. For rare events, ask for precision and reca
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A warehouse wants “an AI” that decides how many extra people to book for each shift. Which parts does
 the solution have, and which of them need machine learning?

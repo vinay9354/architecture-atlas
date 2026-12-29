@@ -19,21 +19,17 @@ formatting (`fmt -check`), initialization without a backend (`init -backend=fals
 validation (`validate`), and the built-in test framework (`test`) with plan-only assertions and
 negative tests. A root example feeds the module AtlasMart's production inputs and must reproduce,
 prefix for prefix, the address plan from
-[Networking fundamentals](../../learn/networking-and-security/cloud-network-plan.mdx#step-2-divide-by-zone-first-then-by-tier).
+[Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx#step-2-divide-by-zone-first-then-by-tier).
 By the end you should be able to say which check catches which class of mistake, and why a
 configuration can be valid and still wrong.
 
 ## Concepts practiced
 
-- CIDR arithmetic and zone-first address plans
-  ([Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx)).
-- Infrastructure as code, reusable modules, and the checks a pipeline runs before a plan reaches a
-  human ([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
-  the deeper IaC topic is [Infrastructure as Code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx)).
-- Input validation at a trust boundary, here the boundary between a module's author and its callers
-  ([Software design principles and clean code](../../learn/foundations/software-design-principles.mdx)).
-- Positive and negative tests, and testing the guard rails themselves
-  ([Software testing types and strategies](../../learn/foundations/software-testing.mdx)).
+- CIDR arithmetic and address plans that divide by zone first.
+- Reusable modules, and the checks a pipeline runs before a person reads the plan
+  ([Infrastructure as code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx)).
+- Checking input where it arrives, here between the author of a module and its callers.
+- Positive tests, and negative tests that prove that a wrong input is rejected.
 
 ## Prerequisites
 
@@ -108,7 +104,7 @@ are only learning from.
    `cidrsubnet()` calls: one cuts the supernet into zone blocks, the other cuts each zone block into
    tiers.
 
-The AtlasMart inputs, all of them documented course assumptions for a fictional company:
+The inputs for AtlasMart, a fictional company:
 
 | Input | Value | Meaning |
 |---|---|---|
@@ -124,8 +120,8 @@ what the third argument of `cidrsubnet(prefix, newbits, netnum)` means.
 
 ## Exercise
 
-**Figure 1 — The checks in the order a pipeline runs them, and what each one sees.** Each stage
-needs everything to its left to pass.
+**Figure 1: The checks in the order a pipeline runs them, and what each one sees.** Each stage
+needs everything above it to pass.
 
 ```mermaid title="The checks in the order a pipeline runs them, and what each one sees"
 flowchart TB
@@ -142,7 +138,7 @@ mistakes, at the cost of needing more context (initialized modules, then real va
 needs credentials for this module; for a real module, `plan` usually does, which is why the static
 checks run first and in every pull request.
 
-### Step 1 — Formatting
+### Step 1: Formatting
 
 ```bash
 terraform fmt -check -recursive
@@ -158,7 +154,7 @@ terraform fmt -recursive -diff
 terraform fmt -check -recursive && echo clean
 ```
 
-### Step 2 — Initialize without a backend
+### Step 2: Initialize without a backend
 
 ```bash
 cd modules/network-plan && terraform init -backend=false && ls -A
@@ -171,13 +167,13 @@ Questions to answer in writing:
 2. Why is there no `.terraform.lock.hcl` in either directory? What would make one appear?
 3. What does `-backend=false` skip, and why is that the right choice in a pull-request check?
 
-### Step 3 — Validate
+### Step 3: Validate
 
 Run `terraform validate` in both directories. Both print `Success! The configuration is valid.`
 Then read `modules/network-plan/variables.tf` and list the twelve validation rules in your own words.
 For each rule, write one bad input that should trigger it.
 
-### Step 4 — Run the tests
+### Step 4: Run the tests
 
 ```bash
 cd ../modules/network-plan && terraform test
@@ -188,16 +184,17 @@ You should see `9 passed, 0 failed` and `1 passed, 0 failed`. Open the two `.tft
 `run` block uses `command = plan`, so nothing is applied and no state is kept. Eight of the module's
 runs use `expect_failures`: they pass only if the named variable or output **does** report an error.
 
-### Step 5 — Plan the AtlasMart network
+### Step 5: Plan the AtlasMart network
 
 ```bash
 terraform plan
 ```
 
 Compare every prefix in the output with the zone table in Step 2 of
-[Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx). The plan says "Changes to Outputs" only: there are no resources to create.
+[Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx#step-2-divide-by-zone-first-then-by-tier).
+The plan says "Changes to Outputs" only: there are no resources to create.
 
-### Step 6 — Break it on purpose
+### Step 6: Break it on purpose
 
 Make each change in `atlasmart-prod/main.tf`, run the commands shown, note which check catches it,
 then undo the change.
@@ -213,10 +210,10 @@ Then, in `modules/network-plan/variables.tf`, delete the validation block that c
 `length(distinct(var.zones)) == length(var.zones)` and run `terraform test` in that directory. Read
 both errors. Put the block back.
 
-### Step 7 — The same with OpenTofu, and the smoke test
+### Step 7: The same with OpenTofu, and the smoke test
 
 If you have OpenTofu, repeat Steps 1-4 with `tofu fmt -check -recursive`, `tofu init -backend=false`,
-`tofu validate`, and `tofu test` (these were not run when this lab was written). From the repository
+`tofu validate`, and `tofu test` (not run for this lab). From the repository
 root, the automated smoke test runs both layers of checks:
 
 ```bash
@@ -288,7 +285,7 @@ file linked below.
 - `terraform fmt -check -recursive` exits 0 in the lab root.
 - `terraform validate` succeeds in both `modules/network-plan` and `atlasmart-prod`.
 - `terraform test` reports `9 passed, 0 failed` in the module and `1 passed, 0 failed` in the example.
-- The plan's nine subnets and three zone blocks match the networking page exactly, and
+- The plan's nine subnets and three zone blocks match the lesson's table exactly, and
   `10.10.192.0/18` is reported as reserved.
 - After `init`, neither directory contains `.terraform.lock.hcl` and neither contains a state file.
 - The smoke test passes from the repository root:
@@ -383,10 +380,10 @@ downloads, lock file, credentials, or state, which is why it is a good unit for 
 
 | Source | Type | Checked |
 |---|---|---|
-| [Tests](https://developer.hashicorp.com/terraform/language/tests) — Terraform documentation | Official documentation (`run`, `assert`, `command = plan`, `expect_failures`) | 2026-11-21 |
-| [cidrsubnet function](https://developer.hashicorp.com/terraform/language/functions/cidrsubnet) — Terraform documentation | Official documentation | 2026-11-21 |
-| [Custom conditions](https://developer.hashicorp.com/terraform/language/expressions/custom-conditions) and [Input variables](https://developer.hashicorp.com/terraform/language/values/variables) — Terraform documentation | Official documentation (validation blocks, preconditions) | 2026-11-21 |
+| [Tests](https://developer.hashicorp.com/terraform/language/tests), Terraform documentation | Official documentation (`run`, `assert`, `command = plan`, `expect_failures`) | 2026-11-21 |
+| [cidrsubnet function](https://developer.hashicorp.com/terraform/language/functions/cidrsubnet), Terraform documentation | Official documentation | 2026-11-21 |
+| [Custom conditions](https://developer.hashicorp.com/terraform/language/expressions/custom-conditions) and [Input variables](https://developer.hashicorp.com/terraform/language/values/variables), Terraform documentation | Official documentation (validation blocks, preconditions) | 2026-11-21 |
 | [Terraform v1.6.0 release](https://github.com/hashicorp/terraform/releases/tag/v1.6.0), [Terraform v1.9.0 release](https://github.com/hashicorp/terraform/releases/tag/v1.9.0), and [OpenTofu v1.6.0 release](https://github.com/opentofu/opentofu/releases/tag/v1.6.0) | Release notes (`test` generally available in 1.6.0; cross-object validation in 1.9.0) | 2026-11-21 |
-| [`tofu test` command](https://opentofu.org/docs/cli/commands/test/) — OpenTofu documentation | Official documentation (`.tftest.hcl` and `.tofutest.hcl` files) | 2026-11-21 |
+| [`tofu test` command](https://opentofu.org/docs/cli/commands/test/), OpenTofu documentation | Official documentation (`.tftest.hcl` and `.tofutest.hcl` files) | 2026-11-21 |
 | [Terraform LICENSE (main)](https://github.com/hashicorp/terraform/blob/main/LICENSE), [Terraform LICENSE (v1.5.7)](https://github.com/hashicorp/terraform/blob/v1.5.7/LICENSE), [OpenTofu LICENSE](https://github.com/opentofu/opentofu/blob/main/LICENSE) | Primary licence texts | 2026-11-21 |
-| [Basic CLI features](https://developer.hashicorp.com/terraform/cli/commands) — Terraform documentation | Official documentation (`CHECKPOINT_DISABLE`) | 2026-11-21 |
+| [Basic CLI features](https://developer.hashicorp.com/terraform/cli/commands), Terraform documentation | Official documentation (`CHECKPOINT_DISABLE`) | 2026-11-21 |

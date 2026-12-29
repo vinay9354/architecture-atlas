@@ -1,0 +1,606 @@
+---
+title: Internal platform on Kubernetes
+description: How six engineers run one platform for nine product teams, with eight clusters described in Git, rules checked before anything starts, and upgrades without a big day.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseKubernetesPlatform} from '@site/src/viz/scenarios/case-kubernetes-platform';
+
+An auditor picks 25 changes from last year and asks one question for each: who checked this before it reached the patients' data? For 22 of them,
+the company has an answer. Three were typed into a cluster from somebody's laptop.
+
+**Quarrin Health** is a fictional company that sells appointment software to clinics in Europe and the United States. Over four years, each of its product
+teams built its own Kubernetes cluster, in its own way. This case study shows how a small **platform team** replaces them with one shared
+product, and when it would have been wiser not to use Kubernetes at all. All numbers of Quarrin are assumptions or are calculated from them, unless a source is
+named.
+
+Three words first:
+
+- A **cluster** is a group of machines on which [Kubernetes](../learn/cloud-and-platforms/kubernetes.mdx) starts and watches programs.
+- A **node** is one of these machines.
+- The **platform** is everything between a team's code and the running program: the clusters, the way into them, the rules and the help.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business | [What fourteen clusters cost](#what-fourteen-clusters-cost) |
+| 2. Requirements | [What the platform promises, and what it leaves out](#what-the-platform-promises-and-what-it-leaves-out) |
+| 3. Scale | [Copies fill the machines, not patients](#copies-fill-the-machines-not-patients) |
+| 4. Architecture selection | [Is Kubernetes worth it here?](#is-kubernetes-worth-it-here), [Eight clusters, not 45 and not five](#eight-clusters-not-45-and-not-five) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. Interface | [What a team fills in](#what-a-team-fills-in) |
+| 7. Data | [The state of everything is in Git](#the-state-of-everything-is-in-git) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Rules that are checked before something runs](#rules-that-are-checked-before-something-runs), [Rights, secrets and network](#rights-secrets-and-network) |
+| 11. Availability and recovery | [What fails, and who notices](#what-fails-and-who-notices) |
+| 12. Performance | [Three hours from merge to production](#three-hours-from-merge-to-production) |
+| 13. Observability | [A test program that lives like a customer](#a-test-program-that-lives-like-a-customer) |
+| 14. Deployment | [Upgrades without a big day](#upgrades-without-a-big-day), [Moving out of the old clusters](#moving-out-of-the-old-clusters) |
+| 15. Cost | [The price of empty space](#the-price-of-empty-space) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What fourteen clusters cost
+
+Quarrin has 2,400 clinics as customers, 1,400 in the EU and 1,000 in the US. Nine teams run 54 services on 14 clusters. The clusters have five different versions of
+Kubernetes, and three no longer receive corrections. That hurts in three ways:
+
+- **Nobody can prove what runs.** The largest customer, a group of hospitals, now asks for that proof.
+- **Repairs are slow.** A flaw in the operating system took 19 days to close everywhere, because 14 people had to do it in 14 ways.
+- **The work is hidden.** Assume that each cluster takes half a person. That is 14 × 110 = 1,540 working days a year, or seven people who appear in no plan.
+
+| Goal | Today | In 12 months |
+| --- | --- | --- |
+| Production changes with a proven check | 22 of 25 | All |
+| From approved code to production, middle value | 6 days | Under 4 hours |
+| Urgent repair on all machines | 19 days | 72 hours |
+| From the idea to a new service in production | 3 weeks | 1 day |
+| Clusters without support | 3 | 0 |
+
+## What the platform promises, and what it leaves out
+
+A team gets a place for its service with one file, releases without asking anybody, and sees its own logs, alarms and costs. It keeps its own on-call duty.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Way to production available | 99.5% a month | That allows 3.6 hours in 30 days. Running services do not need this way, only changes do |
+| Programs with a checked origin | 100%, compared daily with what really runs | It is the auditor's question as a number |
+| A lost cluster is built again | In 4 hours | Everything needed is in Git; patient data is not in the cluster |
+| Proof for one change | Within one working day, kept for 6 years | Agreed with the auditors and the lawyers |
+| Emergency access | Two people, 4 hours at most | Fast enough at night, and never a habit |
+| The platform's own programs | At most 20% of the processors | More would mean that the platform serves itself |
+
+Left out on purpose: databases (each team uses managed ones from the provider), clusters in clinics, and code brought by customers. Patient data stays in
+its region. Which health laws apply is decided by Quarrin's lawyers, not by this design.
+
+## Copies fill the machines, not patients
+
+First, the traffic:
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Appointments a day | 2,400 clinics × 60 | 144,000 |
+| Calls a day | × 40 (search, book, move, remind) | 5.76 million |
+| Busiest hour | 12% of the day ÷ 3,600 s | 192 per second |
+| Peak we build for | × 3 for short bursts | 576 per second |
+| Calls between services | × 5 services for each call | 2,880 per second |
+| Processors needed | ÷ 50 calls per second for each | **58** |
+| Network from outside | 576 × 10 KB | About 46 Mbit/s |
+
+Now what the teams reserve. A **pod** is one running copy of a service. To survive the loss of a data center, each service runs four copies in the EU and three in the
+US.
+
+| Cluster | Reserved by services | Platform's own programs | Nodes |
+| --- | --- | --- | --- |
+| Shared, EU | 50 services × 4 × 0.5 processors = 100 | 8 | 24 |
+| Shared, US | 50 × 3 × 0.5 = 75 | 8 | 21 |
+| Restricted, EU | 4 services × 4 × 1 = 16 | 6 | 6 |
+| Restricted, US | 4 × 3 × 1 = 12 | 6 | 6 |
+| **Together** | **203** | **28** | **57** |
+
+A node has 8 processors. After the operating system and the helpers that run on each node, 6.8 are left. Only 67% may be reserved, so that two data centers can carry the
+load of three. That makes 6.8 × 0.67 = 4.56 for each node, and 108 ÷ 4.56 = 23.7 nodes for the first row. We round up to equal groups in three data centers.
+
+At the highest peak, patients need 58 of the 203 reserved processors. **The number of services and copies decides the size of this platform, not the number of
+patients.**
+
+## Is Kubernetes worth it here?
+
+A cluster needs people, even if a cloud provider runs its control plane, the center that directs everything. So ask before you begin:
+
+| Kubernetes is worth it when | Take something simpler when |
+| --- | --- |
+| Many services of several teams should run in one common way | There are a few services, or one or two teams |
+| You need rules of your own about what may start and who may talk to whom | The rules of a managed service are enough |
+| There are people who own the platform for years | It would be a side job |
+| Programs need special things: sandboxes, helpers on each node, operators | Programs answer requests or work through a queue |
+
+Is saving work the reason? The platform team has six people: 6 × 220 = 1,320 days a year. It replaces 1,540 hidden days. The gain is one person: a thin argument.
+
+Two other reasons decide. The hospital group wants a check **at each start** of a program, with a record of the answer. And the 54 services are already described for
+Kubernetes, so they can move without being rebuilt. Without these two, the [simpler design](#a-simpler-design-without-a-cluster) would win. [Platform
+engineering](../learn/cloud-and-platforms/platform-engineering.mdx) shows the calculation for other companies.
+
+## Eight clusters, not 45 and not five
+
+Three candidates. “Environment” here means development, two for staging (the last test before production) and two for production.
+
+| | A. One for each team | B. One for each environment | C. Shared, plus restricted |
+| --- | --- | --- | --- |
+| Clusters | 9 teams × 5 = 45 | 5 | 5 + 3 = 8 |
+| Processors for the platform's own programs | 45 × 6 = 270 | 5 × 8 = 40 | 40 + 3 × 6 = 58 |
+| Upgrades a year, 3 for each, one day of work | 135 days | 15 days | 24 days |
+| Clusters that the strictest audit must look at | 10 | 5 | 3 |
+| A mistake in one cluster hits | One team | A whole region | A region, but not the clinical documents |
+
+**C wins.** In A, the platform's own programs would reserve more than all services in production together. In B, documents about patients would share machines and
+administrators with 50 services that never need them. C pays for separation only where the data asks for it: four services of two teams handle
+clinical documents, and only they live in the restricted clusters.
+
+```mermaid title="Two kinds of clusters"
+flowchart TB
+  subgraph T["Test, with invented data"]
+    D["Development"]
+    S["Staging EU,<br/>staging US"]
+    SR["Staging restricted"]
+  end
+  subgraph EU["Production EU"]
+    E1["Shared:<br/>50 services"] -->|"only through one gateway"| E2["Restricted:<br/>4 services"]
+  end
+  subgraph US["Production US"]
+    U1["Shared:<br/>50 services"] -->|"only through one gateway"| U2["Restricted:<br/>4 services"]
+  end
+  T -->|"checked versions"| EU
+  T -->|"checked versions"| US
+```
+
+In a shared cluster, each team has its own area, a **namespace**. [Sharing a cluster](../learn/cloud-and-platforms/sharing-a-cluster.mdx) explains the walls around it. What
+matters here is what stays common to all: the nodes, the network, the version of Kubernetes, and the **baseline**. That is our word for the shared part of each cluster:
+rules, default network policies, and helpers for logs, secrets and certificates. A mistake there hits everybody at once. Most of the
+following decisions exist because of this sentence.
+
+## The parts and their jobs
+
+```mermaid title="From a team's code to a running program"
+flowchart TB
+  T["Product team"] -->|"code"| CI["Pipeline: test,<br/>build, sign"]
+  T -->|"service file"| G[("Git:<br/>wanted state")]
+  P["Platform team"] -->|"baseline, order of clusters"| G
+  CI -->|"signed image"| R[("Registry")]
+  CI -->|"proposes new version"| G
+  subgraph K["Each of the 8 clusters"]
+    A["Agent"] --> D["Door: rules"] --> W["Running programs"]
+    X["Test program"]
+  end
+  G -->|"fetched by"| A
+  R -->|"signature read by"| D
+  D -->|"each yes and no"| E[("Evidence store")]
+  X -->|"alarm: stop the next cluster"| G
+```
+
+- The **pipeline** builds an image, which is the packed program, and signs it. It has no access to any cluster.
+- **Git** holds the wanted state of all clusters. An **agent** in each cluster fetches it ([GitOps](../learn/cloud-and-platforms/gitops.mdx)).
+  Quarrin uses Argo CD; Flux would also do.
+- The **door** is the check that Kubernetes makes before it stores a new object, called admission. Built-in rules do most of it. Kyverno, a policy program, checks signatures.
+- The **test program** behaves like a small service of a team, day and night.
+- The **evidence store** keeps the answers for the auditors, in files that nobody can change.
+
+## What a team fills in
+
+This is the interface of the platform. A team that wants to send text messages writes one file:
+
+```yaml
+# reminders/send-sms/service.yaml
+name: send-sms
+team: reminders
+data: confidential # clinical documents would be "restricted"
+size: small # half a processor, 1 GiB of memory
+copies: {eu: 4, us: 3}
+health: /ready
+secrets: [sms-provider-key]
+calls: [booking-api] # the booking team must agree
+open-to-internet: false
+```
+
+It opens a pull request, a proposed change that others can read and approve. The platform turns the file into nine Kubernetes objects: the deployment, its address, the
+autoscaler, a limit for planned interruptions, two network rules, an identity, a reference to the secret, and an alarm. The answer comes as a comment:
+
+```text
+send-sms: 9 objects for dev. Costs in production: 3.5 processors, about 350 dollars a month.
+OK       name is free, team "reminders" exists and has an on-call plan
+WAITING  booking team must accept a new caller
+REFUSED  image "sms:latest" has no fingerprint. Use the line that the pipeline proposes.
+```
+
+| What the team must know | What it does not have to know |
+| --- | --- |
+| Its program can be stopped and started on another machine at any time | Which machine, which cluster, which version of Kubernetes |
+| When it is ready to take requests | How traffic finds it |
+| How much memory and processor it needs | How nodes are ordered and replaced |
+| Whom it calls, and who calls it | How network rules are written |
+| Who is woken up when it fails | How signatures, certificates and logs work |
+
+Three properties make this safe to use:
+
+- **A repeat changes nothing.** The file says what should exist. Sending it twice gives the same result.
+- **A “no” has a reason and a next step.** Otherwise, each “no” becomes a question to six people.
+- **There is a way out.** A team with special needs may write its own Kubernetes files. It then looks after them itself, and the same rules apply at the door.
+
+## The state of everything is in Git
+
+There are two kinds of repositories. Each team owns one for its services. The platform team owns one for the clusters:
+
+```text
+platform/
+  baseline/            rules, network defaults, helpers; each version has a number
+  teams/reminders.yaml who they are, how much they may reserve
+  clusters/
+    dev.yaml           baseline: 88
+    prod-us.yaml       baseline: 87
+    prod-eu.yaml       baseline: 87
+  exceptions/          each with an owner and an end date
+```
+
+The important detail is the number. **No cluster follows “the newest baseline”. Each cluster names the version it runs**, and a change of this number is a change of its own, with
+its own approval. That is what makes an order of clusters possible.
+
+Services move the same way. An image is known by its **fingerprint**, a number calculated from its content. To release, the pipeline proposes the new fingerprint for one environment. What
+was tested in staging is therefore exactly what starts in production.
+
+### The proof is a chain
+
+```mermaid title="What an auditor can follow, in both directions"
+flowchart TB
+  C["Change and its approval"] -->|"commit number"| B["Build with signed origin"]
+  B -->|"fingerprint"| R["Release: approved for one environment"]
+  R -->|"fingerprint, cluster, time"| D["Answer at the door"]
+  D -->|"fingerprint"| P["Running program"]
+```
+
+Four systems produce these records, and the shared numbers connect them. A small collector copies them each day into storage that forbids changes. The tools themselves forget: history gets
+shortened, and settings change.
+
+| Data | Size | Kept |
+| --- | --- | --- |
+| Releases | 9 teams × 4 a day × 2 regions × 365 = 26,280 a year | 6 years |
+| Records of what was asked of each cluster | 8 clusters × 1 million × 1 KB = 8 GB a day | 6 years, 17.5 TB |
+| Wanted state | Small text files | As long as Git exists |
+| Patient data | Not here. In the teams' managed databases | Decided by each team |
+
+The last row is a rule: **nothing that cannot be rebuilt may live in a cluster.** It makes each cluster replaceable.
+
+## What runs where
+
+| Part | Size | Reason |
+| --- | --- | --- |
+| Production | 57 nodes with 8 processors and 32 GB | From the calculation above. Memory is not the limit: the largest cluster reserves 216 of about 450 GB |
+| Test | 30 nodes in four clusters, a third of them at night and on weekends | Nobody tests on Sunday |
+| Center of each cluster | Run by the cloud provider | Six people should not look after its database |
+| Registry | A copy in each region | A cluster must be able to start programs when the other region is gone |
+
+**The way of a request.** The address of a clinic belongs to a load balancer of its region, not to a cluster, so a cluster can be replaced behind it. From there, the request goes to the gateway in the
+shared cluster and on to the service. Restricted services accept calls only from the gateway between the two clusters, which adds about 20 ms (assumption). Nodes have no public address. Traffic to the
+hospitals' own systems leaves through fixed addresses, because hospitals list them in their firewalls. The access points of the clusters themselves are private.
+
+## Rules that are checked before something runs
+
+Each rule is checked twice. In the pull request, the team gets the answer in minutes. At the door of the cluster, nobody can walk around it.
+
+| Rule | Who checks at the door | If the check is broken |
+| --- | --- | --- |
+| No program with power over its node | Built into Kubernetes | Cannot fail separately |
+| Memory and processor are stated | Built into Kubernetes | Cannot fail separately |
+| Data marked “restricted” never starts in a shared cluster | Built into Kubernetes | Cannot fail separately |
+| Images only from our registry, named by fingerprint | Built into Kubernetes | Cannot fail separately |
+| **Signed by our pipeline, built from our main branch** | Policy program | **Nothing new starts** |
+
+The last row needs a program that asks the registry, so it can fail. Then we refuse, because “let it pass” would be a hole in the proof. The price: while the policy program is down, no new copy of a service can start, not even as a
+replacement for a dead node. So it runs three copies in three data centers, its own namespace is exempt, and its failure wakes somebody up.
+
+The question is not “is there a signature?” but “is it **ours**?”. [Supply chain
+security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx#5-the-door-check-before-starting) explains the difference.
+
+New rules start softly: two weeks of only reporting, then refusing. Exceptions have an owner and an end date in Git. A check in the pipeline rejects a file whose
+date has passed.
+
+## Rights, secrets and network
+
+| Threat | What stops it |
+| --- | --- |
+| Somebody changes production from a laptop | People may only read. They write through Git, with a second person |
+| The pipeline is taken over | It can propose changes and push images, but has no key to any cluster |
+| A service is taken over | It reaches only the services in its `calls` list. Not the node, not the secrets of others |
+| A team reads the secrets of another | Each namespace has its own access to the secrets manager, limited to its own folder |
+| A team installs into another team's namespace | The agent's project for each team lists its repository and its namespaces |
+| **Somebody changes the baseline** | Two people of the platform team, for rules also one from security; then the order of clusters |
+
+Two defaults deserve a look, because they are open. The project called `default` in Argo CD allows every source, every cluster and every kind of object, so we empty it. And the External Secrets Operator, which
+brings secrets into the cluster, offers one store for all namespaces. Then any team could name any secret that this store can reach. We create one store for each namespace. In the restricted clusters, programs read
+secrets directly from the secrets manager, so no copy lies in the cluster.
+
+**In an emergency**, a second person approves, and the engineer gets more rights for at most four hours. Security sees it at once. These rights do not switch off the rules. They allow a prepared, signed toolbox image in a namespace made for
+it. Going back to an older version of a service needs no special rights, because it was signed when it was new.
+
+## Three hours from merge to production
+
+For a platform, the budget that matters is not milliseconds. It is the time from approved code to production in both regions.
+
+| Part | Minutes |
+| --- | ---: |
+| Build, test, sign | 12 |
+| Agents fetch, development and staging | 6 |
+| Automatic tests in both | 30 |
+| A person approves for production | 15 |
+| US: 5%, 25%, all | 30 |
+| **Watching the US** | **60** |
+| EU: 5%, 25%, all | 30 |
+| **Sum** | **183** |
+
+The computers work for only 48 of these minutes. The rest is care: small steps, and an hour in which one region proves the version for the other. A team that wants to be faster needs better
+alarms, not faster machines.
+
+### What breaks first at ten times the size
+
+With 540 services and 90 teams:
+
+1. **The blast radius.** The shared cluster in the EU would have 1,008 ÷ 4.56 = 222 nodes. One mistake would hit 500 services. Long before that, at about 120 nodes, each region gets a second shared cluster, and the
+   order of clusters gets a step more.
+2. **The people.** If each team asks two questions a week and each takes half an hour, that is 9 hours a week today, and 90 hours then. The answers must be in the error messages.
+3. **The one path.** Ninety teams do not fit into one form. There will be several, for example for services, jobs and models.
+
+## Upgrades without a big day
+
+Kubernetes brings a new version about every four months and corrects each for about a year. Some providers do it a little longer: Amazon's managed Kubernetes gives 14 months, and then
+costs six times as much for each cluster. A cluster must take the versions one after the other. Whoever waits two years has six upgrades to do at once. So we take each one, in small portions:
+
+```mermaid title="The same order for every shared change"
+flowchart TB
+  A["1. Development"] -->|"test program is well"| B["2. Three staging clusters"]
+  B -->|"test program is well"| C["3. US: shared, then restricted"]
+  C -->|"test program is well"| D["4. EU: shared, then restricted"]
+  B -->|"alarm"| X["Stop. Clusters behind this point stay as they are"]
+  C -->|"alarm"| X
+```
+
+| Shared change | Pause between steps | Everywhere after |
+| --- | --- | --- |
+| Baseline | One day | 3 days |
+| New Kubernetes version | One week | 3 weeks, three times a year |
+| Urgent security repair | 4 hours, day and night | 12 hours, plus the exchange of nodes |
+
+In the first draft, all clusters read the same folder, and a change was everywhere in three minutes. That made eight clusters as fragile as one.
+
+**One cluster, one upgrade.** Three things happen, in this order:
+
+1. **Search.** New versions sometimes remove an old form of an object, an API version. A file that still uses it is refused. We check all files in Git against the next version. We
+   also look at what running programs ask for, because an old helper can use a form that stands in no file. Kubernetes counts such requests.
+2. **The center.** The provider exchanges it while the programs go on.
+3. **The nodes, two days later.** They may be up to three versions older than the center, so there is no hurry. A node is emptied, its programs start elsewhere, and a new node replaces it. One node in each data center at a time makes 8 rounds
+   for the EU cluster. At 10 minutes each, that is 80 minutes.
+
+**The way back.** Amazon lets you return the center to the previous version within 7 days, but the nodes must go back first. As long as they are still old, that is
+a single step. This is the reason for the two days. Other providers have other rules, so look them up before you plan. After the 7 days, only a new cluster helps.
+
+That is why we practice it. Once a year, a staging cluster is thrown away and built again from Git, against the clock. If it takes more than four hours, something was missing in Git.
+
+The alternative is a new cluster next to the old one for each version. It gives the best way back, but doubles the machines for some days and needs about three days of work instead of one: 72 a year for 24 upgrades. We keep it for changes that have no other way back.
+
+### Moving out of the old clusters
+
+The riskiest move happens only once: 14 clusters become eight, while clinics keep booking. It goes team by team, one every three weeks, so nine teams need 27 weeks.
+
+1. The team's services get their service files. The rules only report what they would refuse.
+2. The services run in the new cluster without users. Timed jobs and queue workers stay switched off there. Otherwise each reminder would be sent twice.
+3. Traffic moves in steps: 5%, 25%, all. The way back is the same switch.
+4. In a quiet minute, jobs and queue workers stop in the old cluster and then start in the new one.
+5. The old cluster stays for two weeks without traffic. Then it is deleted.
+
+## What fails, and who notices
+
+RTO is the longest time until it works again, and RPO is the longest stretch of data that may be lost ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+| Failure | What users notice | RTO | RPO |
+| --- | --- | --- | --- |
+| One node | Nothing; other copies take over | Minutes | None |
+| One data center | Slower answers; two thirds of the machines carry the load | Minutes | None |
+| Git, the agent or the registry | Clinics nothing. Teams cannot release | Within the 3.6 hours a month | None |
+| Policy program | Clinics nothing at first. No new copies can start | 15 minutes | None |
+| Center of a cluster | Clinics nothing at first. Nothing is repaired or changed | Depends on the provider | None |
+| **A whole shared cluster** | **All clinics of a region cannot work** | **4 hours** | None in the cluster |
+| A whole region | The same, longer | Each product has its own plan | As the databases allow |
+
+The bold row is the weak spot of this design, and we say so openly. A second shared cluster in each region would remove it. It means two more clusters to look after. Quarrin takes the risk in the first year,
+and writes down when it will look again.
+
+## A test program that lives like a customer
+
+Every minute, the test program in each cluster looks up a name, reads a secret, calls a neighbor, writes to a database and is called from outside. Every 15 minutes, it releases itself through the whole way, from Git to the running copy.
+
+| Signal | Alarm |
+| --- | --- |
+| **Test program: one of the five daily needs fails** | Twice in a row. Wakes somebody, and stops shared changes |
+| Test program: its own release | Not finished after 15 minutes |
+| Policy program does not answer | More than 1% of questions in 5 minutes |
+| Fewer copies than wanted, across several teams | At once |
+| A running program without a valid signature | At once, to security |
+| Exceptions that end within a week; teams above 80% of their share | A ticket, not a call |
+
+The first row is the first alarm to build. “The agent is in sync” says that the platform is content with itself. The test program says whether a team could work now.
+
+### Measured by its users
+
+The teams are the customers, and the platform is a [product](../learn/cloud-and-platforms/platform-engineering.mdx#the-platform-is-a-product). Use is voluntary, with one exception: the proof for each change is a duty. A team may produce it in another way, if it can.
+
+| Question | Measure | Today | Goal |
+| --- | --- | ---: | ---: |
+| Is it faster? | From the service file to the first release | 3 weeks | 1 day |
+| Does it work without us? | Changes that needed nobody from the platform team | Not measured | 95% |
+| Do they choose it? | New services on the prepared path | Not measured | 80% |
+| Are they content? | Four questions, every three months | Not measured | 4 of 5 points |
+
+Look at them together: a platform that everybody uses and nobody likes will be left. One of the six engineers spends half of the time with the teams: watching a release, reading the questions of the week, and deciding what **not** to
+build.
+
+## The price of empty space
+
+What happens to 100 processors that we pay for in production?
+
+| Share | Who has it |
+| ---: | --- |
+| 45 | Reserved by services. At the highest peak, patients use 13 of them |
+| 34 | Empty: the reserve for a lost data center, and rounding |
+| 10 | Operating system of the nodes |
+| 6 | The platform's own programs |
+| 5 | Helpers on each node |
+
+Now the bill. Prices are list prices of AWS for Frankfurt from the price files of December 2026, without tax or discount, for 730 hours a month. We use them for both regions.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Production nodes | 57 × 0.483 × 730 | 20,098 |
+| Test nodes | 30 × 0.483 × 730 × 57% of the time | 6,044 |
+| Centers of 8 clusters | 8 × 0.10 × 730 | 584 |
+| Load balancers, traffic, logs, disks, registry (assumption) | Half as much again | 13,363 |
+| **Infrastructure** | | **About 40,000** |
+| Platform team | 6 × 9,000 (assumption) | 54,000 |
+| **Together** | About 39 dollars for each clinic | **94,000** |
+
+The 57% come from full size for 60 hours a week and a third for the other 108. That saves 4,533 dollars a month.
+
+**What a team sees.** 20,098 dollars ÷ 203 reserved processors = **99 dollars a month for each processor that a team reserves**. The price includes the empty space and the helpers. The reminders team has 6 services. They reserve 6 × 7 copies × 0.5 = 21 processors, so 2,079
+dollars. Next to it stands what the team really used.
+
+The team finds that three services never need more than a quarter of a processor. It changes one word in three files, and reserves 5.25 processors less: 520 dollars a month. Nobody ordered it.
+([Unit cost](../learn/reliability-and-operations/unit-cost-and-allocation.mdx) explains why to divide by reservation and why to show before you charge.)
+
+Whoever “optimizes” the 34 empty ones away saves money until a data center fails. The [autoscaler](../learn/cloud-and-platforms/autoscaling.mdx) cannot replace them, because new machines
+take minutes, and in that moment everybody orders. The honest savings are in the 45. Of these, 32 are idle even at the peak: partly spare copies, partly guesswork.
+
+## A failure, step by step: the rule that went around
+
+A removed API version would be the classic example, but the search above finds most of these. A sensible-looking change to the baseline is more dangerous, because GitOps copies it faithfully. In the busiest hour, the 1,000 US clinics make
+60,000 × 12% ÷ 60 = 120 appointments a minute.
+
+<FlowPlayer scenario={caseKubernetesPlatform} />
+
+**What limited the damage?** Not the review, because the rule looked sensible. Not the tests, because their clusters differed in one detail. Not the agent, which did its job. Three other things did:
+
+- Each cluster names its own version, so the change was in one production region and not in two.
+- The test program did what real programs do, and noticed after two minutes.
+- The way back was one line in Git, known and practiced.
+
+**What the design changed because of it.** Three things:
+
+1. **A step inside each cluster.** A new baseline now goes first to the namespace of the test program, and reaches the teams ten minutes later. With this step, version 84 would have hurt no clinic.
+2. **Staging is smaller, but not different.** It may have fewer nodes. Everything in the baseline, including the cache for names, must be the same. A nightly comparison lists the differences.
+3. **Shared rules get a test that must fail.** For each rule there is now one call that must pass and one that must be refused, in each cluster.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| An upgrade removes an old API version | A helper that still uses it stops working, though no file mentions it | The count of old requests; the order of clusters; the center can go back within 7 days |
+| A service allows no interruption at all | Its node can never be emptied, and the upgrade stands still | The service file always allows one missing copy; a wait of more than 30 minutes becomes an alarm |
+| A folder is deleted in Git by mistake | The agent deletes a team's running programs | Namespaces are protected from deletion; a change that removes more than 10 objects needs a second approval |
+| The policy program fails together with a node | The lost copies are not replaced | Three copies in three data centers; the first line of the emergency plan starts it again |
+| The secrets manager is down | Running programs keep their secrets, new ones in the restricted clusters cannot start | One spare copy of each restricted service in each data center |
+
+## A simpler design, without a cluster
+
+All large cloud providers offer **managed containers**: you hand over an image and a size, and never see a machine. Examples are Amazon ECS with Fargate, Azure Container Apps and Google Cloud Run.
+
+```mermaid title="The simpler design: the provider runs the machines"
+flowchart TB
+  T["Product team"] -->|"code"| CI["Shared pipeline:<br/>test, build, sign, check"]
+  T -->|"small service file"| CI
+  CI -->|"short-lived access"| M["Managed containers,<br/>one account for each team"]
+  CI -->|"record of each release"| E[("Evidence store")]
+  M --> D[("Managed databases")]
+```
+
+The service file, the signed image, the order of regions and the test program stay. Nodes, Kubernetes upgrades and the baseline are gone.
+
+Compare it for Quarrin's production. The same 203 processors, with 2 GB for each, cost 8,414 dollars a month with Fargate. For the same safety when a data center fails, add half as many copies: 12,621. Our clusters
+cost 20,098 + 292 = 20,390. So **managed containers are cheaper here, not dearer**, because nobody pays for empty space and operating systems. Assume also that four people are enough instead of six. Then Kubernetes costs about 7,800 + 18,000 = 26,000 dollars a month
+more.
+
+For this money, Quarrin gets a check at each start, network rules for each service, sandboxes for the programs that open foreign documents, and no rebuilding of 54 services. If the hospital group is worth more than that, the decision holds. If it accepts a proof from the pipeline, or if the
+managed service itself can refuse unsigned images and record it, the decision should be made again.
+
+It is the better choice from the start for a company with a few teams, ordinary web services and nobody who wants to own clusters. If you outgrow it, images and service files can move.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Base | Kubernetes, center run by the provider | Managed containers | A check at each start; services already described for it | The managed service offers the same check |
+| Clusters | 5 shared, 3 restricted | One for each team; only shared ones | 24 days of upgrades a year instead of 135, and a small strict zone | A region passes 120 nodes, or 4 hours without a cluster become unacceptable |
+| Way in | One agent in each cluster, from Git | Pipeline with keys to all clusters | No single key opens everything | Never for production |
+| Shared changes | Each cluster names its version; four steps | All follow the newest | A mistake reaches one region | More clusters: more steps |
+| Interface for teams | A short file, with a way out | Raw Kubernetes files; a portal first | Teams learn ten lines, not nine kinds of objects | Many teams leave the path |
+| Signature check broken | Refuse | Let it pass | The proof has no hole | Its failures cost more than the proof is worth |
+| Upgrades | In place, every version, one week between steps | A new cluster each time; one big jump | A third of the work, and a quick way back | The provider offers no way back |
+| Costs | Shown per team, by reservation | Hidden, or charged at once | Teams can act on the number | Finance needs real bills |
+
+## Your turn
+
+**1. The lawyers decide that ten services, not four, must run in the restricted clusters. What changes?**
+
+<details>
+<summary>One possible answer</summary>
+
+Restricted EU: 10 × 4 × 1 + 6 = 46 processors ÷ 4.56 = 10.1, so 12 nodes in three equal groups. Restricted US: 36 ÷ 4.56 = 7.9, so 9 nodes. That is 21 instead of 12.
+
+The shared clusters lose six services. The EU needs 96 ÷ 4.56 = 21.1, which still rounds up to 24. The US needs 74 ÷ 4.56 = 16.2, so 18 instead of 21. In total, 63 nodes instead of 57, or about 2,100 dollars more a month.
+
+More calls now pass the gateway between the clusters, at 20 ms each. Look for requests that cross it several times.
+
+</details>
+
+**2. Two teams want the same operator, a helper with its own kinds of objects, in two different versions. The cluster can have only one. What do you offer?**
+
+<details>
+<summary>One possible answer</summary>
+
+First ask why. Sometimes one team only waits for the other to upgrade, and a date solves it.
+
+If both versions are really needed, the operator becomes part of the baseline in one version, and the other team uses a managed service from the provider instead. A cluster of its own for one operator costs a day of work for each upgrade and its own programs. That
+is possible, but the team that needs it should see this price.
+
+</details>
+
+**3. A serious flaw is published. The repair must be on all machines in 24 hours, but your order of clusters takes days. Do you switch the order off?**
+
+<details>
+<summary>One possible answer</summary>
+
+No. You shorten the pauses, and keep the steps. With 4 hours between them, the last clusters start after 12 hours. Exchanging the 24 nodes of the largest one takes 80 minutes.
+
+A repair made in a hurry is exactly the kind of change that breaks something. The step inside the cluster, first the test program and then the teams, costs ten minutes. What you can leave out is the waiting for people: prepare who may approve at night.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Kubernetes, [Releases](https://kubernetes.io/releases/) and [Version skew policy](https://kubernetes.io/releases/version-skew-policy/): about one year of corrections, one version after the other, and nodes up to three versions older.
+- Kubernetes, [Deprecated API migration guide](https://kubernetes.io/docs/reference/using-api/deprecation-guide/): removed API versions, and warnings, metrics and audit records to find their use.
+- Kubernetes, [Network policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/): programs that use the address of their node are usually not matched by a rule for pods, and open connections may or may not survive a change.
+- Kubernetes, [NodeLocal DNSCache](https://kubernetes.io/docs/tasks/administer-cluster/nodelocaldns/) and the [notes of the add-on](https://github.com/kubernetes/kubernetes/blob/master/cluster/addons/dns/nodelocaldns/README.md): the cache for names on each node, and why network
+  rules may need an extra line for it.
+- Kubernetes, [Disruption budgets](https://kubernetes.io/docs/tasks/run-application/configure-pdb/): a service that allows no interruption must be handled by hand.
+- Amazon, [Kubernetes versions on EKS](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html), [Rolling back a cluster](https://docs.aws.amazon.com/eks/latest/userguide/rollback-cluster.html) and [prices](https://aws.amazon.com/eks/pricing/): a new version about every four months, 14 months
+  of standard support, 7 days for the way back with the nodes first, and 0.10 or 0.60 dollars an hour.
+- Argo CD, [Automated sync](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/) and [Projects](https://argo-cd.readthedocs.io/en/stable/user-guide/projects/): up to three minutes until a change is noticed, and the open default project.
+- Kyverno, [ImageValidatingPolicy](https://kyverno.io/docs/policy-types/image-validating-policy/): checking signatures and signed origin.
+- SLSA, [Verifying artifacts](https://slsa.dev/spec/v1.2/verifying-artifacts): signature, builder and source must match what you expect.
+- External Secrets Operator, [Multi-tenancy](https://external-secrets.io/latest/guides/multi-tenancy/): one store for all, or one for each namespace.
+- DORA, [Platform engineering](https://dora.dev/capabilities/platform-engineering/): the platform as a product, and several measures together.
+- Amazon Web Services, price files for Frankfurt: [machines](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-central-1/index.csv) (m7i.2xlarge),
+  [clusters](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEKS/current/eu-central-1/index.csv) and
+  [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv) (0.04656 for a processor and 0.00511 for a GB, each hour).

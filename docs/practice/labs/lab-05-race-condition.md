@@ -23,10 +23,10 @@ atomic statement) and see every result come out exact.
 
 - Race conditions, critical sections, mutual exclusion with a lock, and why a passing test does not
   prove a race is absent
-  ([Programming paradigms and concurrency](../../learn/foundations/programming-paradigms-and-concurrency.mdx)).
+  ([Race conditions, locks and deadlocks](../../learn/foundations/programming-paradigms-and-concurrency.mdx)).
 - The lost update anomaly, optimistic concurrency control with a version column, and atomic
   read-modify-write in SQL
-  ([Relational databases and SQL internals](../../learn/data/relational-databases.mdx)).
+  ([Transaction isolation and row versions](../../learn/data/isolation-and-mvcc.mdx)).
 - Check-then-act versus a single conditional write, which is also how the idempotency key in
   [Lab 04](./lab-04-idempotency-and-duplicates.md) stays safe.
 
@@ -68,7 +68,7 @@ makes the bug visible in every run so you can study it.
 
 ## Exercise
 
-### Step 1 — Lose updates with threads
+### Step 1: Lose updates with threads
 
 ```bash
 python3 counter_race.py
@@ -80,7 +80,7 @@ four times. Questions to answer in writing:
 1. How many updates were lost in the racy mode, and is the number the same every run?
 2. What does the locked mode do differently, and what does it cost?
 
-### Step 2 — Remove the yield
+### Step 2: Remove the yield
 
 ```bash
 python3 counter_race.py --mode racy --no-yield --increments 200000
@@ -90,7 +90,7 @@ This is the same racy code without the forced yield, with 100 times more increme
 updates? Is the code now correct? Write down what this means for a unit test that runs the racy code
 once and checks the total.
 
-### Step 3 — Replay a race deterministically
+### Step 3: Replay a race deterministically
 
 ```bash
 python3 counter_race.py --engine sim
@@ -102,7 +102,7 @@ logical thread takes its next step (a read or a write), so the same seed always 
 interleaving and the same result. Read the printed trace of the first lost update and identify which
 thread's write was overwritten. Try a few seeds.
 
-### Step 4 — Lose updates in a database row
+### Step 4: Lose updates in a database row
 
 ```bash
 python3 shipment_race.py
@@ -117,7 +117,7 @@ Every scan must add one to `scan_count`. Compare the three modes:
   retry. The `retries` column counts those conflicts.
 - `atomic`: `UPDATE ... SET scan_count = scan_count + 1`, one statement with no gap.
 
-### Step 5 — Add workers
+### Step 5: Add workers
 
 ```bash
 python3 shipment_race.py --workers 4
@@ -141,7 +141,7 @@ optimistic |          2 |        600 |        600 |          0 |          1 |   
     atomic |          2 |        600 |        600 |          0 |          0 |       55.0
 ```
 
-**Figure 1 — How the database loses an update.** Both workers read the same count before either
+**Figure 1: How the database loses an update.** Both workers read the same count before either
 writes, so the second write replaces the first instead of adding to it.
 
 ```mermaid title="How the database loses an update"
@@ -253,7 +253,7 @@ without fixing it.
 | Remzi and Andrea Arpaci-Dusseau, [Concurrency: An Introduction](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf), *Operating Systems: Three Easy Pieces* | Book chapter (free online) | 2026-11-20 |
 | Remzi and Andrea Arpaci-Dusseau, [Locks](https://pages.cs.wisc.edu/~remzi/OSTEP/threads-locks.pdf), *Operating Systems: Three Easy Pieces* | Book chapter (free online) | 2026-11-20 |
 | [Python `threading` documentation](https://docs.python.org/3/library/threading.html) | Official documentation | 2026-11-20 |
-| [Isolation in SQLite](https://www.sqlite.org/isolation.html) — SQLite | Official documentation | 2026-11-20 |
+| [Isolation in SQLite](https://www.sqlite.org/isolation.html), SQLite | Official documentation | 2026-11-20 |
 | [PostgreSQL: Transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html) | Official documentation | 2026-11-20 |
-| Martin Fowler, [Optimistic Offline Lock](https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html) — *Patterns of Enterprise Application Architecture* catalog | Pattern description | 2026-11-20 |
+| Martin Fowler, [Optimistic Offline Lock](https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html), *Patterns of Enterprise Application Architecture* catalog | Pattern description | 2026-11-20 |
 | Martin Kleppmann, *Designing Data-Intensive Applications*, O'Reilly, 2017 (chapter 7, "Transactions", preventing lost updates) | Book | 2026-11-20 |

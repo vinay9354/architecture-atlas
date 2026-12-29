@@ -12,7 +12,7 @@ agent that helps the support team of an invented shop with refunds and damaged p
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A program lets a language model sort each support ticket and then sends the ticket to the right queue.
 The team calls it an agent. Is it one? Who decides how much an agent may do alone?
@@ -85,7 +85,7 @@ notes” is only advice to a model.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** An agent answers a question with six model calls. The first reads 1,500 tokens, and each later call
 reads 700 more than the one before. How many tokens does it read in total? The path is nearly always the same.
@@ -159,7 +159,7 @@ each attempt costs more. If a person must take over the unsolved cases at 3 euro
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** Someone suggests a team of agents for refunds: a leader, one agent for orders, one for the rules and
 one for payments. Together they would make the same look-ups as the single agent today. What do you say? When
@@ -237,7 +237,7 @@ how long. Every way ends where a person looks.
 ## Scoring yourself
 
 - 10 to 12 explained without opening the answers: do [Lab 23: Record agent traces, token use, latency, and estimated cost](../labs/lab-23-agent-traces-tokens-and-cost.md) and look at the cost of each step, then read
-  [Case study 20: Cloud operations agent with least privilege and rollback](../../case-studies/cloud-operations-agent-with-least-privilege.md).
+  [Cloud operations agent with least privilege](../../case-studies/cloud-operations-agent-with-least-privilege.md).
 - 6 to 9: read the lessons behind the answers you missed. After that, change an approved amount yourself in
   [Lab 22: Add human approval before an agent performs a simulated write action](../labs/lab-22-human-approval-for-agent-actions.md) and watch what happens.
 - Under 6: start with [What an AI agent is](../../learn/generative-ai/agent-fundamentals.mdx), and build the

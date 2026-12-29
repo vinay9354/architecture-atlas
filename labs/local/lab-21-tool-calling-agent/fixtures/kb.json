@@ -1,5 +1,5 @@
 {
-  "note": "Fictional AtlasMart support articles for Lab 21 (a tiny stand-in for the retriever in the RAG lessons).",
+  "note": "Fictional AtlasMart support articles for Lab 21 (a tiny stand-in for a real search).",
   "articles": [
     {"id": "kb-returns-01", "title": "Returns window",
      "text": "Customers can return most items within 30 days of delivery for a full refund. The 30-day window starts on the delivery date shown in tracking."},

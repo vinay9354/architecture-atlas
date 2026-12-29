@@ -4,220 +4,248 @@ description: "Twelve self-assessment questions across three levels for container
 sidebar_label: "Quiz: Containers and Kubernetes"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use the Tracking
-API in AtlasMart's shared prod cluster (3 to 9 replicas, 1 vCPU request, six 4-vCPU nodes across three zones) and the
-platform team's add-on choices.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). You need no cluster for the quiz, but
+some answers are easy to try in the labs named at the end. All loads and sizes are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
-**1.** Why does the hardened Tracking API image start its server with an exec-form entrypoint, and
-what goes wrong during every rollout if a shell form is used instead?
+**1.** “A container is a small virtual machine.” Name two decisions that go wrong if you believe this.
 
 <details>
 <summary>Answer</summary>
 
-In exec form the server process itself is PID 1, so it receives the SIGTERM the kubelet sends when
-a Pod is deleted and can stop accepting work, finish in-flight requests, and exit within the
-grace period. With a shell form, a shell may become PID 1 and not pass the signal on, so the server
-keeps running until the grace period ends and is killed outright. In-flight requests are dropped,
-which shows up as errors on every deployment.
-([Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx))
+You let customers run their own programs in containers on a shared machine. But all containers use the same
+kernel, and a hole in it opens the way to the neighbors. For strangers, take a virtual machine or a runtime
+with a second wall.
+
+You store uploads inside, as on a server. But the writable layer is deleted with the container, usually at the
+next release. A container is an ordinary process with its own view of files, network and processes. That is
+why it starts so fast. And that is why, without a memory limit, it can take everything from its neighbors.
+
+([What a container really is](../../learn/cloud-and-platforms/containers-and-images.mdx))
 
 </details>
 
-**2.** Kubernetes controllers are described as level-triggered. What does that mean, and why does
-it make "applied" different from "deployed"?
+**2.** A controller was switched off for ten hours. During this time, two of five pods disappeared and a
+certificate became due for renewal. Nobody stored these events. Why does everything get repaired anyway?
 
 <details>
 <summary>Answer</summary>
 
-Each pass of a controller starts from current state: it compares desired with actual and acts on
-the difference, keeping no memory of earlier commands. A missed event is harmless, because the
-next pass still sees the gap. `kubectl apply` only stores the desired object; the scheduler,
-kubelet, and other loops then react asynchronously. The apply returns long before anything runs,
-so pipelines must wait on rollout status and alert on the gap between desired and ready.
-([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx))
+After its restart, the controller does not ask what happened. It compares what is wanted with what is there:
+five wanted, three found, so create two. Certificate due, so renew it. A missed message does no harm, because
+the difference is still visible.
+
+This works because each step can be repeated without damage. “There shall be five” may run ten times, “add
+two” may not. The price is that a change takes effect a little later. So a release script must wait for the
+result: “accepted” only means that the wish was saved.
+
+([Controllers and operators in Kubernetes](../../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx))
 
 </details>
 
-**3.** Explain three rules of NetworkPolicy semantics that surprise people used to ordered firewall
-rule lists.
+**3.** You add a first network policy to a namespace. It selects all pods and allows nothing. At once, even
+calls that you have just allowed between two pods fail. What have you forgotten? And how do you know that the
+policy does anything at all?
 
 <details>
 <summary>Answer</summary>
 
-A Pod is isolated in a direction only once some policy selects it for that direction; before
-that, everything is allowed. Policies are additive allow-lists with no deny rules and no order, so
-a flow passes if any policy allows it. A connection needs both the source's egress and the
-destination's ingress to allow it, while replies to allowed connections pass automatically. Also,
-the policies do nothing unless the network plugin enforces them.
-([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx))
+Probably the name lookup. The pods may not reach the DNS service, so they cannot find any address. Allow port
+53 for UDP and TCP. Also check both ends: the caller must be allowed to send, and the called one to receive.
+
+Policies only add permissions. There is no order and no “deny” line, unlike in many firewalls. Whether the
+policy works depends on the network plugin. If it does not know policies, Kubernetes stores the file and lets
+everything through. So test a connection that must fail, and repeat that automatically.
+
+([Networking and storage in Kubernetes](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx))
 
 </details>
 
-**4.** In pull-based GitOps, where do cluster credentials and the reconciliation loop live, compared
-with a CI pipeline that applies manifests, and what is left for CI to do?
+**4.** The database was slow for two minutes. After that, all pods of the shop had been restarted, and the
+outage lasted for twenty. What was probably wrong with the health check? What should each of the two checks
+ask?
 
 <details>
 <summary>Answer</summary>
 
-In push delivery, CI holds credentials to every cluster and acts once per pipeline run, so a later
-manual change persists. In pull delivery, an agent inside each cluster holds only that cluster's
-permissions, reads the repository, and keeps comparing on every change and on a timer, so drift is
-reported and can be reverted. CI builds, scans, and signs the image and opens a pull request that
-changes the digest in the next environment's overlay; it never touches the cluster.
-([Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx))
+The liveness check also asked the database. When it answered “no”, Kubernetes killed healthy programs. Their
+restart threw away open requests and brought a rush of new connections to a database that was already
+struggling.
+
+Liveness asks only: “Is this program stuck so badly that a restart helps?” Readiness asks: “Can this pod take
+requests now?” A “no” there only keeps traffic away. Even there, be careful with things that all pods share,
+because otherwise all of them say “no” at the same moment. A thorough check sounds like the safer one. Here it
+was the cause.
+
+([Healthy pods and safe releases](../../learn/cloud-and-platforms/kubernetes-health-and-rollouts.mdx))
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
-**5.** A first Tracking API image builds `FROM python:latest`, copies the whole folder before
-installing dependencies, and runs as root. List the fixes, and estimate how the runtime base shrinks
-moving from the full Python base (411.9 MB compressed) to the slim one (43.3 MB).
+**5.** A team builds an image 30 times a day. The recipe copies all files first and then installs the
+libraries, which takes 80 seconds. Copying takes 2. How much time does another order save? The image also
+contains a compiler and a deleted password file. What do you change?
 
 <details>
 <summary>Answer</summary>
 
-Pin the base by digest and let a bot propose updates; use a multi-stage build so compilers stay in
-the build stage; copy only the dependency list and install with hashes before copying code, so a
-code change rebuilds only the last layer; filter the context so `.git` and local env files never
-land in a layer; run as a non-root user and enforce it in the pod spec. Base size: 43.3 ÷ 411.9 ≈
-0.105, about a tenth (the dependencies add to that). Then scan, generate an SBOM, sign, and deploy
-by digest.
-([Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx))
+Today, each build takes 82 seconds, in total 41 minutes a day. If you copy only the list of libraries first,
+install, and copy the code last, most builds take 2 seconds, so one minute a day. The cache helps only up to
+the first line that has changed.
+
+Build in one image and copy the result into a second one without a compiler. The password is still in an older
+layer. Deleting hides it and does not remove it. So change the password, not only the recipe. Next time, mount
+the secret for this one step.
+
+([Building a small and safe image](../../learn/cloud-and-platforms/building-container-images.mdx))
 
 </details>
 
-**6.** The Tracking API uses 4.7 ms of CPU per request, requests 1 vCPU, and has an HPA target of 70%
-with a minimum of 3. At the 210 req/s design peak, what does the HPA want, and what happens to each
-Pod's CPU when one zone (one Pod) is lost?
+**6.** A service needs 1,000 requests a second. Five pods run, and each can handle 220. During a release, the
+default settings apply. Is there enough capacity? The namespace has a quota for five pods. What happens then?
 
 <details>
 <summary>Answer</summary>
 
-Three Pods: 210 ÷ 3 = 70 req/s each × 4.7 ms ≈ 0.33 vCPU, 33% of the request. HPA: ceil(3 × 33 ÷ 70)
-= ceil(1.41) = 2, below the minimum, so it stays at 3. Zone lost: 210 ÷ 2 = 105 req/s × 4.7 ms ≈
-0.49 vCPU, 49%. At the target one Pod carries 0.7 ÷ 0.0047 ≈ 149 req/s, so two carry about 298, roughly
-1.4 times the peak. The service survives without a replacement Pod, which matters because a
-replacement waits about five minutes for the unreachable-node toleration and must pass the zone
-spread rule.
-([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx))
+25% of 5 is 1.25. One pod may be missing (rounded down), and two may be added (rounded up). In the worst
+moment, four pods are ready and handle 880. That is too little.
+
+Set “at most missing” to 0. Then the new pods must come first, and there may be up to seven at once. With a
+quota for five, none can start, and the release hangs. So the quota needs room for seven. You notice this only
+if an alarm looks for missing pods, because the deployment itself is accepted. Taking the average load instead
+of the peak would have hidden all of this.
+
+([Healthy pods and safe releases](../../learn/cloud-and-platforms/kubernetes-health-and-rollouts.mdx) and [Sharing one Kubernetes cluster](../../learn/cloud-and-platforms/sharing-a-cluster.mdx))
 
 </details>
 
-**7.** The prod cluster uses routable Pod IPs. Each zone has a `/20` (4,096 addresses), nodes run up
-to 30 Pods with addresses handed out in blocks of 16, and the autoscaler maximum is 6 nodes per zone.
-Is address space a constraint, and what would a `/24` per zone allow?
+**7.** Pods get their addresses from the cloud network. Each zone has 1,024 addresses. Each node takes 64 for
+pods and one for itself. How many nodes fit? You will need 18 for each zone. What are the ways out?
 
 <details>
 <summary>Answer</summary>
 
-Per node: 30 Pods need 2 blocks of 16 = 32 addresses, plus 1 for the node = 33. Per zone at the
-maximum: 6 × 33 = 198, about 5% of 4,096; the `/20` would run out only near 4,096 ÷ 33 ≈ 124 nodes
-per zone. With a `/24` (256 addresses), 256 ÷ 33 ≈ 7 nodes per zone, barely above today's maximum
-of 6. That is the common routable-Pod failure: Pods stuck creating for lack of addresses. Size
-subnets for maximum nodes times addresses per node, and alert on free addresses.
-([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx))
+1,024 ÷ 65 = 15.75, so 15 nodes, and some addresses are always reserved by the provider. For 18 nodes you need
+1,170.
+
+Take the next larger range with 2,048, or reserve fewer addresses for each node if only a few pods run there.
+Or use a separate network for the pods that exists only in the cluster. Then systems outside see the node and
+no longer the pod. The error does not show up in the monitoring of processors: there is room, and still new
+pods do not start. Changing the range later is much work, so calculate before the first node.
+
+([Networking and storage in Kubernetes](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx))
 
 </details>
 
-**8.** AtlasMart runs 5 in-cluster add-ons in each of 3 clusters and deliberately left 8 tools out.
-Count the installations to keep compatible with every Kubernetes upgrade today, if all 8 were
-adopted, and after the later sixth add-on.
+**8.** Three pods serve 150 requests a second. Each can manage 100, and the target is 50%. Then 900 arrive at
+once. How many rounds does the autoscaler need until there are enough? What do you do if every round takes a
+minute and a half?
 
 <details>
 <summary>Answer</summary>
 
-Today: 5 × 3 = 15 installations. Adopting the 8 left-out tools adds 8 × 3 = 24, giving 15 + 24 = 39,
-each with its own CRDs, webhooks, and credentials. The later sixth add-on, added for weighted
-canary steps, makes 6 × 3 = 18. The count is mostly an operations cost in people's time, which is
-why a tool joins only when a named problem in the "revisit when" column appears.
-([Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx))
+It sees at most 100%, no matter how much too much arrives. So it can only double: 3 × 100 ÷ 50 = 6, then 12.
+Twelve can serve 1,200, so two rounds, about three minutes with errors. Later it goes to 18, because twelve
+pods at 75% are still above the target.
+
+A shorter start time helps in every round. If you know when the wave comes, raise the minimum before it. If
+you do not, pay for a higher minimum, nine pods or more. For the rest, refuse some requests early so that the
+others work. A larger maximum changes nothing here. The limit was never reached.
+
+([Autoscaling, and why it is always late](../../learn/cloud-and-platforms/autoscaling.mdx))
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
-**9.** As more teams' namespaces join the prod cluster, total requests rise past two-thirds of
-allocatable CPU. Do you pre-provision node headroom or rely on the node autoscaler during a zone loss?
+**9.** New pods stay “pending”. The dashboard says that the 12 nodes are 33% busy. The operations team wants
+to buy four more nodes. What do you look at first?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer pre-provisions: alert when requests pass 14 ÷ 21 ≈ 67% of allocatable (four
-surviving nodes of 3.5 vCPU against six) and add nodes ahead of demand, so a lost zone's Pods fit
-on the survivors. Drivers: static stability; during a real zone outage many of the provider's
-customers ask for capacity in the same surviving zones, and new nodes take minutes. Trade-off
-accepted: paying for about a third of allocatable that sits idle most of the time. What would
-change it: services that can degrade gracefully, or a cost that clearly outweighs the risk.
-([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx))
+At the reservations. Each node offers 3.5 vCPUs, 42 together. If the pods have asked for 41, the cluster is
+full, even if they really use 14. The scheduler looks at the requests and not at the work.
+
+`kubectl describe pod` says what was missing. Measure what the pods use at the peak, and lower the requests
+with some room left. Perhaps no purchase is needed. But also look at other reasons: a pod that is larger than
+any gap, or a zone rule that cannot be met. If you remove the requests completely, everything fits, and then a
+node collapses under too many pods.
+
+([How Kubernetes chooses a node](../../learn/cloud-and-platforms/kubernetes-scheduling.mdx) and [How many machines, and how large?](../../learn/cloud-and-platforms/sizing-machines.mdx))
 
 </details>
 
-**10.** A product team wants to run its own Redis as a StatefulSet on zonal block disks in the
-shared cluster instead of using the managed service. What do you decide?
+**10.** A team wants to run its own database in the cluster, one pod with a disk from the cloud. “If a node
+fails, Kubernetes starts it again.” What do you ask the team?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer keeps the managed, multi-zone service. Drivers: block disks are usually zonal, so a
-Pod whose volume sits in a failed zone stays Pending; availability must come from replication
-across zones, which the team would then build and operate; single-node access modes complicate
-rollouts; and an operator would be broadly privileged software in a shared cluster. Trade-off
-accepted: less control over versions and tuning, and a dependency outside the cluster. What would
-change it: a feature the managed service lacks, plus a team able to run the operator.
-([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx))
+If a node fails, that is true after some minutes, as long as there is room in the same zone. If the zone
+fails, the pod waits, because the disk cannot be reached from elsewhere. So who copies the data into another
+zone? Kubernetes does not.
+
+Then ask about backups, a tested restore, updates, and who gets up at night. And what happens to the disk if
+somebody deletes the claim? An operator can take on much of it, but the team must understand it. For an
+ordinary relational database, a managed service is usually the better start. For a cache whose content can be
+lost, the pod is fine.
+
+([Networking and storage in Kubernetes](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx) and [Controllers and operators in Kubernetes](../../learn/cloud-and-platforms/kubernetes-controllers-and-operators.mdx))
 
 </details>
 
-**11.** Kyverno verifies image signatures at admission. Should its webhook fail closed or fail open,
-and which rules should stay out of it?
+**11.** A policy program checks the signature of each image before a pod may start. One night, all its copies
+are down. Should pods then start without a check, or not at all?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer fails closed for signature and registry rules on application namespaces, runs the
-engine with several replicas, a PDB, and short timeouts, and excludes system namespaces so the
-cluster can always heal itself. Simple field checks move to the built-in validating policy, which
-has no network hop to fail. Drivers: an unsigned image is the risk the rule exists to stop.
-Trade-off accepted: deployments stop while the engine is down. What would change it: rules whose
-violation causes no immediate harm, which can start in audit mode or fail open.
-([Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx))
+It depends on the rule. A rule that protects against foreign code should refuse. A rule about missing labels
+may let things through.
+
+But refusing has a sharp edge: if nodes fail that same night, nobody can start replacements, perhaps not even
+the policy program itself. So run several copies on different nodes, leave out its own namespace and those of
+the system, and set a short time limit. Let an alarm ring as soon as it does not answer. For simple rules, use
+what is built into Kubernetes, since nothing can fail separately there. Introduce each rule first as a record
+only, then as a warning.
+
+([Choosing add-ons for Kubernetes](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx))
 
 </details>
 
-**12.** To save CI time, a team proposes dropping the weekly rebuild of images whose code has not
-changed and rebuilding only on code changes. Do you agree?
+**12.** Seven services of one team call each other a little and a managed database a lot. The architect wants
+a service mesh for encryption and repeats. In the code, each call already makes three attempts. What do you
+advise?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer keeps scheduled rebuilds from the patched golden base, plus continuous rescans in
-the registry, and deploys each rebuild by digest. Drivers: vulnerabilities are published against
-software that has not changed, so an untouched image goes stale; stored SBOMs show which services
-are affected; deploy-by-digest makes rollout and rollback exact. Trade-off accepted: CI minutes and
-rollouts that carry no code change. What would change it: a minimal base with very few findings
-and rescans proving no fixable issue, allowing a slower cadence, never none.
-([Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx))
+No mesh for now. It would protect a few short paths and not the most important one, because the way to the
+database leaves it. Network policies, encryption at the entrance and an encrypted database connection are
+enough, with much less to look after.
+
+And the repeats would multiply. If the mesh also tries three times, one call can become nine, just when the
+called service is in trouble. Repeat in one place only. With 40 services of several teams and a rule that
+every path must be encrypted, the answer would be different. Then somebody must have the time to look after
+the mesh. It would begin with one proxy on each node, not in each pod.
+
+([Do you need a service mesh?](../../learn/cloud-and-platforms/service-mesh.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: follow the platform end to end in
-  [case study 11](../../case-studies/enterprise-kubernetes-platform-with-gitops.md),
-  then see the same cluster serve models in
-  [case study 22](../../case-studies/model-serving-platform-on-kubernetes.md).
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 12](../labs/lab-12-local-kubernetes-deployment.md) (deploy to local Kubernetes) and
-  [Lab 13](../labs/lab-13-gitops-reconciliation.md) (GitOps reconciliation).
-- Under 6: start again from
-  [Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx), then do each page's
-  local experiment (the two image builds, the zone-spread drain, default deny on kind) rather than
-  reading only; [Lab 14](../labs/lab-14-network-segmentation.md) adds segmentation practice.
+- 10 to 12 explained without opening the answers: read how a whole platform fits together in [Internal platform on Kubernetes](../../case-studies/enterprise-kubernetes-platform-with-gitops.mdx).
+- 6 to 9: read the lessons behind the answers you missed, then do [Lab 12: Deploy a small application to local Kubernetes](../labs/lab-12-local-kubernetes-deployment.md). Delete a pod there and empty a node.
+- Under 6: start with [What a container really is](../../learn/cloud-and-platforms/containers-and-images.mdx)
+  and [Kubernetes: pod, deployment, service](../../learn/cloud-and-platforms/kubernetes.mdx). The simulator in
+  [How Kubernetes chooses a node](../../learn/cloud-and-platforms/kubernetes-scheduling.mdx) also helps with
+  question 9.

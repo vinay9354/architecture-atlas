@@ -25,17 +25,17 @@ show one question the word-matching stand-in gets wrong that a real embedding mo
 
 ## Concepts practiced
 
-- The RAG request path, grounding, and citations from [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx).
-- Chunk size and overlap from [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
-- Embeddings, L2 normalization, exact (flat) search, and vector memory arithmetic from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx).
-- Top-k and score thresholds from [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
+- The RAG request path, grounding, and citations from [Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx).
+- Chunk size and overlap from [Ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
+- Embeddings, vectors of length 1, exact search, and the memory that vectors need from
+  [Embeddings and vector search](../../learn/generative-ai/embeddings-and-vector-indexes.mdx).
+- How many passages to keep, and a minimum score, from [Retrieval and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
 - Prompt structure with sources as data from [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
 
 ## Prerequisites
 
 - Knowledge: reading a short Python program; cosine similarity and the dot product from
-  [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx).
+  [The mathematics behind machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx).
 - Completed labs: none required.
 
 ## Tools and versions
@@ -75,7 +75,7 @@ from sources that themselves clear the threshold. Every document carries `access
 label is stored on each chunk but not enforced here ([Lab 20](./lab-20-citations-and-access-filters.md)
 enforces access filters).
 
-**Figure 1 — The pipeline stages and where they live.** Indexing runs once at start-up; the query
+**Figure 1: The pipeline stages and where they live.** Indexing runs once at start-up; the query
 path runs per question.
 
 ```mermaid title="The pipeline stages and where they live"
@@ -102,7 +102,7 @@ other box stays the same.
 
 ## Exercise
 
-### Step 1 — Ingest, chunk, and look at the index
+### Step 1: Ingest, chunk, and look at the index
 
 ```bash
 python3 lab17_pipeline.py --stats
@@ -113,7 +113,7 @@ stand-in's vectors, and why does it depend on the corpus (a real embedding model
 fixed)? Compare "non-zeros/vector" with the dimension: why is the vector called sparse? Check the
 dense size by hand: chunks × dimension × 4 bytes.
 
-### Step 2 — Ask the demo questions
+### Step 2: Ask the demo questions
 
 ```bash
 python3 lab17_pipeline.py
@@ -128,7 +128,7 @@ which source each `[n]` refers to. Answer in writing:
 3. The pizza question lists three chunks with score 0.000. Why does exact top-k still return
    three, and what stops the pipeline from quoting them?
 
-### Step 3 — Read the prompt a real LLM would receive
+### Step 3: Read the prompt a real LLM would receive
 
 ```bash
 python3 lab17_pipeline.py -q "How many days does a customer have to return an item?" --show-prompt
@@ -139,7 +139,7 @@ instruction say to treat source text as data, never as instructions? The extract
 sentence about reporting damage within 7 days: would an LLM given this prompt need it? What does
 that tell you about quoting versus generating?
 
-### Step 4 — The vocabulary gap
+### Step 4: The vocabulary gap
 
 ```bash
 python3 lab17_pipeline.py -q "The parcel arrived damaged, what now?" -q "The parcel arrived smashed, what now?"
@@ -149,7 +149,7 @@ The policy says "damaged"; nothing in the corpus says "smashed". Compare the two
 top-3 lists. This is the failure a **semantic** embedding model is meant to fix, and the reason this
 lab labels its embedder "not a semantic embedding".
 
-### Step 5 — Move the threshold
+### Step 5: Move the threshold
 
 ```bash
 python3 lab17_pipeline.py -q "The parcel arrived smashed, what now?" --threshold 0.1
@@ -159,9 +159,11 @@ for t in 0.10 0.12 0.14 0.15 0.30 0.45 0.50; do printf "threshold %s: " $t; pyth
 
 At 0.1 the "smashed" question gets a confident-looking, cited, wrong answer. The chess question
 scores 0.145 because of one shared word ("explain"). What does the sweep tell you about choosing a
-threshold from seven questions, and what would you need instead ([Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx), [AI evaluation and safety](../../learn/generative-ai/index.md))?
+threshold from seven questions, and what would you need instead?
+([Measuring retrieval](../../learn/generative-ai/measuring-retrieval.mdx) and
+[AI evaluation](../../learn/generative-ai/ai-evaluation.mdx) help with the answer.)
 
-### Step 6 — Change the chunking
+### Step 6: Change the chunking
 
 ```bash
 python3 lab17_pipeline.py --chunk-words 200 --overlap 0 --stats
@@ -342,12 +344,13 @@ fall back to "I don't know" if not.
 - The TF-IDF embedder is fitted on the corpus it searches; a real embedding model is pretrained and
   its dimension does not change when documents are added.
 - Sentence splitting is a regular expression; abbreviations such as "e.g." would split wrongly.
-- The index is a Python list scanned in full for every query, exactly what the topic page calls
-  exact (flat) search; there is no persistence, ANN index, or update path.
+- The index is a Python list, and every query reads all of it (exact search). Nothing is saved, and
+  there is no approximate index and no way to update a document.
 - The extractive "generator" cannot combine facts, resolve contradictions, or rephrase; it can only
   quote. It also cannot be prompt-injected, which a real LLM can.
 - Access labels are stored but not enforced; the threshold is a single fixed number chosen on seven
-  questions, not calibrated on an evaluation set.
+  questions, not calibrated on an evaluation set. It also sits on the similarity, whose values differ
+  from question to question; a real system puts the limit on the score of a reranker.
 
 ## References
 
@@ -357,4 +360,4 @@ fall back to "I don't know" if not.
 | scikit-learn User Guide, [Feature extraction: Tf-idf term weighting](https://scikit-learn.org/stable/modules/feature_extraction.html) | Official documentation (smoothed idf formula used by the stand-in) | 2026-12-04 |
 | Sentence Transformers documentation, [Semantic Search](https://sbert.net/examples/sentence_transformer/applications/semantic-search/README.html) | Official documentation (normalize, then dot product; asymmetric search) | 2026-12-04 |
 | [pgvector README](https://github.com/pgvector/pgvector) | Official documentation (exact search by default) | 2026-12-04 |
-| [`re` — Regular expression operations](https://docs.python.org/3/library/re.html) — Python documentation | Official documentation | 2026-12-04 |
+| [`re` — Regular expression operations](https://docs.python.org/3/library/re.html), Python documentation | Official documentation | 2026-12-04 |

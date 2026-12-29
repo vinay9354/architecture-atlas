@@ -12,7 +12,7 @@ partners and customers of invented companies. Their numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A page appears after half a second, but for two more seconds nothing happens when you tap a button.
 Why? What helps?
@@ -87,7 +87,7 @@ and soon everybody waits for changes in it.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A shop renders its search page on the server: 30 ms of processor time each, 400 searches a second at
 the peak. How many processor cores are busy? How many do you need if they should be used to 70% at most? Why
@@ -165,7 +165,7 @@ calls the partner.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** Eight teams release one web shop together every week. Each has a 4% chance of holding up the release.
 How often is it on time? The teams want micro-frontends. When do you agree, and what do you begin with?
@@ -244,7 +244,7 @@ to look into your network.
 
 ## Scoring yourself
 
-- 10 to 12 explained without opening the answers: compare your own ideas with [Case study 14: Enterprise API platform with authentication, quotas, and developer onboarding](../../case-studies/enterprise-api-platform.md).
+- 10 to 12 explained without opening the answers: compare your own ideas with [Enterprise API platform](../../case-studies/enterprise-api-platform.md).
 - 6 to 9: read the lessons behind the answers you missed, and build an API with sign-in and checks in [Lab 10: Build a small REST API with authentication and request validation](../labs/lab-10-rest-api-auth-and-validation.md).
 - Under 6: start with [API design](../../learn/software-and-apis/api-design.mdx). Then send the same request
   twice in [Lab 04: Demonstrate idempotency and duplicate message handling](../labs/lab-04-idempotency-and-duplicates.md) and see what happens.

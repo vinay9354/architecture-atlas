@@ -187,7 +187,7 @@ retention is capped and alerted. The long-term fix is an outbox owned by the OMS
 
 ### Containers
 
-**Figure 1 — Container diagram for OMS change data capture.** Cylinders are data stores; the OMS
+**Figure 1: Container diagram for OMS change data capture.** Cylinders are data stores; the OMS
 box is owned by another team and nothing inside it changes except database configuration.
 
 ```mermaid title="Container diagram for OMS change data capture"
@@ -253,7 +253,7 @@ PostgreSQL's built-in `pgoutput` plugin and writes to the raw topic.
 
 The gap-free hand-over from "copy what exists" to "stream what changes" is the heart of FR-2.
 
-**Figure 2 — Snapshot, then stream from the same point.** The slot's creation fixes a position X;
+**Figure 2: Snapshot, then stream from the same point.** The slot's creation fixes a position X;
 the snapshot shows the database exactly at X, and the stream starts after X.
 
 ```mermaid title="Snapshot, then stream from the same point"
@@ -376,7 +376,7 @@ clickstream) bounds how long a removed customer's raw changes survive.
 A replication slot keeps WAL until the connector confirms it. If the connector stops, the OMS primary
 keeps WAL indefinitely unless `max_slot_wal_keep_size` is set (its default is unlimited).
 
-**Figure 3 — Slot WAL status as reported by `pg_replication_slots`.** The design keeps the slot in
+**Figure 3: Slot WAL status as reported by `pg_replication_slots`.** The design keeps the slot in
 the top two states and alerts long before the bottom one.
 
 ```mermaid title="Slot WAL status as reported by pg_replication_slots"
@@ -421,7 +421,7 @@ designed for publishing. The better long-term contract is a **transactional outb
 OMS team: the OMS writes an `order_events_outbox` row in the same transaction as each change, and the
 same CDC connector reads only that table (transaction log tailing).
 
-**Figure 4 — Today and target.** The connector and slot stay; what changes is who owns the event
+**Figure 4: Today and target.** The connector and slot stay; what changes is who owns the event
 shape.
 
 ```mermaid title="Today and target"
@@ -526,27 +526,17 @@ it is the target and not the launch design.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Data platform exercises](./data-platform-exercises.md) — the collection this exercise belongs to;
-  see also the [data lake exercise](./data-lake.md), which consumes this pipeline's Bronze output, and
-  the [real-time analytics exercise](./real-time-analytics.md), which consumes `order-events`.
-- [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
-  — WAL, replication, and why the log exists.
-- [Advanced database architecture](../../learn/data/advanced-databases.mdx) — CDC
-  in depth.
-- [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx)
-  — partitions, compaction, retention, and replay.
-- [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx) — event
-  contracts and the outbox.
-- [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)
-  — dual writes, outbox, and idempotent consumers.
-- [Batch, streaming, ETL, ELT, and pipelines](../../learn/data/data-pipelines.mdx)
-  and [Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx)
-  — Bronze, Silver, and Gold.
-- [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md) —
-  the same logical replication mechanism used for a database migration.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) —
-  pseudonymization and erasure.
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Data pipelines](../../learn/data/data-pipelines.mdx): change data capture next to the other ways to load data.
+- [Running a relational database](../../learn/data/running-a-relational-database.mdx): the log, and the replication slot that can fill the disk.
+- [Event streaming with a log](../../learn/software-and-apis/event-streaming.mdx): partitions, compaction, and how long events stay.
+- [Outbox and inbox](../../learn/distributed-systems/outbox-and-inbox.mdx): the alternative that needs a change in the application.
+- [Warehouse, lake or lakehouse](../../learn/data/warehouses-lakes-and-lakehouses.mdx): Bronze, Silver, and Gold.
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx): pseudonyms and deletion.
+- [Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md): the same replication, used to move a database.
+- [Data lake exercise](./data-lake.md): reads this pipeline's output into Bronze.
+- [Real-time analytics exercise](./real-time-analytics.md): reads `order-events`.
+- [Data platform exercises](./data-platform-exercises.md)
 
 ## References
 
@@ -555,8 +545,8 @@ it is the target and not the launch design.
 | PostgreSQL documentation: [Logical Replication](https://www.postgresql.org/docs/current/logical-replication.html), its [Restrictions](https://www.postgresql.org/docs/current/logical-replication-restrictions.html), and [Column Lists](https://www.postgresql.org/docs/current/logical-replication-col-lists.html) | Official documentation (publications, replica identity, DDL not replicated) | 2026-11-27 |
 | PostgreSQL documentation: [Logical Decoding Concepts](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html) and [Logical Replication Message Formats](https://www.postgresql.org/docs/current/protocol-logicalrep-message-formats.html) | Official documentation (slots, exported snapshots, re-sent changes after a crash, slot synchronization, unchanged TOAST marker) | 2026-11-27 |
 | PostgreSQL documentation: [Replication settings](https://www.postgresql.org/docs/current/runtime-config-replication.html) and [pg_replication_slots](https://www.postgresql.org/docs/current/view-pg-replication-slots.html) | Official documentation (`max_slot_wal_keep_size`, `wal_status`, `safe_wal_size`) | 2026-11-27 |
-| [Apache Kafka: Design](https://kafka.apache.org/44/design/design/) — Apache Software Foundation | Official documentation (log compaction, tombstones, delete retention, idempotent delivery) | 2026-11-27 |
-| [Debezium connector for PostgreSQL](https://debezium.io/documentation/reference/stable/connectors/postgresql.html) — Debezium project | Open-source project documentation (snapshots, incremental snapshots, tombstones, WAL consumption, heartbeats) | 2026-11-27 |
+| [Apache Kafka: Design](https://kafka.apache.org/44/design/design/), Apache Software Foundation | Official documentation (log compaction, tombstones, delete retention, idempotent delivery) | 2026-11-27 |
+| [Debezium connector for PostgreSQL](https://debezium.io/documentation/reference/stable/connectors/postgresql.html), Debezium project | Open-source project documentation (snapshots, incremental snapshots, tombstones, WAL consumption, heartbeats) | 2026-11-27 |
 | Andreas Andreakis and Ioannis Papapanagiotou, [DBLog: A Watermark Based Change-Data-Capture Framework](https://arxiv.org/abs/2010.12597), 2020 | Paper (interleaved chunked snapshots) | 2026-11-27 |
-| Chris Richardson, [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html), [Transaction log tailing](https://microservices.io/patterns/data/transaction-log-tailing.html), and [Polling publisher](https://microservices.io/patterns/data/polling-publisher.html) — microservices.io | Pattern catalogue | 2026-11-27 |
+| Chris Richardson, [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html), [Transaction log tailing](https://microservices.io/patterns/data/transaction-log-tailing.html), and [Polling publisher](https://microservices.io/patterns/data/polling-publisher.html), microservices.io | Pattern catalogue | 2026-11-27 |
 | Martin Kleppmann, *Designing Data-Intensive Applications* (O'Reilly), chapter 11 "Stream Processing" (change data capture) | Book | 2026-11-27 |

@@ -24,16 +24,16 @@ leader.
 ## Concepts practiced
 
 - Replication lag, eventual consistency, and stale reads
-  ([Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx)).
+  ([Consistency models](../../learn/distributed-systems/consistency-models.mdx)).
 - Session guarantees: read-your-writes and monotonic reads, and why they are separate properties.
 - Log positions (log sequence numbers) as the token that makes read-your-writes checkable, as in a
-  write-ahead log ([Relational databases and SQL internals](../../learn/data/relational-databases.mdx)).
+  write-ahead log ([How databases store data on disk](../../learn/data/storage-engines.mdx)).
 - Reading cost columns as well as correctness columns: leader load, added wait, and fallbacks.
 
 ## Prerequisites
 
-- Knowledge: leader-follower replication at the level of the
-  [relational databases page](../../learn/data/relational-databases.mdx);
+- Knowledge: replication with one leader, as in
+  [Choosing how to replicate data](../../learn/system-design/choosing-replication.mdx);
   percentiles (p50, p99); how to run a Python script.
 - Completed labs: none required. [Lab 08](./lab-08-sharding-and-consistent-hashing.md) covers the
   partitioning half of "partition and replicate".
@@ -59,11 +59,11 @@ Free, and safe to run: only this machine, no network, no account. Files are writ
 3. Read `replication_sim.py` (about 290 lines). `Cluster` builds the workload and the followers'
    apply times; `simulate` replays it under one policy and counts the violations.
 
-The AtlasMart framing, with lab assumptions labelled. AtlasMart's Tracking Event Store is a
+AtlasMart's Tracking Event Store is a
 PostgreSQL primary with one synchronous standby. This lab assumes two **asynchronous** read replicas
-are added to take read load, and models only the leader and those two followers. Clients are Agent
-Console sessions (the assumption used on the consistency page): each works on one shipment, changes
-it now and then, and views it. Defaults, all assumptions except the carrier rate:
+are added to take read load, and models only the leader and those two followers. Clients are
+sessions of support agents in an Agent Console: each works on one shipment, changes it now and then,
+and views it. The defaults:
 
 | Input | Default | Source |
 |---|---|---|
@@ -90,7 +90,7 @@ What the program counts, for every read of shipment k by client c at time t:
 
 ## Exercise
 
-### Step 1 — Run the baseline
+### Step 1: Run the baseline
 
 ```bash
 python3 replication_sim.py --seed 9
@@ -104,7 +104,7 @@ Questions to answer in writing:
    agent's own change?
 3. How can a page view show a status in one widget and an older status in the next, 20 ms later?
 
-**Figure 1 — A read-your-writes violation and the log-position fix.** The agent's write commits at
+**Figure 1: A read-your-writes violation and the log-position fix.** The agent's write commits at
 log position 4210; follower-1 has applied only up to 4180 when the next read arrives.
 
 ```mermaid title="A read-your-writes violation and the log-position fix"
@@ -126,12 +126,12 @@ sequenceDiagram
 How to read it: policy 1 trusts whichever follower it picks; policy 3 carries the write's position
 with the session and refuses to answer from a follower that has not reached it.
 
-### Step 2 — Compare the guarantees and their costs
+### Step 2: Compare the guarantees and their costs
 
 Read the four rows of the baseline table together. For each policy, note which violation column is
 zero and what it paid in the `leader %`, `wait p99`, and `fallbacks` columns.
 
-**Figure 2 — How each policy routes a read.** Policy numbers match the rows of the results table.
+**Figure 2: How each policy routes a read.** Policy numbers match the rows of the results table.
 
 ```mermaid title="How each policy routes a read"
 flowchart TB
@@ -152,7 +152,7 @@ ignores writes entirely and only fixes which follower a client sees.
 Questions: why do policies 2 and 3 still show a few monotonic-read violations? Why does policy 4 show
 as many read-your-writes violations as policy 1?
 
-### Step 3 — Make one follower fall far behind
+### Step 3: Make one follower fall far behind
 
 ```bash
 python3 replication_sim.py --seed 9 --lag-spike
@@ -163,7 +163,7 @@ apply in order, everything behind them waits too. Before reading the table, pred
 loses its guarantee. Then check: what did policy 3 do instead of serving stale data, and what did that
 cost? What did the clients pinned to follower-1 under policy 4 experience?
 
-### Step 4 — Tune the knobs
+### Step 4: Tune the knobs
 
 Try each of these and compare with Step 3:
 
@@ -178,10 +178,11 @@ A longer pin window reduces policy 2's violations but cannot remove them without
 lag in advance, and it sends more reads to the leader. A shorter timeout turns waits into fallbacks.
 A different lag distribution changes how often reads are stale, but not which guarantees hold.
 
-### Step 5 — Relate it to AtlasMart's requirements
+### Step 5: Relate it to AtlasMart's requirements
 
-NFR-1 asks for 99% of events to be visible within 60 s. Compare the worst stale read in the spike run
-with that budget, and with the 30 s at p99 that the consistency page leaves for the ingestion path.
+[NFR-1](../../case-studies/atlasmart.md) asks for 99% of events to be visible within 60 s. Compare
+the worst stale read in the spike run with that budget. Remember that receiving and processing a scan
+uses part of the 60 s too.
 Then decide which policy the Agent Console needs and which one customer tracking pages need.
 
 ## Expected output
@@ -258,8 +259,9 @@ Nothing to stop. Delete the `--json` output file if you created one; nothing els
 2. **Lag-aware routing.** Take a follower out of rotation while its lag exceeds a threshold (for
    example 1 s) and put it back when it catches up. Measure stale reads and leader load during the
    spike.
-3. **Synchronous replication.** Make commits wait for follower-0 to apply each write, as AtlasMart's
-   synchronous standby does. Measure how much each write's commit latency grows, and confirm that
+3. **Synchronous replication.** Make commits wait for follower-0 to apply each write. PostgreSQL does
+   this only with `synchronous_commit = remote_apply`; an ordinary synchronous standby has stored
+   the change but may not show it yet. Measure how much each write's commit latency grows, and confirm that
    reads from follower-0 are never stale.
 4. **Bounded staleness.** Serve a read from a follower only if its lag is under a bound (for example
    2 s), otherwise from the leader, and relate the bound to NFR-1.
@@ -327,4 +329,3 @@ position keeps zero violations by falling back to the leader 297 times.
 | [PostgreSQL documentation: Hot Standby](https://www.postgresql.org/docs/current/hot-standby.html) | Official documentation (reads on replicas) | 2026-11-20 |
 | [PostgreSQL documentation: System Administration Functions](https://www.postgresql.org/docs/current/functions-admin.html) (`pg_last_wal_replay_lsn`) | Official documentation (applied log position) | 2026-11-20 |
 | Martin Kleppmann, *Designing Data-Intensive Applications*, O'Reilly, 2017, chapter 5 (Replication) | Book | 2026-11-20 |
-| [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx) — this site | Topic page | 2026-11-20 |

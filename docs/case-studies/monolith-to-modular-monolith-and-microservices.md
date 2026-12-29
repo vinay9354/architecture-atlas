@@ -1,7 +1,6 @@
 ---
-title: "Case study 02: Monolith to modular monolith and then microservices modernization"
+title: Monolith to modular monolith and microservices
 description: "Dunmarrow Travel turns a 12-year-old booking monolith into an enforced modular monolith, then extracts only search and payments as services, using the strangler fig, outbox, CDC, and dual-run."
-sidebar_label: "Case study 02: Monolith to modular monolith and microservices"
 level: advanced
 minutes: 90-120
 checked: 2026-12-12
@@ -13,7 +12,7 @@ checked: 2026-12-12
 > then moves two parts out, each for a reason that can be written down and checked. Most of the
 > system stays where it is, on purpose.
 
-**Applies:** [architecture styles](../learn/software-and-apis/architecture-styles.mdx), [microservices architecture](../learn/software-and-apis/microservices.mdx), [distributed system patterns](../learn/software-and-apis/cqrs-and-event-sourcing.mdx), [legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx), [advanced database architecture](../learn/data/advanced-databases.mdx)
+**Applies:** [architecture styles](../learn/software-and-apis/architecture-styles.mdx), [Microservices](../learn/software-and-apis/microservices.mdx), [CQRS and event sourcing](../learn/software-and-apis/cqrs-and-event-sourcing.mdx), [What to do with an old system](../learn/enterprise-and-industry/legacy-modernization.mdx), [Beyond one ordinary database](../learn/data/advanced-databases.mdx)
 
 The case follows the [design method](../learn/system-design/design-method.mdx). It does not
 re-teach the styles: the [monolith, modular monolith, and microservices comparison](../learn/software-and-apis/architecture-styles.mdx#monolith-modular-monolith-services),
@@ -179,7 +178,7 @@ produced the context map: Search and Availability, Pricing and Offers, Booking, 
 Customer and Loyalty, Payments, Supplier Booking (book and ticket with suppliers), Content (hotel
 descriptions, images), Finance, and Notifications.
 
-**Figure 1 — The roadmap.** Stages overlap; each has an exit criterion, not a date.
+**Figure 1: The roadmap.** Stages overlap; each has an exit criterion, not a date.
 
 ```mermaid title="The roadmap"
 flowchart TB
@@ -197,7 +196,7 @@ flowchart TB
 
 *Figure 1. Dunmarrow's modernization roadmap with exit criteria between stages.*
 
-**Figure 2 — System context (C4 level 1), unchanged by the programme.**
+**Figure 2: System context (C4 level 1), unchanged by the programme.**
 
 ```mermaid title="System context (C4 level 1), unchanged by the programme"
 flowchart TB
@@ -216,7 +215,7 @@ flowchart TB
 
 *Figure 2. The outside view stays the same; only the inside changes.*
 
-**Figure 3 — Containers before (C4 level 2).** Everything shares processes and tables.
+**Figure 3: Containers before (C4 level 2).** Everything shares processes and tables.
 
 ```mermaid title="Containers before (C4 level 2)"
 flowchart TB
@@ -256,7 +255,7 @@ flowchart TB
   per-module metrics (module name on every span). The pipeline runs only the suites a change can
   affect, using the module dependency graph.
 
-**Figure 4 — Containers after stage 3 (C4 level 2).** Two services out, eight modules in.
+**Figure 4: Containers after stage 3 (C4 level 2).** Two services out, eight modules in.
 
 ```mermaid title="Containers after stage 3 (C4 level 2)"
 flowchart TB
@@ -317,7 +316,7 @@ modules harden, rather than hoping the code will drag the organization along.
 
 ### Happy path: search on the new service, booking in the monolith
 
-**Figure 5 — A hotel search and booking after stage 2.** The anti-corruption layer keeps the new
+**Figure 5: A hotel search and booking after stage 2.** The anti-corruption layer keeps the new
 offer model out of legacy booking code.
 
 ```mermaid title="A hotel search and booking after stage 2"
@@ -359,7 +358,7 @@ In week 3 of the rollout the edge router sends 25% of searches to the new servic
 change in Pricing is published through CDC on the legacy `markup_rule` table (the outbox for this
 table is not built yet); a schema change on that table stalls the CDC connector for 40 minutes.
 
-**Figure 6 — Price mismatch detected, rollout paused automatically.**
+**Figure 6: Price mismatch detected, rollout paused automatically.**
 
 ```mermaid title="Price mismatch detected, rollout paused automatically"
 sequenceDiagram
@@ -407,7 +406,7 @@ Payments is the hard move: money, a new card data environment, and finance repor
 legacy tables. Stage 1 already put `payment`, `payment_attempt`, and `refund` into a `payments`
 schema written only by the Payments module. Stage 3 moves that ownership to a new database.
 
-**Figure 7 — Moving the payments tables from module schema to service database.**
+**Figure 7: Moving the payments tables from module schema to service database.**
 
 ```mermaid title="Moving the payments tables from module schema to service database"
 sequenceDiagram
@@ -636,10 +635,10 @@ default for the eight modules that stay. It would have won for Dunmarrow as a wh
 
 ## Related topics
 
-- **Before:** [Architecture styles](../learn/software-and-apis/architecture-styles.mdx); [Microservices architecture](../learn/software-and-apis/microservices.mdx); [Distributed system patterns](../learn/software-and-apis/cqrs-and-event-sourcing.mdx); [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx).
-- **Alongside:** [Advanced database architecture](../learn/data/running-a-relational-database.mdx#one-log-several-readers); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [DevOps lifecycle and source control](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Exercise: CDC pipeline](../practice/design-exercises/cdc-pipeline.md); [Trade-offs, principles, ADRs, and governance](../learn/architecture-practice/decisions-and-governance.mdx); [Case study 05: payment and order saga with idempotency](./payment-and-order-saga-with-idempotency.md); [Case study 03: multi-tenant SaaS with tenant isolation](./multi-tenant-saas-platform-with-tenant-isolation.md); [Case study 09: hybrid migration](./hybrid-migration-with-private-connectivity.md).
-- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx);
-  [scaling and optimization techniques](../learn/distributed-systems/partitioning-and-replication.mdx).
+- **Before:** [Architecture styles](../learn/software-and-apis/architecture-styles.mdx); [Microservices](../learn/software-and-apis/microservices.mdx); [CQRS and event sourcing](../learn/software-and-apis/cqrs-and-event-sourcing.mdx); [What to do with an old system](../learn/enterprise-and-industry/legacy-modernization.mdx).
+- **Alongside:** [Advanced database architecture](../learn/data/running-a-relational-database.mdx#one-log-several-readers); [Transactions across services](../learn/distributed-systems/transactions-and-sagas.mdx); [DevOps and small changes](../learn/cloud-and-platforms/devops-lifecycle-and-source-control.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Exercise: CDC pipeline](../practice/design-exercises/cdc-pipeline.md); [Trade-offs, principles, ADRs, and governance](../learn/architecture-practice/decisions-and-governance.mdx); [Payment and order saga with idempotency](./payment-and-order-saga-with-idempotency.md); [SaaS platform for many customers](./multi-tenant-saas-platform-with-tenant-isolation.mdx); [Hybrid migration with private connectivity](./hybrid-migration-with-private-connectivity.md).
+- **Next:** [Many customers, one system](../learn/software-and-apis/saas-tenancy.mdx);
+  [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx).
 
 ## References
 

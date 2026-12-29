@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Lab 07: a sale-day write burst against the tracking table and its carrier-day index.
 
-Assumptions (all labelled on the lab page):
-- The burst is the 50x growth scenario from the scaling page: 3,500 scan events per second, here
-  for 10 simulated seconds (35,000 writes).
+Assumptions:
+- The burst is 50 times AtlasMart's peak of 70 scan events per second: 3,500 per second, here for
+  10 simulated seconds (35,000 writes).
 - Sale-day carrier mix: carrier-a carries 40% of events, the other 11 carriers share 60%.
 - Shipment ids are drawn from 300,000 shipments in transit (AtlasMart fact).
 - Each table and index has 16 partitions and a budget of 500 writes per partition per second

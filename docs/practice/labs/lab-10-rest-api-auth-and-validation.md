@@ -23,7 +23,7 @@ it needs nothing beyond the standard library. Never copy `toy_jwt.py` into a rea
 You will run a small version of AtlasMart's Tracking API on your own machine. A toy token issuer,
 standing in for the customer identity provider, mints short-lived access tokens signed with a key
 generated at runtime. The API verifies every token, returns a shipment only to the customer who owns
-it (NFR-5), and accepts delivery preferences only after a hand-written validator has checked them,
+it ([NFR-5](../../case-studies/atlasmart.md)), and accepts delivery preferences only after a hand-written validator has checked them,
 with no field that could carry a delivery address (NFR-6). A client script then sends 15 requests,
 from "no token" to forged, expired, and mis-addressed tokens, someone else's shipment, and broken
 bodies, and prints the status code and the server-side reason for each. By the end you should be able
@@ -31,18 +31,19 @@ to explain each rejection, and why the client sees less than the server log.
 
 ## Concepts practiced
 
-- Authentication versus authorization, bearer tokens, scopes, JWT validation rules (algorithm
+- Bearer tokens, scopes, JWT validation rules (algorithm
   allow-list, `iss`, `aud`, `exp`, signature, key id), and why asymmetric keys from a JWKS are the
-  production answer ([Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx)).
+  production answer ([OAuth 2.0 and OpenID Connect](../../learn/networking-and-security/oauth-and-openid-connect.mdx)).
 - Broken object-level authorization (BOLA, also called IDOR), input validation, and safe error
   responses ([Application security](../../learn/networking-and-security/application-security.mdx)).
 - Resource-oriented HTTP APIs, status codes, and machine-readable errors with RFC 9457 problem
-  details ([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx)).
+  details ([API design](../../learn/software-and-apis/api-design.mdx)).
 
 ## Prerequisites
 
 - Knowledge: how to run a Python script; what an HTTP status code and a request header are; the
-  "How it works" section of [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
+  difference between authentication and authorization, from
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
 - Completed labs: none required. [Lab 01](./lab-01-latency-and-throughput.md) uses the same `http.server`
   approach if you want a gentler start.
 
@@ -85,7 +86,7 @@ The seed data, all fictional: three shipments, `SHP-1001` and `SHP-1003` owned b
 `SHP-1002` owned by `customer-b2`. Owners are opaque subject ids from the identity provider, not names
 or emails. No shipment holds an address.
 
-**Figure 1 — The order of checks on a write request.** Each box either passes the request down or
+**Figure 1: The order of checks on a write request.** Each box either passes the request down or
 answers with the status on its side arrow.
 
 ```mermaid title="The order of checks on a write request"
@@ -113,7 +114,7 @@ learn the validation rules.
 
 ## Exercise
 
-### Step 1 — Run the client demo
+### Step 1: Run the client demo
 
 ```bash
 cd labs/local/lab-10-rest-api-auth-and-validation
@@ -129,7 +130,7 @@ wrote to its own log. The last line must read `15/15 cases returned the expected
    owns. Which check stopped it, and what would have happened if the API decoded tokens without
    verifying them?
 
-### Step 2 — Compare 401, 403, and 404
+### Step 2: Compare 401, 403, and 404
 
 Look at cases 1, 8, 9, and 10. Case 10 holds a valid token that lacks the
 `tracking:preferences:write` scope. Cases 8 and 9 hold a valid read token: one asks for another
@@ -141,7 +142,7 @@ customer's shipment, the other for a shipment that does not exist.
 3. Find `_owned_shipment` in `tracking_api.py`. What would change if the owner check were done in the
    Tracking Web UI instead of the API?
 
-### Step 3 — Break the verifier on purpose
+### Step 3: Break the verifier on purpose
 
 Make a copy of `toy_jwt.py` first. Then, one at a time, make each change below, rerun
 `python3 client_demo.py`, write down which cases now return the wrong status, and restore the file:
@@ -154,7 +155,7 @@ For change 1, explain why removing the allow-list alone did not let the `alg: no
 this code, and what a verifier that chose its algorithm from the header would have done. For change 3,
 explain why the demo still passes and what the change nonetheless breaks.
 
-### Step 4 — Validation: 400 versus 422
+### Step 4: Validation: 400 versus 422
 
 Cases 11 to 15 all carry a valid write token for the caller's own shipment, so they reach the body
 checks. Read `validation.py`, then run the verbose demo and look at case 14.
@@ -165,7 +166,7 @@ checks. Read `validation.py`, then run the verbose demo and look at case 14.
    and say which of them could end up storing an address (NFR-6).
 3. Why does the API check `Content-Length` before reading the body?
 
-### Step 5 — Talk to the API with curl (optional)
+### Step 5: Talk to the API with curl (optional)
 
 Start the API as its own process with a key you export, mint tokens with the CLI, and call it:
 
@@ -184,7 +185,7 @@ curl -s -X POST http://127.0.0.1:8710/shipments/SHP-1001/delivery-preferences \
 Decode the token's middle segment (`echo "$READ" | cut -d. -f2`, then base64url-decode it) and check
 that `exp - iat` is 300. Then mint a token with `--ttl 5`, wait ten seconds, and call the API again.
 
-### Step 6 — Run the smoke test
+### Step 6: Run the smoke test
 
 From the repository root:
 
@@ -319,17 +320,17 @@ same 401; check the scope (403) and then the object owner, answering 404 for bot
 - **Problem `type` URIs** point at `atlasmart.example`, which does not resolve. A real API publishes a
   page for each problem type.
 - **The free-text `instructions` field** can still carry an address if a customer types one. The lab
-  limits it to 140 characters; the topic page discusses whether AtlasMart should keep it at all.
+  limits it to 140 characters. The safest way to meet NFR-6 would be to leave the field out.
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [RFC 7519: JSON Web Token (JWT)](https://www.rfc-editor.org/rfc/rfc7519) — IETF | Standard | 2026-11-21 |
-| [RFC 8725: JSON Web Token Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725) — IETF | Standard (algorithm allow-lists, explicit typing, audience checks) | 2026-11-21 |
-| [RFC 6750: OAuth 2.0 Bearer Token Usage](https://www.rfc-editor.org/rfc/rfc6750) — IETF | Standard (`WWW-Authenticate` errors `invalid_token`, `insufficient_scope`) | 2026-11-21 |
-| [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) — IETF | Standard | 2026-11-21 |
-| [API1:2023 Broken Object Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) — OWASP API Security Top 10 | Reference | 2026-11-21 |
-| [Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html) — OWASP | Guidance | 2026-11-21 |
-| [`hmac` — Keyed-Hashing for Message Authentication](https://docs.python.org/3/library/hmac.html) — Python documentation | Official documentation (`compare_digest`) | 2026-11-21 |
-| [`http.server` — HTTP servers](https://docs.python.org/3/library/http.server.html) — Python documentation | Official documentation (and its warning that it is not for production) | 2026-11-21 |
+| [RFC 7519: JSON Web Token (JWT)](https://www.rfc-editor.org/rfc/rfc7519), IETF | Standard | 2026-11-21 |
+| [RFC 8725: JSON Web Token Best Current Practices](https://www.rfc-editor.org/rfc/rfc8725), IETF | Standard (algorithm allow-lists, explicit typing, audience checks) | 2026-11-21 |
+| [RFC 6750: OAuth 2.0 Bearer Token Usage](https://www.rfc-editor.org/rfc/rfc6750), IETF | Standard (`WWW-Authenticate` errors `invalid_token`, `insufficient_scope`) | 2026-11-21 |
+| [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457), IETF | Standard | 2026-11-21 |
+| [API1:2023 Broken Object Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/), OWASP API Security Top 10 | Reference | 2026-11-21 |
+| [Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), OWASP | Guidance | 2026-11-21 |
+| [`hmac` — Keyed-Hashing for Message Authentication](https://docs.python.org/3/library/hmac.html), Python documentation | Official documentation (`compare_digest`) | 2026-11-21 |
+| [`http.server` — HTTP servers](https://docs.python.org/3/library/http.server.html), Python documentation | Official documentation (and its warning that it is not for production) | 2026-11-21 |

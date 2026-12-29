@@ -16,8 +16,7 @@ checked: 2026-12-05
 
 AtlasMart (fictional) is an online retailer in one EU cloud region with the constraint that EU
 customer data stays in the EU (C-4). All model calls of its two support assistants already go
-through an internal **model gateway** to a hosted LLM API with EU processing, as decided on
-[The model gateway](../../learn/generative-ai/model-gateway.mdx):
+through an internal **[model gateway](../../learn/generative-ai/model-gateway.mdx)** to a hosted LLM API with EU processing:
 the support knowledge assistant (10,000 questions a day) and the support agent assistant (3,000
 tasks a day, 9,000 model calls). Together they send **53.5M input and 4.3M output tokens a day**.
 Today's gateway has one provider, a second EU deployment of the same models as fallback, and
@@ -96,8 +95,7 @@ break-even arithmetic, and a cost line in cost units (CU).
 
 ### Stated assumptions
 
-Values from earlier pages are cited; new ones are **exercise assumptions**. Rates are illustrative,
-not prices.
+All values are assumptions for this exercise. Rates are illustrative, not prices.
 
 | Id | Team and use case | Calls a day | Tokens in / out per call | Input a day | Output a day | Tier | Model tier |
 |---|---|---|---|---|---|---|---|
@@ -149,7 +147,7 @@ not prices.
 - **Token cost a day:** all on standard would be 237.5 × 0.5 + 25.95 × 2 = **170.65 CU**; with T3,
   T4, T10, T12 on economy (92M in, 12.1M out): 9.2 + 4.84 = 14.04 CU, plus standard 145.5 × 0.5 +
   13.85 × 2 = 100.45 CU, total **114.49 CU a day**, about **3,435 CU a month**. Support alone is
-  26.75 + 8.6 = 35.35 CU a day, as on the earlier pages.
+  26.75 + 8.6 = 35.35 CU a day.
 - **Gateway CPU:** 31.8/s × 3 ms ≈ **0.1 vCPU** at burst. Throughput is not the problem; counting,
   sharing, and failing over are.
 - **Metering:** 261,500 × 1.5 KB ≈ **392 MB a day**; bodies (NFR-6) at about 1,007 tokens a call ×
@@ -212,7 +210,7 @@ provider-reported tokens, enforces monthly budgets, keeps fallback in the EU, an
 
 ### Containers
 
-**Figure 1 — Container diagram for the multi-model AI gateway.** The control plane decides limits,
+**Figure 1: Container diagram for the multi-model AI gateway.** The control plane decides limits,
 budgets, and routes; the data plane enforces them on every call.
 
 ```mermaid title="Container diagram for the multi-model AI gateway"
@@ -289,7 +287,7 @@ the standard tier uses its budget five times faster for input.
 | Engineering | 1,125M in, 112.5M out = 787.5 CU | 984.4 CU | Downgrade to economy route, then block |
 | Data and analytics | 240M in, 18M out = 156 CU | 195 CU | Block until next month or approved increase |
 
-**Figure 2 — A team budget through the month.**
+**Figure 2: A team budget through the month.**
 
 ```mermaid title="A team budget through the month"
 stateDiagram-v2
@@ -330,7 +328,7 @@ circuit breaker per route opens at 25% failures over 30 s with at least 20 calls
 first chunk above a per-use-case threshold (search 1 s, others 5 s; assumptions). The gateway is the
 only retry layer (one retry, then fallback), within a retry budget of 10% of calls.
 
-**Figure 3 — The primary provider fails during the busiest hour.** Tier 1 moves; tier 3 waits.
+**Figure 3: The primary provider fails during the busiest hour.** Tier 1 moves; tier 3 waits.
 
 ```mermaid title="The primary provider fails during the busiest hour"
 sequenceDiagram
@@ -354,7 +352,7 @@ sequenceDiagram
 How to read it: the support assistant gets an answer from a different model, flagged as a fallback
 so the agent's screen can say so; the coding assistant is told to wait rather than consuming the
 fallback quota tier 1 needs. If the fallback breaker also opens, the support knowledge assistant
-shows permitted search results without a generated answer, its degraded mode from the topic page.
+shows permitted search results without a generated answer, its degraded mode.
 
 ### The evaluation gate for a fallback route
 
@@ -388,8 +386,8 @@ Shared caches can also leak through response timing (Song and colleagues, 2024).
   checked): spans carry `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`,
   `gen_ai.usage.input_tokens`, and `gen_ai.usage.output_tokens`, plus AtlasMart attributes for team,
   use case, route, fallback, cache result, and CU. Prompt and response bodies are kept 30 days with
-  customer fields masked; metrics 13 months, so year-on-year budgets can be planned
-  ([AI observability](../../learn/generative-ai/ai-observability.mdx)).
+  customer fields masked; metrics 13 months, so year-on-year budgets can be planned.
+  [AI observability](../../learn/generative-ai/ai-observability.mdx) shows what such a trace looks like.
 - **Dashboards per team:** spend against budget, forecast, 429s by reason, fallback share, cache
   hits. **Alerts:** a breaker open more than 5 minutes; fallback share above 20%; spend rate above
   5× a team's 7-day baseline; reconciliation gap above 1%.
@@ -412,8 +410,7 @@ Shared caches can also leak through response timing (Song and colleagues, 2024).
 
 The platform is 79% of NFR-8. Routing four high-volume use cases to the economy tier saves
 (170.65 − 114.49) × 30 ≈ **1,685 CU a month**, more than the whole counter store and registry. The
-rates are not calibrated against each other; recompute with real prices using the
-[FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) method.
+rates are not calibrated against each other; recompute with real prices.
 
 ## Alternatives and trade-offs
 
@@ -483,21 +480,18 @@ rates are not calibrated against each other; recompute with real prices using th
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above;
-  [Rate limiter exercise](./rate-limiter.md) — token buckets and distributed counters.
-- [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx) — the
-  original model gateway, cascades, fallback, and version pinning;
-  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx) — the
-  gateway as one platform component.
-- [Case study 18: multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md)
-  — an insurer's version with data-class routing across three providers;
-  [Enterprise RAG exercise](./enterprise-rag.md) — the workplace assistant that becomes team T2.
-- [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx) and
-  [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md) — the gate for fallback routes;
-  [AI observability](../../learn/generative-ai/ai-observability.mdx) — traces and retention.
-- [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx) —
-  showback and chargeback; [GPU inference cluster exercise](./gpu-inference-cluster.md) — the
-  self-hosting alternative.
+- [The design method](../../learn/system-design/design-method.mdx)
+- [The model gateway](../../learn/generative-ai/model-gateway.mdx): token limits, fallback, and the small model first.
+- [Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx): hosted or your own model, and models that end.
+- [AI platforms and releasing changes](../../learn/generative-ai/ai-platform-and-llmops.mdx): what teams share, and one path for every change.
+- [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx): release gates, as used here for the fallback.
+- [AI observability](../../learn/generative-ai/ai-observability.mdx): what to record for each call.
+- [Who spends what, and is it worth it?](../../learn/reliability-and-operations/unit-cost-and-allocation.mdx): showback and chargeback.
+- [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md)
+- [Multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md): an insurer's version, with rules for each class of data.
+- [Rate limiter exercise](./rate-limiter.md): token buckets and shared counters.
+- [Enterprise RAG exercise](./enterprise-rag.md): the workplace assistant that becomes team T2.
+- [GPU inference cluster](./gpu-inference-cluster.md): running the models yourself.
 
 ## References
 

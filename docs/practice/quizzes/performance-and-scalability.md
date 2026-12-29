@@ -4,213 +4,246 @@ description: "Twelve self-assessment questions across three levels for performan
 sidebar_label: "Quiz: Performance and scalability"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The questions use the
-AtlasMart order-tracking numbers from the [performance](../../learn/reliability-and-operations/index.md) pages:
-210 reads/s and 70 events/s at the sale-day design peak, NFR-3 (p95 300 ms, p99 800 ms at the gateway), and NFR-4's
-70% CPU target. Half of the Level 2 answers are arithmetic, so keep a calculator nearby.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). You need a calculator for
+the second level. All loads and times are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
-**1.** A load generator sends the next request only after the previous response arrives. Why does
-that under-report tail latency, and how should latency tests generate load instead?
+**1.** A load test uses 50 clients. Each one sends a request, waits for the answer, and only then sends the
+next. The result looks excellent. On the day of the sale, visitors wait for many seconds. What did the test
+hide?
 
 <details>
 <summary>Answer</summary>
 
-This is coordinated omission: when the system slows down, the generator slows with it and sends
-fewer requests exactly during the slow period, so the worst latencies are never sampled. Send at
-a fixed rate (an open-loop generator) and account for every intended request, including those
-that would have been sent while waiting.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
+The test can never have more than 50 requests in progress. When the server becomes slower, the clients also
+send less, so no long line can form. Real visitors do not wait for each other. They keep arriving.
+
+Use an open test, which starts requests at a fixed rate, whatever the server does. The first kind is right
+only if the number of callers is really fixed, such as ten workers at a queue. More clients in the same test
+would not repair it. They would only move the limit.
+
+([Load tests](../../learn/reliability-and-operations/load-tests.mdx))
 
 </details>
 
-**2.** "Headroom is a latency decision." Using the M/M/1 relation W = S ÷ (1 − ρ), explain what
-running at 70% instead of 90% utilization buys, and why more variable service times make it worse.
+**2.** A server needs 20 ms of work for each request. How long does a request take on average when the server
+is 50%, 80%, 90% and 95% busy? Why is “it still has 5% free” no comfort?
 
 <details>
 <summary>Answer</summary>
 
-The multiplier on service time is 1 ÷ 0.3 ≈ 3.3 at 70% and 1 ÷ 0.1 = 10 at 90%, so the last stretch
-of capacity costs far more latency than the first. Real systems bend earlier and harder than the
-model. The more variable the service times (one slow query among many fast ones), the earlier and
-steeper the climb, which is why timeouts on slow paths and separate pools for slow work can help
-more than lowering the average.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
+With the rule of thumb, work divided by the free share: 40, 100, 200 and 400 ms. Between 50% and 80%, you lose
+60 ms. Between 90% and 95%, you lose 200.
+
+Requests do not arrive evenly. The fuller the server is, the less often a gap comes in which the line can
+shrink. So a small rise near the end has a large effect. Plan with 60 to 70% at the peak. The rule is for one
+line in front of one server with random arrivals. Many servers that share one line do better, but they have
+the same bend.
+
+([Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx))
 
 </details>
 
-**3.** When does horizontal scaling of the API tier help, and why can adding API instances in front of
-a saturated database make things worse?
+**3.** Three servers report their 95th percentile: 80, 90 and 700 ms. The dashboard shows the average, 290 ms.
+What is wrong with that number? What should the servers send instead?
 
 <details>
 <summary>Answer</summary>
 
-It helps when the bottleneck is in the tier you scale: stateless instances whose CPU or memory is
-full. If the shared database is the saturated resource, more instances add more callers to it,
-and each instance brings its own connection pool, so concurrency at the database rises while its
-capacity does not. The fix belongs at the bottleneck (less work, shorter holds, or more database
-capacity), not in front of it.
-([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
+It describes nobody. A percentile is a place in a sorted list, and from three places you cannot calculate the
+place in the common list. It also ignores how many requests each server had. And it hides the real news: one
+server is ill.
+
+Let each server count its requests in fixed ranges of time, a histogram. Counts can be added, and from the sum
+you can estimate the percentile for all. Show each server separately as well. Weighting the average by
+requests looks more careful, but it is still wrong.
+
+([Tail latency](../../learn/reliability-and-operations/tail-latency.mdx))
 
 </details>
 
-**4.** What is a peak factor, and why would sizing AtlasMart's tracking reads to the daily average
-fail?
+**4.** Writing one record to a database takes 2 ms for the trip and 0.1 ms for the work. How many can one
+connection write per second, one at a time or 50 together? If only 100 records arrive per second, what does
+the bundle cost?
 
 <details>
 <summary>Answer</summary>
 
-The peak factor is peak rate ÷ average rate over a period. Tracking reads average about 13.9/s,
-but evening checking gives a daily peak factor of 5 (about 70/s), and the sale-day burst triples
-that to 210/s. A fleet sized for 14/s would fail every evening. Estimates state the peak factor as
-an assumption to verify, because it differs between systems and must be measured.
-([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
+One at a time: 1,000 ÷ 2.1 = about 476. Fifty together take 2 + 5 = 7 ms, so about 7,100 per second. That is
+15 times the throughput.
+
+But at 100 per second, the first record waits almost half a second until the bundle is full. Throughput went
+up, and so did the latency. So give the bundle two limits: send it when it has 50 records or when 20 ms have
+passed, whichever comes first. At a low load, bundles are small and nobody waits long. At a high load, they
+fill up by themselves.
+
+([Latency and throughput](../../learn/reliability-and-operations/performance-fundamentals.mdx))
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
-**5.** A product page calls 5 services in parallel, each with an independent 1% chance of exceeding
-its own p99. What share of page loads wait for at least one p99-or-worse response? What happens at 50
-services, and name two mitigations.
+**5.** At night, a page takes 130 ms: 50 ms on the way and 80 ms of work. In the evening it takes 450 ms.
+Where do the other 320 ms come from? What brings more: servers closer to the users, twice as many servers, or
+a program that needs half the work?
 
 <details>
 <summary>Answer</summary>
 
-5 calls: 0.99⁵ ≈ 0.951, so about 4.9% of page loads. 50 calls: 0.99⁵⁰ ≈ 0.605, so about 39.5%, and
-the services' p99 becomes close to the page's median. Mitigations: hedged or tied requests to
-another replica for idempotent reads, per-request deadlines, and avoiding fan-out where it is not
-needed.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
+They are waiting time. The way and the work are the same as at night. 80 ms have become 400, five times as
+much, which fits a server that is 80% busy.
+
+Closer servers save 50 ms at most. Twice as many servers are 40% busy: 80 ÷ 0.6 = 133 ms, with the way 183.
+Half the work also makes them 40% busy, and in addition each request is shorter: 40 ÷ 0.6 = 67 ms, with the
+way 117. So look for unnecessary work first, then add servers. The comparison of a quiet hour with a busy one
+tells you which part to attack.
+
+([Latency and throughput](../../learn/reliability-and-operations/performance-fundamentals.mdx) and [Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx))
 
 </details>
 
-**6.** The Tracking API's cache-miss path costs 15 ms (gateway), 30 ms (API), 40 ms (database), and
-10 ms (network) at light load. Using the M/M/1 multiplier on the API and database only, is NFR-3's
-p95 of 300 ms met at 80% utilization?
+**6.** A travel page asks 30 airlines' offers from 30 servers at the same time. Each server is slow in 1 of
+100 cases. How many pages are slow? What does a second request to another copy change? When is that dangerous?
 
 <details>
 <summary>Answer</summary>
 
-Multiplier 1 ÷ (1 − 0.8) = 5. API 30 × 5 = 150 ms; database 40 × 5 = 200 ms. Total 15 + 150 + 200
-+ 10 = 375 ms, which breaches 300 ms by 75 ms. For comparison, the page's 70% case gives 258 ms
-(met). The model uses means for a percentile target and real queues are worse, so the conclusion
-stands: the 70% CPU target in NFR-4 is part of the latency requirement.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
+0.99 multiplied by itself 30 times is 0.74, so about 26% of the pages are slow. If the second copy also has a
+bad moment in 1 of 100 cases, and independently of the first, both are slow in 1 of 10,000. Then about 0.3% of
+the pages are slow.
+
+Send the second request only after the time in which 95% have answered, so it adds about 5% load and not 100%.
+It is dangerous for bookings and payments, because they could run twice, and when all servers are overloaded.
+So set a limit for the extra requests. The page can also appear without the slowest offers.
+
+([Tail latency](../../learn/reliability-and-operations/tail-latency.mdx))
 
 </details>
 
-**7.** A quieter carrier produces 60,000 events a day, and a job walks them at 100 rows per page.
-How many rows does the database read per pass with offset pagination and with keyset pagination, and
-what index does keyset need?
+**7.** A job reads 60,000 rows in pages of 100, with “skip N rows, then give me 100”. How many rows does the
+database go through in total? How do you get this down to 60,000?
 
 <details>
 <summary>Answer</summary>
 
-600 pages. Offset: page k skips 100 × k rows, so 100 × (0 + 1 + ... + 599) + 60,000 = 100 × 179,700
-+ 60,000 = 18,030,000 rows (the N² ÷ 2p approximation gives 18,000,000). Keyset: about 60,000 rows,
-some 300 times fewer, plus one index descent per page. It needs an index on the carrier and sort
-key with a tie-breaker, as on the page: `(carrier_id, received_at, event_id)`.
-([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
+There are 600 pages. Page 1 goes through 100 rows, page 2 through 200, and the last through 60,000. The sum is
+100 × 600 × 601 ÷ 2 = about 18 million, 300 times as much as needed.
+
+Remember the last row of a page and ask for the rows after it. With an index in the same order, the database
+jumps there directly. The order needs a second column that is unique, or rows with the same time get lost at
+the edge of a page. Larger pages help less: with 1,000 rows, it is still 1.8 million. The price is that nobody
+can jump to page 57.
+
+([Finding a bottleneck](../../learn/reliability-and-operations/finding-a-bottleneck.mdx))
 
 </details>
 
-**8.** Apply 30% growth to the 210 reads/s design peak. With one instance sustaining 300 req/s at the
-70% target, how many Tracking API instances does load require, how many run, and how many requests
-are in flight at 50 ms average latency?
+**8.** A nightly report takes 100 minutes with one worker. 8 minutes of it cannot be divided. How long does it
+take with 10, 20 and 40 workers? What is the best you can ever reach?
 
 <details>
 <summary>Answer</summary>
 
-210 × 1.3 ≈ 273, which the page rounds to about 270 reads/s. Instances for load: 270 ÷ (300 × 0.7)
-= 270 ÷ 210 ≈ 1.3, so 2. The fleet still runs at least 3, one per zone, because NFR-2's zone
-survival sets the floor, not load. In flight: L = 270 × 0.05 = 13.5 requests, about 4.5 per
-instance across three, well inside a pool of 32 threads per instance.
-([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
+8 + 92 ÷ 10 = 17.2 minutes, then 12.6, then 10.3. The first ten workers save 83 minutes, the last twenty save
+a little more than two. It will never take less than 8 minutes, so it can become 12.5 times faster at most.
+
+This is Amdahl's law. From about 20 workers on, look at the 8 minutes: can the last sum be calculated in
+parts, or the file be written earlier? Halving them brings about as much as another hundred workers. And the
+calculation is still too friendly, because workers also have to coordinate with each other.
+
+([Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx))
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
-**9.** The sale-season readiness test shows p95 1,240 ms, API CPU 31%, database CPU 88%, and pool
-waits of 870 ms. Two engineers propose raising the pool from 10 to 50 and adding API instances.
-What does a strong answer recommend instead?
+**9.** Pages take 1.5 seconds. The web servers are 25% busy, the database 92%. Requests wait 1.1 seconds for
+one of 40 connections. One engineer wants 200 connections, another twice as many web servers. What do you
+answer?
 
 <details>
 <summary>Answer</summary>
 
-Decision: reject both and fix the bottleneck. Drivers: API CPU is 31%, so the API is not the
-bottleneck; pool demand (about 33 connections wanted, 30 available) is inflated by deep offset
-scans saturating the database and by holds that span the OMS call. Order: keyset pagination for
-the feed, hold connections only for SQL, then cache the ownership mapping. A pool of 50 means up to
-500 client connections against roughly 16 useful active connections on an 8-core primary.
-What would change it: measured demand near the pool with a database that has spare cores.
-([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
+Neither. The web servers have nothing to do. More of them would only bring more connections. And the
+connections are all in use because each query takes long in a full database. With 200, more queries would
+fight over the same processors. The full pool is a symptom.
+
+I would ask why the database is busy and sort the queries by total time. Often one job or a missing index is
+behind it. Change one thing, measure again, and compare with the numbers from before. Then check whether
+requests hold a connection while they do something else. The bottleneck may move after the first repair. Stop
+when the target is met with some reserve.
+
+([Finding a bottleneck](../../learn/reliability-and-operations/finding-a-bottleneck.mdx) and [Lab 06: Database indexing and query plans](../labs/lab-06-indexing-and-query-plans.md))
 
 </details>
 
-**10.** To cut OMS calls, the team caches the order-to-owner mapping for 24 hours. This affects an
-authorization check (NFR-5). What does a strong answer say about whether that is acceptable?
+**10.** Tickets for a concert go on sale at 10:00. You expect 40,000 people in the first minute, each with 6
+requests. A colleague has tested: load rising slowly for 30 minutes, a database with 1,000 rows, all servers
+running. “Passed.” What is missing?
 
 <details>
 <summary>Answer</summary>
 
-Decision: acceptable because the mapping does not change after the order is placed, so the cache
-holds derived, effectively immutable data. Safeguards: account merges and erasure requests delete
-the key, and a cache miss always falls back to the OMS, so a stale "yes" lasts no longer than the
-deletion path takes. Benefit: with 4 views per order per day, 3 of 4 hit, and OMS calls fall from
-210/s to about 53/s. What would change it: a mapping that can change in normal operation, or an
-invalidation path that is not reliable.
-([Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx))
+40,000 × 6 ÷ 60 = 4,000 requests per second, and they come at once. A slow rise gives new servers and caches
+time that they will not have. So test a jump, at a fixed rate, with cold caches.
+
+Also use data of the real size and the real mix: everybody wants the same few seats. Switch off one server
+during the test. Write down before it what counts as passed, for example 95% within 500 ms and fewer than 0.1%
+errors. Then go beyond 4,000. What breaks first, does the rest still get answers, and does the system recover
+alone when the load falls? For more than the limit, prepare a waiting room. Put a stand-in where the payment
+company would be.
+
+([Load tests](../../learn/reliability-and-operations/load-tests.mdx))
 
 </details>
 
-**11.** Before sale season, an architect proposes sharding the Tracking Event Store and adding a
-NoSQL store "for scale". Use the capacity estimate to argue the decision.
+**11.** A job with 16 workers takes 60 minutes. With 32 workers it takes 54, and with 64 it takes 71. The
+manager has approved the money for 128. What do you say?
 
 <details>
 <summary>Answer</summary>
 
-Decision: no sharding and no NoSQL now. Drivers: the write peak is about 70 events/s of 500-byte
-rows (tens per second, far from a single primary's ceiling), reads are cacheable at 2.5 : 1 with a
-1.8 GB working set, and the queue absorbs carrier bursts. Sharding adds cross-shard queries,
-rebalancing, and operations, and is among the hardest moves to reverse. Trade-off: a single
-primary with a synchronous standby. What would change it: measured write rates or data size
-approaching a single node's limits after cheaper moves (indexes, partitioning, replicas).
-([Capacity estimation](../../learn/system-design/capacity-estimation.mdx))
+It would probably get slower still. From 16 to 32, twice the price brought 10%. After that, it cost time. This
+is typical when each worker has to agree with every other, or when all of them want the same lock or the same
+row. The number of pairs grows much faster than the number of workers.
+
+I would go back to 16 and look for what they share. Give each worker its own part of the data and bring the
+results together at the end. Let them ask for work in larger portions. Then measure again at 8, 16, 32 and 64,
+and draw the curve. A fixed remainder alone cannot explain it: in Amdahl's law, more workers bring less and
+less, but they do no harm.
+
+([Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx))
 
 </details>
 
-**12.** Finance asks to raise the autoscaling CPU target from 70% to 85% to save cost. What does a
-strong answer contain?
+**12.** A service runs on 6 servers that are 65% busy at the peak. To save money, someone wants to raise the
+target of the autoscaler to 85%. The load would then fit on 5. What do you check before you answer?
 
 <details>
 <summary>Answer</summary>
 
-Decision: keep 70% for the latency-sensitive Tracking API. Drivers: queueing delay grows
-non-linearly with utilization; the latency budget holds at 70% with about 42 ms spare and fails
-above it (the M/M/1 multiplier rises from about 3.3 to about 6.7 at 85%). The utilization target is
-how NFR-3 is kept. Trade-off accepted: paying for headroom. What would change it: batch or
-background tiers, where high utilization is efficiency, or a load test at the design peak proving
-p95 and p99 still hold at a higher target after service times were reduced.
-([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx))
+The load equals 6 × 0.65 = 3.9 full servers. On 5 they are 78% busy. That is still below the target, so the
+autoscaler sees no reason to act. The time per request rises from about 2.9 to 4.5 times the work.
+
+Now one server fails. Of 6, five remain, 78% busy. Of 5, four remain, and they are 97.5% busy. The line then
+grows almost without limit, exactly at the peak and until a new server is ready. The change saves a sixth of
+the bill. I would first look for wasted work and for servers that run at night for nothing. If the target
+rises, then a little at a time, after a test with one server switched off.
+
+([Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx) and [Load tests](../../learn/reliability-and-operations/load-tests.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to observability and SRE, then size a system
-  of your own with the spreadsheet lab on the [capacity estimation](../../learn/system-design/capacity-estimation.mdx)
-  page.
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 01](../labs/lab-01-latency-and-throughput.md) to watch Little's Law and queueing hold in a
-  running system.
-- Under 6: start again from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx),
-  then do [Lab 02](../labs/lab-02-cache-hit-and-miss.md) and [Lab 06](../labs/lab-06-indexing-and-query-plans.md).
+- 10 to 12 explained without opening the answers: take a service that you know, and write a latency budget and
+  the pass condition for its next load test. Then go on with the [quiz on
+  observability](./observability-and-sre.md).
+- 6 to 9: read the lessons behind your wrong answers. In [Lab 01: Measure latency and throughput for a simple HTTP service](../labs/lab-01-latency-and-throughput.md), you can watch the line in front of a server grow.
+- Under 6: begin with [Latency and throughput](../../learn/reliability-and-operations/performance-fundamentals.mdx) and [Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx). Do [Lab 02: Add a cache and compare hit/miss behavior](../labs/lab-02-cache-hit-and-miss.md) afterwards.

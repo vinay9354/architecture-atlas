@@ -5,10 +5,9 @@ of `labs/local/lab-15-infrastructure-module-and-static-checks/` outside the repo
 `CHECKPOINT_DISABLE=1` set so Terraform did not check for a newer version. The module has no
 providers and no resources, so every result below is deterministic: the same files give the same
 output on any machine with Terraform 1.6.0 or later. OpenTofu was not installed, so the `tofu`
-commands on the lab page were not executed; they are expected to behave the same way but that has
-not been verified here. Blank lines that `init` prints are trimmed.
+commands were not executed; they are expected to behave the same way, but that was not verified. Blank lines that `init` prints are trimmed.
 
-## Step 1 — Version
+## Setup — Version
 
 ```text
 $ terraform version
@@ -16,7 +15,7 @@ Terraform v1.15.6
 on darwin_arm64
 ```
 
-## Step 2 — Formatting check
+## Step 1 — Formatting check
 
 ```text
 $ terraform fmt -check -recursive
@@ -50,7 +49,7 @@ atlasmart-prod/main.tf
 `fmt -check` changes nothing and exits non-zero when any file needs formatting, which is what a CI
 job wants; `fmt` without `-check` rewrites the file.
 
-## Step 3 — Initialize without a backend
+## Step 2 — Initialize without a backend
 
 ```text
 $ cd modules/network-plan
@@ -86,14 +85,14 @@ $ cat .terraform/modules/modules.json
 The root example calls a module, so `init` writes a small module manifest. A local-path module is
 referenced in place, not copied. Still no lock file, because no provider was selected.
 
-## Step 4 — Validate
+## Step 3 — Validate
 
 ```text
 $ terraform validate        # in modules/network-plan, then again in atlasmart-prod
 Success! The configuration is valid.
 ```
 
-## Step 5 — Tests
+## Step 4 — Tests
 
 ```text
 $ cd modules/network-plan
@@ -126,7 +125,7 @@ Success! 1 passed, 0 failed.
 Each test file ran in well under a second (`time terraform test` reported about 0.1 s of wall time
 for the module's nine runs).
 
-## Step 6 — Plan the AtlasMart prod address plan
+## Step 5 — Plan the AtlasMart prod address plan
 
 ```text
 $ terraform plan
@@ -163,12 +162,12 @@ state, without changing any real infrastructure.
 ...
 ```
 
-Every prefix matches the table in Step 2 of the lesson "Planning a cloud network". No state file was written
-(`plan` never writes state).
+Every prefix matches the table in Step 2 of the lesson "Planning a cloud network". No state file was
+written (`plan` never writes state).
 
-## Step 7 — Break it on purpose
+## Step 6 — Break it on purpose
 
-### 7a. A wrong offset passes validate and fails test
+### 6a. A wrong offset passes validate and fails test
 
 `"private-data" = { prefix_length = 22, index = 9 }` instead of `index = 8`:
 
@@ -211,7 +210,7 @@ Failure! 0 passed, 1 failed.
 `10.10.36.0/22` is a perfectly valid, non-overlapping subnet, so no validation rule can object. Only
 a test that knows the intended plan catches it.
 
-### 7b. A duplicate zone name fails validate
+### 6b. A duplicate zone name fails validate
 
 `zones = ["a", "b", "a"]`:
 
@@ -231,7 +230,7 @@ This was checked by the validation rule at
 ../modules/network-plan/variables.tf:30,3-13.
 ```
 
-### 7c. Five zones pass validate and fail plan
+### 6c. Five zones pass validate and fail plan
 
 `zones = ["a", "b", "c", "d", "e"]` with `zone_newbits = 2` (four slots):
 
@@ -255,7 +254,7 @@ More zones than zone blocks: 5 zones need at least 5 slots, but zone_newbits
 Five zones is within the variable's own rule (2 to 6), so validation passes. The conflict is between
 two inputs and is caught by an output precondition, which is evaluated during plan.
 
-### 7d. A missing validation rule fails the module's own tests
+### 6d. A missing validation rule fails the module's own tests
 
 With the `length(distinct(var.zones)) == length(var.zones)` validation block deleted from
 `modules/network-plan/variables.tf`:
@@ -299,7 +298,7 @@ Failure! 5 passed, 1 failed, 3 skipped.
 The `expect_failures` run is a regression test for the validation rule itself: delete the rule and
 the test reports both the raw error the rule was protecting against and the missing expected failure.
 
-## Step 8 — Smoke test
+## Step 7 — Smoke test
 
 From the repository root:
 
@@ -328,7 +327,7 @@ With neither `terraform` nor `tofu` on `PATH`, the two `ToolChecks` tests report
 1. **Each check catches a different class of mistake.** `fmt -check` catches layout only.
    `validate` catches syntax, type errors, references to things that do not exist, and variable
    validation rules whose inputs are known. `plan` adds preconditions that compare several inputs.
-   `test` catches a configuration that is valid but wrong (7a), which only a statement of intent can
+   `test` catches a configuration that is valid but wrong (6a), which only a statement of intent can
    detect.
 2. **No providers means nothing to download, lock, or authenticate.** The whole lab runs offline,
    leaves no state, and needs no cloud account. Real modules add providers, and then `init` downloads
@@ -337,4 +336,4 @@ With neither `terraform` nor `tofu` on `PATH`, the two `ToolChecks` tests report
    blocks; rules that compare inputs sit in output preconditions; the overlap rule is written in
    relative offsets so it needs only one variable.
 4. **`expect_failures` tests the guard rails.** Without the negative runs, deleting a validation rule
-   would go unnoticed until someone supplied a bad input in production (7d).
+   would go unnoticed until someone supplied a bad input in production (6d).

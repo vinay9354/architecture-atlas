@@ -1,5 +1,5 @@
 ---
-title: "Case study 01: Highly available three-tier web application"
+title: Highly available three-tier web application
 description: "Brightfold Learning's course site failed in exam week. A three-tier design across three zones with managed database failover meets a measurable 99.9% target."
 level: intermediate
 minutes: 75-90
@@ -154,7 +154,7 @@ standby, read replica) ≈ **1.4 TB provisioned**, plus backups and archived log
 ### Availability arithmetic
 
 Series components multiply availabilities; parallel components multiply unavailabilities (method
-from [High availability design](../learn/reliability-and-operations/high-availability.mdx)).
+from [High availability in numbers](../learn/reliability-and-operations/high-availability.mdx)).
 Per-component figures are **assumptions for this fictional example**, never provider commitments.
 
 | Component | Assumed availability | Reasoning |
@@ -178,7 +178,7 @@ Per-component figures are **assumptions for this fictional example**, never prov
   99.998%, but a global routing layer (99.99%) joins the chain:
   0.9999⁴ × 0.999999875 × 0.99998 × 0.9999 ≈ **99.95%**: about **23 min**.
 
-**Figure 1 — Option C as a reliability block diagram.** A request needs every row; the app row is
+**Figure 1: Option C as a reliability block diagram.** A request needs every row; the app row is
 three parallel paths.
 
 ```mermaid title="Option C as a reliability block diagram"
@@ -223,7 +223,7 @@ Option C: presentation at the edge, a stateless application tier, and a stateful
 three zones. It is the cheapest option meeting O-1 to O-3 with margin, leaves failover to managed
 services the team need not watch at night, and keeps the monolith (C-4).
 
-**Figure 2 — System context (C4 level 1).** The platform, its users, and the external systems it
+**Figure 2: System context (C4 level 1).** The platform, its users, and the external systems it
 depends on.
 
 ```mermaid title="System context (C4 level 1)"
@@ -247,7 +247,7 @@ flowchart TB
 How to read it: the dashed arrow never touches Brightfold. No external system is on the exam path,
 so their failures degrade enrolment and notifications only.
 
-**Figure 3 — Containers (C4 level 2).** Deployable units and the data stores they use.
+**Figure 3: Containers (C4 level 2).** Deployable units and the data stores they use.
 
 ```mermaid title="Containers (C4 level 2)"
 flowchart TB
@@ -273,7 +273,7 @@ stores on purpose: a cache may evict under memory pressure, a session store must
   three zones (floor 3, exam-week floor 9). Instances hold **no** user state.
 - **Data tier.** Shown in Figure 4; object storage is replicated across zones by the provider.
 
-**Figure 4 — Deployment across zones and subnets.** One virtual network (10.60.0.0/16, assumption)
+**Figure 4: Deployment across zones and subnets.** One virtual network (10.60.0.0/16, assumption)
 with a public, an app, and a data subnet in each of three zones.
 
 ```mermaid title="Deployment across zones and subnets"
@@ -329,7 +329,7 @@ Names checked against each provider's documentation on 2026-11-21; products chan
 
 ### Happy path: an exam autosave
 
-**Figure 5 — Autosave during an exam attempt.** The write that NFR-3 protects.
+**Figure 5: Autosave during an exam attempt.** The write that NFR-3 protects.
 
 ```mermaid title="Autosave during an exam attempt"
 sequenceDiagram
@@ -356,7 +356,7 @@ zone loss), at the cost of one cross-zone round trip; the browser keeps the answ
 
 ### Failure path: zone A lost at exam peak
 
-**Figure 6 — Zone A fails while 18,000 exams are in progress.** Health checks, database failover, and
+**Figure 6: Zone A fails while 18,000 exams are in progress.** Health checks, database failover, and
 client retries overlap.
 
 ```mermaid title="Zone A fails while 18,000 exams are in progress"
@@ -402,7 +402,7 @@ browser buffers and retries, and the server ignores older sequence numbers.
 
 ## Data model and storage decisions
 
-**Figure 7 — Core entities.** Only what the availability and exam-integrity decisions touch.
+**Figure 7: Core entities.** Only what the availability and exam-integrity decisions touch.
 
 ```mermaid title="Core entities"
 erDiagram
@@ -436,14 +436,14 @@ WHERE answer.client_seq < EXCLUDED.client_seq;
   primary. Lab 09 shows the effect: [Replication lag](../practice/labs/lab-09-replication-lag.md).
 - **Cache-aside with short TTLs.** Rendered catalogue fragments live 5 minutes and are invalidated on
   publish; on a miss or cache error the app reads the replica, so the cache is not in the
-  availability chain (see [Caching architecture](../learn/data/caching.mdx)).
+  availability chain (see [Caching](../learn/data/caching.mdx)).
 - **Backups and point-in-time recovery (PITR).** Daily snapshots plus continuous write-ahead-log
   archiving, kept 14 days, restore to any moment in that window (NFR-5); copies go to a second region
   and a separate backup account the app team cannot delete from (NFR-6). PITR, not the standby,
   protects against a bad migration or accidental `DELETE`, which the standby replicates instantly.
 - **Indexes** follow the hot queries: `(attempt_id, question_id)` is the key of `answer`;
   `attempt (learner_id, state)` serves "my active attempts" (see
-  [Relational databases and SQL internals](../learn/data/relational-databases.mdx)).
+  [Relational databases: tables, keys and joins](../learn/data/relational-databases.mdx)).
 
 ## API and integration contracts
 
@@ -516,7 +516,7 @@ dashboards but never removes running ones, or a database blip would empty the po
   and pressure moves to the database primary (writes and connections), then the read replica, then
   the session store. Levers in that order: a connection pooler, a larger primary in a planned window,
   a second read replica; sharding is not needed at the two-year horizon (see
-  [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)).
+  [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx)).
 - **Latency budget (assumptions).** Of 400 ms p95: edge and TLS 40, application 200, session 2,
   database 60 (with the synchronous commit), the rest queueing headroom (see
   [Performance fundamentals](../learn/reliability-and-operations/performance-fundamentals.mdx)).
@@ -540,7 +540,7 @@ dashboards but never removes running ones, or a database blip would empty the po
 
 ## Deployment and release strategy
 
-**Figure 8 — Rolling deployment, one zone at a time.** A bad build is caught while it serves a small
+**Figure 8: Rolling deployment, one zone at a time.** A bad build is caught while it serves a small
 share of traffic.
 
 ```mermaid title="Rolling deployment, one zone at a time"
@@ -562,7 +562,7 @@ changes use expand and contract (add first, use next, remove a release later) so
 run side by side and a rollback never meets a schema it does not understand.
 
 Infrastructure is code applied through the same pipeline (see
-[Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.mdx));
+[One cloud account is not enough](../learn/cloud-and-platforms/multi-account-strategy.mdx));
 staging has the same three-zone topology at smaller sizes, so failover is testable.
 
 ## Cost model
@@ -665,7 +665,7 @@ It becomes the better choice when any of these holds:
 
 Also set aside: **a managed application platform**, deferred until the monolith's slow start-up is
 fixed, and **active-active across regions**, which needs conflict handling for answers written in two
-places (see [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)).
+places (see [Consistency models](../learn/distributed-systems/consistency-models.mdx)).
 
 ## Questions for the learner
 
@@ -684,29 +684,29 @@ places (see [Consistency models, CAP, and PACELC](../learn/distributed-systems/c
 
 ## Related topics
 
-- **Before:** [High availability design](../learn/reliability-and-operations/high-availability.mdx);
+- **Before:** [High availability in numbers](../learn/reliability-and-operations/high-availability.mdx);
   [Capacity estimation](../learn/system-design/capacity-estimation.mdx);
   [The C4 model](../learn/architecture-practice/c4-model.mdx).
 - **Alongside:** [Network security and load balancing](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
   [Networking fundamentals](../learn/networking-and-security/ip-routing-and-dns.mdx);
   [Cloud building blocks](../learn/cloud-and-platforms/cloud-building-blocks.mdx);
-  [Compute options and sizing](../learn/cloud-and-platforms/compute-options.mdx).
+  [Virtual machine, container or function?](../learn/cloud-and-platforms/compute-options.mdx).
 - **Next:** [reliability engineering and game days](../learn/reliability-and-operations/reliability-engineering.mdx);
   [disaster recovery strategies, backups, and PITR in depth](../learn/reliability-and-operations/disaster-recovery.mdx);
   [observability and SRE](../learn/reliability-and-operations/index.md);
   [CI/CD and deployment strategies](../learn/cloud-and-platforms/index.md);
   [FinOps](../learn/reliability-and-operations/index.md);
-  [case study 10, multi-region active-passive and active-active DR](./multi-region-disaster-recovery.md).
+  [Multi-region disaster recovery](./multi-region-disaster-recovery.md).
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [Baseline highly available zone-redundant web application](https://learn.microsoft.com/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant) — Microsoft Azure Architecture Center | Reference architecture | 2026-11-21 |
-| [Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/) — Amazon Builders' Library | Article | 2026-11-21 |
-| [Site Reliability Engineering, chapter 6: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) and [The Site Reliability Workbook: Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/) — Google | Book chapters (free online) | 2026-11-21 |
-| [Continuous archiving and point-in-time recovery](https://www.postgresql.org/docs/current/continuous-archiving.html) and [High availability, load balancing, and replication](https://www.postgresql.org/docs/current/warm-standby.html) — PostgreSQL documentation | Official documentation | 2026-11-21 |
-| [Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) — OWASP | Community reference | 2026-11-21 |
-| [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html) — Martin Fowler | Article | 2026-11-21 |
+| [Baseline highly available zone-redundant web application](https://learn.microsoft.com/azure/architecture/web-apps/app-service/architectures/baseline-zone-redundant), Microsoft Azure Architecture Center | Reference architecture | 2026-11-21 |
+| [Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/), Amazon Builders' Library | Article | 2026-11-21 |
+| [Site Reliability Engineering, chapter 6: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) and [The Site Reliability Workbook: Alerting on SLOs](https://sre.google/workbook/alerting-on-slos/), Google | Book chapters (free online) | 2026-11-21 |
+| [Continuous archiving and point-in-time recovery](https://www.postgresql.org/docs/current/continuous-archiving.html) and [High availability, load balancing, and replication](https://www.postgresql.org/docs/current/warm-standby.html), PostgreSQL documentation | Official documentation | 2026-11-21 |
+| [Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), OWASP | Community reference | 2026-11-21 |
+| [BlueGreenDeployment](https://martinfowler.com/bliki/BlueGreenDeployment.html), Martin Fowler | Article | 2026-11-21 |
 | Managed database HA, as named in the equivalence table: [Multi-AZ DB instance deployments for Amazon RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html), [High availability in Azure Database for PostgreSQL flexible server](https://learn.microsoft.com/azure/postgresql/high-availability/concepts-high-availability), [About high availability, Cloud SQL for PostgreSQL](https://cloud.google.com/sql/docs/postgres/high-availability) | Official documentation | 2026-11-21 |
 | Other names in the equivalence table: [Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html), [Azure Application Gateway](https://learn.microsoft.com/azure/application-gateway/overview), [Google Cloud Application Load Balancer](https://cloud.google.com/load-balancing/docs/application-load-balancer), [Amazon CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html), [Azure Front Door](https://learn.microsoft.com/azure/frontdoor/front-door-overview), [Cloud CDN](https://cloud.google.com/cdn/docs/overview), [Amazon EC2 Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/what-is-amazon-ec2-auto-scaling.html), [Virtual Machine Scale Sets](https://learn.microsoft.com/azure/virtual-machine-scale-sets/overview), [Managed instance groups](https://cloud.google.com/compute/docs/instance-groups), [AWS Secrets Manager](https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html), [Azure Key Vault](https://learn.microsoft.com/azure/key-vault/general/overview), [Secret Manager](https://cloud.google.com/secret-manager/docs/overview) | Official documentation | 2026-11-21 |

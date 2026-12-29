@@ -67,8 +67,21 @@ These players show one event from start to end, one step at a time.
 
 These follow one failure through a complete system, in a case study:
 
+- [One link goes viral as its cache dies](../case-studies/url-shortener.mdx)
+- [Holds run out while people are paying](../case-studies/e-commerce-with-flash-sale-traffic.mdx)
 - [A payment whose answer never came](../case-studies/payment-processing-platform.mdx)
 - [A famous person posts](../case-studies/social-media-platform.mdx)
 - [A delivery network slows down in the evening](../case-studies/video-streaming-platform.mdx)
 - [A chat server dies, and 100,000 phones come back](../case-studies/chat-application.mdx)
+- [A provider slows down during a campaign](../case-studies/real-time-notification-and-event-platform.mdx)
 - [A crawler overloads a small website](../case-studies/search-engine-with-crawler.mdx)
+- [A region is only half dead](../case-studies/multi-region-application.mdx)
+- [A cache node dies, and the database is next](../case-studies/distributed-cache.mdx)
+- [A stream job catches up after 40 minutes](../case-studies/real-time-analytics-platform.mdx)
+- [A cache key forgets the customer](../case-studies/multi-tenant-saas-platform-with-tenant-isolation.mdx)
+- [A key is published by mistake](../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.mdx)
+- [One change on its way to every cluster](../case-studies/enterprise-kubernetes-platform-with-gitops.mdx)
+- [A right is taken away, but the index is late](../case-studies/enterprise-document-rag-with-access-control.mdx)
+- [An issue with hidden instructions](../case-studies/ai-developer-assistant.mdx)
+- [An invented source travels through the team](../case-studies/multi-agent-research-workflow.mdx)
+- [A new model needs more memory than planned](../case-studies/model-serving-platform-on-kubernetes.mdx)

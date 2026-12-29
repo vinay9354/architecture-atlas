@@ -16,8 +16,8 @@ export const NODE_RADIUS = 33;
 /** One look per role, everywhere on the site. The role is always written out, never color alone. */
 export function ServerNode({x, y, name, look, detail, timer}: ServerNodeProps) {
   const r = NODE_RADIUS;
-  // A box grows with its name, and stops before it reaches the entry drawn beside it.
-  const half = Math.min(40, Math.max(r, name.length * 4.3 + 6));
+  // A box grows with its text, and stops before it reaches the entry drawn beside it.
+  const half = Math.min(40, Math.max(r, name.length * 4.3 + 6, (detail?.length ?? 0) * 3 + 5));
   const role = look !== 'client' && look !== 'server';
   const ring = 2 * Math.PI * (r + 6);
   return (

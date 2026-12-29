@@ -1,7 +1,6 @@
 ---
-title: "Case study 07: Centralized enterprise logging and security monitoring platform"
+title: Centralized logging and security monitoring
 description: "Wexmoor Utilities centralizes logs from cloud, servers, SaaS, identity, network, and a one-way OT feed: buffered pipeline, OCSF normalization, tiered retention, detections as code, and tamper-evident audit logs."
-sidebar_label: "Case study 07: Centralized logging and security monitoring"
 level: advanced
 minutes: 90-120
 checked: 2026-12-12
@@ -14,10 +13,10 @@ checked: 2026-12-12
 > regulator, while keeping personal data in the logs under control.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Security operations](../learn/networking-and-security/security-operations.mdx),
+[Detecting attacks](../learn/networking-and-security/security-operations.mdx),
 [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
-[Storage architecture](../learn/data/storage.mdx), and
+[Event streaming with a log](../learn/software-and-apis/event-streaming.mdx),
+[Storage: blocks, files and objects](../learn/data/storage.mdx), and
 [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx). It does not
 re-teach SIEM, SOAR, or detection engineering; it designs the platform underneath them. Every number
 is a labelled **Wexmoor assumption** (W-n) or arithmetic from one.
@@ -494,10 +493,10 @@ for ICS matrix; see NIST SP 800-82r3 for OT security guidance.
   "no logs" is treated as an incident, not as quiet.
 - **Pipeline SLOs:** consumer lag per destination, end-to-end canary latency (NFR-1), daily count
   reconciliation (NFR-2), digest verification (NFR-5). See
-  [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx).
+  [Monitoring and alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx).
 - **SOC metrics:** alerts per day, precision per rule, median time to triage; untuned rules lose
   their paging severity until fixed (the alert-fatigue arithmetic is on the
-  [security operations](../learn/networking-and-security/security-operations.mdx) page).
+  [Detecting attacks](../learn/networking-and-security/security-operations.mdx) page).
 
 ## Deployment and release strategy
 
@@ -627,9 +626,9 @@ detection delay, which a critical-infrastructure operator cannot.
 
 ## Related topics
 
-- **Before:** [Security operations](../learn/networking-and-security/security-operations.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Alongside:** [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx); [Incident management and SRE practices](../learn/reliability-and-operations/incidents-and-sre.mdx); [Storage architecture](../learn/data/storage.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Network security architecture](../learn/networking-and-security/network-security.mdx); [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Enterprise applications](../learn/enterprise-and-industry/enterprise-applications.mdx) (SaaS and IdP sources); [IoT and industrial](../learn/enterprise-and-industry/iot-and-industrial.mdx); [Case study 08](./multi-account-landing-zone-and-hub-and-spoke-network.md); [Case study 15](./zero-trust-application-architecture.md).
-- **Next:** [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.mdx);
+- **Before:** [Detecting attacks](../learn/networking-and-security/security-operations.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx); [Event streaming with a log](../learn/software-and-apis/event-streaming.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Alongside:** [Monitoring and alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx); [Running an incident](../learn/reliability-and-operations/incidents-and-sre.mdx); [Storage: blocks, files and objects](../learn/data/storage.mdx); [Compliance for architects](../learn/networking-and-security/compliance.mdx); [Firewalls and segmentation](../learn/networking-and-security/network-security.mdx); [Warehouse, lake or lakehouse](../learn/data/warehouses-lakes-and-lakehouses.mdx); [What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx); [The programs that every company buys](../learn/enterprise-and-industry/enterprise-applications.mdx) (SaaS and IdP sources); [Connected devices](../learn/enterprise-and-industry/iot-and-industrial.mdx); [Enterprise cloud landing zone](./multi-account-landing-zone-and-hub-and-spoke-network.mdx); [Zero-trust application architecture](./zero-trust-application-architecture.md).
+- **Next:** [Recovering from ransomware](../learn/enterprise-and-industry/cyber-resilience.mdx);
   [real-time systems](../learn/enterprise-and-industry/real-time-systems.mdx).
 
 ## References

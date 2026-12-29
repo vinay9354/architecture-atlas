@@ -1,0 +1,575 @@
+---
+title: URL shortener
+description: How to design a service for short links, from the length of a code to the evening when one link goes viral, with every calculation shown.
+level: intermediate
+minutes: 45
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseUrlShortener} from '@site/src/viz/scenarios/case-url-shortener';
+
+A bakery prints flyers. The address of its spring menu is 140 characters long, and nobody will type that. So the flyer says
+`qil.example/aB3x9Kq`. Whoever opens this **short link** is sent on to the long address.
+
+That sounds like an afternoon of work, and the first version really is. The interesting questions come later. How short can the code be? What does a
+browser remember? And what happens when half the country opens the same link?
+
+**Quillo** is a fictional company that sells short links to shops, publishers and marketing teams. Its numbers are
+assumptions, or are calculated from them. The **code** is the part after the slash, and the **destination** is the long
+address behind it.
+
+To try it first, do the [exercise](../practice/design-exercises/url-shortener.md).
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [Three mistakes of the first version](#three-mistakes-of-the-first-version) |
+| 2. Requirements | [What Quillo promises](#what-quillo-promises) |
+| 3. Scale | [Four new links a second, and 386 opens](#four-new-links-a-second-and-386-opens) |
+| 4. Architecture selection | [The load is not the reason](#the-load-is-not-the-reason) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [Two calls carry the business](#two-calls-carry-the-business), [301 or 302](#301-or-302-what-a-browser-remembers) |
+| 7. Data | [How short can a code be?](#how-short-can-a-code-be), [What is stored, and for how long](#what-is-stored-and-for-how-long) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [A useful tool for fraudsters](#a-useful-tool-for-fraudsters) |
+| 11. Availability and recovery | [When something breaks](#when-something-breaks) |
+| 12. Performance | [Two caches](#two-caches-that-may-be-old), [3 of 163 milliseconds](#our-share-is-3-of-163-milliseconds) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [Old flyers must keep working](#old-flyers-must-keep-working) |
+| 15. Cost | [Half a cent for a thousand opens](#half-a-cent-for-a-thousand-opens) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## Three mistakes of the first version
+
+Quillo has 10,000 customers who pay 20 dollars a month for statistics and custom names. Many more people use it for free. The first version grew to
+30 million links, and three of its decisions now hurt:
+
+- **It counted upwards.** After the code `4c92` came `4c93`. A competitor tried one after the other and read the campaigns of
+  Quillo's customers.
+- **It answered with “moved permanently”.** Browsers remembered that. When Quillo switched off a link to a fake bank, some people were
+  still sent there.
+- **It counted clicks in the same step.** Visitors of a popular link had to wait for its counter.
+
+## What Quillo promises
+
+A customer can create a link, choose a custom name, set an end date, see the clicks for each day, and switch a link off. Anybody can open it. Success is
+measured like this:
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Opening a link | 99.95% a month | 0.05% of 43,200 minutes is 21.6 minutes. A dead link on a flyer cannot be corrected |
+| Creating a link | 99.9% a month | 43.2 minutes. Customers can try again |
+| Our time for an answer | 50 ms for 99 of 100 opens | The real page still has to load |
+| Lost links | None once we have confirmed them | They may be printed already |
+| A reported link stops | Within 1 minute | Each minute, more people may fall for a fake page |
+| Statistics | At most 10 minutes old, 0.1% of clicks lost | 9,990 instead of 10,000 clicks is still useful |
+
+The first two rows shape everything that follows: **opening matters more than creating.**
+
+Left out on purpose: the destination of a link cannot be changed. Otherwise somebody could build trust with a harmless page and then swap it. This rule will
+also make caching easy.
+
+## Four new links a second, and 386 opens
+
+We start with two assumptions: 10 million new links a month, and 100 opens for each. A month of 30 days has 30 × 86,400 = 2,592,000 seconds.
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| New links | 10,000,000 ÷ 2,592,000 s | 3.9 per second |
+| Opens a month | 10,000,000 × 100 | 1 billion |
+| Opens, average | 1,000,000,000 ÷ 2,592,000 s | 386 per second |
+| Opens, evening | × 3 | 1,160 per second |
+| **Opens, campaign in the evening** | × 3 again | **3,500 per second** |
+| New links at the same peak | 3.9 × 3 × 3 | 35 per second |
+
+Storage, planned for five years:
+
+| What | Calculation | Result |
+| --- | --- | --- |
+| Links | 10 million × 60 months | 600 million |
+| Their size | × 500 bytes | 300 GB |
+| With indexes | × 1.3 | 390 GB |
+| Clicks | 1 billion a month × 100 bytes | 100 GB a month |
+
+Now the network. Our answer has about 500 bytes. But almost every open comes from another person and needs a new encrypted
+connection, which we assume costs 4,500 bytes more. Together that is 5 KB. The peak is 3,500 × 5 KB = 17.5 MB per second, or 140 Mbit/s, and a month has 1 billion × 5 KB = 5 TB.
+
+The links of five years fit on one ordinary disk. **This is a small system with a
+large audience.** ([Capacity estimation](../learn/system-design/capacity-estimation.mdx))
+
+## The load is not the reason
+
+Three designs are possible:
+
+- **A. One program, one database** for everything.
+- **B. A separate path for opening.** Small servers with caches do nothing but send people on.
+- **C. At the edge.** All links are copied to dozens of places around the world, and a small function there answers.
+
+| Question | A | B | C |
+| --- | --- | --- | --- |
+| Can it carry 3,500 opens a second? | Probably, with a good database server | Yes | Yes |
+| A bug in the customer pages | Links may stop | Links keep working | Links keep working |
+| The main database fails | Links stop for a while | Links keep working | Links keep working |
+| Parts to run | Fewest | Some | Few, but tied to one provider |
+
+The load alone does not rule out A. **B wins because of what happens when something breaks.** Its path for opening has few
+parts and changes rarely. C is the fastest for visitors, but Quillo's live on one continent. A is a very good beginning, and [comes back
+below](#a-simpler-design-and-how-far-it-carries).
+
+## The parts and their jobs
+
+```mermaid title="The parts of Quillo"
+flowchart TB
+  V["Visitor"] -->|"opens a link"| R["Redirect servers<br/>with their own memory"]
+  C["Customer"] -->|"creates a link"| A["Link program"]
+  R -->|"1. ask"| K["Shared cache"]
+  R -->|"2. if not found"| D[("Link database<br/>and two copies")]
+  A -->|"save"| D
+  A -->|"new link"| K
+  R -->|"click file, each minute"| O[("Object storage")]
+  O --> W["Workers:<br/>count, check links"]
+  W --> S[("Count database")]
+  A -->|"read statistics"| S
+```
+
+- **Redirect servers** look up a code and send the visitor on.
+- The **shared cache** keeps recently used links in memory. It has three nodes, and each holds a third of the links.
+- The **link program** has the website and the API for customers.
+- The **link database** is PostgreSQL. It holds the truth. Redirect servers read only from its two copies.
+- **Workers** count clicks and check links. Nobody waits for them.
+
+The link program, the workers and the count database may all be broken, and the flyer still works.
+
+## Two calls carry the business
+
+Creating a link:
+
+```http
+POST /v1/links
+Idempotency-Key: 7c1e-spring-menu
+
+{"destination": "https://bakery.example/menus/spring", "expires_at": "2027-06-01T00:00:00Z"}
+```
+
+```http
+HTTP/1.1 201 Created
+
+{"code": "aB3x9Kq", "short_url": "https://qil.example/aB3x9Kq"}
+```
+
+If the answer gets lost, the customer's program sends the same key again and receives the same link, not a second one ([Idempotency](../learn/distributed-systems/idempotency-and-delivery.mdx)).
+
+Opening a link:
+
+```http
+GET /aB3x9Kq HTTP/1.1
+Host: qil.example
+```
+
+```http
+HTTP/1.1 302 Found
+Location: https://bakery.example/menus/spring
+Cache-Control: no-store
+```
+
+The browser reads `Location` and goes there. This is a **redirect**.
+
+| Answer | When |
+| --- | --- |
+| 302 | The link works |
+| 404 | We never had this code |
+| 410 | The link has expired or was switched off |
+| 409, only when creating | The custom name is taken |
+| 422, only when creating | The destination is not allowed |
+| 429 | Too many requests from this address or customer |
+
+## How short can a code be?
+
+A code may use the digits, the small letters and the capital letters: 10 + 26 + 26 = 62 characters. This is called **base62**. One character gives 62 codes, two give
+62 × 62 = 3,844, and each further character multiplies by 62.
+
+Five years need 600 million codes. But now suppose that somebody tries random codes, 100 each second. How soon does one hit a real link?
+
+| Length | Possible codes | One of how many is in use | A hit after |
+| --- | ---: | ---: | ---: |
+| 5 | 916 million | 1.5 | At once |
+| 6 | 56.8 billion | 95 | 1 second |
+| **7** | **3.52 trillion** | **5,900** | **59 seconds** |
+| 8 | 218 trillion | 364,000 | 1 hour |
+
+Six characters are plenty for storing, but too few against guessing. In 2016, two researchers
+scanned short links with five and six characters, and found private files and people's directions on a map.
+
+**Quillo takes seven**, and slows down guessing in [another way](#people-who-try-codes). Eight would be safer, but each character makes a link harder to type from a flyer.
+
+### Who makes the code?
+
+| Way | How it works | Good | Bad |
+| --- | --- | --- | --- |
+| Counter | Link number 125 becomes `21`, because 125 = 2 × 62 + 1 | Never the same code twice | The next code is easy to guess |
+| Fingerprint of the destination | Calculate a hash and keep 7 characters | Same destination, same code | Two customers would share one link and its statistics |
+| Prepared list | Make codes in advance and take one | Creating is very fast | One more part to fill and watch |
+| **Random** | Draw 7 characters | Nothing to guess, nothing to coordinate | Sometimes draws a code that exists |
+
+[Unique IDs](../learn/system-design/unique-ids.mdx) compares such ways in general. There, random IDs are too long to clash. Ours are short:
+
+- **When does it happen first?** The chance reaches one half after about 1.18 × √(number of codes). The root of 3.52 trillion is
+  1.88 million, so that is after 2.2 million links, or one week.
+- **How often does it happen?** After five years, 1 of 5,900 codes is in use. So 1 of 5,900 new links must draw twice.
+
+That is harmless, because the code is the primary key, and the database refuses a second one:
+
+```sql
+INSERT INTO link (code, destination, account_id, expires_at)
+VALUES ('aB3x9Kq', 'https://bakery.example/menus/spring', 88, '2027-06-01')
+ON CONFLICT (code) DO NOTHING;
+-- 1 row inserted: the code is ours.  0 rows: draw another one.
+```
+
+Do not first ask “is this code free?” and then insert. Two programs could both hear “yes” in the same moment.
+
+After five failed draws, the program stops with an error, because the random generator must be broken. Use a generator made for security. Ordinary
+ones can be predicted.
+
+```mermaid title="Creating a link"
+flowchart TB
+  A["New destination"] --> B{"Allowed address,<br/>not on a danger list?"}
+  B -->|"no"| X["Answer 422"]
+  B -->|"yes"| C["Draw 7 characters"]
+  C --> D{"Insert:<br/>code free?"}
+  D -->|"no, 1 of 5,900"| C
+  D -->|"yes"| E["Put it into the cache"]
+  E --> F["Answer 201"]
+```
+
+A trap: MySQL ignores capitals when it compares text, unless you tell it otherwise. There, `aB3x9Kq` and `AB3X9KQ` would be the same key.
+
+### Custom names, and codes that never come back
+
+A custom name, such as `spring-menu`, goes into the same table with the same `INSERT`. If it is taken, the customer gets a 409. **Each custom name contains a
+hyphen**, and random codes never do, so the two cannot be confused. In names, capitals make no difference, because people type them from posters.
+
+The end date of a link is stored with it in every cache, and each open compares it with the clock.
+
+An expired code is never given to anybody else. The old flyer still hangs somewhere, and its readers should not land on a stranger's page.
+
+## 301 or 302: what a browser remembers
+
+**301** says “moved permanently”. **302** says “found over there, for now”. The difference shows at the second click.
+
+- A browser may store a **301** without being told to, and nothing in the answer says for how long. The next click then goes straight to the destination, and Quillo never hears of
+  it.
+- A **302** is not stored unless we ask for it. Each click comes to Quillo.
+
+| | 301, nothing else said | 302 |
+| --- | --- | --- |
+| Second click in the same browser | May skip us | Comes to us |
+| Statistics | Too low | Complete |
+| Switching off a dangerous link | Too late for browsers that remember it | Works at the next click |
+
+**Quillo uses 302.** Two of its promises, the statistics and the one minute, depend on seeing each click.
+
+Some customers want a 301 all the same, because Google and other search engines read it as “the destination is the real address”. For them there is a middle way: a 301 **with** the header
+`Cache-Control: no-store`, which forbids storing it. We send this header with 404 and 410 too, because browsers may also store those by themselves.
+
+## Two caches that may be old
+
+[Caches](../learn/data/caching.mdx) hold copies, and copies get old. Here we are lucky. A destination never changes, so **an old copy is still right.** Only switching off needs an idea.
+
+A redirect server looks in three places:
+
+| Place | Keeps a link for | Good for |
+| --- | --- | --- |
+| Its own memory | 1 minute, at most 100,000 links | The few links that everybody opens |
+| Shared cache | 24 hours | Links that are opened a few times a day |
+| A copy of the database | Always | The rest |
+
+**How many opens are answered from memory?** Suppose 80 of a link's 100 opens happen in its first 30 days. That is 2.7 a day, so a copy that lives for 24 hours is often used again, and popular links do much better. We assume that both caches together
+answer 85 of 100 opens. So 15% of 386 = 58 lookups per second reach the database, and 174 in the evening.
+
+**How big is the shared cache?** Each lookup that misses adds an entry, which stays a day: 58 × 86,400 = 5 million entries. At 300 bytes each, that is 1.5 GB, or 0.5 GB for each of the
+three nodes.
+
+```mermaid title="Opening a link"
+sequenceDiagram
+  participant V as Visitor
+  participant R as Redirect server
+  participant K as Shared cache
+  participant D as Database copy
+  V->>R: GET /aB3x9Kq
+  Note over R: Not in my memory
+  R->>K: aB3x9Kq?
+  K-->>R: not found
+  R->>D: aB3x9Kq?
+  D-->>R: destination, end date
+  R-->>V: 302, go there
+  R->>K: keep it for 24 hours
+```
+
+**How does a switched-off link stop within a minute?** A delete in all caches can get lost, and then a fake bank stays online for a day. So each redirect server fetches a **block list** every 10 seconds: all codes that were switched off in the last 25 hours. The oldest copy lives for 24, and one hour is for safety.
+**The list beats every copy.** It stays short: if 1 of 1,000 new links is switched off, that is 10,000 a month, or 333 a day.
+
+The database copies can lag a moment behind. That is why the link program puts each new link into the shared cache at once.
+
+## Counting clicks without slowing them down
+
+The old way was `UPDATE link SET clicks = clicks + 1` before each answer. Changes of the same row must wait for each other. If one takes 2 ms, a link can be
+opened at most 1,000 ÷ 2 = 500 times a second. So now the redirect server only writes a line into its memory and answers:
+
+1. **Note it.** Code, time, country, kind of device, and the page the visitor came from: about 100 bytes.
+2. **Each minute, save a file.** Each server puts its lines into object storage as one file.
+3. **Each 5 minutes, count.** A worker reads the new files and adds the sums for each link and day to the count database.
+
+That is 6 to 7 minutes at most. We promised 10.
+
+**What if a server crashes?** Its last minute is gone. At the peak, that is 3,500 ÷ 6 × 60 = 35,000 clicks. We allowed 0.1% of a billion, a million a month. That would be 28 such crashes.
+
+**What if a file is counted twice?** The worker saves the name of the file in the same transaction as the sums. If the name is already there, it skips the file.
+
+Many designs put an [event stream](../learn/software-and-apis/event-streaming.mdx) here. It is right if customers want to see clicks within seconds. For 10 minutes, files are enough, with one part less to run.
+
+## What is stored, and for how long
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Links | One lookup by code; a list by customer | Link database, 390 GB after five years | Forever, also expired ones |
+| Single clicks | Read once to count, rarely again | Object storage, 100 GB a month | 90 days, so 300 GB |
+| Clicks for each link and day | Read by link and time | Count database | 13 months, then one total for each link |
+
+How large is the count database? A link that is opened today is looked up in the link database about once, so there are about 5 million of them. 5 million rows × 100 bytes = 0.5 GB a
+day, × 395 days = 200 GB.
+
+**Why a relational database for the links?** Customers want lists of their links, and the safety team must switch off all links of an account
+in one step. 390 GB and 35 inserts per second are easy for one server. At several TB, a [key-value store](../learn/data/nosql-databases.mdx) becomes attractive.
+
+**Why a second database for counts?** It gets many more changes, and it may fail for an hour without harm.
+
+Clicks are data about people. So the server derives the country from the internet address and does not store the address ([Privacy law](../learn/networking-and-security/privacy-law-in-a-design.mdx)).
+
+## What runs where
+
+Everything runs in one cloud region with three data centers.
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Redirect servers | 6 with 2 processors, 2 per data center | See below |
+| Link program, workers | 3 and 2 small ones | The load is little; more than one for safety |
+| Shared cache | 3 nodes with 1.4 GB | 0.5 GB used in each |
+| Link database | 1 main server and 2 copies, 4 processors and 32 GB each, 500 GB disk | 390 GB of data. A confirmed link is on at least two servers |
+| Count database | 1 server and a spare, 300 GB | 200 GB of counts |
+| Second region | 1 copy of the link database, 2 redirect servers | If the whole region fails |
+
+**Why six redirect servers?** Assume that a load test shows 1,000 opens per second on one server, at 70% of its processor. The peak needs 3,500 ÷ 1,000 = 3.5, so four servers. If one data center fails, the other two must have these four. That makes two in each, six in total.
+
+**The way of a request.** A visitor reaches a load balancer on a public address, which ends the encryption and passes the request to a redirect server. Caches and databases have only private addresses. The customer website has a domain of its own, so
+that its login cookies are never sent along with a click.
+
+## A useful tool for fraudsters
+
+A short link hides where it leads. People who send fake bank messages like that. If too many do, mail programs block everything from `qil.example`, the bakery's link included. This is the largest risk to the business.
+
+| Threat | What stops it |
+| --- | --- |
+| Links to fake or infected sites | The destination is checked against lists of dangerous sites, such as Google Web Risk. A copy of the lists is kept on our side, so most checks need no call to the outside |
+| A page that becomes dangerous later | Workers check all links again that were opened that day: 5 million, or 58 per second |
+| Thousands of links from one new account | A [limit](../learn/system-design/rate-limiting.mdx) for each account, low for new and free ones |
+| A name such as `your-bank-login` | Custom names only for paying customers; a list of protected words |
+| Destinations such as `javascript:`, or links back to Quillo in a circle | Only `http` and `https` are accepted, and never our own domain |
+
+Anybody can report a link on the website. The safety team then puts it on the block list, or all links of that account.
+
+### People who try codes
+
+We count the 404 answers for each internet address. After 30 in a minute, the address gets a 429 and must wait. Then one hit
+takes 5,900 ÷ 30 = 197 minutes, more than three hours.
+
+Attackers with many addresses are faster. So the website says clearly: **a short link is not a secret.** Private pages need a login at the destination. Storing “not found” in the cache does not help here, because each try is a different code.
+
+## When something breaks
+
+| Failure | What visitors notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| A redirect server or its data center | Some tap twice | Seconds | Up to a minute of clicks |
+| A cache node | Nothing | 5 minutes, automatic | None |
+| The main database | Nothing. New links fail | 2 minutes | None |
+| Object storage | Nothing. Statistics are late | When it returns | None: files wait on the servers |
+| The whole region | Links fail for up to 10 minutes | 10 minutes for opening, 4 hours for creating | Up to a minute of new links, about 230 |
+
+RTO is how long it may take until it works again, and RPO is how much data may be missing ([service levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+In the last row, **reading is easy to move, and writing is not.** The second region has a copy and may answer visitors at once, so a health check switches the address automatically. Creating links there makes its copy
+the main one, and the old main server must never come back as a second one. A person decides that ([Failover](../learn/reliability-and-operations/failover.mdx)).
+
+“Nothing” in the cache row needs a proof. Assume that one database copy can do 1,500 lookups per second, so two can do 3,000. If the **whole** shared cache is gone in the evening, up to 1,160 arrive. Even one copy can carry that. A
+campaign brings more opens, but for few links, and these are in the memory of the servers. Every three months, the team switches the cache off to test this.
+
+## Our share is 3 of 163 milliseconds
+
+Assume that one trip from a phone to our region and back takes 40 ms.
+
+| Part | Milliseconds |
+| --- | ---: |
+| Find the address of `qil.example` | 40 |
+| Open a connection | 40 |
+| Agree on encryption | 40 |
+| Send the request, get the answer | 40 |
+| **Our work:** load balancer 1, cache 1, program 1 | **3** |
+| **Sum** | **163** |
+
+If the link is not in a cache, the database adds 5 ms. If a cache node has just died, a server waits for it for 10 ms and then asks the database: 3 + 10 + 5 = 18 ms. Both are far below the promised 50.
+
+So a faster program would change nothing for the visitor. Only a shorter distance would, and that is design C.
+
+### What breaks first at ten times the load
+
+Ten times as much means 11,600 opens per second in the evening and 35,000 in a campaign.
+
+1. **The cache becomes necessary.** Without it, 11,600 lookups per second would hit two copies that can do 3,000. Even with it, 15% of 11,600 = 1,740 are too much for one. So we add copies.
+2. **The disk.** After five years, the links need 3.9 TB. One server can still hold that, but restoring it takes long. Then the links are divided by code over several databases ([partitioning](../learn/system-design/partitioning-and-hot-partitions.mdx)). Random codes spread evenly.
+3. **The code.** With 6 billion links, 1 in 590 codes would be in use. New links get eight characters, and the old ones stay as they are.
+
+Redirect servers are no problem: you add more of them. **The simple design holds for years.**
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **Test links, opened each minute from three places outside** | All work | Two places fail twice in a row |
+| Redirects that end in an error of ours | Below 0.01% | 1% for 5 minutes |
+| Database lookups per second | 174 in the evening | More than 1,000 |
+| Age of the block list on each server | Up to 10 seconds | 40 seconds: the one minute is in danger |
+| New links that must draw twice | Fewer than 1 in 5,900 | 1 in 100: the random generator is broken |
+
+The first row is the first alarm to build. With an expired certificate, for example, no request reaches our servers, so they report no errors. ([Monitoring and alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx))
+
+## Old flyers must keep working
+
+A new version of the redirect program first goes to one of the six servers. For 30 minutes, its errors and times are compared with the other five. The way back is the previous version.
+
+**The risky migration** is the one from the first version, with its 30 million links on flyers and in old emails:
+
+1. All old links are copied to the new database, with their old codes of up to five characters. New random codes have seven, so the two never collide.
+2. New links are written to both databases.
+3. For two weeks, the new servers get a copy of each request. Their answer is compared with the old one, and nobody sees it.
+4. Real visitors follow: 1%, 10%, then all. During this time, the load balancer can send everybody back.
+
+Two things cannot be repaired: the old codes stay easy to guess, and browsers that remember an old 301 may not ask us again.
+
+## Half a cent for a thousand opens
+
+The prices are list prices of AWS for Frankfurt, without tax or discount, from the price files of December 2026. A month has 730 hours.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Link database, three servers | 1.762 × 730 | 1,286 |
+| Its disks | 500 GB × 0.411 | 206 |
+| Traffic to visitors | 5,000 GB × 0.09 | 450 |
+| Redirect servers: 12 processors, 24 GB | (12 × 0.03725 + 24 × 0.00409) × 730 | 398 |
+| Link program and workers: 5 processors, 10 GB | (5 × 0.03725 + 10 × 0.00409) × 730 | 166 |
+| Count database with spare, 300 GB | 0.298 × 730 + 300 × 0.274 | 300 |
+| Load balancer | (0.027 + 386 ÷ 25 × 0.008) × 730 | 110 |
+| Shared cache | 3 × 0.0288 × 730 | 63 |
+| Click files | 300 GB × 0.0245 | 7 |
+| Second region, at Frankfurt prices | 0.622 × 730 + 500 × 0.137 + (4 × 0.03725 + 8 × 0.00409) × 730 | 655 |
+| Sum | | 3,641 |
+| Logs, backups, test systems (assumption) | Half as much again | 1,821 |
+| **Total** | | **About 5,500** |
+
+For a billion opens, that is 0.0055 dollars per thousand. (The load balancer's price counts new connections, one unit for every 25 per second.)
+
+Six people at 9,000 dollars cost 54,000 a month, ten times as much. The customers pay 10,000 × 20 = 200,000. So a part that saves 500 dollars a month but costs somebody two of 20 working days, 900 dollars, is a bad deal.
+
+## A failure, step by step: the viral link
+
+The evening has 1,160 opens a second, and one link adds 4,000. That is more than the planned 3,500, but the six servers can do 6,000. Then the cache node that holds this link dies.
+
+<FlowPlayer scenario={caseUrlShortener} />
+
+In the first draft, the database gets its usual 174 lookups, a third of what the caches answered (986 ÷ 3 = 329), and the 4,000 of the viral link. Together that is 4,503.
+
+**What the design changed because of it:**
+
+- **The redirect servers got a memory of their own.** More cache nodes would not have helped, because one link always lives on one node. This is a [hot key](../learn/system-design/cache-tiers-and-hot-keys.mdx).
+- **Only one request for each server renews an entry.** The others get the old copy, which is still right.
+- **A dead node is skipped.** After five waits of 10 ms, a server does not ask it for 10 seconds ([circuit breaker](../learn/distributed-systems/circuit-breakers-and-bulkheads.mdx)).
+- **Each server sends at most 8 questions to the database at the same time.** Some visitors may get a quick error, but the database survives.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| A server cannot fetch the block list | Switched-off links work there | It keeps serving, which is better than stopping all links. The alarm comes after 40 seconds |
+| Somebody switches off a wrong account | Thousands of good links are dead | It is a mark, not a deletion, so it can be undone |
+| The certificate of `qil.example` expires | Every link shows a warning | A reminder 30 days before, and the test links |
+
+## A simpler design, and how far it carries
+
+If you start today, start with design A.
+
+```mermaid title="The simple design: one program, one database"
+flowchart TB
+  V["Visitor"] -->|"opens a link"| L["Load balancer"]
+  C["Customer"] -->|"creates a link"| L
+  L --> P["One program, on 4 servers,<br/>popular links in memory"]
+  P -->|"look up, save"| D[("One database<br/>with a spare")]
+  P -->|"sums, every 10 seconds"| D
+```
+
+Random codes, the 302 and the end date stay the same. Clicks are added up in the memory of each server and written as sums, so 4,000 clicks on one link become one change.
+
+**How far does it carry?** The database can do 1,500 lookups per second in the evening, so the average may be 1,500 ÷ 3 = 500. In a month, that is 500 × 2,592,000 = **1.3 billion opens**, more than Quillo has. At the same prices, it costs about 2,800 dollars, half as much.
+
+What you give up is independence. When the database switches to its spare, most links stop for a minute or two. A bug in the customer pages can take the redirects along. For a young company, that is fine. Change the design when
+a dead minute costs more than a second program.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Structure | A separate path for opening | One program; the edge | Bugs and failures elsewhere do not reach the flyers | Many visitors live on another continent |
+| Making codes | Random, the database refuses doubles | Counter, fingerprint, prepared list | Cannot be guessed, needs no extra part | More than 1 in 100 must draw twice |
+| Length | 7 characters | 6 or 8 | 6 are quickly guessed, 8 are longer to type | About 1 in 1,000 codes is in use |
+| Redirect | 302, not stored | 301 | Complete statistics, and links can be stopped | A customer needs a 301; then with `no-store` |
+| Switching off | A block list that beats all copies | Deleting from caches | A lost delete would go unnoticed | The list no longer fits in memory |
+| Clicks | Files each minute | Counting in the database; an event stream | Visitors never wait, few parts | Statistics are wanted within seconds |
+| Changing a destination | Not possible | Possible | Safer, and old copies are always right | Customers leave because of it; see below |
+
+## Your turn
+
+**1. Customers want to change the destination of a link later. What has to change?**
+
+<details>
+<summary>One possible answer</summary>
+
+Old copies are no longer always right, and a shared copy lives for 24 hours. The block list can become a list of changes: “code, new destination”, for the last 25 hours. It beats every copy.
+
+The bigger question is trust. Each new destination must pass the same check as a new link.
+
+</details>
+
+**2. People type codes from posters and confuse `0` with `O`, and `1` with `l` and `I`. You remove these five characters. Are seven characters still enough?**
+
+<details>
+<summary>One possible answer</summary>
+
+57 characters are left. 57 to the power of 7 is 1.95 trillion, a bit more than half of before. With 600 million links, 1 in 3,260 is in use, instead of 1 in 5,900.
+
+A guesser needs 109 minutes for a hit instead of 197. That costs little, and many typing errors disappear.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- IETF, [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html): 301 and 302 (sections 15.4.2 and 15.4.3), 404 and 410 (15.5.5 and 15.5.11), and which answers may be stored without being told.
+- IETF, [RFC 9111: HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111.html): how long a cache may guess (section 4.2.2), and `no-store` (5.2.2.5).
+- Martin Georgiev and Vitaly Shmatikov, [Gone in Six Characters: Short URLs Considered Harmful for Cloud Services](https://arxiv.org/abs/1604.02734), 2016: scanning short links with five and six characters.
+- Google, [Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects): how a search engine reads permanent and temporary redirects.
+- Google, [Web Risk overview](https://docs.cloud.google.com/web-risk/docs/overview): lists of dangerous sites, and checking them with a local copy.
+- PostgreSQL, [INSERT](https://www.postgresql.org/docs/current/sql-insert.html): `ON CONFLICT DO NOTHING`.
+- MySQL 8.4, [Case sensitivity in string searches](https://dev.mysql.com/doc/refman/8.4/en/case-sensitivity.html): comparing without regard to capitals by default.
+- Amazon Web Services, [load balancer pricing](https://aws.amazon.com/elasticloadbalancing/pricing/): what one unit contains.
+- Amazon Web Services, price files for Frankfurt, December 2026: [databases](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv), [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv), [caches](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonElastiCache/current/eu-central-1/index.csv), [object storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv), [load balancers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/eu-central-1/index.csv) and [traffic](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/eu-central-1/index.csv).

@@ -1,0 +1,628 @@
+---
+title: Online shop with flash sales
+description: How a quiet clothing shop survives 120,000 people who want 5,000 jackets at ten o'clock, lets them in fairly, and never sells or charges for a jacket it no longer has.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseFlashSale} from '@site/src/viz/scenarios/case-flash-sale';
+
+It is 9:59 on a Thursday. A shop that normally has a few hundred visitors at a time has 90,000 of them, and all look at the same
+button. At 10:00 it will turn green. There are 5,000 jackets.
+
+A quarter of an hour later nearly all of them are sold, and the shop is quiet again. This case study is about that quarter of an hour. Most of the work is
+done before it starts, and some can wait until afterwards.
+
+**Brisklow** is a fictional shop for outdoor clothing with one warehouse in Europe. Twice a month it sells a limited jacket at a fixed time. All its numbers on this page
+are assumptions or are calculated from them, unless a source is named.
+
+Three terms first:
+
+- A **flash sale** is a sale of few articles to many people at an announced time.
+- A **hold** keeps one jacket for one customer for a few minutes, so that he or she can pay.
+- An **authorization** reserves money on a card. A **capture** takes it. The two can be days apart.
+
+[E-commerce systems](../learn/enterprise-and-industry/e-commerce.mdx) explains how a shop works on all other days. What happens inside the payment company is the
+subject of the [payment platform](./payment-processing-platform.mdx).
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What went wrong last time](#what-went-wrong-last-time) |
+| 2. Requirements | [What the shop promises, and what it does not](#what-the-shop-promises-and-what-it-does-not) |
+| 3. Scale | [A hundred times the normal peak](#a-hundred-times-the-normal-peak) |
+| 4. Architecture selection | [Somebody has to wait. Where?](#somebody-has-to-wait-where) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs), [The waiting room](#a-waiting-room-that-stores-almost-nothing) |
+| 6. APIs | [Four calls](#four-calls) |
+| 7. Data | [One jacket, one owner](#one-jacket-one-owner), [Accepted now, processed later](#accepted-now-processed-later) |
+| 8. and 9. Infrastructure, networking | [Ready at nine, not at ten](#ready-at-nine-not-at-ten) |
+| 10. Security | [Bots want jackets too](#bots-want-jackets-too) |
+| 11. Availability and recovery | [What fails, and who notices](#what-fails-and-who-notices) |
+| 12. Performance | [What gets slow first](#what-gets-slow-first) |
+| 13. Observability | [What to watch for fifteen minutes](#what-to-watch-for-fifteen-minutes) |
+| 14. Deployment | [Changes stop the day before](#changes-stop-the-day-before) |
+| 15. Cost | [The sale adds about 100 dollars](#the-sale-adds-about-100-dollars) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What went wrong last time
+
+A sale brings in 5,000 × 240 euros = 1.2 million euros. The last one also brought trouble:
+
+- The shop stopped answering one minute after the start, also for people who wanted ordinary socks.
+- The number of free jackets was kept in a cache. After a restart it was too high, and 312 jackets were sold that did not exist.
+- The payment provider refused calls because there were too many. Customers tried again, and some had their money reserved twice.
+- A third of the jackets went to a few resellers with scripts.
+
+Success, agreed with the owner:
+
+| Goal | Number |
+| --- | --- |
+| Jackets sold that do not exist | 0 |
+| Customers who pay for a jacket they do not get | 0 |
+| Ordinary pages during the sale | At most 20% slower than on a normal day |
+| Jackets that go to buyers who break the limit of one | Under 5% |
+| Time until everybody knows whether there is hope | 5 minutes |
+
+## What the shop promises, and what it does not
+
+Visitors gather in a waiting room and are let in one after the other. Whoever is in can take one jacket and has some minutes to
+pay. Everybody else can always see how things stand.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Waiting page | 99.9% of its requests succeed | Whoever gets an error reloads, and that makes the rush worse |
+| “Buy now” | 500 ms for 99 of 100 | A slow button is pressed twice |
+| Payment | An answer in 3 seconds normally; an honest message when it takes longer | We do not control the provider |
+| Fairness | Being there at 10:00 counts, being fast does not | Otherwise scripts always win |
+| Data loss when a data center fails | None | A lost hold is a jacket sold twice |
+
+Left out on purpose: several jackets per person, vouchers on sale jackets, and payment methods that take the money at once.
+
+## A hundred times the normal peak
+
+A normal day has 200,000 visits of 45 requests each. Most are for pictures and pages, and copies near the customer answer them. Nine of the 45 reach
+our programs.
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Visits in the busiest hour | 10% of 200,000 | 20,000 |
+| All requests, normal peak | 20,000 × 45 ÷ 3,600 s | **250 per second** |
+| Requests to our programs | 20,000 × 9 ÷ 3,600 s | **50 per second** |
+| Orders on a normal day | Assumption | 3,000 |
+
+Now the sale. 120,000 people come, and 90,000 of them are there at 10:00. Suppose nothing holds them back. Each reloads the page every 10 seconds, and each reload asks our
+programs three things: price, stock, cart.
+
+90,000 ÷ 10 s × 3 = **27,000 requests per second**. That is 108 times the normal peak of the whole shop, and 540 times what our programs are used to. It
+begins within seconds.
+
+At the other end, the numbers are tiny:
+
+| What can become scarce | Limit | From where |
+| --- | --- | --- |
+| Jackets | 5,000, in 3 colors and 4 sizes | The most wanted kind is 15%: 750 jackets, and 15% of the buyers |
+| Calls to the payment provider | 100 per second, 60 open at the same time | Our contract (assumption). Stripe's public defaults are similar: 100 per second and 50 open |
+| Changes to one database row | 200 per second | Each change locks the row for about 5 ms (assumption) |
+| One instance of our program | 100 requests per second | To be confirmed by a load test |
+
+The data is small, too: 120,000 people and some thousand holds are less than 50 MB per sale. Nothing here is hard because of its size, only because
+everybody comes in the same second.
+
+## Somebody has to wait. Where?
+
+24 people want each jacket, and the provider accepts 100 payments per second, no matter how many servers we rent. So people will wait. The design only decides where.
+
+| | A. Grow with the crowd | B. A waiting room in front | C. Take every order, decide later |
+| --- | --- | --- | --- |
+| Where people wait | In front of a slow page | On a page that costs almost nothing | At home, for an email |
+| Servers for 27,000 requests per second | 270 | Not needed: the edge answers | Fewer, since each person sends one order |
+| Payment provider | Overrun | Used within its limit | 120,000 reservations for 5,000 jackets: 20 minutes at full speed |
+| Who gets a jacket | The fastest, so the scripts | A random order | A random order |
+| What the others experience | Errors | “About 14,200 people are ahead of you” | Money blocked on the card, then a refusal |
+
+**B wins.** In A, 270 servers for three hours would cost only about 74 dollars. But they would push the
+rush on to the payment provider and to single database rows, and neither gets faster when we rent servers.
+
+Without the payment, C becomes a [draw](#a-different-design-draw-lots), our alternative below.
+
+## The parts and their jobs
+
+```mermaid title="The parts of the shop during a sale"
+flowchart TB
+  C["Customers and bots"] --> E["Edge: cached pages,<br/>shared status, gate"]
+  E -->|"join, exchange number"| W["Waiting room"]
+  E -->|"only with a pass"| S["Sale group:<br/>hold, pay"]
+  E -->|"everything else"| O["Ordinary group:<br/>the shop as always"]
+  S --> DB[("Shop database:<br/>stock, holds, orders")]
+  O --> DB
+  S -->|"payment line,<br/>60 calls open"| P["Payment provider"]
+  K["Controller"] -->|"next numbers"| E
+  DB -->|"free jackets, open payments"| K
+  DB -->|"later"| L["Emails, checks,<br/>warehouse"]
+```
+
+- **Edge** is a [content delivery network](../learn/system-design/content-delivery-network.mdx): servers near the customers that answer with copies. A small function on
+  them lets only people with a valid pass through to the sale.
+- **Waiting room** gives each account a number, and later exchanges the number for a pass.
+- **Controller** decides each second how many people come in.
+- **Sale group** and **ordinary group** are the same program, running in separate instances. If the sale group is full, the socks still sell
+  ([bulkhead](../learn/distributed-systems/circuit-breakers-and-bulkheads.mdx)).
+- **Shop database** is one PostgreSQL database with a second machine that has every confirmed change. It alone knows how many jackets are left.
+
+### The page that 90,000 people look at
+
+The sale page is **the same for everybody**: no name, no cart, no stock number. So the edge can answer every request for it from its [cache](../learn/data/caching.mdx), and our programs do not see the crowd at all. It is copied
+there an hour before.
+
+The page itself never changes. It asks for a small shared file every 10 seconds, and the start is a change in that file. The button turns green when the customer's
+number is called.
+
+## A waiting room that stores almost nothing
+
+“First come, first served” sounds fair. But at 10:00:00 a script is always first, and people with a slow connection are last. So Brisklow has two rules:
+
+1. Whoever joins between 9:30 and 10:00 gets a **random** place. Coming at 9:58 is as good as coming at 9:31.
+2. Whoever joins later stands behind them, in the order of arrival.
+
+Waiting rooms for rent can do this too. Cloudflare's, for example, can shuffle everyone who came before the start.
+
+The obvious way is a list that is shuffled at 10:00. Then 90,000 browsers ask for their place in the same moment, and the waiting room itself
+needs a waiting room. Brisklow **calculates** the place instead:
+
+- Before 10:00: a number from 1 to 1,000,000, computed from the account number and a secret of this sale. It looks random, but the same account always gets the same number. Reloading does not
+  help, and nothing can be lost.
+- After 10:00: 1,000,000 plus the milliseconds since the start. No counter is needed.
+
+The number is signed, so nobody can change it. (Shopify has described a waiting line for checkouts that also keeps the place in a signed cookie, so that its
+load balancers need no common memory.)
+
+The shared file tells everybody the same thing:
+
+```json
+{"state": "open", "numbers_up_to": 84210, "free_jackets": "some", "check_again_after_seconds": 10}
+```
+
+The browser compares: my number is 61,004, so it is my turn. It exchanges the number for a **pass**, which is valid for 10 minutes. At most 110,000 waiting browsers
+ask every 10 seconds, which makes 11,000 requests per second. The edge keeps the file for 2 seconds and answers all of them.
+
+### How many may come in?
+
+Each person who is let in causes about 12 requests to our programs in 4 minutes. 60% press “Buy now”, 85% of those pay, and 8% of the payments are declined and tried once more.
+That makes 0.6 × 0.85 × 1.08 = 0.55 payments per person.
+
+| Limit | Calculation | People per second |
+| --- | --- | ---: |
+| Sale group with one data center lost | 8 instances × 100 ÷ 12 | **66** |
+| Provider, open calls | 60 ÷ 0.8 s per call ÷ 0.55 | 136 |
+| Provider, calls per second | 100 ÷ 0.55 | 181 |
+| The most wanted row | 200 ÷ (0.6 × 15%) | 2,222 |
+
+The smallest number decides, and we take three quarters of it: **50 people per second**. That leads to 30 holds and 28 payments per second.
+
+The controller raises `numbers_up_to` until 50 people per second really arrive, because some have left by now. A second rule is just as important: it stops when the people who are inside and still
+undecided will probably take everything that is free.
+
+A small simulation shows why. With this rule, about 9,800 people are let in, and 33 of them find nothing. Without it, 50 people per second come in until the last
+jacket is paid for, and 68,000 of them find nothing.
+
+After 4 and a half minutes, every jacket is in somebody's hands. The page then says so: “All jackets are on hold. We expect about 900 to come back.” Most
+people will leave then. 90% of the jackets are sold after 14 minutes, and the last one after 43.
+
+## Four calls
+
+| Call | Answer | If it is repeated |
+| --- | --- | --- |
+| `POST /sales/{sale}/number` | A signed number | The same number |
+| `POST /sales/{sale}/pass` | A pass, or 409 “not your turn yet” | The same pass |
+| `POST /sales/{sale}/holds` | A hold, or 409 “this size is gone” | The same hold |
+| `POST /holds/{hold}/payment` | 202 “accepted”, then the state | The same payment |
+
+This is the last one:
+
+```http
+POST /holds/h_7Q2/payment
+Idempotency-Key: h_7Q2-1
+Content-Type: application/json
+
+{"payment_token": "tok_41Zc"}
+```
+
+```http
+HTTP/1.1 202 Accepted
+
+{"state": "waiting", "held_until": "10:15:00", "ahead_of_you": 40, "check_again_after_seconds": 3}
+```
+
+The token stands for the card, whose number the shop never sees. The key consists of the hold and the number of the attempt. A double click repeats the key and [changes
+nothing](../learn/distributed-systems/idempotency-and-delivery.mdx). A second card is attempt 2.
+
+Why 202 and not simply the result? Because the shop puts the payment in a line and sends it when one of the 60 calls is free. Normally that is at once: 28 payments per second × 0.8 seconds are 22 open
+calls. If the provider is slow, the customer sees an honest message, and no program waits with an open database connection.
+
+## One jacket, one owner
+
+Two tables decide everything: `sale_stock` has one row per kind of jacket, and `hold` has one row per attempt to buy.
+
+```mermaid title="The life of a hold"
+stateDiagram-v2
+  [*] --> held: a free jacket is taken
+  held --> paying: customer pays, 4 min more
+  paying --> held: card declined
+  held --> expired: time is over
+  paying --> expired: time is over
+  paying --> sold: money is reserved
+  expired --> [*]: jacket is free again
+  sold --> [*]: order exists
+```
+
+```sql
+-- “Buy now”
+BEGIN;
+INSERT INTO hold (id, sale, account, kind, state, ends_at)
+VALUES (:hold, :sale, :account, 'red-M', 'held', now() + interval '8 minutes');
+                              -- unique: one living hold per account and sale
+UPDATE sale_stock SET free = free - 1
+WHERE sale = :sale AND kind = 'red-M' AND free >= 1;    -- 0 rows: roll back, “gone”
+COMMIT;
+
+-- The bank said yes
+BEGIN;
+UPDATE hold SET state = 'sold'
+WHERE id = :hold AND state = 'paying';                  -- 0 rows: the hold is over
+INSERT INTO sale_order (hold, payment) VALUES (:hold, :payment);
+COMMIT;
+```
+
+A job looks for old holds every 5 seconds. In one statement, it sets them to `expired` and adds the jackets to `free` again.
+
+“Sold” and “expired” both start from a living hold, and the database lets only one of them win. **No timing, however unlucky, can make a jacket both sold and free.** So this is always true, for each kind of jacket:
+
+free + living holds + sold = the number we started with
+
+### Why the count is not in a cache
+
+A cache such as Redis can count far faster than a database row. But it copies its changes to the second machine a little later. According to its own documentation, a confirmed
+change can be lost when the second machine takes over. Here, that is a jacket sold twice.
+
+Also, the count and the hold must change together, and two systems cannot do that in one step. This is one of the reasons why Shopify moved its reservations from Redis into its
+MySQL database in 2026.
+
+### One hot row, and when to split it
+
+All buyers of the most wanted jacket change the same row, one after the other. If all 90,000 people could press the button at 10:00, about 60% × 15% × 90,000 = 8,100 of them would want this
+row. It manages 200 per second. During the 4 seconds until the 750 jackets are gone, the others would wait with open database connections, and none would be left for anybody else.
+
+Behind the waiting room, only 50 × 0.6 × 15% = 4.5 per second arrive. The row is busy for 2% of the time. **One simple row is enough, because the crowd was slowed down earlier.**
+
+Even so, the transaction changes this row last. PostgreSQL keeps it locked until the transaction ends, so nothing slow may come after it.
+
+If one kind ever needs more than about 100 holds per second, there are two ways to split it:
+
+| Way | How | Price |
+| --- | --- | --- |
+| Several counters | 750 jackets become 10 rows of 75. Each buyer picks one at random, and that allows 2,000 changes per second | Towards the end, some rows are empty and others are not. A buyer must try all ten before the shop may say “gone” |
+| One row per jacket | Each buyer takes any row that nobody else has locked (`SKIP LOCKED`) | More rows; the display must count them |
+
+Shopify uses the second way, with at most 1,000 rows prepared for each article and place.
+
+### How long should a hold be?
+
+A longer hold is kinder to the person who has it, and worse for everybody who waits, because 15% of all holds are never paid. The same simulation, with customers who need 1 to
+4 minutes for the payment page:
+
+| Hold | 90% sold after | Holds that end while the customer pays |
+| --- | ---: | ---: |
+| 4 minutes | 9.5 min | 94 |
+| **8 minutes** | **13.5 min** | **0** |
+| 15 minutes | 20.5 min | 0 |
+
+So a hold lasts 8 minutes. When the customer presses “Pay”, it gets **4 more, once**. The failure below shows why.
+
+## Accepted now, processed later
+
+While the sale runs, the shop does only what decides who gets a jacket. The transaction that creates an order also writes a message for everything
+else ([outbox](../learn/distributed-systems/outbox-and-inbox.mdx)), and workers take these messages at their own speed.
+
+| Work | When | Why it can wait |
+| --- | --- | --- |
+| Confirmation by email | Within 15 minutes | The page has already said “It's yours” |
+| Check for buyers with several accounts | Within 24 hours | No parcel has left yet |
+| Parcels | Over 4 days | The warehouse can pack 4,500 a day and needs 3,000 for ordinary orders. 5,000 ÷ 1,500 = 3.3 days |
+| **Taking the money** | When the parcel leaves | A canceled order then costs no refund |
+
+A reservation for an online card payment is typically valid for 7 days, so 4 days fit. The sale offers only
+payment methods that can reserve money first. Some, such as iDEAL and direct debits, cannot.
+
+### What is switched off during a sale
+
+From 9:30 to 11:00 the shop does less on purpose:
+
+| Switched off or changed | Stays on, always |
+| --- | --- |
+| Recommendations and reviews on all pages | Login |
+| Personal greeting and small cart on the sale page | Holds, payments, orders |
+| Exact stock numbers: the page says “many”, “some”, “none” | Search and ordinary articles |
+| Product imports, large reports, price changes | Monitoring and health checks |
+
+Each line is a [switch](../learn/cloud-and-platforms/feature-flags.mdx) that is flipped before the crowd arrives, and tried in the rehearsal. If things get tight anyway, the shop refuses the least important requests first, as described in [Load shedding](../learn/system-design/load-shedding-and-backpressure.mdx).
+
+## Ready at nine, not at ten
+
+One cloud region with three data centers is enough. An instance has 2 processors and 4 GB of memory.
+
+| Part | Normal day | During the sale | Why |
+| --- | --- | --- | --- |
+| Ordinary group | 3 instances | 3 instances | 50 requests per second; two of three are enough |
+| Sale group | 0 | 12 instances | 50 people × 12 requests = 600 per second. If a data center fails, 8 remain for 800 |
+| Waiting room | 0 | 3 instances | At most 500 people join per second (assumption); each instance manages 1,000 |
+| Database | A pair of machines | The same pair | About 60 small transactions per second |
+
+**Why not let automatic scaling do it?** Take the defaults of Kubernetes as an example. It looks every 15 seconds, and each time it may double the number of copies or add four. From 3 to the 270 of design A, that takes seven rounds, so
+105 seconds, plus the time to start machines. Without a waiting room, the 750 most wanted jackets would be gone after 750 ÷ 200 = 4 seconds. Help would arrive after the sale.
+
+But the time of the rush is known. So a timer starts the instances at 9:00. [Automatic scaling](../learn/cloud-and-platforms/autoscaling.mdx) is made for changes that nobody announces.
+
+**The login is a rush of its own.** Checking a password is slow on purpose, about 0.1 seconds of processor time. 90,000 logins need 9,000 seconds. Spread over the half hour before the sale, that keeps 5
+processors busy. In the last minute, it would be 150. So the room opens at 9:30, and the invitation asks people to log in early.
+
+**The way of a request.** Only the edge has a public address. Our load balancer accepts connections only from the edge, which proves itself with a certificate. Otherwise, a script could simply [walk around the waiting
+room](../learn/networking-and-security/ddos-defense.mdx#close-the-back-door). Programs and database have private addresses. Each sale instance may open 10 database connections, so all 12 together can never use
+more than 120.
+
+## Bots want jackets too
+
+A bot uses the same pages as a customer. OWASP, an organization for the security of web applications, has names for what it does here: buying scarce goods by unfair methods is **scalping**, and
+holding goods without ever paying is **denial of inventory**.
+
+| Threat | What stops it, or makes it expensive |
+| --- | --- |
+| A script that is faster than people | Speed is worth nothing: places before 10:00 are random |
+| Thousands of new accounts | Only accounts that existed the day before may join, with a confirmed address |
+| One person with many old accounts | One jacket per card and per delivery address, checked again after the sale |
+| Holding jackets without paying | One living hold per account; a hold ends after 12 minutes at the latest |
+| Going past the waiting room | The pass is checked at the edge and again in the program |
+| Too many requests from one place | [Limits](../learn/system-design/rate-limiting.mdx) at the edge, with a small puzzle in cases of doubt |
+
+This does not stop everybody. A reseller with 1,000 old accounts has 1,000 random places among 90,000. About 11% of the places are called, so 110 of these accounts get in and take up to 110 jackets,
+2.2% of the sale. That is why the check **after** the sale matters. It has a whole day instead of milliseconds, and it sees patterns, such as 40 orders to one street. A person confirms each case, and the
+reservation is released. No money has to be sent back.
+
+## What fails, and who notices
+
+| Failure | What customers notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One data center | Nothing, or one repeated click | Seconds | None |
+| Database machine | “Short break, your place is safe.” Nobody is let in | 2 minutes | None |
+| Controller | The numbers stand still | 1 minute, a second one takes over | None |
+| Waiting room | Nobody new can join; numbers already given stay valid | 2 minutes | None |
+| Payment provider down | “Your payment is waiting” | Not in our hands | None |
+| Whole region | The sale is postponed; the shop is down | 4 hours | Up to 5 minutes |
+
+RTO is the longest time until it works again, and RPO the longest stretch of lost data ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+One idea is behind most of these rows: **when in doubt, stop letting people in.** The waiting page comes from the edge and does not need our programs, and nobody loses
+a place. After a break, all living holds get the lost minutes back.
+
+“None” for the database is possible because a commit counts only when the second machine has it too. For the loss of the region, a copy is sent to another one every 5 minutes.
+
+## What gets slow first
+
+“Buy now” takes about 58 milliseconds:
+
+| Part | Milliseconds |
+| --- | ---: |
+| Network, customer to edge to region | 40 |
+| Checking the pass at the edge | 1 |
+| Our program | 10 |
+| Saving the hold | 2 |
+| Lowering the count, commit with the second machine | 5 |
+
+**Ten times as many people** (1.2 million) change little for our programs. The edge gets 110,000 requests per second, and the waiting room needs more instances. But the chance to get a jacket falls from 4% to 0.4%. The
+system holds, and the idea does not: a million people wait for nothing. Then drawing lots is better.
+
+**Ten times as many jackets** (50,000) at the same speed need 50,000 ÷ 30 per second = 28 minutes until all are on hold. If that is too long, five times the speed means 250 people per second. Then things break in this order:
+
+1. The sale group: 60 instances instead of 12. That is easy.
+2. The payment provider: 138 payments per second, more than the contract allows. Ask early: Stripe, for example, wants six weeks' notice for a large increase.
+3. The hottest row: 22 holds per second, still fine. But if the 50,000 were all of one kind, it would be 150 per second, and then the counter must be split.
+
+## What to watch for fifteen minutes
+
+A person who reads an alarm and thinks needs five minutes, a third of the sale. So the first reaction is automatic.
+
+| Signal | Normal | Automatic reaction | A person decides |
+| --- | --- | --- | --- |
+| **Time until a payment is answered** | 0.8 s | Over 3 s for 30 s: let in only as many as the payments that get through | Over 5 minutes in line: stop letting people in |
+| free + living holds + sold | Exactly the start number | Any difference: stop this kind | Look for the cause |
+| Failed requests for the shared file | Under 0.1% | None | Over 1%: call the edge provider |
+| People let in per second | 50 | | Under 30 for a minute |
+| “Buy now”, 99 of 100 | Under 500 ms | Over 2 s: halve the number let in | |
+
+The first row is the first alarm to build. It fires while the customers are still at the checkout.
+
+## Changes stop the day before
+
+A new version normally goes out in steps ([Releasing safely](../learn/cloud-and-platforms/releasing-safely.mdx)). Around a sale there are fixed dates:
+
+| When | What | Go on only if |
+| --- | --- | --- |
+| 6 weeks before | Ask provider and edge for higher limits, if needed | They have confirmed |
+| 7 days before | [Load test](../learn/reliability-and-operations/load-tests.mdx) with 180,000 simulated people, a slow provider, a failed database | All targets are met |
+| The day before | No more changes; the stock is counted and entered | Database and warehouse agree |
+| 9:00 | Instances start; one real purchase with a test article | It went through |
+| 9:30 | The room opens, switches are flipped | No alarm |
+| 13:00 | Compare holds, orders and reservations; scale down | Differences are explained |
+
+The load test uses a **stand-in for the payment provider** that answers after 0.8 or 10 seconds. Test environments of providers have lower limits, and Stripe advises against using its own for this.
+
+If a check fails, the shared file gets the state “postponed”, and everybody knows within seconds.
+
+**The risky migration** was moving the count from the cache to the database:
+
+1. For ordinary articles, the program writes holds to the database as well. The cache still decides.
+2. Every night, both are compared with the warehouse. Each difference is explained.
+3. The database decides, the cache is only written. A switch leads back.
+4. A small sale with 500 jackets runs on the database.
+5. The first large sale follows, and then the counter in the cache is deleted.
+
+Shopify went a similar way: both systems in parallel, and a switch to go back. One rule helps: never change who decides about an article while it has living holds.
+
+## The sale adds about 100 dollars
+
+These are AWS list prices of December 2026, without tax or discount: processors and memory for Frankfurt, the edge for Europe.
+
+| Part, per month | Calculation | USD |
+| --- | --- | ---: |
+| Ordinary group | (6 processors × 0.03725 + 12 GB × 0.00409) × 730 h | 199 |
+| Database, a pair | The small pair of the [payment platform](./payment-processing-platform.mdx#servers-are-the-smallest-bill) | 850 |
+| Edge, normal days: requests | 200,000 × 45 × 30 = 270 million × 1.20 per million | 324 |
+| Edge, normal days: data | 9,000 GB (1.5 MB per visit) × 0.085 | 765 |
+| **Normal shop** | | **2,138** |
+| Sale group and waiting room | (30 processors × 0.03725 + 60 GB × 0.00409) × 12 h | 16 |
+| Edge, two sales: requests | 2 × 120,000 people × 110 = 26.4 million × 1.20 | 32 |
+| Edge, two sales: data | 480 GB (2 MB per person) × 0.085 | 41 |
+| Machines that simulate customers | (80 processors, 160 GB) × 4 h | 15 |
+| **Two sales** | | **104** |
+
+The 12 hours are two sales and two rehearsals of 3 hours each. The 110 requests per person are 20 for the page and 90 for the shared file during an average wait of 15 minutes. Logs, backups and test systems are not included.
+
+If the 15 additional instances ran all month, they would cost 995 dollars instead of 16.
+
+The expensive part is people. Eight of them for four hours on two days, at an assumed 60 dollars an hour, cost 3,840, more than all machines together.
+
+## A failure, step by step: the provider slows down
+
+At 10:02 the payment provider becomes slow. An answer takes 10 seconds instead of 0.8, for 15 minutes. No call fails. But with 60 open calls, only 60 ÷ 10 = **6 payments per second** get through, and 28 arrive.
+
+Slowing down the entrance helps little, because thousands of people are already inside. The line grows to about 2,500 payments, and some
+wait almost 7 minutes. The player shows our first version, in which it always ended after 8 minutes.
+
+<FlowPlayer scenario={caseFlashSale} />
+
+**Why does nobody pay for a jacket that is gone?** Because of the order of three steps, and not because of good timing:
+
+1. **Reserve** the money. This can be undone.
+2. **Claim** the jacket: `paying` becomes `sold`, or nothing happens.
+3. **Take** the money, days later, and only for an order. An order exists only if step 2 worked.
+
+If step 2 fails, the shop tries to take another free jacket of the same kind. If there is none, it cancels the reservation and repeats the request until the provider confirms it. Should even that fail, the reservation ends by
+itself after some days.
+
+If no answer comes for 20 seconds, the call counts as **unknown**, not as “no”, and a worker asks later. A late “yes” then meets the same question: does this hold still live?
+
+### What the design changed because of it
+
+Even in the first version, nobody paid for nothing. But it was a bad sale. The simulation counts how often a bank said yes for a hold that was over:
+
+| Version | “Yes” after the end of the hold | Got another jacket | Reservation canceled |
+| --- | ---: | ---: | ---: |
+| 1. The hold always ends after 8 minutes | 1,527 | 696 | 831 |
+| 2. “Pay” adds 4 minutes, once | 163 | 105 | 58 |
+| 3. And the shop looks at the hold before it sends a payment | **15** | 11 | 5 |
+
+Version 3 is the design on this page. When a payment reaches the front of the line and its hold is over, the shop looks for another jacket **before** it asks the bank. In the simulation, 99 people still get one that way, and 46 read “sold out” without
+any reservation on their card.
+
+Why not hold the jacket until the payment is clear, however long it takes? Then a provider that is down for an hour locks up jackets for an hour, and nobody can say when the sale is over.
+
+The simulation has one kind of jacket and uses the shares from this page. Each number is the rounded average of 20 runs.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| The page is cached with a customer's name on it | Thousands see the name of a stranger | The sale page contains nothing personal, and the edge drops cookies for it |
+| Someone enters 5,500 jackets instead of 5,000 | 500 are sold that do not exist | Two people enter the number, and it is compared with the warehouse the day before |
+| The job for old holds stops | Unpaid jackets never come back, and the sale ends early | An alarm when the oldest hold is over its end by more than 1 minute |
+
+## A different design: draw lots
+
+If the exact moment does not matter, the rush disappears.
+
+```mermaid title="The other design: a draw over two days"
+flowchart TB
+  A["Thursday: everybody can<br/>enter their name, all day"] --> B["Night: remove double entries,<br/>draw 5,000 winners"]
+  B --> C["Friday: winners get a link,<br/>jacket held for 24 hours"]
+  C -->|"paid"| D["Order"]
+  C -->|"not paid"| E["Next name on the list"]
+  E --> C
+```
+
+120,000 entries in 24 hours are 1.4 per second. The normal shop handles that without a waiting room or a controller. Holds, payments and orders stay the same.
+
+It is the better choice when far more people want the article than can get it, when bots are the main problem (a whole night is enough to look at the entries), or when the team is small. With 24 people for each jacket, Brisklow is near the border. The owner wants the excitement of 10 o'clock,
+so the waiting room stays.
+
+There is also a middle way: rent the waiting room, and build only the part from the hold to the payment.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Where people wait | In front of the shop, on a cached page | On overloaded servers | Provider and rows do not grow with us | Nearly everybody waits in vain; then draw lots |
+| Order before the start | Random | Who clicks first | Scripts click first | Never for scarce goods |
+| Places | Calculated from the account | A stored and shuffled list | Nothing to lose, no rush at 10:00 | You sell a better place, for example to members |
+| How many come in | The smallest limit, corrected all the time | A fixed number | The provider changes, not only we | |
+| Count of jackets | One database row, in one transaction with the hold | A counter in a cache | A confirmed hold cannot be forgotten | One kind needs over 100 holds per second; then split it |
+| Hold | 8 minutes, and 4 more for paying | From the cart on, or until paid | Short, but longer than a slow payment | Customers need longer for a proof at their bank |
+| Payment | Reserve, claim, take later | One step | A late “yes” does no harm | A payment method cannot reserve; then leave it out |
+| Capacity | Started by a timer | Automatic scaling | The rush is over before it reacts | Sales come without notice |
+
+## Your turn
+
+**1. The provider allows only 20 calls per second from now on. What changes?**
+
+<details>
+<summary>One possible answer</summary>
+
+20 ÷ 0.55 = 36 people per second is the new smallest limit, below the 66 of our programs. With the same margin of one quarter, 27 people per second come in and take 16 jackets per second. All jackets are on hold after about 7 minutes instead of 4 and a half. The sale gets longer, and
+nobody sees an error.
+
+But a line forms sooner when the provider slows down, and it shrinks more slowly. So test version 3 again with the new number.
+
+</details>
+
+**2. Marketing wants to hold a jacket as soon as it is in the cart, for 20 minutes.**
+
+<details>
+<summary>One possible answer</summary>
+
+Many people put something in the cart without buying, so far more than 15% of the holds would never be paid. Each of them locks up a jacket for 20 minutes, and it comes back when most people have gone home.
+
+If marketing wants to take away the pressure, make the payment page shorter, and let people save address and card before the sale.
+
+</details>
+
+**3. The next jackets are numbered from 1 to 5,000, and customers may choose their number.**
+
+<details>
+<summary>One possible answer</summary>
+
+A counter is no longer enough. Each jacket gets its own row, and a hold belongs to one number. Some numbers are hot: 1, 7, 100, 5,000. Hundreds will try them, and one succeeds. The others need a quick answer and a suggestion that is free.
+
+The rule “look for another jacket of the same kind” must change as well. Number 8 does not replace number 7, so ask the customer first.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026. The results of the simulation come from a Python program written for this page, with fixed random seeds.
+
+- Shopify Engineering, [We replaced Redis with MySQL for inventory reservations](https://shopify.engineering/scaling-inventory-reservations), May 2026: count and reservation in one transaction, one row per unit with `SKIP LOCKED`,
+  at most 1,000 prepared rows, and the move with both systems in parallel.
+- Shopify Engineering, [Surviving flashes of high-write traffic, part 2](https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-ii): a fair waiting line for checkouts with a signed cookie, corrected by feedback.
+- Cloudflare, [Create events for a waiting room](https://developers.cloudflare.com/waiting-room/additional-options/create-events/): gathering people before the start, and shuffling them.
+- Stripe, [Rate limits](https://docs.stripe.com/rate-limits): 100 requests per second and 50 open calls by default, lower limits in test environments, advice on load tests, and six weeks' notice.
+- Stripe, [Place a hold on a payment method](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method): 7 days for online card payments, and payment methods that cannot reserve.
+- Redis, [Replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/): copies are made later, and confirmed changes can be lost when another machine takes over.
+- PostgreSQL, [Explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html): a changed row stays locked until the end of the transaction. [Log-shipping standby
+  servers](https://www.postgresql.org/docs/current/warm-standby.html): when a commit waits for the second machine.
+- Kubernetes, [Horizontal pod autoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/): the check every 15 seconds and the default limits on growth.
+- OWASP, Automated threats to web applications: [Scalping](https://owasp.github.io/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-005_Scalping.html) and [Denial of
+  inventory](https://owasp.github.io/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-021_Denial_of_Inventory.html).
+- Amazon Web Services, [prices for the edge](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/) in Europe (the first 1,000 GB a month are free and not deducted here), and the [price file for
+  containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv) in Frankfurt, December 2026.

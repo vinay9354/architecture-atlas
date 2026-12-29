@@ -17,11 +17,11 @@ prices age quickly, so treat them as a snapshot from that date.
 
 Every diagram has a text version under it. Diagrams never rely on color alone.
 
-## The running example
+## The examples
 
-Many lessons use AtlasMart, an invented online shop, so that numbers in one lesson agree with the next. The
-[AtlasMart reference sheet](./case-studies/atlasmart.md) lists those numbers. No example describes a real company, and
-costs are in illustrative units, not real prices.
+Companies in the lessons and [case studies](./case-studies/index.md) are invented, and so are their numbers, unless a source
+is named. Many exercises and labs share one small example, the online shop [AtlasMart](./case-studies/atlasmart.md), so that
+you do not have to learn a new company each time. Real prices carry the date on which they were read.
 
 ## How far this has been checked
 

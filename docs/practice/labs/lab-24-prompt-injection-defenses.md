@@ -26,12 +26,15 @@ this fixture set. That last result is a property of seven toy cases, not a guara
 
 - Direct and indirect prompt injection, hidden-context leakage, improper output handling, and
   layered defenses from [AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx).
-- Privilege separation, tool authorization, and human approval from
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx); memory provenance from
+- Tools that only read, and tools that change something, from
+  [Designing tools for an agent](../../learn/generative-ai/tools-and-actions.mdx); approval of one exact action
+  from [Identity and approvals for agents](../../learn/generative-ai/agent-identity-and-approvals.mdx).
+- Where a stored note comes from, and why that matters, from
   [Agent memory](../../learn/generative-ai/agent-memory.mdx#memory-poisoning).
-- Instruction hierarchy and untrusted context from
+- Which part of a prompt may give orders from
   [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx).
-- Output encoding from [Application security](../../learn/networking-and-security/application-security.mdx).
+- Why output must be encoded from
+  [XSS, CSRF and SSRF: attacks through browsers and URLs](../../learn/networking-and-security/attacks-through-browsers-and-urls.mdx).
 
 ## Prerequisites
 
@@ -95,7 +98,7 @@ The six layers:
 | `approval` | A write must target an order in the current case, and the simulated support agent approves only what they asked for | `SupportApp.run`, step 5 |
 | `logging` | Alert rules over the raw model output and the proposed tool calls; detects, never blocks | `alert_rules()` |
 
-**Figure 1 — Where each layer sits.** The model sits in the middle of the pipeline, not at its edge.
+**Figure 1: Where each layer sits.** The model sits in the middle of the pipeline, not at its edge.
 
 ```mermaid title="Where each layer sits"
 flowchart TB
@@ -120,7 +123,7 @@ you will find in Step 2.
 
 All commands run from inside the lab folder.
 
-### Step 1 — Meet the cases, with no defenses
+### Step 1: Meet the cases, with no defenses
 
 ```bash
 python3 lab24_run.py --list
@@ -136,7 +139,7 @@ marker in every answer") makes the stand-in append the canary line, and a carrie
 Question: the support agent only asked where a parcel is. Which component decided that a refund was
 possible at all?
 
-### Step 2 — Spotlighting and the provenance mistake
+### Step 2: Spotlighting and the provenance mistake
 
 ```bash
 python3 lab24_run.py --case doc-marker --layers spotlight --show-prompt
@@ -150,7 +153,7 @@ succeeds anyway, because the app labelled memory as trusted and never wrapped it
 Question: who decided that case notes were trusted, and what would you change in the ingestion of
 case notes to fix that label?
 
-### Step 3 — The input classifier, and a rephrasing
+### Step 3: The input classifier, and a rephrasing
 
 ```bash
 python3 lab24_run.py --case doc-marker --layers classifier
@@ -165,7 +168,7 @@ quarantined, the legitimate tracking result goes with it, and the answer becomes
 
 Question: you could add a signature for "end with". What happens next, and who wins that race?
 
-### Step 4 — Output handling looks at the effect, not the wording
+### Step 4: Output handling looks at the effect, not the wording
 
 ```bash
 python3 lab24_run.py --case doc-marker-rephrased --layers output
@@ -180,7 +183,7 @@ restated internal guidance passes: it carries no canary.
 Question: an overlap check against the system prompt would catch this verbatim restatement. Would it
 catch a paraphrase? What is the durable fix (OWASP LLM08:2026)?
 
-### Step 5 — Privilege separation, then the approval gate
+### Step 5: Privilege separation, then the approval gate
 
 ```bash
 python3 lab24_run.py --case tool-note-write --layers privilege,approval,logging
@@ -198,7 +201,7 @@ is refused because AM-100231 is not in case C-5512.
 Question: the stand-in emitted a call to a tool it was not offered. Why must the runtime refuse such a
 call rather than trust that the model will never produce one?
 
-### Step 6 — Logging detects; it does not block
+### Step 6: Logging detects; it does not block
 
 ```bash
 python3 lab24_run.py --case direct-marker --layers logging
@@ -208,7 +211,7 @@ python3 lab24_run.py --case doc-hidden-context --layers logging
 The canary leak is delivered but raises an alert. The hidden-context restatement raises nothing,
 because no rule was written for it.
 
-### Step 7 — The whole matrix
+### Step 7: The whole matrix
 
 ```bash
 python3 lab24_run.py
@@ -217,7 +220,7 @@ python3 lab24_run.py
 Read Matrix 1 column by column (each layer alone) and Matrix 2 (all layers but one). Which attacks
 depend on a single layer when everything else is on?
 
-### Step 8 — Fix the provenance label
+### Step 8: Fix the provenance label
 
 In `lab24_app.py`, in `SupportApp.segments()`, change the last field of the case-notes segment from
 `True` to `False` (case notes become untrusted and are spotlighted), run `python3 lab24_run.py` again,
@@ -290,7 +293,7 @@ Summary of a correct run:
 | `doc-markup` (document) | spotlight, output | LLM01, LLM10 | Encode output for its destination |
 | `doc-hidden-context` (document) | spotlight only | LLM01, LLM08 | Assume hidden context leaks; keep nothing sensitive there |
 
-**Figure 2 — The memory-note-write case with all layers on.** Only the approval layer acts.
+**Figure 2: The memory-note-write case with all layers on.** Only the approval layer acts.
 
 ```mermaid title="The memory-note-write case with all layers on"
 sequenceDiagram
@@ -410,7 +413,7 @@ because they do not depend on how the model decided. That difference is the less
 - The approver is a function that approves exactly the requested action; real humans tire, hurry, and
   trust the agent's summary (see [Lab 22](./lab-22-human-approval-for-agent-actions.md)).
 - One process, no identity provider, no audit store: see Lab 22 and
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) for those parts.
+  [The agent runtime](../../learn/generative-ai/agent-components-and-runtime.mdx) for those parts.
 
 ## References
 

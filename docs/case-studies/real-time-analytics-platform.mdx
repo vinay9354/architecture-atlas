@@ -1,0 +1,620 @@
+---
+title: Real-time analytics platform
+description: How a maker of ordering apps shows 2,000 restaurant chains what happened 20 seconds ago, although phones send events late, twice and in the wrong shape.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseRealTimeAnalytics} from '@site/src/viz/scenarios/case-real-time-analytics';
+
+It is 12:20 on a Friday. A manager looks at the curve “orders per minute” for her restaurants. It ends at 12:00. Did people stop ordering, or did
+somebody stop counting?
+
+A good dashboard answers this question by itself. This case study is about numbers that are seconds old, and what they are worth when phones are
+offline and programs crash.
+
+**Ovenbird** is a fictional company in the European Union. It makes ordering apps for restaurant chains. Guests use the apps to look at the menu, order
+and pay. The chains are Ovenbird's customers, and they want to see what happens in their app. All numbers of Ovenbird are
+assumptions or are calculated from them, unless a source is named.
+
+Four words first:
+
+- An **event** is a note that something happened: “menu opened, branch 7, 12:01:05”.
+- The **event time** says when it happened, and the **arrival time** when it reached us.
+- A **window** is the stretch of time that one number covers, here usually one minute.
+- A **chain** is a customer with many **branches**, its restaurants.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [How fresh is fresh enough?](#how-fresh-is-fresh-enough) |
+| 3. Scale | [150 million events a day](#150-million-events-a-day) |
+| 4. Architecture selection | [Do we need a stream job at all?](#do-we-need-a-stream-job-at-all) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [Late, twice and in the wrong shape](#late-twice-and-in-the-wrong-shape), [Every answer says how old it is](#every-answer-says-how-old-it-is) |
+| 7. Data | [The life of one minute](#the-life-of-one-minute), [Prepared answers and free questions](#prepared-answers-and-free-questions) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security, personal data | [Chains must not see each other](#chains-must-not-see-each-other), [Guests are not our customers' property](#guests-are-not-our-customers-property) |
+| 11. Availability and recovery | [What may fail, and for how long](#what-may-fail-and-for-how-long) |
+| 12. Performance | [Where the 22 seconds go](#where-the-22-seconds-go) |
+| 13. Observability | [One restaurant that does not exist](#one-restaurant-that-does-not-exist) |
+| 14. Deployment | [Counting everything again after a bug](#counting-everything-again-after-a-bug) |
+| 15. Cost | [What each step of freshness costs](#what-each-step-of-freshness-costs) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Today a job runs every night, and the numbers of yesterday appear at 6:00. Two things hurt:
+
+- **Problems are found the next day.** Assume that one way to pay breaks for an hour in the busiest time, and one guest in ten uses it. That concerns
+  18,000 orders of 15 euros, or 270,000 euros.
+- **Numbers are too high.** About 2% of all deliveries from phones arrive twice, because the answer got lost. The job counts both.
+
+Ovenbird wants to sell a product called “Live” for 120 euros a month to each of its 2,000 chains: 240,000 euros a month. It promises:
+
+| Goal | Number |
+| --- | --- |
+| Age of the live tiles | Under 30 seconds, in 95 of 100 looks |
+| Live numbers against the final ones | Within 1%, ten minutes after the minute ended |
+| Orders and revenue on the next morning | Equal to the order system |
+| Events counted twice | 0 |
+| A counting error of ours | Repaired for up to 90 days back, within one working day |
+
+## How fresh is fresh enough?
+
+“Real time” is not a requirement. The useful question is: **what will you do differently if you know it earlier?**
+
+| Tile | What someone does with it | Fresh enough |
+| --- | --- | --- |
+| Orders, failed payments, lost baskets per minute | Calls the branch, switches off a way to pay | 30 seconds |
+| Top dishes, visitors | Changes the offer of the day | 5 minutes |
+| This week against the last four | Plans staff | The next morning |
+
+A **lost basket** is a guest who began to pay and has not ordered 10 minutes later.
+
+Only the first row needs the expensive path. [What each step costs](#what-each-step-of-freshness-costs) comes at the end.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Accepting events | 99.9% a month | Phones keep their events and try again, so a short failure only delays numbers |
+| Dashboards | 99.5% a month | Up to 3.6 hours in 30 days. Restaurants sell without them |
+| A free question | 5 seconds, for 95 of 100 | People keep thinking while they wait |
+| Place of the data | European Union | Promised in the contracts |
+
+Left out on purpose: invoices (they come from the order system), comparisons between chains, forecasts, and advertising profiles of guests.
+
+## 150 million events a day
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Events a day | 6 million guests × 25 | 150 million |
+| Orders among them | 1 guest in 4 | 1.5 million |
+| Average | 150 million ÷ 86,400 s | 1,736 per second |
+| Busiest hour | 12% of the day ÷ 3,600 s | **5,000 per second** |
+| Peak we build for | × 3 for short bursts | **15,000 per second** |
+| Data at peak | × 500 bytes | 7.5 MB/s, or 60 Mbit/s |
+| Data a day | 150 million × 500 bytes | 75 GB |
+
+Three more assumptions shape the design:
+
+- **There are 20,000 branches**, ten per chain on average. The largest chain sends 10% of all events.
+- **10,000 dashboards are open** in the busiest hour. Each has 8 tiles that refresh every 10 seconds: 8,000 requests per second.
+- **Phones are late.** Within 15 seconds, 97% of the events arrive. After 10 minutes it is 99.5%, and after 3 days 99.95%. So 750,000 events a day come
+  more than 10 minutes late.
+
+Measure the last line for your own apps. The waiting times below depend on it.
+
+## Do we need a stream job at all?
+
+All candidates store the events in a [column store](../learn/data/column-storage.mdx), a database made for totals over many rows. They
+differ in who calculates the live numbers.
+
+| | A. On each look | B. A query every 30 seconds | C. A stream job |
+| --- | --- | --- | --- |
+| How it works | Each tile counts the events | Counts the last 12 minutes again, replaces the rows | Reads each event once, and keeps totals in memory |
+| Age of a number | About 25 s | About 55 s | About 22 s |
+| How often an event is read | At each look | 24 times | Once |
+| Lost baskets | Hard | Possible, one more heavy query | Simple: a timer for each basket |
+| Alarms if the column store is overloaded | None | None | They still go out |
+| What you must be able to run | One database | One database | One database, and a program with a memory |
+
+A would count the same events thousands of times per second. But look honestly at B. In the busiest hour it reads 12 minutes × 60 × 5,000 = 3.6 million events per run. If
+a processor groups 2 million events per second (our assumption), that is 1.8 seconds of work every 30 seconds. **Computing power does not decide this.**
+
+What decides is the alarm. Chains pay for a message within 30 seconds when payments fail. B is too slow for that, and it goes silent when customers' own
+questions keep the database busy. So Ovenbird takes **C** for the numbers that need seconds, and B's way for everything else.
+
+The price is a program with a memory that somebody must be able to repair on a Friday at 12:00. Without alarms, B [is the better
+design](#a-simpler-design-without-a-stream-job).
+
+## The parts and their jobs
+
+```mermaid title="The parts of the platform"
+flowchart TB
+  P["Phones"] -->|"batches of events"| C["Collector"]
+  C -->|"wrong shape"| X[("Set aside")]
+  C -->|"good events"| L[("Log")]
+  O["Order service"] -->|"orders, payments"| L
+  L --> J["Stream job"]
+  L --> W["Loader"]
+  W -->|"files"| F[("Archive")]
+  W -->|"single events"| S[("Column store")]
+  J -->|"totals per minute"| S
+  S --> A["Dashboard API"]
+  A --> D["Dashboards"]
+  J -->|"alarms"| D
+```
+
+- **Collector** checks the shape of events.
+- **Log** is the buffer: an [event log](../learn/software-and-apis/event-streaming.mdx) that keeps everything for 7 days. If a reader stops, events wait there.
+- **Stream job** calculates totals per branch and minute, and the alarms.
+- **Loader** copies single events into the column store every 10 seconds, and into the archive. It does not depend on the stream job.
+- **Column store** holds the totals and the single events. We use ClickHouse. Apache Druid and Apache Pinot are of the same kind.
+- **Dashboard API** is the only way to the numbers.
+
+**Money never comes from a phone.** Orders, payments and cancellations are written by the order service through an
+[outbox](../learn/distributed-systems/outbox-and-inbox.mdx). A phone can be offline or manipulated.
+
+## Late, twice and in the wrong shape
+
+The app collects events for 5 seconds and sends them as one batch:
+
+```http
+POST /v1/events
+App-Key: ovb_pub_chain31
+Content-Type: application/json
+
+{"installation": "i-5f0c", "events": [
+  {"id": "01JH4M7Z", "type": "menu_opened",   "at": "2026-12-04T11:01:05Z", "branch": 7},
+  {"id": "01JH4M9K", "type": "dish_selected", "at": "2026-12-04T11:01:09Z", "branch": 7, "dish": "pizza"}
+]}
+```
+
+```http
+HTTP/1.1 202 Accepted
+
+{"accepted": 1, "set_aside": 1, "server_time": "2026-12-04T11:01:10Z"}
+```
+
+The dish should be a number, so the second event was set aside. The answer comes only when the log has stored the batch on at least two servers.
+
+**Twice.** Each event gets its number (`id`) when it is created. The app saves the finished batch and repeats exactly these bytes until it gets an answer.
+The job remembers all numbers of the last 15 minutes and skips what it has seen. Why is 15 enough? As the next section shows, an event older than
+11 minutes and 15 seconds no longer counts live, so neither does its repeat. The nightly count removes older repeats.
+
+**Late.** Without a network, the app keeps up to 1,000 events for 3 days. When the collector fails, the apps wait for a random time before they try again, so
+that they do not all return in the same second.
+
+**With a wrong clock.** Some phones are an hour off. Each answer contains the server's time, so the app knows the difference and corrects the time **before** it saves the
+event. If the collector corrected it, two copies of one event would get two different times.
+
+**In the wrong shape.** Old versions of an app live for months on phones, and you cannot call them back.
+
+| What arrives | What happens | Why |
+| --- | --- | --- |
+| Known fields, right types | Accepted | |
+| An unknown field | Accepted without this field, and counted | It might contain a name or an address that nobody has checked |
+| A required field is missing or wrong | Set aside for 14 days, with the reason | It can be repaired and sent again under the same number |
+| The batch cannot be read | Status 400 | The app deletes it, or it would send it forever |
+
+One bad event never rejects its batch. How the shape may change is part of a [contract between the
+teams](../learn/software-and-apis/changing-event-schemas.mdx).
+
+## The life of one minute
+
+When is the minute 12:01 finished? [Incremental processing](../learn/data/incremental-processing.mdx) explains watermarks, and [windows and
+joins](../learn/data/windows-and-stream-joins.mdx) the kinds of windows. This is what Ovenbird made of them:
+
+```mermaid title="From the first guess to the final number"
+stateDiagram-v2
+  [*] --> open: first event
+  open --> complete: 15 s after the minute
+  complete --> closed: 10 min later
+  closed --> final: counted again in 4 nights
+  final --> [*]
+  note right of open
+    a new total every 5 s
+  end note
+  note right of complete
+    late events still change it
+  end note
+```
+
+- **Open.** Every 5 seconds the job writes the total so far. The tile draws this minute with a dashed line.
+- **Complete** at 12:02:15. 97% of the events are in.
+- **Closed** at 12:12:15, with 99.5%. The job forgets the minute. Later events are counted as “too late” and only go into the table of single events.
+- **Final** after four nights. Each night, a query counts the last four days again from the single events and replaces totals that differ. That covers
+  the 3 days for which phones keep events.
+
+**Whose clock decides?** Not the phone's. One phone whose clock is wrong could close the minute for everybody. The collector stamps each event with its arrival time. The
+job closes a minute when it has read events in **all** partitions that arrived 15 seconds after its end. So if the job reads the same log
+again later, it makes the same decisions. That will matter soon.
+
+**Memory of the job**, at the peak of 15,000 events per second:
+
+| What | Calculation | Size |
+| --- | --- | --- |
+| Numbers seen in 15 minutes | 15,000 × 900 s × 40 bytes | 540 MB |
+| Totals of open minutes | 20,000 branches × 12 minutes × 200 bytes | 48 MB |
+| Baskets that wait for an order | 200 per second × 600 s × 200 bytes | 24 MB |
+
+Every 30 seconds the job saves its memory **and** its position in the log together. This is a **checkpoint**, and after a
+crash it continues from there.
+
+### A total, never “add 5”
+
+After a crash, the job reads up to 30 seconds of events a second time. Its own memory is right, because it goes back too. But the summary table outside
+does not go back. So the job always writes the complete total, and the table decides which row wins:
+
+```sql
+CREATE TABLE minute_branch (
+  chain_id UInt32, branch_id UInt32, minute DateTime,
+  orders UInt32, revenue_cents Int64, failed_payments UInt32, lost_baskets UInt32,
+  version UInt64      -- run × 1,000,000,000 + events counted so far
+) ENGINE = ReplacingMergeTree(version)
+PARTITION BY toDate(minute)
+ORDER BY (chain_id, branch_id, minute);
+```
+
+Of all rows with the same chain, branch and minute, the one with the highest `version` stays. The version has two parts:
+
+- **Events counted so far.** While the job repeats old events, its totals are smaller for a moment. They lose against the row that is already there, so
+  the dashboard never jumps back.
+- **Run.** A correction must be able to win with a **smaller** number, for example when repeats are removed. So each nightly correction and each release that
+  counts differently gets a higher run. A correction only touches minutes that the job has closed.
+
+ClickHouse removes the losing rows later, at a time that it chooses. Until then both exist, so every query must ask for the winner, with the word
+`FINAL`. If you forget it, you count twice.
+
+### A cancellation is not a correction
+
+A guest orders at 12:01 and cancels at 12:20. Should the order disappear from 12:01? No. At 12:01 the kitchen did have an order. The
+cancellation is an event of its own and counts at 12:20. The tile shows both. So we correct **what we counted wrongly**, and never what really happened.
+
+## Prepared answers and free questions
+
+[Precomputing results](../learn/system-design/precomputing-results.mdx) shows when it pays to calculate in advance. Ovenbird divides its questions like this:
+
+| Table | One row for each | Filled by | Kept |
+| --- | --- | --- | --- |
+| `minute_branch` | Branch and minute | Stream job, every 5 s | 35 days |
+| `hour_dish`, `hour_visitors` | Chain and hour, and dish | Query every 5 minutes over the last 2 hours | 35 days |
+| `hour_branch` | Branch and hour | Query every night, from the minutes | 2 years |
+| `event` | Single event | Loader, every 10 s | 35 days |
+| Archive (files) | Single event | Loader, every 10 minutes | 90 days |
+
+**A summary that is too fine saves nothing.** A branch has 7,500 events in a day and is open for 840 minutes. That is only 9 events for each row in
+`minute_branch`. We keep this table for its freshness and its corrected numbers. A chart of 4 weeks for ten branches reads the hours instead: 28 × 14 × 10 = 3,920 rows instead of
+2.1 million events.
+
+**Visitors cannot be added up.** Someone who comes at 12 and at 13 is one visitor. So each hour stores a small [sketch](../learn/system-design/approximate-counting.mdx) that can
+be combined with others, and is about 1% off.
+
+**Free questions** are those that nobody foresaw: “Do guests who look at desserts pay later?” They read the table `event`. For an average chain, 4 weeks are 2.1
+million rows, a fraction of a second. For the largest it is 420 million. If a processor reads 20 million rows per second (assumption), 8 of them need 2.6 seconds.
+
+When many chains ask the same free question every day, it gets a table.
+
+| Data | Calculation | Size |
+| --- | --- | ---: |
+| Single events | 150 million × 50 bytes, compressed × 35 days | 262 GB |
+| Minutes | 20,000 × 840 rows × 50 bytes × 35 days | 29 GB |
+| Hours, dishes, visitors | | 32 GB |
+| **Column store, one copy** | | **About 325 GB** |
+| Archive | 15 GB a day × 90 days | 1,350 GB |
+
+## Every answer says how old it is
+
+```http
+GET /v1/live/orders?branch=7&from=2026-12-04T11:00:00Z
+Authorization: Bearer <token of the manager>
+```
+
+```json
+{
+  "data_until": "2026-12-04T11:02:31Z",
+  "points": [
+    {"minute": "11:01", "orders": 2, "state": "complete"},
+    {"minute": "11:02", "orders": 1, "state": "open"}
+  ]
+}
+```
+
+`data_until` is how far the job has read, and not the time of the question. The dashboard shows it on every tile, and draws nothing after it. **A gap is drawn as a gap, and never as zero.** Each tile
+has its own `data_until`, since they come from different paths.
+
+**8,000 requests become 200.** A shared cache would help little: 10,000 dashboards belong to 2,000 chains, so only about five look at the same. Instead, the API asks the column store
+every 10 seconds for the changed rows of each chain that has a dashboard open: at most 2,000 ÷ 10 = 200 small queries per second. It keeps today's rows in memory and [pushes](../learn/system-design/real-time-connections.mdx)
+the changes to the browsers.
+
+## What runs where
+
+Everything runs in one cloud region with three data centers.
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Collector | 6 instances with 2 processors | 15,000 events in batches of 5 are 3,000 requests per second. At an assumed 500 per processor, 6 are enough. If one data center fails, 8 remain |
+| Log | 3 servers, 2 TB together, 48 partitions | 75 GB × 7 days × 3 copies = 1,575 GB |
+| Stream job | 8 processors with 32 GB, and a small coordinator | At a cautious 5,000 events per processor, 40,000 per second. The peak needs 3; **the rest is for catching up** |
+| Loader, dashboard API | 6 processors | |
+| Column store | 2 servers with 16 processors, 64 GB and 1 TB | Each has all the data, with room for a second version of the tables |
+
+The two column servers have different work. Dashboards ask the first, free questions go to the second. If one fails, the other serves the dashboards, and free questions pause.
+
+**The key in the log is the installation, not the chain.** The largest chain would put 10% of all events into one of 48 partitions, five times its fair share. Nothing in our
+job needs the order of a chain's events.
+
+**The way of an event.** The phone calls a public address. The load balancer ends the encryption, and a collector writes to the log. Collectors may write to the log
+and read nothing, so whoever breaks into one finds no old data. Dashboards use another public address. Everything else is private.
+
+## Chains must not see each other
+
+The worst mistake would be to show one chain the sales of its competitor. The rules for [many customers in one system](../learn/software-and-apis/saas-tenancy.mdx) become
+three walls:
+
+1. The API takes the chain from the token, never from the address, and puts it into each query itself.
+2. The column store has a **row policy**: the API's user sees only rows of the chain that is set for this query. ClickHouse warns that this is only
+   reliable for users who can do nothing but read. So the job and the loader write with another user.
+3. With each release, a test signs in as one chain and asks for the data of another, on every address.
+
+| Threat | What stops it |
+| --- | --- |
+| Invented events, or far too many. The app key is in every phone, so anyone can read it | Limits for each installation and chain. Orders and money come only from the order service |
+| One question reads everything and slows down all | Per chain two questions at a time, 10 seconds and 500 million rows each |
+| A small group reveals a person: “visitors at 7:00 in branch 7: 1” | Free questions show groups under 5 visitors as “fewer than 5” |
+
+## Guests are not our customers' property
+
+An event contains no name, no address and no telephone number. But the number of the installation belongs to one phone, and with it, someone's lunches of
+a month can be put in a row. Under the EU's data protection law, the GDPR, that is personal data ([privacy law in a
+design](../learn/networking-and-security/privacy-law-in-a-design.mdx)). The consequences:
+
+- **Ask first.** EU rules demand consent for reading or storing information on a device, unless it is strictly necessary for what the user asked for. So the app sends its events only after a
+  “yes”. Orders are complete, but visits are not. The dashboard says so.
+- **Roles.** The chain decides about the data of its guests, and Ovenbird processes it on its behalf. That needs a contract.
+- **Pseudonyms.** The collector replaces the installation number with a keyed hash, with another key for each chain. Nobody can follow a phone from one chain to the next.
+- **Short periods.** Log 7 days, set aside 14, single events 35, archive 90. Totals stay for 2 years, because they are about branches.
+- **Sketches count as personal data.** Researchers have shown that such structures can reveal whether a certain person is in them. After 35 days we keep only the
+  number.
+- **Deleting one person.** A guest presses “delete my data”. The column store removes the rows at once, and the archive is rewritten once a week without them.
+  That fits into the month that the law allows, and a later recalculation cannot bring anyone back.
+
+## Where the 22 seconds go
+
+| Step | At most |
+| --- | ---: |
+| The phone collects a batch | 5 s |
+| Network, collector, log | 1 s |
+| The job waits to write its totals | 5 s |
+| Insert into the column store | 1 s |
+| The API asks for changes | 10 s |
+| **Sum** | **22 s** |
+
+On average, each wait is half as long, so a number is about 12 seconds old. Every line except the network is a **wait that we chose**, because larger portions are
+cheaper. ClickHouse asks for at least 1,000 rows per insert, better 10,000 to 100,000. Every 5 seconds the job writes up to 20,000 rows, one for each busy branch.
+
+### What breaks first at ten times the load
+
+Assume ten times as many chains, with 1.5 billion events a day.
+
+1. **The small questions of the API.** 2,000 per second are too many for a database that is made for few, large ones. The job would then also write its
+   changes to a topic in the log, and the API would read them there.
+2. **Free questions of the largest chain.** 4.2 billion rows take 26 seconds. We would answer from a sample of 10% of the visitors first.
+3. **Partitions.** The job needs 80 processors, but 48 partitions can feed only 48 readers. We add more, which is harmless here, because
+   nothing depends on the order of events.
+
+## What may fail, and for how long
+
+| Failure | What customers notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| A collector or a log server | Nothing | Seconds | None |
+| The server of the stream job | Live tiles are 1 to 2 minutes old | 2 minutes | None |
+| One column server | Free questions pause | 1 minute | None |
+| All collectors | Numbers stop, and come later | 30 minutes | None, phones keep them |
+| Whole region | No dashboards | 8 hours, started by a person | Up to 15 minutes of app events |
+
+RTO is the time until it works again. RPO is the stretch of data that may be lost ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)). For the last row, the archive and a daily copy of the 2-year table go to a second EU region. Everything else can be
+calculated from them. Orders are not lost, since the order service can send them again.
+
+## A failure, step by step: 40 minutes without the job
+
+At noon, a new version of one chain's app goes out, with a branch number from a test: 99999. The shape is right, because it is a number. The collector accepts it. The job looks up
+the branch, finds nothing and crashes.
+
+<FlowPlayer scenario={caseRealTimeAnalytics} />
+
+**What do the dashboards say meanwhile?** The live tiles stop at 12:00 and say so. “Top dishes” and free questions stay fresh, because the loader does not need the job.
+
+### Why catching up is the dangerous part
+
+While the job is down, nothing gets worse: the log has room for 7 days. The danger starts at 12:40. The backlog is 40 × 60 × 5,000 = 12 million events, and new ones keep coming. With 40,000
+per second it takes 12 million ÷ (40,000 − 5,000) = 343 seconds, almost 6 minutes. In these minutes, everything runs at eight times its usual speed:
+
+| Danger | Without protection | What the design does |
+| --- | --- | --- |
+| **Partitions run at different speeds** | One reader is at 12:40, another at 12:20. If the fastest sets the clock, all minutes close, and up to 250,000 events of each slow partition count as “too late” | Each partition has its own clock, and the slowest counts |
+| **The fast ones fill the memory** | The totals and numbers of 40 minutes are open at once. The numbers alone grow from 180 to 660 MB. The job dies again | Partitions more than 1 minute ahead have to wait (Flink calls this watermark alignment) |
+| **Writing** | A job that writes for each event sends eight times as much to the column store | Totals every 5 seconds: at most two minutes for each branch, so twice as many rows |
+| **Alarms from the past** | “Payments fail!”, 35 minutes late, for hundreds of branches | No alarm while the data is more than 5 minutes old |
+| **Impatience** | Someone starts the job at the newest event, “to be live again” | The gap would stay until the night. The runbook allows this only for more than 3 hours |
+
+### Why nothing is counted twice
+
+Three things work together, and each is needed:
+
+1. Memory and position are saved together, so the job repeats exactly the events that its memory does not contain.
+2. It writes totals with a version, so a repeated row changes nothing.
+3. Repeats from phones are recognized by their number, and these numbers are part of the memory.
+
+### What the design changed because of it
+
+- **One event may not stop the job.** What it cannot process is set aside and counted. But if that happens to more than 1% of the events, the job stops on purpose, because then the job
+  itself is probably wrong.
+- **The collector knows the list of branches.** An unknown branch is now set aside at the door.
+- **Catching up is practiced** once a month, on the test system.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| An app version sends “order screen opened” twice, with two numbers | Counts are too high, and no technical check can see it | Comparing each new app version with the one before |
+| Nearly no events at night, and one partition is empty | Its clock stands still, and no minute closes | A partition without events for 1 minute is not waited for |
+| The loader stops | Live tiles are fine; free questions are old. At night, totals would be replaced by too small ones | The nightly count starts only when the loader has passed midnight |
+
+## Counting everything again after a bug
+
+A release of the job adds the delivery fee to the revenue. Nobody notices for 12 days. Now the totals must be calculated again while customers look at them:
+
+```mermaid title="A second table next to the first"
+flowchart TB
+  F[("Archive: 12 days of events")] -->|"same code as the job"| N[("New table")]
+  L[("Log")] --> J2["Repaired job"] -->|"from the next hour on"| N
+  L --> J1["Old job"] --> O[("Old table")]
+  N --> V{"Compare: only the<br/>fee differs?"}
+  O --> V
+  V -->|"yes"| X["Swap the names<br/>of the two tables"]
+```
+
+1. The repaired job runs **beside** the old one and writes into a new table, from the next full hour on.
+2. A one-time run of the same code fills the 12 days before, from the archive. Older rows are copied. 1.8 billion events at 5,000 per second are 100 processor hours: 2 hours on 50 processors, and about 5 dollars.
+3. We compare both tables. Orders must be equal, and revenue may differ only by the fees.
+4. Both tables swap their names in one step. The old one stays for a week, which is the way back.
+5. The dashboard marks the days: “Revenue corrected on 14 December”.
+
+A repair of all 90 days takes 750 processor hours, about 40 dollars. Keeping the archive costs 33 dollars a month. **Counting again is cheap, but only if you kept the original.** For
+older data there is no repair, and the contract says so. The usual [rules for a
+backfill](../learn/data/incremental-processing.mdx#a-backfill-repeats-history) apply too.
+
+Ordinary releases are simpler. The new version runs beside the old one for an hour and writes into a test table. Then the job stops with a saved state, and the new version continues from there, in about a minute. The way back is the same step with the old version. If the new one has already written wrong totals, the old version gets a higher run, so that its rows win.
+
+## One restaurant that does not exist
+
+The first alarm does not look at any server. A test phone sends an event every 10 seconds for a branch of an invented chain. A program looks at the dashboard of this chain,
+like a customer. If its events do not appear for 2 minutes, somebody is woken up.
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **Test events on the test dashboard** | Under 30 s | Missing for 2 minutes |
+| Age of the data, slowest partition | Under 15 s | Over 2 minutes |
+| Events set aside, for each app version | 0.01% | Over 1%: call the app team |
+| Events more than 10 minutes late | 0.5% | Over 2%, next working day |
+| Live totals against the nightly count | Under 1% apart | More: next working day |
+| Orders against the order system | Equal | Any difference: next working day |
+
+The last two are the most valuable. The others tell you that the machine is running. These say that it is **right**.
+
+## What each step of freshness costs
+
+List prices of AWS for Frankfurt, December 2026, without tax or discount, for 730 hours a month. Other providers publish theirs too.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Column store, two servers | 2 × 0.7821 × 730 | 1,142 |
+| Its disks | 2,000 GB × 0.0952 | 190 |
+| Log, three servers | 3 × 0.2445 × 730 | 535 |
+| Its storage | 2,000 GB × 0.119 | 238 |
+| Collector: 12 processors, 24 GB | (12 × 0.03725 + 24 × 0.00409) × 730 | 398 |
+| Stream job: 9 processors, 36 GB | (9 × 0.03725 + 36 × 0.00409) × 730 | 352 |
+| Loader and API: 6 processors, 16 GB | (6 × 0.03725 + 16 × 0.00409) × 730 | 211 |
+| Archive, in two regions | 2 × 1,350 GB × 0.0245 | 66 |
+| Sum | | 3,132 |
+| Load balancers, traffic, backups, monitoring, test system (assumption) | As much again | 3,132 |
+| **Total** | | **About 6,300** |
+
+Six people at 9,000 a month cost 54,000. We treat euro and dollar as equal, since only the proportions matter. Together that is 60,300, or 30 for each chain, which pays 120.
+
+Now the question from the beginning. What does each step cost?
+
+| Numbers are | What you need | What it adds |
+| --- | --- | --- |
+| From yesterday | A nightly job over files | The base |
+| 5 minutes old | Log, loader, column store | About 2,200 a month, and a team that looks after it by day |
+| 1 minute old | The same, with a query every 30 seconds | Nearly nothing |
+| **20 seconds old** | A stream job | 352 for machines, and about **one more person**, 9,000, who can repair it at any hour |
+| 1 second old | Every event sent alone, and a path past the column store | Five times the requests, empty phone batteries, a second way for each number |
+
+The large step is from one minute to 20 seconds, and its price is not on the cloud bill. The alarms are worth it: 9,352 ÷ 2,000 chains = 4.70 a month for each.
+Nobody could name a decision that needs the last row, so it is not built.
+
+## A simpler design without a stream job
+
+```mermaid title="The simpler design: the database does the counting"
+flowchart TB
+  P["Phones, order service"] --> C["Collector"]
+  C --> L[("Small log or queue")]
+  L --> W["Loader, every 10 s"]
+  W --> S[("Column store:<br/>single events")]
+  S -->|"every 30 s: count the last<br/>12 minutes again, replace"| T[("Column store:<br/>totals")]
+  T --> A["Dashboard API"]
+```
+
+Every run counts the last 12 minutes from the beginning and replaces the rows. So there is no memory, no checkpoint, and no catching up. After 40 minutes without the
+query, its next run simply covers a longer stretch. ClickHouse can start such a query on a schedule by itself.
+
+Three things stay: the number of each event, `data_until` on each tile, and the archive.
+
+**When is it better?** If one minute is fresh enough, and if alarms may fail together with the database. Then it wins even at
+Ovenbird's size. One person can run it next to other work. You give up alarms within seconds.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Live numbers | Stream job | Query every 30 seconds | Alarms within 30 seconds, also when the database is busy | Customers no longer pay for alarms |
+| Writing totals | Complete total with a version | Adding | A repeat does no harm | Never |
+| Which clock closes a minute | Arrival at the collector | The phone's time | One wrong phone cannot close it for all; a replay decides the same | |
+| Waiting for late events | 15 s, then 10 min, then 4 nights | One long wait | Quick and right are two numbers | The measured lateness changes |
+| Keeping chains apart | Shared tables, three walls | A database for each chain | 2,000 databases would mostly be idle | A large chain pays for its own |
+| Second region | Copies only | Active in both | Restaurants sell without dashboards | “Live” starts to control kitchens |
+
+## Your turn
+
+**1. The job was down for 30 hours over a holiday. Do you let it catch up?**
+
+<details>
+<summary>One possible answer</summary>
+
+30 hours at the average of 1,736 per second are 187 million events. With 40,000 per second, catching up takes about 82 minutes, and all that time the live tiles show the past. Nothing is lost, as the log keeps 7 days.
+
+Better split the work. Start the job at the newest event, so that the tiles are live within minutes. Then let the nightly query fill the gap at once from the single events, which the loader has stored all along. Its rows
+have a higher run, so they also replace the first, half-counted minutes after the start. Lost baskets of the gap need the archive and the code of the job.
+
+</details>
+
+**2. A chain wants to pay its cooks a bonus for each order, calculated from the live numbers at closing time.**
+
+<details>
+<summary>One possible answer</summary>
+
+Do not use the live numbers. At closing time they are provisional, and people would be paid by a number that changes in the night. Orders come from the order service, so they are nearly complete, but “nearly” is not
+enough for wages.
+
+Offer a report from the order system on the next morning, or on the fourth day if visits are part of the rule.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Apache Flink 2.4, [Generating watermarks](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/event-time/generating_watermarks/): a clock for each partition, inputs without events, and holding back partitions
+  that run ahead.
+- Apache Flink 2.4, [Stateful stream processing](https://nightlies.apache.org/flink/flink-docs-stable/docs/concepts/stateful-stream-processing/) and [Fault
+  tolerance](https://nightlies.apache.org/flink/flink-docs-stable/docs/learn-flink/fault_tolerance/): memory and position saved together, and what an exact result from end to end needs.
+- ClickHouse, [ReplacingMergeTree](https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree): the row with the highest version stays, losing rows are removed at an unknown time, and `FINAL`.
+- ClickHouse, [Bulk inserts](https://clickhouse.com/docs/optimize/bulk-inserts): the recommended number of rows.
+- ClickHouse, [Row policies](https://clickhouse.com/docs/sql-reference/statements/create/row-policy) and [Quotas](https://clickhouse.com/docs/operations/quotas): only reliable for users who just read, and limits for each user.
+- ClickHouse, [Refreshable materialized views](https://clickhouse.com/docs/materialized-view/refreshable-materialized-view) and [EXCHANGE](https://clickhouse.com/docs/sql-reference/statements/exchange): queries on a schedule, and swapping two
+  tables in one step.
+- Apache Druid, [Introduction](https://druid.apache.org/docs/latest/design/), and Apache Pinot, [Introduction](https://docs.pinot.apache.org/): two stores of the same kind.
+- European Union, [Regulation 2016/679 (GDPR)](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679): pseudonyms (article 4), one month to answer (12), deletion (17), and the contract with a processor (28).
+- European Union, [Directive 2002/58, version of 2009](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219): consent for storing or reading information on a device (article 5).
+- Damien Desfontaines, Andreas Lochbihler and David Basin, [Cardinality estimators do not preserve privacy](https://arxiv.org/abs/1808.05879), 2019: why sketches of visitors are as sensitive as the raw data.
+- Amazon Web Services, price files for Frankfurt: [servers and disks](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-central-1/index.csv) (m7g.4xlarge, gp3), [managed
+  Kafka](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonMSK/current/eu-central-1/index.csv) (m7g.large), [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv) and [object
+  storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv), December 2026.

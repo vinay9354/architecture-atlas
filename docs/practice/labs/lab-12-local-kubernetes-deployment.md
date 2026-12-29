@@ -23,16 +23,17 @@ to explain, from what you saw, what each of those objects promises and where the
 
 ## Concepts practiced
 
-- Pods, Deployments, ReplicaSets, Services, probes, requests and limits, PDBs, topology spread
-  constraints, node drains
-  ([Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx)).
+- Pods, Deployments, ReplicaSets, and Services
+  ([Kubernetes: pod, deployment, service](../../learn/cloud-and-platforms/kubernetes.mdx)).
+- Liveness versus readiness, limits, graceful shutdown, node drains, and PDBs
+  ([Healthy pods and safe releases](../../learn/cloud-and-platforms/kubernetes-health-and-rollouts.mdx)).
+- Requests and topology spread constraints
+  ([How Kubernetes chooses a node](../../learn/cloud-and-platforms/kubernetes-scheduling.mdx)).
 - Multi-stage image builds, non-root images, read-only root file systems
-  ([Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx)).
+  ([Building a small and safe image](../../learn/cloud-and-platforms/building-container-images.mdx)).
 - NetworkPolicy default deny and allow rules, the cluster DNS
-  ([Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx)).
-- Liveness versus readiness, and graceful shutdown
-  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
-- Zones as failure domains ([High availability design](../../learn/reliability-and-operations/high-availability.mdx)).
+  ([Networking and storage in Kubernetes](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx)).
+- Zones as failure domains ([High availability in numbers](../../learn/reliability-and-operations/high-availability.mdx)).
 
 ## Prerequisites
 
@@ -86,7 +87,7 @@ delete the cluster when you finish (Step 9).
 
 ## Exercise
 
-### Step 1 — Run the stub without Kubernetes
+### Step 1: Run the stub without Kubernetes
 
 ```bash
 POD_NAME=local-stub NODE_NAME=laptop python3 app/tracking_stub.py
@@ -107,7 +108,7 @@ ready. Stop the server with `kill -TERM` and call `/readyz` within two seconds: 
 before the process exits. Kubernetes uses exactly these two signals, differently: a failed liveness
 probe restarts the container; a failed readiness probe only takes the Pod out of the Service.
 
-### Step 2 — Create the cluster
+### Step 2: Create the cluster
 
 ```bash
 kind create cluster --config kind-cluster.yaml
@@ -118,7 +119,7 @@ You should see four Ready nodes, the three workers in zones a, b, and c. kind se
 the kubelet's node labels; `topology.kubernetes.io/zone` is the same well-known label a managed
 Kubernetes service puts on nodes in a real availability zone.
 
-### Step 3 — Build the image and load it into the nodes
+### Step 3: Build the image and load it into the nodes
 
 ```bash
 docker build -t tracking-stub:0.1.0 .
@@ -130,7 +131,7 @@ produced. kind nodes cannot see your local Docker images, so `kind load` copies 
 node's container runtime. The manifests use the exact tag `0.1.0` with `imagePullPolicy:
 IfNotPresent`, so the kubelet uses the loaded copy instead of trying Docker Hub.
 
-### Step 4 — Apply the manifests
+### Step 4: Apply the manifests
 
 ```bash
 kubectl apply -k manifests/
@@ -143,7 +144,7 @@ Namespace first. Check that the three `tracking-stub` Pods are on three differen
 `kubectl -n atlas-tracking-lab describe pod <one of them>` and find the probes, the limits, and the
 events showing the readiness probe failing once during the 3-second warm-up.
 
-### Step 5 — Port-forward and curl
+### Step 5: Port-forward and curl
 
 ```bash
 kubectl -n atlas-tracking-lab port-forward svc/tracking-stub 8080:80
@@ -154,7 +155,7 @@ curl -s localhost:8080/shipments/AM-1001
 The `served_by` field now names a real Pod and node. Port-forward attaches to one Pod behind the
 Service when it starts, so repeated requests usually show the same Pod.
 
-### Step 6 — Test the NetworkPolicy from inside the cluster
+### Step 6: Test the NetworkPolicy from inside the cluster
 
 ```bash
 kubectl -n atlas-tracking-lab exec allowed-client -- python /app/probe.py http://tracking-stub/shipments/AM-1001
@@ -172,7 +173,7 @@ v0.24.0 release notes), and the v0.33.0 kindnetd source still wires it in. The s
 policy dataplane to fail open, so if the blocked client gets a 200, policy is not being enforced:
 see Troubleshooting before drawing conclusions.
 
-### Step 7 — Delete a Pod and watch it come back
+### Step 7: Delete a Pod and watch it come back
 
 ```bash
 kubectl -n atlas-tracking-lab get pods -l app.kubernetes.io/name=tracking-stub -w
@@ -183,7 +184,7 @@ kubectl -n atlas-tracking-lab delete pod <the Pod on atlas-lab12-worker>
 Watch a new Pod appear at once with a new name, show `0/1` during warm-up, then `1/1`. Note which
 node it lands on and explain why (hint below).
 
-### Step 8 — Drain nodes and watch the PDB
+### Step 8: Drain nodes and watch the PDB
 
 ```bash
 kubectl drain atlas-lab12-worker --ignore-daemonsets --delete-emptydir-data
@@ -203,7 +204,7 @@ kubectl uncordon atlas-lab12-worker atlas-lab12-worker2
 kubectl -n atlas-tracking-lab get pods -o wide
 ```
 
-### Step 9 — Clean up
+### Step 9: Clean up
 
 ```bash
 kind delete cluster --name atlas-lab12
@@ -211,7 +212,7 @@ kind delete cluster --name atlas-lab12
 
 ## Expected output
 
-The stub's own output from Step 1 was captured by the author:
+Real output of the stub from Step 1:
 
 ```text
 $ curl -s -w " %{http_code}\n" localhost:8080/readyz
@@ -222,8 +223,8 @@ $ curl -s -w " %{http_code}\n" localhost:8080/shipments/AM-1001
 {"carrier": "carrier-a", "estimated_delivery": "2026-11-24", "last_scan_at": "2026-11-21T09:00:00Z", "served_by": {"node": "laptop", "pod": "local-stub"}, "shipment_id": "AM-1001", "status": "IN_TRANSIT"} 200
 ```
 
-For Steps 2-9 the output below is the **expected shape, not captured by the author**; it is an
-**illustrative example** written from the manifests, and names, IPs, and ages will differ:
+Steps 2-9 were not run for this page. The output below is an **illustrative example** written from
+the manifests; names, IPs, and ages will differ:
 
 ```text
 # ILLUSTRATIVE, not captured
@@ -234,7 +235,7 @@ tracking-stub-6d9c7b5f4d-8wz7n   1/1     Running   0          40s   10.244.2.2  
 tracking-stub-6d9c7b5f4d-qm4tl   1/1     Running   0          40s   10.244.3.2   atlas-lab12-worker3
 ```
 
-**Figure 1 — What the lab builds.** The kind cluster as Docker containers on your machine, with one
+**Figure 1: What the lab builds.** The kind cluster as Docker containers on your machine, with one
 replica per zone, the Service in front, and the allow rules between the clients and the stub.
 
 ```mermaid title="What the lab builds"
@@ -365,11 +366,11 @@ NetworkPolicy is enforced by the CNI, so verify that yours enforces it.
 
 | Source | Type | Checked |
 |---|---|---|
-| [kind Quick Start](https://kind.sigs.k8s.io/docs/user/quick-start/) — Kubernetes SIGs | Official documentation (cluster creation, `kind load`) | 2026-11-21 |
-| [kind Configuration](https://kind.sigs.k8s.io/docs/user/configuration/) — Kubernetes SIGs | Official documentation (multi-node config, node labels, default CNI) | 2026-11-21 |
-| [kind v0.24.0 release notes](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0) — GitHub | Release notes (NetworkPolicy support in kindnetd) | 2026-11-21 |
-| [kind v0.33.0 release notes](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0) — GitHub | Release notes (pinned version and node image digest) | 2026-11-21 |
-| [Pod Topology Spread Constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/) — Kubernetes | Official documentation (`maxSkew`, `nodeTaintsPolicy`) | 2026-11-21 |
-| [Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/) — Kubernetes | Official documentation | 2026-11-21 |
-| [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/) — Kubernetes | Official documentation (default deny, node traffic exception) | 2026-11-21 |
-| [Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/) — Kubernetes | Official documentation | 2026-11-21 |
+| [kind Quick Start](https://kind.sigs.k8s.io/docs/user/quick-start/), Kubernetes SIGs | Official documentation (cluster creation, `kind load`) | 2026-11-21 |
+| [kind Configuration](https://kind.sigs.k8s.io/docs/user/configuration/), Kubernetes SIGs | Official documentation (multi-node config, node labels, default CNI) | 2026-11-21 |
+| [kind v0.24.0 release notes](https://github.com/kubernetes-sigs/kind/releases/tag/v0.24.0), GitHub | Release notes (NetworkPolicy support in kindnetd) | 2026-11-21 |
+| [kind v0.33.0 release notes](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0), GitHub | Release notes (pinned version and node image digest) | 2026-11-21 |
+| [Pod Topology Spread Constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/), Kubernetes | Official documentation (`maxSkew`, `nodeTaintsPolicy`) | 2026-11-21 |
+| [Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/), Kubernetes | Official documentation | 2026-11-21 |
+| [Network Policies](https://kubernetes.io/docs/concepts/services-networking/network-policies/), Kubernetes | Official documentation (default deny, node traffic exception) | 2026-11-21 |
+| [Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/), Kubernetes | Official documentation | 2026-11-21 |

@@ -1,0 +1,586 @@
+---
+title: Application in several regions
+description: How a booking service for clinics runs in six regions on three continents, gives every record exactly one owner, and moves customers away from a region that is slow but not dead.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseMultiRegion} from '@site/src/viz/scenarios/case-multi-region';
+
+It is nine in the morning in Leipzig. A physiotherapist books the next appointment for a patient, and the screen turns a small wheel. The data center is
+not down. Every light there is green. It just needs four seconds for what usually takes four milliseconds, and 30,000 other therapists look at the same wheel.
+
+There is a second region with a copy of everything. Do we switch? And if we do, and the first one wakes up a minute later, who is in charge of Thursday, 10:30?
+
+**Osier** is a fictional company that rents out software to physiotherapy clinics in Europe, the United States and Australia: calendar, patient files, reminders, and an app
+in which patients tick off their exercises. All its numbers on this page are assumptions or are calculated from them, unless a source is named.
+
+Five words first:
+
+- A **region** is a place with its own data centers, far enough from the next one that they rarely fail together.
+- An **area** is a part of the world that a customer's patient data may not leave. Osier has three, with two regions each.
+- A **customer** is a clinic company, with one clinic or fifty.
+- A **group** is 250 customers who share one database. Groups are what we move.
+- The **owner** of a group is the one region that may change its data at this moment.
+
+[Reads and writes in several regions](../learn/system-design/multi-region-reads-and-writes.mdx) explains the four basic designs, and [Write
+conflicts](../learn/distributed-systems/write-conflicts.mdx) what happens without an owner. The [ticketing case study](./multi-region-disaster-recovery.md) is about one region
+that disappears. Here, all regions work all day, and the hard questions are what lives where and how it moves.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [Three reasons to leave the first region](#three-reasons-to-leave-the-first-region) |
+| 2. Requirements | [What it must do, and what it leaves out](#what-it-must-do-and-what-it-leaves-out) |
+| 3. Scale | [365 requests per second, on average](#365-requests-per-second-on-average) |
+| 4. Architecture selection | [One owner for each customer](#one-owner-for-each-customer) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [A booking has three answers, and sometimes none](#a-booking-has-three-answers-and-sometimes-none) |
+| 7. Data | [Which data gets which home](#which-data-gets-which-home), [Moving a customer](#moving-a-customer-to-another-continent) |
+| 8. and 9. Infrastructure, networking | [Room for the neighbor](#room-for-the-neighbor), [Three doors to the right region](#three-doors-to-the-right-region) |
+| 10. Security | [How patient data leaks out of an area](#how-patient-data-leaks-out-of-an-area) |
+| 11. Availability and recovery | [Who may become the owner](#who-may-become-the-owner), [the failure](#a-failure-step-by-step-slow-not-gone) |
+| 12. Performance | [A booking waits for the neighbor](#a-booking-waits-for-the-neighbor) |
+| 13. Observability | [Ask the users, not the servers](#ask-the-users-not-the-servers) |
+| 14. Deployment | [Never both regions of an area in one day](#never-both-regions-of-an-area-in-one-day) |
+| 15. Cost | [What the second region really costs](#what-the-second-region-really-costs) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## Three reasons to leave the first region
+
+Clinics pay 29 euros a month for each therapist. With 105,000 therapists, that is 3.05 million euros a month. Today everything runs in one region in the Netherlands. Three things hurt:
+
+- **Contracts.** Clinics in the United States and Australia pay 43% of the fees, 1.3 million euros a month. Their new contracts say that patient data must stay in their
+  part of the world.
+- **Distance.** A message from Sydney to the Netherlands and back takes 265 ms. Opening the calendar needs three calls, one after the other, and 20 ms of work for each: 3 × (265 + 20) = 855 ms.
+- **One basket.** Last year the region failed for three hours on a Monday morning, and every clinic in the world stood still.
+
+Two of them have cheaper answers. One combined call instead of three brings the calendar in Sydney to 285 ms. A standby region would soften the third problem.
+**Only the first one forces us to run in several places.** The others then cost a modest extra, which we calculate at the end.
+
+| Goal | Number |
+| --- | --- |
+| Opening the calendar, for 95 of 100 requests | Under 300 ms in every area |
+| A region fails completely or halfway | Affected clinics can book again within 15 minutes |
+| Confirmed bookings that are lost or made twice | 0 |
+| Patient data outside its area | None, backups and logs included |
+
+## What it must do, and what it leaves out
+
+Clinics manage calendars and patient files. Patients book, cancel, and keep an exercise diary on their phones. All clinics use one library of exercises with texts and videos.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Bookings possible, for each customer | 99.95% a month | That allows 21.6 minutes in 30 days, so one region failure of 15 minutes fits |
+| A booking from inside the area | Under 200 ms | The patient is standing at the desk |
+| Exercise diary | Accepted at all times | Nothing can contradict an entry |
+| Data lost when a region fails | No confirmed booking or note | A missing appointment is noticed when the patient is at the door |
+
+Left out on purpose: one calendar across two areas, billing of health insurers, and automatic switching of a whole region.
+
+## 365 requests per second, on average
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Therapists in a group | 250 customers × 30 | 7,500 |
+| Appointments a day in a group | × 12 | 90,000 |
+| Requests a day in a group | × 25 (search, book, open, write, remind) | 2.25 million |
+| Busiest hour | 15% of the day ÷ 3,600 s | 94 per second |
+| Peak we build for | × 2 for short bursts | **188 per second** |
+| New data a day in a group | 90,000 × 3 KB | 270 MB |
+| After three years, then to an archive in the same area | × 1,095 days | 296 GB, or 1.2 GB for each customer |
+
+| Area | Regions | Groups | Customers | Peak |
+| --- | --- | ---: | ---: | ---: |
+| Europe | **West** (Netherlands), **North** (Ireland) | 8 | 2,000 | 1,500 per second |
+| United States | **East** (Virginia), **Central** (Iowa) | 4 | 1,000 | 750 per second |
+| Australia | **Sydney**, **Melbourne** | 2 | 500 | 375 per second |
+| Together | 6 | 14 | 3,500 | |
+
+14 × 2.25 million requests a day are 365 per second on average. **One region could carry all of it.** Osier does not spread out because it is big, but because its customers are far
+apart and their contracts differ.
+
+## One owner for each customer
+
+| | A. One region writes, the others hold copies to read | B. One database that spans all regions | C. Every customer has a home |
+| --- | --- | --- | --- |
+| Patient data stays in its area | No | Yes, if each row is tied to an area | Yes, it is never anywhere else |
+| Booking from Sydney | 265 ms of travel | Fast, if the row lives there | Fast |
+| Surviving the loss of a region | Switch everything | By itself, with full copies in three regions of each area | Switch the groups of that region |
+| One mistake can hit | Everybody | Everybody: it is one system | One group, or one region |
+| What the team must learn | Little | A new kind of database | Moving groups, moving customers |
+
+A fails at the first requirement. Between B and C, two things decided. B needs a majority of copies, so to survive a region it needs three regions in each area, nine in total. And
+Osier's data divides perfectly: **no appointment ever involves two customers.**
+
+**C wins.** It is a [cell design](../learn/system-design/cell-based-architecture.mdx) whose cells can change their region. B would be right if records of different customers had to change together.
+
+## Which data gets which home
+
+This is the heart of the design. For each kind of data we asked three questions. Does a rule cover several records at once? Can two people change it at the same moment, and both be right?
+May it leave the area?
+
+| Data | Rule | Home | If its region fails |
+| --- | --- | --- | --- |
+| Appointments | A therapist has one patient at a time | **One owner:** the region of the customer's group | Waits for the move, up to 15 minutes |
+| Patient files, notes, sign-in data | Two people edit the same file | **One owner,** the same | The same |
+| Exercise diary | None. Each entry has one author | **Either region of the area,** merged | Nothing: the phone uses the other region |
+| Exercise library, holidays, prices | Few editors, no personal data | **Written in West, copied to all six** | Readable everywhere, not editable |
+| Web names of customers, and their group | A name exists once in the world | **Written in West, copied to all six** | Everything works, but no new customers |
+| Which region owns a group | Exactly one, always | **The register,** one for each area | A majority of three places decides |
+| Free times shown in a search | A hint that may be old | **Cache,** in each region | Calculated again |
+
+### Why an appointment needs one owner
+
+The database itself prevents double bookings. PostgreSQL can refuse two rows whose times overlap:
+
+```sql
+CREATE TABLE appointment (
+  id           uuid PRIMARY KEY,
+  customer_id  int NOT NULL,
+  therapist_id int NOT NULL,
+  during       tstzrange NOT NULL,     -- from, until
+  state        text NOT NULL,
+  EXCLUDE USING gist (therapist_id WITH =, during WITH &&) WHERE (state <> 'canceled')
+);
+```
+
+This rule sees the rows of one database. If two regions accepted bookings for the same therapist and compared them later, both patients would already have a
+confirmation. No merge repairs that. So there is one owner, and everybody else asks it.
+
+### Why the diary does not
+
+A patient notes: “Tuesday, knee bends, done, pain 3 of 10”. Nobody else writes this entry, and it can't contradict another. So each region of the area accepts it, and passes it to
+the other one within seconds. The merge has three rules:
+
+1. The phone gives each entry its number. The same number twice is one entry.
+2. A correction carries a higher version, and the highest one stays. Only one person edits, so little can go wrong.
+3. **A deletion always wins.** Its number is kept for 90 days without the content, so that a late copy can't bring the entry back.
+
+The therapist's comment on an entry belongs to the patient file, which has an owner. Mixing the two would turn easy data into hard data. And “written anywhere” ends at the border of the area: a diary
+about pain is health data.
+
+## The parts and their jobs
+
+```mermaid title="Three areas, and the little that they share"
+flowchart TB
+  G["Shared by all: exercise library,<br/>web names and groups.<br/>No patient data"]
+  subgraph EU["Europe"]
+    W["West<br/>owns 1 to 4"] <-->|"copies"| N["North<br/>owns 5 to 8"]
+  end
+  subgraph US["United States"]
+    E["East<br/>owns 9, 10"] <-->|"copies"| C["Central<br/>owns 11, 12"]
+  end
+  subgraph AU["Australia"]
+    S["Sydney<br/>owns 13"] <-->|"copies"| M["Melbourne<br/>owns 14"]
+  end
+  G -->|"copied to"| EU
+  G -->|"copied to"| US
+  G -->|"copied to"| AU
+```
+
+There is no arrow between two areas. Inside an area, it looks like this:
+
+```mermaid title="Inside one area: group 1 and its copy"
+flowchart TB
+  U["Clinic or patient"] -->|"name leads to West"| GW["Gateway West"]
+  U -.->|"if West does not answer"| GN["Gateway North"]
+  GW --> AW["Program West"]
+  GN --> AN["Program North"]
+  AW --> DW[("Group 1<br/>owner")]
+  AN --> DN[("Group 1<br/>copy")]
+  DW -->|"every change, before confirming"| DN
+  R["Register: West, North<br/>and a third place"] -->|"right for 30 s"| DW
+```
+
+- **Gateway.** It ends the encryption, checks the signed pass that a user gets at sign-in and that both regions accept, looks up the customer's group, and passes the request to the owner.
+- **Program.** One application, the same everywhere. It serves whatever groups its region owns.
+- **Group database.** One PostgreSQL server for each group, and one complete copy of it in the other region of the area.
+- **Register.** A tiny, reliable store, such as etcd. For each group it holds the owner, a number that rises with each change of owner, and whether the copy is complete.
+  It needs [a majority of three places](../learn/distributed-systems/consensus-with-raft.mdx). The third is another region in the area. It stores group numbers and encrypted backups.
+- **Directory.** The list “web name, group”. Every region has it on its own disk, so no request depends on another continent.
+
+We run PostgreSQL ourselves, on virtual machines. A managed service would save work, but Azure's, for example, updates its copies in other regions a little late. Our promise “no confirmed booking is
+lost” needs complete copies.
+
+## Three doors to the right region
+
+A clinic opens `movewell.osier.example`. How does the request find the owner?
+
+1. **The name.** It points to the name of the group, and that points to a region. Moving a group changes one entry, not 250. The answer is valid for 60 seconds.
+2. **The gateway.** Some phones hold on to an old address or an open connection for longer. If a request arrives in the wrong region, the gateway forwards it to the owner. In Europe that costs 17 ms.
+3. **The database.** Only the owner of the group accepts changes.
+
+The first two are hints that may be wrong for a while. **Only the third decides.** That is why nobody has to worry about slow DNS during a move.
+
+The app also knows the gateways of both regions in its area. After two failed attempts it tries the other one, in case the gateway itself is the sick part.
+
+We do not steer by “the nearest region”. A German patient on holiday in Sydney is far from home, and so is her file. She waits 265 ms for a click, a few times a year. Pictures, videos and
+program files contain nothing personal, so they come from a nearby [content delivery
+network](../learn/system-design/content-delivery-network.mdx).
+
+The gateways are the only public addresses. Programs, databases and the register talk over private networks, with certificates on both sides.
+
+## A booking has three answers, and sometimes none
+
+```http
+POST /v1/appointments
+Host: movewell.osier.example
+Idempotency-Key: 5c1e-0930-a7
+
+{"therapist": 4711, "patient": 88120, "from": "2027-01-14T10:30+01:00", "minutes": 30}
+```
+
+| Answer | Meaning | What the app does |
+| --- | --- | --- |
+| 201 | Booked, and both regions have it | Shows it as confirmed |
+| 409, with the next free times | Someone was faster | Offers the other times |
+| 503, `group_moving`, `Retry-After: 10` | The owner is changing right now | Waits, then repeats with the same key |
+| Nothing | **Not known** | Repeats with the same key, then tries the other region |
+
+The [key](../learn/distributed-systems/idempotency-and-delivery.mdx) is stored in the group's database, in the same transaction as the appointment. So it travels with the copy. A clinic that got no answer from
+West can ask North, and North knows whether the booking exists.
+
+Diary entries use another call, `PUT /v1/diary/entries/{number}`. Any gateway in the area takes it, even while the group is moving.
+
+## Who may become the owner
+
+Each owner has a [lease](../learn/system-design/locks-and-leases.mdx): its right lasts for 30 seconds and is renewed every 10. The [ticketing study](./multi-region-disaster-recovery.md) shows such a switch in detail. Here there are 14
+owners instead of one, and they change often. Four rules keep this safe:
+
+1. **Confirm only what the neighbor has.** A booking counts when the copy in the other region has saved it. After a switch, the new owner takes nothing from the old one, so the old one can't confirm
+   anything. This works even if its clock is wrong or its programs hang.
+2. **Only a complete copy may take over by itself.** If the neighbor is unreachable, the owner first has the register note “copy incomplete”, and then works alone. From that moment the copy can only take over if
+   a person accepts the loss and has locked the old owner out.
+3. **The number goes along.** Each owner has a higher number than the last. Whoever receives something from a group, such as the copy or the reminder service, refuses a lower one.
+4. **One group switches automatically, many do not.** A broken server moves its group within about a minute. If a second group in the same region wants to follow within 10 minutes, the automatic stops and calls a person.
+
+Rule 4 replaces something that we do not have: there is no second copy inside the same region. A broken server and a broken region are handled by the same move. That saves one server for each
+group, and it has a side effect that is worth more: **the emergency procedure is used all the time.** In each area, one group changes sides every week, on a working day. A planned move needs no
+waiting for the lease and takes about 10 seconds.
+
+The price: after an emergency move, a group has no complete copy until a new one is built. Its log of changes, which goes to the third place every minute, is then the only protection.
+
+| Failure | What users notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One program server | Nothing, or one repeated request | Seconds | None |
+| One database server | One group can't book | About 1 minute | None |
+| A region, gone or slow | Its groups can't book; the diary works | 15 minutes, started by a person | None |
+| Both regions of an area | That area stands still | 1 day, from the third place | Up to 1 minute |
+
+RTO is the longest time until it works again, RPO the longest stretch of data that may be lost ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)). Look at the last row. Europe could take over for Australia much faster, but the contract forbids it. Customers should hear that
+before they sign.
+
+## Room for the neighbor
+
+Suppose one processor handles 50 requests per second and is then 70% busy. Europe's peak of 1,500 needs 30 processors. If West fails, North must have all 30, running. Starting servers during a region failure is a
+bad plan, because [everyone else tries the same](../learn/reliability-and-operations/failure-containment.mdx).
+
+The total depends on how many regions may help each other:
+
+| Who helps | Each region must carry | All regions together |
+| --- | --- | --- |
+| Two regions in an area | All of the area | 2.0 × what is needed |
+| Three regions in an area | Half | 1.5 × |
+| All six regions of the world | A fifth | 1.2 × |
+
+The last row looks tempting. When clinics open in the Netherlands, it is night in Virginia, and the servers there are idle. But patient data may not go to them. **The border takes away
+the cheapest spare capacity.** So we pay 2.0, but only for the programs. The databases have a complete copy anyway.
+
+| In each region | West, North | East, Central | Sydney, Melbourne |
+| --- | ---: | ---: | ---: |
+| Program servers | 8 | 4 | 2 |
+| Database servers (owners and copies) | 8 | 4 | 2 |
+| Gateway, cache, register and monitoring | 3 | 3 | 3 |
+| **Servers with 4 processors and 16 GB** | **19** | **11** | **7** |
+
+That makes 74 servers in six regions, and a third place with a small one in each area.
+
+## A booking waits for the neighbor
+
+| Part of a booking | Europe | United States | Australia |
+| --- | ---: | ---: | ---: |
+| Between user and region, there and back (assumption) | 10 | 10 | 10 |
+| Gateway, sign-in, group | 5 | 5 | 5 |
+| Check the rule and insert | 5 | 5 | 5 |
+| Save on disk | 2 | 2 | 2 |
+| **Wait for the copy in the other region** | **17** | **29** | **15** |
+| **Sum in milliseconds** | **39** | **51** | **37** |
+
+From Sydney to the Netherlands, the same booking takes 277 ms, even without waiting for a copy. The distances are medians published by Microsoft.
+
+A person does not notice the waiting. A program that saves a thousand rows one by one does: in the United States, it would wait 29 seconds. So imports save 500 rows at a time.
+
+### What breaks first at ten times the load
+
+Ten times as many customers are 140 groups, and each is as large as today. So no database gets busier. Three other things break:
+
+1. **The evacuation takes too long.** West would own 40 groups. One every two minutes would take 80 minutes. The tool must move eight at a time, which needs 10.
+2. **Work by hand.** Nobody can look after 140 databases. A program must compare and repair them.
+3. **The largest customer.** A chain with 8,000 therapists fills a whole group. Beyond that, its clinics must be divided.
+
+## Moving a customer to another continent
+
+This is the risky migration of the project: 1,500 customers leave the Netherlands while their clinics work. The same tool later empties groups that are too full.
+
+```mermaid title="A customer moves from group 2 to group 13"
+sequenceDiagram
+  participant T as Move tool
+  participant O as Group 2, West
+  participant N as Group 13, Sydney
+  participant D as Directory
+  T->>O: copy the customer, note the position
+  O->>N: 1.2 GB, then every new change
+  Note over O,N: hours or days, clinics keep working
+  T->>O: at 3:00 in Sydney, stop changes
+  O->>N: last changes, compare the counts
+  T->>D: customer is in group 13
+  T->>N: open
+  O-->>N: late requests get "moved"
+```
+
+- **Copying** takes about 95 seconds for an average customer at 100 Mbit/s, and almost an hour for one with 40 GB. Nobody notices.
+- **The pause** is the time between “stop” and “open”. We aim for less than a minute, in the clinic's night. If it takes more than five, the tool gives up and opens the old home again.
+- **The old home knows that the customer has left,** because this is written in its own database. A gateway with an old directory can't create a second owner.
+- **The way back** stays open for three days, because changes also flow from the new home to the old one. The customer must agree to that. After 14 days the old copy is deleted, and 35 days later the last backup
+  that contains it. Only then may we say that the data is no longer in Europe.
+
+The first ten customers move one at a time, small ones first. Then 50 move each night, so 1,500 need about 30 nights. Numbers of patients and appointments are [unique in the whole
+world](../learn/system-design/unique-ids.mdx) from the beginning. With counters that start at 1 in each group, two customers could not be put together.
+
+## How patient data leaks out of an area
+
+Everybody thinks of the main database. These are the side doors:
+
+| Side door | What closes it |
+| --- | --- |
+| Logs and error reports go to one central place | Each area has its own store. The world-wide dashboard gets numbers only |
+| Someone in the American support team opens a European file | Support belongs to an area. The customer opens access for one hour, and it is recorded |
+| Text messages and emails pass through a provider elsewhere | A provider for each area; reminders contain the time and the clinic, never the treatment |
+| A new storage is created in the wrong region | The cloud account of an area can only use the regions of that area |
+
+In the second row, nothing is copied. Still, the guidelines of the European Data Protection Board contain an example in which remote access by a company outside the EU counts as a transfer. [Privacy law in a
+design](../learn/networking-and-security/privacy-law-in-a-design.mdx) says more.
+
+Three more threats belong to this design:
+
+- **Whoever controls the directory controls where customers go.** Moving a group or a customer needs two people, except in the prepared emergency command, which can only move groups to the neighbor.
+- **A stolen key** opens one area only, because each has its own.
+- **One clinic reads the data of another.** 250 customers share a database, so the database checks the customer of every row itself ([row-level
+  rules](../learn/software-and-apis/saas-tenancy.mdx)).
+
+## Ask the users, not the servers
+
+Researchers at Microsoft describe a kind of failure that they call **gray failure**: users suffer, but the monitoring sees nothing, because the two look at different things.
+
+| Signal, for each group | Normal | Alarm |
+| --- | --- | --- |
+| **Bookings that succeed within 2 seconds, measured by the apps** | 99.9% | Under 95% for 3 minutes |
+| Test booking from outside, every 30 seconds, for a clinic that does not exist | Succeeds | Three failures in a row |
+| Time until the copy confirms | 17, 29 or 15 ms | More than 200 ms for 2 minutes |
+| Copy marked as incomplete | No | Yes, for more than 5 minutes |
+| Bytes between two areas, except the shared data | 0 | Anything else |
+
+The first row is the first alarm to build. It is measured by the app and sent to **both** regions, because a sick region may also fail to report that it is sick.
+
+Then compare neighbors. If both get slow, a common supplier is a likely cause, and moving would not help. If only one does, move first and search later.
+
+## Never both regions of an area in one day
+
+A new version takes four days to go around the world. In each region, it starts on one server and gets compared with the others for an hour.
+
+| Day | Regions | Groups that get it |
+| --- | --- | ---: |
+| Monday | Melbourne | 1 |
+| Tuesday | Central | 2 |
+| Wednesday | North, Sydney | 5 |
+| Thursday | West, East | 6 |
+
+One rule shaped this table: **two neighbors never get a new version on the same day.** The neighbor is the emergency exit. If the new version is bad in North, its groups move to West, where the old one still runs. That only works if both versions can use the
+same tables, so [changes to the database](../learn/cloud-and-platforms/releasing-safely.mdx) are made in two releases: first add, later remove.
+Urgent repairs take the same road within hours.
+
+The most dangerous change is not a program. It is the shared data, because it reaches all six regions in seconds. A wrong directory could close every clinic at once. So each region checks a new directory before using it. If more
+than 50 customers have changed, it keeps the old one and calls for help.
+
+## What the second region really costs
+
+The prices are list prices of Azure without tax or discount, from its price service in December 2026, for 730 hours a month. Other providers publish theirs too. This is Europe:
+
+| Part, for West and North | Calculation | USD a month |
+| --- | --- | ---: |
+| Servers | 19 × (0.230 + 0.214) × 730 | 6,158 |
+| Disks | 8 × 512 GB × (0.00013 + 0.00011) × 730 | 718 |
+| Changes sent to the copies | 8 groups × 24 GB × 0.02 | 4 |
+| **Sum** | | **6,880** |
+
+Is that twice the price of one region? No. A single region needs spare parts too, because one of its three data centers can fail. Two centers must then carry the peak, and each group still needs a second
+database server:
+
+| | Servers, one region | Servers, two regions | More servers | USD more a month |
+| --- | ---: | ---: | ---: | ---: |
+| Europe | 31 | 38 | 23% | 897 |
+| United States | 17 | 22 | 29% | 924 |
+| Australia | 10 | 14 | 40% | 789 |
+| Together | 58 | 74 | 28% | 2,611 |
+
+So the machines are cheap, and Europe's copy traffic costs 4 dollars. The bill is elsewhere:
+
+| All six regions | A month | Share of the fees |
+| --- | ---: | ---: |
+| Servers, disks, copies | 13,221 | 0.4% |
+| Third places, logs, backups, videos, test systems (assumption: as much again) | 13,221 | 0.4% |
+| Three people for directory, moves and releases in several areas | 27,000 | 0.9% |
+| One person for the second region of each area: register, weekly moves, drills | 9,000 | 0.3% |
+
+We treat euro and dollar as equal here, since only the proportions matter. A person costs 9,000 a month, an assumption.
+
+### Is it worth it?
+
+**Several areas:** yes, without a long calculation. Three people and the servers in two more areas cost some 36,000 a month, and keep contracts worth 1.3 million.
+
+**A second region in each area** is a closer call. Assume that a region fails badly during working hours once in three years, and that a good recovery plan needs three hours. Then Osier gives back 10% of a month's fees, and 2% of the customers in that area leave. That is
+10% ÷ 12 + 2% = 2.83% of a year's fees, every third year, so 0.94% a year.
+
+| | Expected loss a year without it | Cost a year | Result |
+| --- | ---: | ---: | --- |
+| All areas | 36.5 million × 0.94% = 345,000 | 2 × 2,611 × 12 + 108,000 = 171,000 | Worth it |
+| Australia alone | 5.2 million × 0.94% = 49,000 | 2 × 789 × 12 + 36,000 = 55,000 | Not quite |
+
+Australia carries a third of the person here, and Melbourne does not pay for itself yet. It exists anyway, because one way of working is easier than two. If you doubt our 2% or our three years, put in your own numbers.
+
+## A failure, step by step: slow, not gone
+
+It is Monday, nine o'clock, the busiest hour of the week. A fault in West's storage network makes each save take seconds.
+
+<FlowPlayer scenario={caseMultiRegion} />
+
+**Two owners?** The number and the lease are not what finally protects us. A half-dead region may miss that its right has ended. The protection is that West needs North to confirm, and North has stopped answering. What
+remains is that West may show an old calendar for some seconds.
+
+PostgreSQL has a trap here. When an owner restarts while bookings are waiting for the copy, those rows become visible as if they were confirmed. So a former owner is never simply started again. Its database is
+reset to the state of the new owner first.
+
+**Without cached data?** 30% of all requests search for free times. For 9 of 10 searches, the cache has the answer. Calculating it takes 40 ms of processor time.
+
+| One group arrives in North at the peak | Calculation | Processors needed |
+| --- | --- | ---: |
+| Searches, cache full | 56 per second × 10% × 40 ms | 0.2 |
+| Searches, cache empty | 56 × 40 ms | 2.3 |
+| Cache empty, and people click three times as often | 3 × 56 × 40 ms | **6.8** |
+| The same, but warmed up first | 3 × 56 × 10% × 40 ms | 0.7 |
+
+The database server of a group has 4 processors. Without preparation, North would have the data and still collapse under the first wave. Preparing takes 1,250 clinics × 40 ms = 50 seconds of work, so 25 seconds on two processors.
+
+**Enough room?** If all four groups arrived together, each with three times the clicks, North would face 750 + 3 × 750 = 3,000 requests per second. Its 32 processors are completely full at about 2,290. One group at a time, the worst
+moment has 1,875. Groups that are not open yet get a quick 503 from the gateway, which [costs almost
+nothing](../learn/system-design/load-shedding-and-backpressure.mdx).
+
+**What the design changed because of it:**
+
+- The first draft had one database for each region. All customers of West would have moved in one jump. Now there are groups.
+- The first draft moved traffic when a health check failed. In this story, it would never have failed. Now the alarm comes from bookings, and a person decides.
+- The first draft let the cache fill itself. Now a group opens only when it is warm.
+
+One group needs about 65 seconds: 35 until the lease has surely ended, 5 to switch, 25 to warm up. The last one opens at 09:13. It could not book for 13 minutes, within the promised 15. We needed 6 of them to
+notice and decide, and practice can shorten those.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| The link between West and North breaks, and both live | Neither can confirm bookings | Both still reach the third place. The register marks the copies as incomplete, and both work alone |
+| A reminder job in the old region wakes up | Patients could get two messages | It sends its old number and is refused; the message provider also gets a key for each reminder |
+| A customer move stops halfway | Data in two places | The directory was not changed, so the old home is still valid; the new copy is deleted |
+
+## A simpler design: one region and a good plan
+
+Most companies with such a product need none of this.
+
+```mermaid title="The simpler design: one region, and a copy that waits"
+flowchart TB
+  U["Clinics and patients"] -->|"pictures, videos"| CDN["Delivery network"]
+  U -->|"one call per screen"| A["Program in three<br/>data centers"]
+  A --> D[("Managed database<br/>with standby")]
+  D -.->|"changes, a little late"| C[("Copy in a second region<br/>of the same area")]
+  P["Written plan,<br/>tested twice a year"] -.->|"starts programs there"| C
+```
+
+A managed database replaces ours. Recovery takes up to three hours, and the last few seconds of data may be missing ([Disaster
+recovery](../learn/reliability-and-operations/disaster-recovery.mdx)). There is no register, no moving, and one version at a time.
+
+When is it the better choice? Take a company in a single area. For two active regions it needs perhaps two more people and some servers, about 236,000 a year. With the 0.94% from above, that pays off at 236,000 ÷ 0.0094 = **25 million in yearly fees**.
+Below that, one region with a tested plan is the better business, unless three hours without the system would harm people.
+
+Two things from the big design cost almost nothing: a customer number in every table, so that customers can be moved one day, and a key for each booking.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Appointments and files | One owner for each group | Writing in every region | A double booking can't be merged away | Never |
+| Exercise diary | Both regions of the area write | The owner only | It has no rule to break, and it always works | Entries influence each other |
+| What is moved | Groups of 250 customers | Whole regions, single customers | Small enough to test, few enough to handle | A region has more than 40 groups |
+| Confirming a booking | After the other region has it | Copy a little later | Nothing is lost, and the old owner is powerless | Neighbors are farther apart than 50 ms |
+| Finding the region | By the customer's name | By nearness | Data stays where the contract says | Never, for patient data |
+| Giving up a region | A person, one group after another | Automatic | A false alarm would move thousands of clinics | Decisions regularly take longer than 5 minutes |
+| Releases | Four days around the world | Everywhere at once | The neighbor stays a safe exit | The delay holds up important repairs |
+
+## Your turn
+
+**1. Clinics sell a pass for ten treatments, valid in all clinics of the same customer. A colleague suggests storing its use like the diary, so that it always works. Is that right?**
+
+<details>
+<summary>One possible answer</summary>
+
+No. The pass has a rule that covers all its uses: never more than ten. If both regions accept the tenth treatment, the merge finds eleven, and somebody has to pay for it. So the pass belongs to the owner, next to the
+appointment. Using it can then even be part of the same transaction.
+
+If even a rare eleventh treatment is acceptable, the app may note the use during a move and check it later. The business decides that.
+
+</details>
+
+**2. A chain has clinics in Germany and Australia. It wants one account, one calendar view, and all patient data to stay in its area.**
+
+<details>
+<summary>One possible answer</summary>
+
+Make it two customers, one in each area, with a link between them. Appointments never involve both, so nothing is lost. Staff sign in to each area, or once through the sign-in service of the chain.
+
+The common view is the hard part. Numbers, such as “80% of the appointments are taken”, can be sent as sums. A calendar with names can't. A manager's browser could ask both areas and show the answers side by side. But then a
+person in one area reads data of the other, and the lawyers must look at that first.
+
+</details>
+
+**3. A hospital offers a large contract if a region failure never lasts longer than two minutes. What has to change?**
+
+<details>
+<summary>One possible answer</summary>
+
+Six of our 13 minutes are noticing and deciding, so the decision must become automatic. Then false alarms become the main danger. The rule needs several independent signals: apps, tests from outside, and a healthy neighbor.
+
+Moving one group takes about 65 seconds, and 35 of them are waiting for the lease. That leaves less than a minute to notice. So the hospital gets a group of its own that moves first, with a shorter lease. Its free times are kept warm in both regions all the time.
+
+For the other customers, the slower way with a person remains the safer one.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Microsoft, [Azure network round-trip latency statistics](https://learn.microsoft.com/en-us/azure/networking/azure-network-latency): the medians between West and North Europe (17 ms), East and Central US (29), Australia East and
+  Southeast (15), and West Europe and Australia East (265).
+- Microsoft, [Azure Retail Prices](https://prices.azure.com/api/retail/prices?$filter=armSkuName%20eq%20%27Standard_D4s_v5%27%20and%20armRegionName%20eq%20%27westeurope%27): servers of the type D4s v5 with Linux, disks of the type Premium SSD v2,
+  and traffic between regions, for all six regions.
+- Microsoft, [Read replicas in Azure Database for PostgreSQL](https://learn.microsoft.com/en-us/azure/postgresql/read-replica/concepts-read-replicas): copies in other regions are updated asynchronously.
+- PostgreSQL, [Log-shipping standby servers](https://www.postgresql.org/docs/current/warm-standby.html): a commit that waits for a copy, and what a restart does to waiting transactions.
+- PostgreSQL, [Range types](https://www.postgresql.org/docs/current/rangetypes.html): rules that refuse overlapping times.
+- Peng Huang and others, [Gray Failure: The Achilles' Heel of Cloud-Scale
+  Systems](https://www.microsoft.com/en-us/research/wp-content/uploads/2017/06/paper-1.pdf), 2017: users and failure detectors that see different things.
+- European Data Protection Board, [Guidelines 05/2021](https://www.edpb.europa.eu/system/files/2023-02/edpb_guidelines_05-2021_interplay_between_the_application_of_art3-chapter_v_of_the_gdpr_v2_en_0.pdf), version 2.0, example 11: remote access from
+  outside the EU.

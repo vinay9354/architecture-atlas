@@ -36,6 +36,7 @@ export function repeats(): string[] {
   return [...found].map(([pages, passage]) => `${pages}: ${passage}`);
 }
 
-it('repeats no long passage on two pages', () => {
+// Reads every page: give it time on a busy machine.
+it('repeats no long passage on two pages', {timeout: 60_000}, () => {
   expect(repeats()).toEqual([]);
 });

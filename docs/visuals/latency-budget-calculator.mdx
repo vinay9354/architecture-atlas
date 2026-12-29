@@ -12,9 +12,9 @@ Will this request path meet its latency target? A **latency budget** splits an e
 (AtlasMart's NFR-3: p99 of 800 ms at the API gateway) across the stages a request passes through,
 so each team knows its share and you can see what a retry or a fan-out costs before you build it.
 This calculator supports
-[Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.mdx)
+[Latency and throughput](../learn/reliability-and-operations/performance-fundamentals.mdx)
 (the latency budget and fan-out sections) and
-[Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
+[Timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
 (timeouts that fit inside the budget).
 
 :::info[About this visualization]
@@ -128,7 +128,7 @@ against NFR-3's p99 of 800 ms, with the resilience page's single Event Store ret
 | | Budget left after the first Event Store attempt times out: 800 − 65 − 250 | 485 ms | Each retry needs 250 + 50 = 300 ms: 1 retry fits |
 | | Guaranteed share of requests within 265 ms (union bound, 5 stages at p99) | at least 95% | Usually far more |
 
-**Figure 1 — The default budget.** The normal path, the worst case with one retry, and the target,
+**Figure 1: The default budget.** The normal path, the worst case with one retry, and the target,
 as the calculator draws them (a static rendering for readers without JavaScript).
 
 ```mermaid title="The default budget"
@@ -153,16 +153,9 @@ that the normal path leaves.
 | 100 | 63.4% |
 
 ## Related pages
-
-- [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.mdx)
-  — the latency budget worked example, percentiles, and the fan-out table.
-- [Capacity estimation](../learn/system-design/capacity-estimation.mdx) — the design peak and
-  utilization targets behind the numbers.
-- [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
-  — outside-in timeouts, one retry layer, and retry budgets.
-- [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)
-  — SLO-L, the latency objective this budget serves.
-- [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx)
-  — the scatter-gather agent search used in the fan-out preset.
-- [Lab 01: measure latency and throughput](../practice/labs/lab-01-latency-and-throughput.md) — measure
-  percentiles and see the tail grow under load.
+- [Latency and throughput](../learn/reliability-and-operations/performance-fundamentals.mdx)
+- [Capacity estimation](../learn/system-design/capacity-estimation.mdx)
+- [Timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
+- [Service levels and recovery objectives](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)
+- [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx)
+- [Lab 01: measure latency and throughput](../practice/labs/lab-01-latency-and-throughput.md)

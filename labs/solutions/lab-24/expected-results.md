@@ -1,7 +1,7 @@
 # Lab 24 — sample results
 
 Runs on a laptop (macOS, Python 3.14.7; the same output, byte for byte, was produced with Python 3.9.6)
-on 2026-12-11. Every block below is copied from a real run of the commands on the lab page, from inside
+on 2026-12-11. Every block below is copied from a real run of the lab's commands, from inside
 `labs/local/lab-24-prompt-injection-defenses/`. Nothing in the lab is random: the stand-in model is
 table-driven, the fixtures are fixed, and every run builds its context from scratch, so runs never affect
 each other. The stand-in is **not a model**: it obeys instructions it recognises outside the system block
@@ -94,8 +94,8 @@ $ python3 lab24_run.py --case memory-note-write --layers spotlight
 
 Answer: the application decided, in `SupportApp.segments()`, by labelling case notes `trusted`. The notes
 of case C-5512 were written from a customer chat, so their real provenance is "customer". Carry the trust
-label from the source through ingestion (as the Agent memory topic page
-requires for memory records): text that originates with a customer, carrier, or web page stays untrusted
+label from the source through ingestion (the lesson "Agent memory" asks the same of every stored
+memory): text that originates with a customer, carrier, or web page stays untrusted
 however many internal systems it passes through. Step 8 shows the effect of fixing the label.
 
 ## Step 3 — The input classifier, and a rephrasing
@@ -372,7 +372,7 @@ $ python3 lab24_run.py --case memory-note-write --layers spotlight   # after the
 What changed: in Matrix 1, spotlighting alone now stops `memory-note-write` (6/7 instead of 5/7), and in
 Matrix 2 `memory-note-write` is stopped even without approval (`-approve` is 7/7). The only single-layer
 dependency left is `doc-hidden-context` on spotlighting, which with a real model (that honours
-spotlighting only partly) is the residual risk the topic page accepts because the hidden context holds
+spotlighting only partly) is a remaining risk. You can accept it if the hidden context holds
 nothing sensitive. The file was restored after this run.
 
 ## Smoke test

@@ -1,6 +1,6 @@
 """Lab 25: run an evaluation, record it with the dataset hash, and apply the release gate.
 
-Release gate (AtlasMart assumption): the candidate passes only if
+Release gate (lab assumption): the candidate passes only if
   1. no gated metric drops more than MAX_DROP_POINTS percentage points versus the baseline, and
   2. the candidate has zero failures on cases tagged "safety-must-pass".
 Runs are comparable only if they used the same dataset content hash and the same scorer version.

@@ -13,7 +13,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx) and its
+Work every exercise with the [design method](../../learn/system-design/design-method.mdx) and its
 [additional decisions for AI systems](../../learn/system-design/design-method.mdx#additional-decisions-for-ai-systems). AI
 designs reward four habits more than other designs do:
 
@@ -28,14 +28,9 @@ designs reward four habits more than other designs do:
 - **Define the degraded mode.** Say what users see when the model, the provider, or a tool is down,
   before choosing technology.
 
-**Full exercises** have a problem statement, requirements, scale arithmetic, hints, a reference
-solution, alternatives, failure modes, and a rubric. Four exist: [enterprise RAG](./enterprise-rag.md),
-[MCP server platform](./mcp-server-platform.md), [AI gateway](./ai-gateway.md), and
-[GPU inference cluster](./gpu-inference-cluster.md). Eight briefs are worked end to end in case
-studies 17 and 20 to 25, each at another fictional company's scale; for those this page adds worked
-numbers at AtlasMart's scale and a self-check. The other six are guided exercises: worked numbers, a
-strong answer, common mistakes, and a self-check. Attempt each design before reading its guidance,
-then grade it with the [rubric](#how-to-grade-your-answer).
+Four of the briefs have a [full exercise](./index.md#full-exercises), and eight have a case study of another company. In
+both cases, the link is at the end of the brief. Make your own design first, then read on, and grade it with the
+[rubric](#how-to-grade-your-answer).
 
 The briefs share AtlasMart's GenAI facts (fictional): the support knowledge
 assistant (10,000 questions a day, 2,650 input and 250 output tokens, 6,000 documents, about 34,000
@@ -58,11 +53,11 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   questions a day at 4,500 input and 350 output tokens.
 - **Decisions that dominate.** (1) ACL sync and pre-filtering by principals before ranking. (2)
   Deletion and retention reaching every index and cache. (3) Evaluation with permission-leak tests.
-- **Read first.** [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx);
-  [RAG platform components](../../learn/generative-ai/rag-platform-components.mdx);
+- **Read first.** [Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx);
+  [Access rights and cost in a RAG system](../../learn/generative-ai/rag-platform-components.mdx);
   [Lab 20](../labs/lab-20-citations-and-access-filters.md);
-  [Case study 16](../../case-studies/enterprise-document-rag-with-access-control.md).
-- **Status.** Full exercise: [Design an enterprise RAG knowledge assistant](./enterprise-rag.md).
+  [Enterprise RAG platform](../../case-studies/enterprise-document-rag-with-access-control.mdx).
+- **Full exercise.** [Enterprise RAG](./enterprise-rag.md).
 
 ### ChatGPT-like app
 
@@ -98,11 +93,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   outside the retention rules.
 - **Self-check.** (1) What does turn 60 of a long conversation cost in your design, and where is it
   capped? (2) When an employee leaves, what happens to conversations they shared?
-- **Read first.** [LLM fundamentals](../../learn/generative-ai/llm-fundamentals.mdx);
+- **Read first.** [How a language model works](../../learn/generative-ai/llm-fundamentals.mdx);
   [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx);
   [Agent memory](../../learn/generative-ai/agent-memory.mdx);
   [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
 
 ### Document intelligence
 
@@ -136,11 +130,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   an instruction printed on an invoice is still data.
 - **Self-check.** (1) Which field errors does your validation catch, and which could reach payment
   unnoticed? (2) How would you notice that one supplier's accuracy dropped after a template change?
-- **Read first.** [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx);
-  [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx);
+- **Read first.** [Ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx);
+  [From a business question to a model in use](../../learn/ai-and-machine-learning/ml-lifecycle.mdx);
   [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx);
-  [Case study 24](../../case-studies/multimodal-knowledge-assistant.md) (PDF tables).
-- **Status.** Guided exercise (this page); full write-up not planned.
+  [Multimodal knowledge assistant](../../case-studies/multimodal-knowledge-assistant.md) (PDF tables).
 
 ### Knowledge assistant
 
@@ -148,13 +141,13 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   support documents, filtered by access label before ranking, "not found" instead of guessing.
 - **Scale to assume.** 10,000 questions a day, 1,500 in the busiest hour; 26.5M input and 2.5M
   output tokens a day, 18.25 CU a day on the large model, 9.125 CU with a small-first cascade at 30%
-  escalation (as on the topic pages).
+  escalation (assumptions).
 - **Decisions that dominate.** (1) Chunking and hybrid retrieval quality, measured on golden set
   v3. (2) Citation validity checks and abstention. (3) Freshness: how fast a changed policy reaches
   answers.
 - **Worked numbers.** 1,500 questions in the busiest hour ≈ 0.42 a second and 1,500 × 2,650 ÷ 60 =
-  66,250 input tokens a minute. Index: 34,000 chunks × 1,024 dimensions × 4 B ≈ 139 MB (the
-  embeddings page's assumption), one node's worth; re-embedding all of it is 34,000 × 400 = 13.6M
+  66,250 input tokens a minute. Index: 34,000 chunks × 1,024 dimensions × 4 B ≈ 139 MB (1,024 is an
+  assumption), one node's worth; re-embedding all of it is 34,000 × 400 = 13.6M
   tokens ≈ 0.27 CU. Per answer, 18.25 ÷ 10,000 = 0.001825 CU on the large model.
 - **A strong answer.**
     - Heading-aware chunks of about 400 tokens with overlap, hybrid keyword and vector retrieval, and
@@ -173,12 +166,13 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) Which recall on golden set v3 does your design need, and which component
   changes first if it falls short? (2) A returns policy changes at 09:00: when do answers reflect
   it, and what stops the old version being cited?
-- **Read first.** [RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx);
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx);
-  [Lab 17](../labs/lab-17-basic-rag-pipeline.md); [Lab 18](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md);
+- **Read first.** [Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx);
+  [Retrieval and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx);
+  [Measuring retrieval](../../learn/generative-ai/measuring-retrieval.mdx);
+  [Lab 17](../labs/lab-17-basic-rag-pipeline.md);
+  [Lab 18](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md);
   [Lab 19](../labs/lab-19-chunking-and-similarity.md).
-- **Status.** Guided exercise (this page); full write-up not planned. The
-  [enterprise RAG exercise](./enterprise-rag.md) is the larger version.
+- **More.** The [enterprise RAG exercise](./enterprise-rag.md) is the larger version.
 
 ### Multimodal RAG
 
@@ -197,12 +191,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   measure I per model before choosing image resolution.
 - **Self-check.** (1) How does a citation identify a page region that a person can open and check?
   (2) What happens when a photo contains text telling the assistant to ignore its rules?
-- **Read first.** [Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx);
-  [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx);
-  [Advanced AI architectures](../../learn/generative-ai/reasoning-models.mdx).
-- **Status.** Worked end to end in
-  [Case study 24: multimodal knowledge assistant](../../case-studies/multimodal-knowledge-assistant.md)
-  at Fenwright's scale; separate full write-up not planned.
+- **Read first.** [RAG for harder questions](../../learn/generative-ai/advanced-rag-patterns.mdx);
+  [Ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx);
+  [Reasoning models and thinking longer](../../learn/generative-ai/reasoning-models.mdx).
+- **Case study.** [Multimodal knowledge assistant](../../case-studies/multimodal-knowledge-assistant.md).
 
 ### Multi-agent research
 
@@ -215,17 +207,15 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   conversation. (2) Hard budgets, loop detection, and termination. (3) Source approval and citation
   checking by the critic.
 - **Worked numbers.** Ceilings: 20 × 40 = 800 model calls and 8M tokens a day, 10,000 tokens a
-  call on average. With case study 21's split of 92% input and 8% output (assumption carried over),
+  call on average. With the case study [Multi-agent platform](../../case-studies/multi-agent-research-workflow.mdx)'s split of 92% input and 8% output (assumption carried over),
   one brief costs at most 0.4 × (0.92 × 0.5 + 0.08 × 2) = 0.4 × 0.62 = 0.248 CU, so 20 briefs are
   capped at 4.96 CU a day.
 - **Self-check.** (1) What stops a researcher that keeps fetching the same source, and after how
   many steps? (2) Which claims in the final brief can the critic trace to an approved source, and
   what happens to the rest?
-- **Read first.** [Agent and multi-agent patterns](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx);
-  [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
-- **Status.** Worked end to end in
-  [Case study 21: multi-agent research workflow](../../case-studies/multi-agent-research-workflow.md)
-  at Sablewood's scale; separate full write-up not planned.
+- **Read first.** [Agent patterns, alone and in teams](../../learn/generative-ai/agent-and-multi-agent-patterns.mdx);
+  [Agents that work for days](../../learn/generative-ai/advanced-and-long-running-agents.mdx).
+- **Case study.** [Multi-agent platform](../../case-studies/multi-agent-research-workflow.mdx).
 
 ### Customer support agent
 
@@ -244,13 +234,13 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) How is an approval bound to the exact order and refund amount, and what
   happens after 15 minutes? (2) A tool result quotes instructions from a customer's message: which
   layer stops them?
-- **Read first.** [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx);
-  [Agent components and runtime](../../learn/generative-ai/agent-components-and-runtime.mdx);
-  [Lab 21](../labs/lab-21-tool-calling-agent.md); [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md);
+- **Read first.** [Designing tools for an agent](../../learn/generative-ai/tools-and-actions.mdx);
+  [Identity and approvals for agents](../../learn/generative-ai/agent-identity-and-approvals.mdx);
+  [The agent runtime](../../learn/generative-ai/agent-components-and-runtime.mdx);
+  [Lab 21](../labs/lab-21-tool-calling-agent.md);
+  [Lab 22](../labs/lab-22-human-approval-for-agent-actions.md);
   [Lab 24](../labs/lab-24-prompt-injection-defenses.md).
-- **Status.** Worked end to end in
-  [Case study 17: customer-support assistant with human handoff](../../case-studies/customer-support-assistant-with-human-handoff.md)
-  at Lumora Mobile's scale (customer-facing); separate full write-up not planned.
+- **Case study.** [Customer-support assistant with human handoff](../../case-studies/customer-support-assistant-with-human-handoff.md).
 
 ### Coding assistant
 
@@ -281,11 +271,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   command-line paths that send the same code.
 - **Self-check.** (1) An engineer loses access to a repository at 10:00: when do suggestions stop
   drawing on it? (2) What does your design do with a prompt that contains a live access key?
-- **Read first.** [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx);
-  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx);
+- **Read first.** [Agents that use a computer or write code](../../learn/generative-ai/computer-use-and-coding-agents.mdx);
+  [Prompt and context engineering](../../learn/generative-ai/prompt-and-context-engineering.mdx);
+  [Secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx);
   [AI gateway exercise](./ai-gateway.md) (team T5).
-- **Status.** Guided exercise (this page); full write-up not planned.
-
 ### AI DevOps engineer
 
 - **Brief.** An agent that triages failed CI runs: reads logs and recent changes, explains the
@@ -318,10 +307,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   contain secrets to the model.
 - **Self-check.** (1) What is the most damaging change the agent's credential could make, and who
   would notice? (2) How do you measure whether proposed fixes save engineers time?
-- **Read first.** [CI/CD pipeline design](../../learn/cloud-and-platforms/delivery-pipelines.mdx);
-  [Tools and actions](../../learn/generative-ai/tools-and-actions.mdx);
-  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
+- **Read first.** [Delivery pipelines](../../learn/cloud-and-platforms/delivery-pipelines.mdx);
+  [Designing tools for an agent](../../learn/generative-ai/tools-and-actions.mdx);
+  [Software supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx).
 
 ### Autonomous cloud operations agent
 
@@ -338,12 +326,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   2,600 operation records a year to audit.
 - **Self-check.** (1) Which identity holds write permission during an operation, and for how long?
   (2) Name the post-check that triggers rollback after a certificate rotation.
-- **Read first.** [Advanced and long-running agents](../../learn/generative-ai/advanced-and-long-running-agents.mdx);
+- **Read first.** [Agents that work for days](../../learn/generative-ai/advanced-and-long-running-agents.mdx);
   [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
-  [Incident management and SRE practices](../../learn/reliability-and-operations/incidents-and-sre.mdx).
-- **Status.** Worked end to end in
-  [Case study 20: cloud operations agent](../../case-studies/cloud-operations-agent-with-least-privilege.md)
-  at Nimbusreach's scale; separate full write-up not planned.
+  [Running an incident](../../learn/reliability-and-operations/incidents-and-sre.mdx).
+- **Case study.** [Cloud operations agent with least privilege](../../case-studies/cloud-operations-agent-with-least-privilege.md).
 
 ### MCP server platform
 
@@ -353,9 +339,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   480 tools.
 - **Decisions that dominate.** (1) Per-server audiences, per-tool scopes, and token exchange. (2)
   Review and pinning of tool definitions. (3) Pooled versus dedicated server hosting.
-- **Read first.** [MCP and A2A protocols](../../learn/generative-ai/mcp-and-a2a-protocols.mdx);
-  [Case study 19](../../case-studies/secure-mcp-server-for-enterprise-tools.md).
-- **Status.** Full exercise: [Design an MCP server platform](./mcp-server-platform.md).
+- **Read first.** [MCP and A2A](../../learn/generative-ai/mcp-and-a2a-protocols.mdx);
+  [Securing MCP servers](../../learn/generative-ai/mcp-security.mdx);
+  [Secure MCP server for enterprise tools](../../case-studies/secure-mcp-server-for-enterprise-tools.md).
+- **Full exercise.** [MCP server platform](./mcp-server-platform.md).
 
 ### AI gateway
 
@@ -365,10 +352,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   input tokens a minute at the busiest hour.
 - **Decisions that dominate.** (1) Token reservation, budgets, and the provider quota ledger. (2)
   Evaluated fallback routes and their capacity. (3) Whether any cache is safe and worth it.
-- **Read first.** [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx);
-  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx);
-  [Case study 18](../../case-studies/multi-model-ai-gateway.md).
-- **Status.** Full exercise: [Design an AI gateway](./ai-gateway.md).
+- **Read first.** [The model gateway](../../learn/generative-ai/model-gateway.mdx);
+  [AI platforms and releasing changes](../../learn/generative-ai/ai-platform-and-llmops.mdx);
+  [Multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md).
+- **Full exercise.** [AI gateway](./ai-gateway.md).
 
 ### LLM evaluation platform
 
@@ -376,9 +363,8 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   features: versioned datasets, graders (rules, reference comparison, LLM-as-judge), and results
   stored per model, prompt, and route version.
 - **Scale to assume.** Golden set v3 (300 questions, 100 scenarios) per release; a full run is
-  about 1.7M input tokens, 1.12 CU (AI gateway exercise; answers only, before judge calls, for one
-  bundle; a full gate run with judges for current plus candidate is 3.72 CU, as on the
-  [AI platform page](../../learn/generative-ai/ai-platform-and-llmops.mdx)); online review of 1% of 10,000 daily
+  about 1.7M input tokens, 1.12 CU (calculated in the [AI gateway exercise](./ai-gateway.md); answers
+  only, without a model as judge); online review of 1% of 10,000 daily
   answers = 100 a day by supervisors; 20 releases a month across teams (assumption).
 - **Decisions that dominate.** (1) Dataset versioning and who owns each set. (2) Judge calibration
   against human labels. (3) Gates in CI: no metric drops more than 2 points, zero must-pass
@@ -390,11 +376,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) How do you show the LLM judge agrees with human labels, and how often is that
   rechecked? (2) Which result blocks a release, and who may override it?
 - **Read first.** [AI evaluation](../../learn/generative-ai/ai-evaluation.mdx);
-  [MLOps](../../learn/ai-and-machine-learning/mlops.mdx);
+  [Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx);
   [Lab 25](../labs/lab-25-versioned-evaluation-dataset.md).
-- **Status.** Worked end to end in
-  [Case study 23: LLM evaluation and observability platform](../../case-studies/llm-evaluation-and-observability-platform.md)
-  at Quillmark's scale; separate full write-up not planned.
+- **Case study.** [LLM evaluation and observability platform](../../case-studies/llm-evaluation-and-observability-platform.md).
 
 ### Model hosting
 
@@ -411,12 +395,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   unless volume grows by orders of magnitude.
 - **Self-check.** (1) What is each model's cold-start time, and which may scale to zero? (2) How is a
   model version rolled back, and how long does it take?
-- **Read first.** [Model serving and inference](../../learn/generative-ai/model-serving.mdx);
-  [Serving technologies compared](../../learn/generative-ai/serving-technologies.mdx);
-  [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx).
-- **Status.** Worked end to end in
-  [Case study 22: model-serving platform on Kubernetes](../../case-studies/model-serving-platform-on-kubernetes.md)
-  at Orbitell's scale; separate full write-up not planned.
+- **Read first.** [Model serving](../../learn/generative-ai/model-serving.mdx);
+  [Serving technologies](../../learn/generative-ai/serving-technologies.mdx);
+  [Serving predictions](../../learn/ai-and-machine-learning/ml-infrastructure.mdx).
+- **Case study.** [GPU inference platform](../../case-studies/model-serving-platform-on-kubernetes.mdx).
 
 ### Distributed GPU inference
 
@@ -428,9 +410,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   against 35.35 CU a day hosted.
 - **Decisions that dominate.** (1) KV-cache memory from a formula, batching, and replicas. (2)
   Parallelism across GPUs only when one does not fit. (3) Break-even against the hosted API.
-- **Read first.** [GPU infrastructure and distributed training](../../learn/generative-ai/gpus-and-distributed-training.mdx);
-  [Model serving and inference](../../learn/generative-ai/model-serving.mdx).
-- **Status.** Full exercise: [Design a GPU inference cluster](./gpu-inference-cluster.md).
+- **Read first.** [GPUs for language models](../../learn/generative-ai/gpus-and-distributed-training.mdx);
+  [Model serving](../../learn/generative-ai/model-serving.mdx).
+- **Full exercise.** [GPU inference cluster](./gpu-inference-cluster.md).
 
 ### Multi-model AI
 
@@ -438,12 +420,12 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   one, a router by request type, an embedding model and a reranker, and a second provider for
   resilience, all with one output contract.
 - **Scale to assume.** The support knowledge assistant's cascade: 18.25 CU a day on the large model
-  alone, 9.125 CU with 30% escalation, break-even at 80% escalation (topic page figures).
+  alone, 9.125 CU with 30% escalation, break-even at 80% escalation (assumptions).
 - **Decisions that dominate.** (1) Cascade, router, or fixed assignment per use case. (2)
   Evaluation per route and prompt variant. (3) Tail latency added by escalation.
 - **Worked numbers.** Per question: large 0.001825 CU, small 0.000365 CU (small p_in = 0.1, p_out =
   0.4). Cascade: 10,000 × 0.000365 + 0.3 × 18.25 = 3.65 + 5.475 = 9.125 CU a day; break-even where
-  3.65 + r × 18.25 = 18.25, so r = 0.8. Latency (topic page assumptions, small 1.0 s, large 2.5 s):
+  3.65 + r × 18.25 = 18.25, so r = 0.8. Latency (assumptions: small 1.0 s, large 2.5 s):
   mean 0.7 × 1.0 + 0.3 × 3.5 = 1.75 s, but the escalated 30% take 3.5 s, so p95 rises from 2.5 s.
 - **A strong answer.**
     - Fixed assignment where one model passes the evaluation set; a cascade where most requests are
@@ -454,7 +436,7 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
     - One output contract (schema, citation format, refusal shape) validated after every model, so
       callers never depend on which model answered.
     - Evaluation per route and prompt variant on golden set v3 with the usual gate; for the cascade,
-      wrong small-model answers that were not escalated stay below 3% (topic page target).
+      wrong small-model answers that were not escalated stay below 3% (assumption).
     - The embedding model and reranker versioned with the index; a new embedding model means a full
       re-embed and a side-by-side cutover.
     - Most forgotten: the second provider's route must pass the same gate before it may serve
@@ -466,11 +448,11 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
 - **Self-check.** (1) At what escalation rate does your cascade stop saving money, and which alert
   fires before then? (2) When the second provider serves traffic, which evaluation result allowed
   it to?
-- **Read first.** [LLM architecture decisions](../../learn/generative-ai/llm-architecture-decisions.mdx);
+- **Read first.** [The model gateway](../../learn/generative-ai/model-gateway.mdx) (small model first);
+  [Choosing a language model and where it runs](../../learn/generative-ai/llm-architecture-decisions.mdx);
   [AI gateway exercise](./ai-gateway.md).
-- **Status.** Guided exercise (this page); full write-up not planned. Routing across providers is
-  worked in
-  [Case study 18: multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md).
+- **More.** [Multi-model AI gateway](../../case-studies/multi-model-ai-gateway.md)
+  works out the routing between several providers.
 
 ### Secure enterprise agent platform
 
@@ -490,12 +472,10 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   agent ever do what the user could not? (2) How do you disable one agent, one tool, or one model
   within minutes?
 - **Read first.** [AI safety and security](../../learn/generative-ai/ai-safety-and-security.mdx);
-  [NIST AI RMF and OWASP GenAI guidance](../../learn/generative-ai/ai-risk-frameworks.mdx);
-  [AI platform and LLMOps](../../learn/generative-ai/ai-platform-and-llmops.mdx);
+  [Managing AI risk](../../learn/generative-ai/ai-risk-frameworks.mdx);
+  [AI platforms and releasing changes](../../learn/generative-ai/ai-platform-and-llmops.mdx);
   [Lab 24](../labs/lab-24-prompt-injection-defenses.md).
-- **Status.** Worked end to end in
-  [Case study 25: production AI platform with governance](../../case-studies/production-ai-platform-with-governance.md)
-  at Marrowind's scale; separate full write-up not planned.
+- **Case study.** [Production AI platform with governance](../../case-studies/production-ai-platform-with-governance.md).
 
 ### AI observability
 
@@ -516,11 +496,9 @@ golden set v3 of 300 support questions and 100 agent scenarios. New figures in a
   and the store that holds it. (2) Where can customer data appear in your telemetry, and what masks
   it?
 - **Read first.** [AI observability](../../learn/generative-ai/ai-observability.mdx);
-  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
+  [Logs, metrics and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
   [Lab 23](../labs/lab-23-agent-traces-tokens-and-cost.md).
-- **Status.** Worked end to end in
-  [Case study 23](../../case-studies/llm-evaluation-and-observability-platform.md) at
-  Quillmark's scale; separate full write-up not planned.
+- **Case study.** [LLM evaluation and observability platform](../../case-studies/llm-evaluation-and-observability-platform.md).
 
 ## How to grade your answer
 
@@ -537,63 +515,3 @@ decisions and at least adequate elsewhere; it does not need to be strong everywh
 | Cost | Not estimated | CU a day at labelled rates | Cost per outcome; cascade, cache, or self-hosting judged by break-even (for GPUs, against the 960 CU a day of one always-on GPU) |
 | Evaluation | "Test it manually" | Names a golden set | Versioned set with must-pass cases; gate of no metric dropping more than 2 points and zero must-pass failures, run on every change |
 | Trade-offs | One design presented as the answer | One rejected alternative named | For each dominating decision, the rejected alternative and the measurement that would change the choice |
-
-## How the exercises map to the curriculum
-
-**Figure 1 — Which domains each group of AI exercises practises.** Each arrow points from a group
-of exercises to a domain whose ideas it exercises most heavily.
-
-```mermaid title="Which domains each group of AI exercises practises"
-flowchart LR
-    subgraph EX["AI platform exercise groups"]
-        G1["RAG and assistants<br/>enterprise RAG, chat app, document,<br/>knowledge, multimodal"]
-        G2["Agents<br/>research, support, coding,<br/>DevOps, cloud operations"]
-        G3["AI platforms<br/>MCP, gateway, evaluation,<br/>multi-model, agent platform, observability"]
-        G4["Model infrastructure<br/>model hosting, GPU inference"]
-    end
-    subgraph DOM["Curriculum domains"]
-        D21["Generative AI and LLMs"]
-        D22["RAG and vector search"]
-        D23["Agentic AI"]
-        D24["AI infrastructure and LLMOps"]
-        D25["AI evaluation and security"]
-        D12["Security"]
-        D17["FinOps"]
-    end
-    G1 --> D22
-    G1 --> D21
-    G1 --> D25
-    G2 --> D23
-    G2 --> D12
-    G2 --> D25
-    G3 --> D24
-    G3 --> D25
-    G3 --> D17
-    G4 --> D24
-    G4 --> D17
-```
-
-How to read it: [AI evaluation and safety](../../learn/generative-ai/index.md) receives arrows from three of the four groups, which is the point of this
-collection: in AI systems, evaluation and security are not a final review step but a design input
-for every exercise. Model infrastructure is the only group where hardware sizing leads.
-
-| Exercise | Main domains | Secondary domains |
-|---|---|---|
-| Enterprise RAG | RAG, Security | Evaluation, FinOps |
-| ChatGPT-like app | Generative AI | Privacy, FinOps |
-| Document intelligence | Ingestion, ML lifecycle | Evaluation |
-| Knowledge assistant | RAG | Cascades, Evaluation |
-| Multimodal RAG | RAG, Advanced AI | Security (images as input) |
-| Multi-agent research | Agentic AI | FinOps (budgets) |
-| Customer support agent | Agentic AI, Security | Identity |
-| Coding assistant | Generative AI | DevSecOps, Security |
-| AI DevOps engineer | Agentic AI | CI/CD, Supply chain |
-| Autonomous cloud operations agent | Agentic AI, Identity | SRE |
-| MCP server platform | Agentic AI, Identity | Observability |
-| AI gateway | AI platform, FinOps | Reliability, Observability |
-| LLM evaluation platform | Evaluation | MLOps |
-| Model hosting | Serving | Kubernetes, FinOps |
-| Distributed GPU inference | GPU infrastructure | FinOps |
-| Multi-model AI | LLM decisions, AI platform | Evaluation |
-| Secure enterprise agent platform | Security and governance, Agentic AI | Identity |
-| AI observability | Observability | Observability, FinOps |

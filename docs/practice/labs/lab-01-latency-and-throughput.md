@@ -19,9 +19,11 @@ will equal the number of clients: Little's Law, measured rather than quoted.
 
 ## Concepts practiced
 
-- Latency versus throughput versus concurrency, and why they are linked
-  ([Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx)).
-- Percentiles (p50, p95, p99) and why the tail grows faster than the median under load.
+- [Latency and throughput](../../learn/reliability-and-operations/performance-fundamentals.mdx), and how
+  Little's Law links them to concurrency
+  ([Scaling laws and queues](../../learn/reliability-and-operations/scaling-laws-and-queues.mdx)).
+- Percentiles (p50, p95, p99) and why the tail grows faster than the median under load
+  ([Tail latency](../../learn/reliability-and-operations/tail-latency.mdx)).
 - Saturation and queueing: what a capacity ceiling looks like in measurements.
 - Per-instance capacity as an input to [capacity estimation](../../learn/system-design/capacity-estimation.mdx).
 
@@ -58,7 +60,7 @@ or payment is required. It creates no files outside the folder you choose for re
 
 ## Exercise
 
-### Step 1 — Start the service
+### Step 1: Start the service
 
 In the first terminal:
 
@@ -69,7 +71,7 @@ python3 server.py --port 8080 --service-ms 20 --max-workers 8
 It prints its configuration and waits. Keep it running. The service has a theoretical capacity of
 8 workers ÷ 0.020 s = 400 requests per second, before overhead.
 
-### Step 2 — Measure a single client
+### Step 2: Measure a single client
 
 In the second terminal:
 
@@ -80,7 +82,7 @@ python3 loadgen.py --url http://127.0.0.1:8080/status/42 --concurrency 1 --durat
 Note the p50 latency. It will be a little above 20 ms; the difference is the fixed overhead of the
 HTTP round trip on your machine. Note the throughput: with one client it is roughly 1 ÷ latency.
 
-### Step 3 — Sweep the concurrency
+### Step 3: Sweep the concurrency
 
 ```bash
 python3 loadgen.py --url http://127.0.0.1:8080/status/42 --concurrency 1 2 4 8 16 32 --duration 3 --json results.json
@@ -93,7 +95,7 @@ Watch the per-level lines as they appear, then the summary table. Questions to a
 3. What happens to p50, p95, and p99 beyond the plateau? Which grows fastest?
 4. Check the last column against the first: does throughput × mean latency equal the client count?
 
-### Step 4 — Change the capacity
+### Step 4: Change the capacity
 
 Stop the server (Ctrl+C) and restart it with twice the workers:
 
@@ -105,7 +107,7 @@ Repeat the sweep. Predict the new plateau before you run it. Then try halving th
 instead (`--service-ms 10 --max-workers 8`) and compare: which change helped latency, which helped
 throughput, and which helped both?
 
-### Step 5 — Add variability
+### Step 5: Add variability
 
 Restart with jitter: `--service-ms 20 --jitter-ms 40 --max-workers 8`. Service time is now uniformly
 20-60 ms per request. Run the sweep and compare p50 against p99 at 8 and 32 clients with the earlier
@@ -129,7 +131,7 @@ Throughput plateaus at about 330 requests per second (8 workers ÷ roughly 25 ms
 time, including overhead). Past that point, doubling the clients doubles the latency and leaves
 throughput unchanged.
 
-**Figure 1 — What the sweep shows.** Throughput (clients × 1 ÷ latency) rises until the worker limit,
+**Figure 1: What the sweep shows.** Throughput (clients × 1 ÷ latency) rises until the worker limit,
 then flattens; latency is flat until the same point, then rises in proportion to clients.
 
 ```mermaid title="What the sweep shows"
@@ -227,5 +229,4 @@ the tail grows faster than the median, and throughput × mean latency equals cli
 | [Python `http.server` documentation](https://docs.python.org/3/library/http.server.html) | Official documentation | 2026-11-15 |
 | [Python `http.client` documentation](https://docs.python.org/3/library/http.client.html) | Official documentation | 2026-11-15 |
 | Jeffrey Dean and Luiz André Barroso, ["The Tail at Scale"](https://cacm.acm.org/research/the-tail-at-scale/), Communications of the ACM 56(2), 2013 | Paper (tail latency) | 2026-11-15 |
-| [The Site Reliability Workbook: Managing Load](https://sre.google/workbook/managing-load/) — Google | Book chapter (free online) | 2026-11-15 |
-| [Capacity estimation](../../learn/system-design/capacity-estimation.mdx) — this site | Topic page (Little's Law section) | 2026-11-15 |
+| [The Site Reliability Workbook: Managing Load](https://sre.google/workbook/managing-load/), Google | Book chapter (free online) | 2026-11-15 |

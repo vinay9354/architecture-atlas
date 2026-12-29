@@ -12,7 +12,7 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx). Platform designs reward three
+Work every exercise with the [design method](../../learn/system-design/design-method.mdx). Platform designs reward three
 habits more than application designs do:
 
 - **Name the tenants of the platform.** A landing zone, a Kubernetes platform, or a secrets service has
@@ -25,8 +25,8 @@ habits more than application designs do:
   platforms are dominated by one number (log volume, active metric series, rotations per day); find it
   before choosing technology.
 
-The exercises marked as guided are complete on this page: design first, then read the numbers, the strong answer and the
-mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a page of their own.
+Make your own design before you read the numbers and the strong answer. Then use the
+[rubric](#how-to-grade-your-answer). Three briefs lead to a full exercise instead.
 
 ## Exercises
 
@@ -40,11 +40,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Decisions that dominate.** (1) Account and organizational-unit structure: by environment, by team, or
   by tenant tier. (2) Preventive versus detective guardrails, and who may change them. (3) Network
   topology: hub-and-spoke with central egress, or independent networks per account.
-- **Read first.** [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx);
-  [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
+- **Read first.** [One cloud account is not enough](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  [Landing zones: a new account that is safe from the first day](../../learn/cloud-and-platforms/landing-zones.mdx);
   [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
-  [Case study 08](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md).
-- **Status.** Full exercise: [Design a multi-account landing zone](./multi-account-landing-zone.md).
+  [Enterprise cloud landing zone](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.mdx).
+- **Full exercise.** [Multi-account landing zone](./multi-account-landing-zone.md).
 
 ### Centralized cross-account logging
 
@@ -83,16 +83,12 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. An attacker holds administrator rights in the production account for an hour: which of their
        actions remain visible afterwards, and where?
     2. Who can shorten retention, what approval does that need, and where is the change recorded?
-- **Read first.** [Security operations](../../learn/networking-and-security/security-operations.mdx);
-  [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx);
-  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) (logs contain personal
-  data too); [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
-  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx) (logs and backups an attacker
-  cannot erase).
-- **Status.** Guided exercise (this page). Worked end to end for a different company in
-  [Case study 07: centralized logging and security monitoring](../../case-studies/centralized-logging-and-security-monitoring.md);
-  the log-archive account sits in the layout of
-  [case study 08](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md).
+- **Read first.** [Detecting attacks](../../learn/networking-and-security/security-operations.mdx);
+  [One cloud account is not enough](../../learn/cloud-and-platforms/multi-account-strategy.mdx) (why the log archive gets its own account);
+  [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
+  [Logs, metrics and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
+- **More.** [Centralized logging and security monitoring](../../case-studies/centralized-logging-and-security-monitoring.md)
+  designs this for another company. [Enterprise cloud landing zone](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.mdx) shows where the log archive sits among the accounts.
 
 ### Multi-region disaster recovery
 
@@ -106,14 +102,14 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   active-active. (2) Data replication across regions, and what customers see for orders in flight at the
   moment of failure. (3) Failover authority: automated, or a human decision with a runbook, and how failback
   works.
-- **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.mdx);
-  [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx);
-  [Case study 10: multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md);
-  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx) (recovery when the cause is
+- **Read first.** [High availability in numbers](../../learn/reliability-and-operations/high-availability.mdx);
+  [Service levels and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
+  [Choosing how to scale](../../learn/distributed-systems/partitioning-and-replication.mdx);
+  [Disaster recovery](../../learn/reliability-and-operations/disaster-recovery.mdx);
+  [Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md);
+  [Recovering from ransomware](../../learn/enterprise-and-industry/cyber-resilience.mdx) (recovery when the cause is
   ransomware, not a region).
-- **Status.** Full exercise: [Multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md).
+- **Full exercise.** [Exercise: multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md).
   The single-service version is the
   [multi-region application](./infrastructure-component-exercises.md#multi-region-application) brief.
 
@@ -129,7 +125,7 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   on premises, and on-premises names from the cloud. (3) Failure behaviour: what breaks, and for how long,
   when the dedicated link drops.
 - **Worked numbers.** Each /16 holds 2^16 = 65,536 addresses, and the three ranges do not overlap,
-  so routing needs no address translation. Case study 09 sizes warehouse-floor traffic at about
+  so routing needs no address translation. The case study [Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md) sizes warehouse-floor traffic at about
   4.9 Mbit/s at design peak, against a 1 Gbit/s dedicated link and a VPN that sustains 200 Mbit/s:
   the backup carries normal traffic easily, so the design is about failover time and routing. Bulk
   data is different: the 1.2 TB WMS database copies in about 6.7 hours over the link at 400 Mbit/s
@@ -155,12 +151,13 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. The dedicated link drops at 14:00: what do a scanner, the warehouse system, and a cloud
        service each experience in the first 60 seconds?
     2. Which resolver answers for a name that exists in both zones, and why?
-- **Read first.** [Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.mdx);
-  [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
-  [Hybrid and multi-cloud architecture](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx).
-- **Status.** Guided exercise (this page). The link, the VPN backup, and hybrid DNS are worked end to
-  end in [Case study 09: hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md).
+- **Read first.** [IP addresses, subnets and routes](../../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [Connecting an office to the cloud](../../learn/networking-and-security/hybrid-connectivity.mdx);
+  [Connecting many networks](../../learn/networking-and-security/connecting-many-networks.mdx);
+  [How DNS works](../../learn/networking-and-security/how-dns-works.mdx);
+  [Your own building and the cloud together](../../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx).
+- **More.** [Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md)
+  works out the link, the VPN as a backup, and DNS on both sides.
 
 ### Secure enterprise Kubernetes
 
@@ -169,12 +166,12 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   gets on day one.
 - **Scale to assume.** Three clusters (dev, staging, prod) in the platform team's accounts; nine teams
   sharing them through namespaces; prod at 6 worker nodes of 4 vCPU, autoscaling to 18; Order Tracking's
-  requests reach 13.35 vCPU at maximum replicas (from the compute sizing page).
+  requests reach 13.35 vCPU at maximum replicas (assumption).
 - **Decisions that dominate.** (1) Shared clusters with namespaces versus a cluster per team. (2) What
   admission policy enforces (signed images, Pod Security profile, resource requests) and how exceptions are
   granted. (3) Upgrade strategy: in place, or blue-green clusters.
-- **Worked numbers.** Each 4-vCPU node leaves 3.5 vCPU allocatable after system reservations (compute
-  sizing page), so prod offers 6 × 3.5 = 21 vCPU at its minimum and 18 × 3.5 = 63 vCPU at its
+- **Worked numbers.** Each 4-vCPU node leaves 3.5 vCPU allocatable after system reservations
+  (assumption), so prod offers 6 × 3.5 = 21 vCPU at its minimum and 18 × 3.5 = 63 vCPU at its
   maximum. Order Tracking alone requests 13.35 vCPU at maximum replicas, 13.35 ÷ 21 ≈ 64% of the
   minimum cluster: nine teams sharing it need quotas, or one team's scale-out decides everyone's
   node count.
@@ -203,14 +200,15 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
        they get an urgent exception?
     2. How long does a minor Kubernetes upgrade take across three clusters, and which workloads
        notice?
-- **Read first.** [Kubernetes architecture and workloads](../../learn/cloud-and-platforms/kubernetes.mdx);
-  [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx);
-  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx);
-  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx);
-  [Lab 12](../labs/lab-12-local-kubernetes-deployment.md);
-  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx).
-- **Status.** Guided exercise (this page). Worked end to end for a different company in
-  [Case study 11: enterprise Kubernetes platform with GitOps](../../case-studies/enterprise-kubernetes-platform-with-gitops.md).
+- **Read first.** [Kubernetes: pod, deployment, service](../../learn/cloud-and-platforms/kubernetes.mdx);
+  [Sharing one Kubernetes cluster](../../learn/cloud-and-platforms/sharing-a-cluster.mdx);
+  [Networking and storage in Kubernetes](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx);
+  [Choosing add-ons for Kubernetes](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx);
+  [Software supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx);
+  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx);
+  [Lab 12](../labs/lab-12-local-kubernetes-deployment.md).
+- **More.** [Internal platform on Kubernetes](../../case-studies/enterprise-kubernetes-platform-with-gitops.mdx)
+  designs such a platform for another company.
 
 ### Multi-tenant SaaS
 
@@ -247,13 +245,12 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
        controls that stop it.
     2. A small tenant grows to 3% of load: what measurement triggers its move, and what does it
        notice?
-- **Read first.** [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx);
+- **Read first.** [Many customers, one system](../../learn/software-and-apis/saas-tenancy.mdx);
   [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
   [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
-  [Rate limiter exercise](./rate-limiter.md);
-  [Case study 03: multi-tenant SaaS](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md).
-- **Status.** Guided exercise (this page). Worked end to end for a different company in
-  [Case study 03](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md).
+  [Rate limiter exercise](./rate-limiter.md).
+- **More.** [SaaS platform for many customers](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.mdx) designs
+  one for another company.
 
 ### Enterprise identity
 
@@ -265,11 +262,10 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Decisions that dominate.** (1) Source of truth for people (the HR system) and how changes flow to the
   identity provider and onward. (2) Standing versus just-in-time privileged access. (3) Contractors:
   separate directory or same directory with different policies.
-- **Worked numbers.** 40 joiners + 40 leavers = 80 lifecycle events a week before movers. With the
-  enterprise applications page's 11 application accounts per worker (its assumption BO-9), a full
-  review covers 3,500 × 11 = 38,500 accounts, which forces risk-based scoping. That page also finds
-  40 × (3 + 1) = 160 leaver accounts a week in SSO-only or unmanaged applications, outside automated
-  deprovisioning: those, and sessions that outlive a disabled account, are what threaten the 1 hour.
+- **Worked numbers.** 40 joiners + 40 leavers = 80 lifecycle events a week before movers. With
+  11 application accounts per worker (assumption), a full review covers 3,500 × 11 = 38,500 accounts,
+  which forces risk-based scoping. If 4 of the 11 are in applications without automatic deprovisioning
+  (assumption), 40 × 4 = 160 accounts of leavers a week must be closed another way: those, and sessions that outlive a disabled account, are what threaten the 1 hour.
 - **A strong answer.**
     - **HR as the source of truth:** hire, change, and termination events flow from the HR system to
       the identity provider, which provisions and deprovisions applications through SCIM or
@@ -293,15 +289,9 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
        applications refuses the leaver.
     2. Who approves a contractor's administrator elevation at 03:00, and where is it recorded?
 - **Read first.** [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx);
-  [Zero-trust enterprise exercise](./zero-trust-enterprise.md);
-  [Enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx) (the HR system
-  and back-office SaaS that identity connects).
-- **Status.** Guided exercise (this page); full write-up not planned. The
-  [identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) page
-  works AtlasMart's workforce identity as its example, and the
-  [enterprise applications](../../learn/enterprise-and-industry/enterprise-applications.mdx) page works the
-  joiner-mover-leaver flow across the 120 applications.
+  [Passkeys](../../learn/networking-and-security/passkeys.mdx);
+  [The programs that every company buys](../../learn/enterprise-and-industry/enterprise-applications.mdx) (the HR system knows who works here);
+  [Zero-trust enterprise exercise](./zero-trust-enterprise.md).
 
 ### Secrets platform
 
@@ -339,12 +329,10 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
     1. The secrets service is down for an hour: which workloads keep running, which cannot start,
        and why?
     2. A database password appears in a log: how long until it is useless, and who acts?
-- **Read first.** [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx);
+- **Read first.** [Encryption and keys](../../learn/networking-and-security/encryption-and-keys.mdx);
   [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
-  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx) (External
-  Secrets Operator, Secrets Store CSI Driver);
-  [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
+  [Choosing add-ons for Kubernetes](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx) (External Secrets Operator);
+  [Software supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx).
 
 ### Cloud migration
 
@@ -358,7 +346,7 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   learning. (3) Data migration and cutover: bulk copy plus change capture, parallel run, and the rollback
   point.
 - **Worked numbers.** Two years is 24 months, so 8 to 12 waves allow 24 ÷ 8 = 3 to 24 ÷ 12 = 2
-  months per wave, less once foundations take their share. Case study 09's 1.2 TB warehouse database
+  months per wave, less once foundations take their share. The case study [Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md)'s 1.2 TB warehouse database
   takes about 6.7 hours to copy over the dedicated link, 6.7 ÷ 2 ≈ 3.4 times the 2-hour window, so
   the bulk copy happens weeks ahead and change capture closes the gap at cutover.
 - **A strong answer.**
@@ -381,15 +369,14 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. At what minute of the cutover does rollback stop being cheap, and what tells you?
     2. Which three applications move first, and what does each teach the programme?
-- **Read first.** [As-Is and To-Be architecture, gap analysis, and build vs buy](../../learn/architecture-practice/current-and-target-architecture.mdx);
-  [Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx);
-  [Legacy modernization and migration](../../learn/enterprise-and-industry/legacy-modernization.mdx).
-- **Status.** Guided exercise (this page). The 120-application portfolio is classified in the
-  [legacy modernization](../../learn/enterprise-and-industry/legacy-modernization.mdx) worked
-  example; the warehouse cutover is worked end to end in
-  [Case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md);
-  [case study 02](../../case-studies/monolith-to-modular-monolith-and-microservices.md)
-  shows modernizing an application rather than moving it.
+- **Read first.** [What to do with an old system](../../learn/enterprise-and-industry/legacy-modernization.mdx);
+  [Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx);
+  [From the current system to the target](../../learn/architecture-practice/current-and-target-architecture.mdx);
+  [Connecting an office to the cloud](../../learn/networking-and-security/hybrid-connectivity.mdx).
+- **More.** The lesson on waves sorts AtlasMart's 120 programs. Ten of them stay where they are, which leaves 110, and so
+  8 to 11 waves. [Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md)
+  moves a warehouse database; [Monolith to modular monolith and microservices](../../case-studies/monolith-to-modular-monolith-and-microservices.md)
+  modernizes an application instead of moving it.
 
 ### Monitoring platform
 
@@ -426,15 +413,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. A team adds a label with 10,000 values: when is it noticed, by whom, and what happens next?
     2. With the metrics backend down, how does anyone learn that checkout is failing?
-- **Read first.** [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
-  [Cloud-native ecosystem tools](../../learn/cloud-and-platforms/cloud-native-ecosystem-tools.mdx)
-  (OpenTelemetry, Prometheus, Grafana);
-  [Observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
-  [Monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. The
-  [monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx)
-  page works AtlasMart Order Tracking's symptom-based alert set; the logging side is
-  [case study 07](../../case-studies/centralized-logging-and-security-monitoring.md).
+- **Read first.** [Service levels and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
+  [Monitoring and alerting](../../learn/reliability-and-operations/monitoring-and-alerting.mdx);
+  [Logs, metrics and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
+  [Telemetry that you can afford](../../learn/reliability-and-operations/opentelemetry-and-telemetry-cost.mdx).
+- **More.** The part with the logs is in [Centralized logging and security monitoring](../../case-studies/centralized-logging-and-security-monitoring.md).
 
 ### Payment platform
 
@@ -448,8 +431,8 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
   Reconciliation: how mismatches between AtlasMart's ledger and the provider's settlement file are found and
   resolved.
 - **Worked numbers.** 60,000 payments × 2 provider calls (authorize at checkout, capture at dispatch)
-  = 120,000 calls a day before refunds. The 30/s design peak is 30 ÷ 14 ≈ 2.1 times the e-commerce
-  page's sale-day peak of 14 orders/s, which leaves room for retries. If 0.1% of settlement lines
+  = 120,000 calls a day before refunds. The 30/s design peak is 30 ÷ 14 ≈ 2.1 times the
+  sale-day peak of 14 orders/s, which leaves room for retries. If 0.1% of settlement lines
   mismatch (assumption), reconciliation raises 60,000 × 0.1% = 60 items a day for people to work.
 - **A strong answer.**
     - **Keep card data out:** a hosted payment page or provider-hosted fields tokenize the card in
@@ -473,15 +456,15 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. Capture times out for 200 orders: what state is each in, and how does each reach a final one?
     2. The settlement total differs from the ledger: what is the first query you run?
-- **Read first.** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Lab 04: idempotency](../labs/lab-04-idempotency-and-duplicates.md);
-  [Compliance and regulatory frameworks](../../learn/networking-and-security/compliance.mdx);
-  [Case study 05: payment and order workflow](../../case-studies/payment-and-order-saga-with-idempotency.md);
-  [Banking and finance](../../learn/enterprise-and-industry/banking-and-finance.mdx#reconciliation-compare-your-books-with-the-others)
-  (ledgers and reconciliation); [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx)
-  (orchestrated checkout).
-- **Status.** Guided exercise (this page). Worked end to end for a different company in
-  [Case study 05](../../case-studies/payment-and-order-saga-with-idempotency.md).
+- **Read first.** [Transactions across services](../../learn/distributed-systems/transactions-and-sagas.mdx);
+  [Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx);
+  [Compliance for architects](../../learn/networking-and-security/compliance.mdx);
+  [Banking and payments](../../learn/enterprise-and-industry/banking-and-finance.mdx#reconciliation-compare-your-books-with-the-others)
+  (ledgers and reconciliation);
+  [E-commerce systems](../../learn/enterprise-and-industry/e-commerce.mdx) (the checkout, step by step);
+  [Lab 04: idempotency](../labs/lab-04-idempotency-and-duplicates.md).
+- **More.** [Payment and order saga with idempotency](../../case-studies/payment-and-order-saga-with-idempotency.md) designs
+  this workflow for another company.
 
 ### Secure CI/CD
 
@@ -517,15 +500,13 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Self-check.**
     1. A CI token leaks: what can an attacker deploy, where, and for how long?
     2. How does a cluster prove a running pod came from a reviewed commit?
-- **Read first.** [Infrastructure and supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx);
-  [Containers and images](../../learn/cloud-and-platforms/containers-and-images.mdx);
-  [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md);
-  [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx);
-  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx).
-- **Status.** Guided exercise (this page). The route to Build L3 is worked for AtlasMart in
-  [DevSecOps and secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx);
-  [case study 11](../../case-studies/enterprise-kubernetes-platform-with-gitops.md)
-  shows signed images and admission policy on a GitOps platform.
+- **Read first.** [Software supply-chain security](../../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx) (the levels of SLSA);
+  [Secure delivery](../../learn/cloud-and-platforms/secure-delivery.mdx);
+  [Delivery pipelines](../../learn/cloud-and-platforms/delivery-pipelines.mdx);
+  [What a container really is](../../learn/cloud-and-platforms/containers-and-images.mdx);
+  [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md).
+- **More.** [Internal platform on Kubernetes](../../case-studies/enterprise-kubernetes-platform-with-gitops.mdx) shows
+  signed images and admission policy on a GitOps platform.
 
 ### Zero-trust enterprise
 
@@ -536,13 +517,11 @@ mistakes, and use the [rubric](#how-to-grade-your-answer). The others link to a 
 - **Decisions that dominate.** (1) Where policy is decided and enforced (identity-aware proxy, application,
   or both). (2) Device trust for managed and unmanaged devices. (3) The migration path off the VPN, and what
   stays on it longest.
-- **Read first.** [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx);
-  [Network security architecture](../../learn/networking-and-security/network-security.mdx);
+- **Read first.** [Zero trust networks](../../learn/networking-and-security/zero-trust-networks.mdx);
+  [Firewalls and segmentation](../../learn/networking-and-security/network-security.mdx);
   [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
-  [Case study 15](../../case-studies/zero-trust-application-architecture.md);
-  [Cyber resilience](../../learn/enterprise-and-industry/cyber-resilience.mdx) (containing an intruder who
-  is already inside).
-- **Status.** Full exercise: [Design a zero-trust enterprise](./zero-trust-enterprise.md).
+  [Zero-trust application architecture](../../case-studies/zero-trust-application-architecture.md).
+- **Full exercise.** [Zero-trust enterprise](./zero-trust-enterprise.md).
 
 ## How to grade your answer
 
@@ -558,78 +537,3 @@ rare; aim to know which rows are weak and why.
 | Security | Security as a separate box | Least privilege and encryption stated | Preventive guardrails, short-lived credentials, tamper-evident evidence, and a recorded exception process |
 | Cost | Not mentioned | A monthly total | Cost per driver and per team or tenant, and the guardrail that stops it growing unseen |
 | Trade-offs | One option presented as the answer | Names the rejected alternative | Names the paved road and the escape hatch, why the alternative lost, and what would reverse the choice |
-
-## How the exercises map to the curriculum
-
-**Figure 1 — Which domains each platform exercise practises.** Each arrow points from an exercise to a
-domain whose ideas it exercises most heavily.
-
-```mermaid title="Which domains each platform exercise practises"
-flowchart LR
-    subgraph EX["Cloud and enterprise platform exercises"]
-        LZ["Landing zone"]
-        LG["Cross-account logging"]
-        DR["Multi-region DR"]
-        HN["Hybrid network"]
-        K8["Enterprise Kubernetes"]
-        MT["Multi-tenant SaaS"]
-        ID["Enterprise identity"]
-        SE["Secrets platform"]
-        MG["Cloud migration"]
-        MO["Monitoring platform"]
-        PA["Payment platform"]
-        CI["Secure CI/CD"]
-        ZT["Zero-trust enterprise"]
-    end
-    subgraph DOM["Curriculum domains"]
-        D09["Networking"]
-        D10["Cloud"]
-        D11["Kubernetes"]
-        D12["Security"]
-        D13["Reliability and DR"]
-        D15["Observability"]
-        D16["DevOps"]
-        D18["Enterprise and migration"]
-    end
-    LZ --> D10
-    LZ --> D12
-    LG --> D12
-    LG --> D15
-    DR --> D13
-    HN --> D09
-    K8 --> D11
-    K8 --> D12
-    MT --> D10
-    MT --> D12
-    ID --> D12
-    SE --> D12
-    MG --> D18
-    MG --> D09
-    MO --> D15
-    PA --> D12
-    PA --> D13
-    CI --> D16
-    CI --> D12
-    ZT --> D12
-    ZT --> D09
-```
-
-How to read it: security receives arrows from almost every exercise, which is the point of this
-group: on a platform, security is not a separate box but a property of accounts, networks, identities, and
-pipelines.
-
-| Exercise | Main domains | Secondary domains |
-|---|---|---|
-| Multi-account landing zone | Cloud, Security | Networking, FinOps |
-| Centralized cross-account logging | Security, Observability | Cloud, FinOps (storage cost) |
-| Multi-region disaster recovery | Reliability and DR | Distributed systems, FinOps |
-| Hybrid cloud network | Networking | Hybrid cloud |
-| Secure enterprise Kubernetes | Kubernetes, Security | Platform engineering |
-| Multi-tenant SaaS | Cloud, Security | Databases, FinOps |
-| Enterprise identity | Security | Enterprise architecture |
-| Secrets platform | Security | Kubernetes, DevOps |
-| Cloud migration | Enterprise and migration, Networking | Databases, Reliability |
-| Monitoring platform | Observability | FinOps (cardinality cost) |
-| Payment platform | Security, Reliability | Distributed systems, Integration |
-| Secure CI/CD | DevOps, Security | Kubernetes |
-| Zero-trust enterprise | Security, Networking | Enterprise architecture |

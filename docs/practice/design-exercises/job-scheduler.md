@@ -19,15 +19,11 @@ AtlasMart's teams run scheduled work on a mix of cron entries on individual virt
 timers inside services. Three examples show the range:
 
 - the **retention deletion job**, which every night removes tracking events past their retention
-  period from the Tracking Event Store (13 months on the
-  [gap analysis page](../../learn/architecture-practice/current-and-target-architecture.mdx);
-  the [data security page](../../learn/networking-and-security/data-security-and-privacy.mdx) later set 180 days
-  after delivery, and the
-  [advanced database page](../../learn/data/advanced-databases.mdx) replaces row
-  deletion with weekly partition drops, which still need a scheduler);
+  period from the Tracking Event Store, 180 days after delivery (the store drops whole weekly
+  [partitions](../../learn/data/advanced-databases.mdx) instead of deleting rows, and that still needs a
+  scheduler);
 - the **nightly carrier reconciliation**, one run per carrier per business date, which compares the
-  carrier's daily file with the events AtlasMart received (the reconciliation step from the
-  [integration architecture page](../../learn/software-and-apis/integration.mdx));
+  carrier's daily file with the events AtlasMart received (this is [reconciliation](../../learn/software-and-apis/integration.mdx));
 - **scheduled reminder notifications**: "your parcel arrives tomorrow" the evening before delivery,
   "how was your delivery?" two days after it, and Checkout's abandoned-cart reminder a day after a
   cart is left.
@@ -87,8 +83,8 @@ Do the volume arithmetic first. It decides whether you need anything more exotic
 
 ## Scale assumptions
 
-**Stated assumptions** (AtlasMart figures from the [capacity page](../../learn/system-design/capacity-estimation.mdx)
-plus new, labelled assumptions):
+**Stated assumptions** (orders and visitors as for [AtlasMart](../../case-studies/atlasmart.md),
+everything else assumed for this exercise):
 
 | Job source | Kind | Created per day | Runs per day | Basis |
 |---|---|---|---|---|
@@ -112,8 +108,8 @@ Further assumptions: job row 1 KB, run-history row 400 B kept 30 days; a reminde
   second: one relational primary is ample, as it is for the Tracking Event Store.
 - Pending jobs at any moment: "arrives tomorrow" reminders wait about 4 days (5-day transit) → 240,000;
   delivery-feedback wait 2 days → 120,000; abandoned carts wait 1 day → up to 100,000. Total ≈
-  **460,000 rows × 1 KB ≈ 460 MB**. Run history: 240,000 × 30 × 400 B ≈ **2.9 GB**. With the capacity
-  page's replication factor 3 and index overhead 1.5: (0.46 + 2.9) × 4.5 ≈ **15 GB**. Small.
+  **460,000 rows × 1 KB ≈ 460 MB**. Run history: 240,000 × 30 × 400 B ≈ **2.9 GB**. With three
+  copies and half as much again for indexes: (0.46 + 2.9) × 4.5 ≈ **15 GB**. Small.
 - The burst: 60,000 "arrives tomorrow" reminders are due at 19:00. Claiming is not the bottleneck
   (500 per claim transaction). Execution is: 20 slots ÷ 0.04 s = **500 runs/s**, so 60,000 take
   **120 s** if released at once (Little's Law: 500/s × 0.04 s = 20 in flight). If each reminder declares
@@ -163,27 +159,27 @@ policy per schedule; IANA time zones with explicit gap and overlap rules; start 
 The walk-through follows the [design method](../../learn/system-design/design-method.mdx); each step is brief, and depth goes where
 the decisions are.
 
-### Step 1 — Business problem and outcome
+### Step 1: Business problem and outcome
 
 Scheduled work is invisible until it fails: the retention job's three silent nights were a compliance
 exposure, and a reminder sent after delivery is noise. The outcome is one scheduler that every team uses,
 with a lag objective and alerts, so that "did it run?" has an answer. Success metrics: no unnoticed missed
 run in a quarter, all cron VMs retired, NFR-1 met.
 
-### Step 2 — Requirements, assumptions, constraints, risks
+### Step 2: Requirements, assumptions, constraints, risks
 
 As stated above. Key assumptions: handlers can be made idempotent; payloads hold identifiers, not
 personal data. Risks: double execution of non-idempotent work, top-of-the-hour bursts, daylight-saving
 surprises, and one noisy tenant.
 
-### Step 3 — Estimate
+### Step 3: Estimate
 
 The arithmetic above decides: **one PostgreSQL primary with a synchronous standby** (matching the Tracking
 Event Store pattern, so the team already operates it); **partitioning for availability and parallelism,
 not volume** (16 partitions over 3 dispatchers); **start windows and priority lanes** to deal with the
 19:00 burst.
 
-### Step 4 — Boundaries and responsibilities
+### Step 4: Boundaries and responsibilities
 
 | Container | Responsibility |
 |---|---|
@@ -194,7 +190,7 @@ not volume** (16 partitions over 3 dispatchers); **start windows and priority la
 | Job workers | Execute handlers for allow-listed job types; heartbeat; report outcome |
 | Reaper | Return claims that were never started and runs whose heartbeat stopped to the scheduled state |
 
-**Figure 1 — Container view of the scheduler.**
+**Figure 1: Container view of the scheduler.**
 
 ```mermaid title="Container view of the scheduler"
 flowchart TB
@@ -220,7 +216,7 @@ flowchart TB
 How to read it: the store is the only stateful container; dispatchers and workers can be killed at any
 time and the store's rows say exactly what was due, claimed, running, or done.
 
-### Step 5 — APIs and contracts
+### Step 5: APIs and contracts
 
 | Operation | Request | Response |
 |---|---|---|
@@ -232,13 +228,12 @@ time and the store's rows say exactly what was due, claimed, running, or done.
 | Worker contract | run message: job_id, run_id, attempt, nominal_time, type, payload, deadline | worker calls start, heartbeat (every 10 s), succeed, or fail with retryable flag |
 
 Handlers must treat **(job_id, nominal_time)** as the idempotency key for their side effects; for a
-reminder, the key is passed on to the Notification Provider, the same approach the
-[fundamentals page](../../learn/distributed-systems/time-and-coordination.mdx) uses
-for tracking notifications.
+reminder, the key is passed on to the Notification Provider, so that a repeat does no harm
+([Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx)).
 
-### Step 6 — Data model, storage, and the due-time index
+### Step 6: Data model, storage, and the due-time index
 
-**Figure 2 — Scheduler data model.**
+**Figure 2: Scheduler data model.**
 
 ```mermaid title="Scheduler data model"
 erDiagram
@@ -293,7 +288,7 @@ A **time-bucketed table** (one row per job per minute bucket, scanned bucket by 
 heap per partition are the alternatives for much larger volumes; the estimate shows neither is needed
 here.
 
-### Step 7 — Architecture style and the key algorithm
+### Step 7: Architecture style and the key algorithm
 
 A small, stateless-workers-around-a-database design: the database provides durability, ordering, and
 fencing; the dispatchers are interchangeable. The reference uses **partitioned scheduling with leases**
@@ -335,7 +330,7 @@ After the transaction commits, the dispatcher publishes one message per claimed 
 If it crashes between commit and publish, the reaper returns claims that have not started within 60 s to
 `scheduled`; that is one of the places at-least-once comes from.
 
-**Figure 3 — A paused dispatcher is fenced by the database.**
+**Figure 3: A paused dispatcher is fenced by the database.**
 
 ```mermaid title="A paused dispatcher is fenced by the database"
 sequenceDiagram
@@ -419,14 +414,14 @@ schedule's policy decides:
 One-off jobs use `max_lateness` instead: an "arrives tomorrow" reminder due at 19:00 with a 15-minute window
 and 2 hours of maximum lateness is marked `missed` (and counted) rather than sent at 23:00.
 
-### Step 8 — Compute, network, deployment
+### Step 8: Compute, network, deployment
 
 Three API instances and three dispatchers, one per zone; workers in tenant-owned pools or a shared pool
 for simple job types (sending a reminder is a call to the notification service). The store is the same
 managed PostgreSQL pattern as the Tracking Event Store (primary in one zone, synchronous standby in
 another); the work queues use the same managed queue service as the Event Queue.
 
-### Step 9 — Identity, authorization, encryption, trust boundaries
+### Step 9: Identity, authorization, encryption, trust boundaries
 
 - Tenants call the API with their workload identity over TLS; each job and schedule is owned by a tenant,
   and a tenant can see and cancel only its own.
@@ -440,7 +435,7 @@ another); the work queues use the same managed queue service as the Event Queue.
 - Schedule creation and changes are audit-logged; schedules more frequent than every 5 minutes require
   platform approval (a guard against expensive mistakes as much as abuse).
 
-### Step 10 — Scaling, resilience, retries, fairness
+### Step 10: Scaling, resilience, retries, fairness
 
 **At-least-once and idempotency.** Duplicates arise from three places: a dispatcher crash between commit
 and publish, a worker that finishes but dies before reporting, and queue redelivery. The design accepts
@@ -459,7 +454,7 @@ the last attempt the job becomes `dead_lettered`; the tenant is alerted and can 
 cause. Hands-on practice with the same mechanics is in
 [Lab 03: retries and dead-letter queues](../labs/lab-03-queue-retries-and-dead-letter.md).
 
-**Figure 4 — Job lifecycle.**
+**Figure 4: Job lifecycle.**
 
 ```mermaid title="Job lifecycle"
 stateDiagram-v2
@@ -492,7 +487,7 @@ re-hash of pending rows), add dispatchers, and add worker slots per lane. Only a
 current volume would the due index or polling become the limit, and then the time-bucketed table or
 per-partition in-memory timing wheels become worthwhile.
 
-### Step 11 — CI/CD, observability, operations
+### Step 11: CI/CD, observability, operations
 
 - **The main SLI is start lag**: `started_at − due_at` (or minus the window end), as a histogram per tenant,
   lane, and job type. Alert when p95 exceeds 120 s for 5 minutes (NFR-8).
@@ -503,7 +498,7 @@ per-partition in-memory timing wheels become worthwhile.
   This is the alert that would have caught the three silent nights.
 - Schedules are declared in each tenant's repository and applied by its pipeline, so changes are reviewed.
 
-### Step 12 — Cost, trade-offs, ADRs
+### Step 12: Cost, trade-offs, ADRs
 
 Cost is small: a modest database, six small instances, and queue traffic of a few runs per second. The
 expensive mistakes are elsewhere: duplicate sends to customers and silent misses. ADRs to record:
@@ -572,20 +567,18 @@ only with explicit gap and overlap policies.
 
 ## Related topics
 
-- **Before:** [Distributed systems fundamentals, time, and coordination](../../learn/distributed-systems/time-and-coordination.mdx)
-  — leases, fencing tokens, clock skew; [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx);
-  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx); [Design method](../../learn/system-design/design-method.mdx).
-- **Alongside:** [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md);
-  [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md);
-  [Lab 05: race condition](../labs/lab-05-race-condition.md);
-  [Integration architecture](../../learn/software-and-apis/integration.mdx) — reconciliation;
-  [Distributed cache exercise](./distributed-cache.md); [Rate limiter exercise](./rate-limiter.md);
-  [Infrastructure component exercises](./infrastructure-component-exercises.md).
-- **Next:** [observability fundamentals](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx);
-  [monitoring, alerting, and on-call](../../learn/reliability-and-operations/monitoring-and-alerting.mdx).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Job scheduling](../../learn/system-design/job-scheduling.mdx): the same problem, step by step.
+- [Locks and leases](../../learn/system-design/locks-and-leases.mdx): leases and fencing tokens.
+- [Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx): why a job may run twice, but must act once.
+- [Timeouts and retries](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
+- [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx)
+- [Monitoring and alerting](../../learn/reliability-and-operations/monitoring-and-alerting.mdx)
+- [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md)
+- [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md)
+- [Lab 05: race condition](../labs/lab-05-race-condition.md)
+- [Rate limiter exercise](./rate-limiter.md)
+- [Infrastructure component exercises](./infrastructure-component-exercises.md)
 
 ## References
 
@@ -593,7 +586,7 @@ only with explicit gap and overlap policies.
 |---|---|---|
 | Google, [Site Reliability Engineering: Distributed Periodic Scheduling with Cron](https://sre.google/sre-book/distributed-periodic-scheduling/) | Book chapter (free online; idempotency, skipped versus doubled launches, leader with consensus) | 2026-11-20 |
 | Martin Kleppmann, ["How to do distributed locking"](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html), 2016 | Article (leases and fencing tokens) | 2026-11-20 |
-| [Leader election in distributed systems](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/) — Amazon Builders' Library | Vendor engineering article (cloud-neutral concepts) | 2026-11-20 |
-| [Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) — Amazon Builders' Library | Vendor engineering article | 2026-11-20 |
-| [PostgreSQL documentation: SELECT, the locking clause](https://www.postgresql.org/docs/current/sql-select.html) — PostgreSQL Global Development Group | Official documentation (`FOR UPDATE`, `FOR SHARE`, `SKIP LOCKED`) | 2026-11-20 |
-| [Python documentation: zoneinfo](https://docs.python.org/3/library/zoneinfo.html) — Python Software Foundation | Official documentation (IANA zones, `fold` for repeated times) | 2026-11-20 |
+| [Leader election in distributed systems](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/), Amazon Builders' Library | Vendor engineering article (cloud-neutral concepts) | 2026-11-20 |
+| [Timeouts, retries, and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/), Amazon Builders' Library | Vendor engineering article | 2026-11-20 |
+| [PostgreSQL documentation: SELECT, the locking clause](https://www.postgresql.org/docs/current/sql-select.html), PostgreSQL Global Development Group | Official documentation (`FOR UPDATE`, `FOR SHARE`, `SKIP LOCKED`) | 2026-11-20 |
+| [Python documentation: zoneinfo](https://docs.python.org/3/library/zoneinfo.html), Python Software Foundation | Official documentation (IANA zones, `fold` for repeated times) | 2026-11-20 |

@@ -28,7 +28,7 @@ export const caseSearchEngine: FlowScenario = {
     {
       title: '14:00:00: all 12 machines get the release',
       text: 'Now the 400 queues are spread over all machines. Each gate counts only its own requests, and each allows 2 per second. Together that is 24, for a server that can answer 10.',
-      nodes: {queues: {detail: '400 queues'}, crawlers: {detail: '12 new'}, museum: {detail: '24 per s'}},
+      nodes: {queues: {detail: '400 now'}, crawlers: {detail: '12 new'}, museum: {detail: '24 per s'}},
       messages: [
         {from: 'queues', to: 'crawlers', label: '400 “sites”'},
         {from: 'crawlers', to: 'museum', label: '12 × 2 per s'},

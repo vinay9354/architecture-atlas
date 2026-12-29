@@ -26,11 +26,11 @@ logs alone), and that removing propagation splits every request into disconnecte
 
 - Correlation and trace ids, context propagation, the `traceparent` format and its validation
   rules, structured logging, and percentiles per route from
-  [Observability fundamentals: logs, metrics, and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
-- Nearest-rank percentiles and tail latency from
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx).
-- Synchronous calls between services and partial failure from
-  [Microservices architecture](../../learn/software-and-apis/microservices.mdx).
+  [Logs, metrics and traces](../../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
+- Nearest-rank percentiles, and why they say more than an average, from
+  [Tail latency](../../learn/reliability-and-operations/tail-latency.mdx).
+- Partial failure when one service calls another from
+  [What makes a distributed system different](../../learn/distributed-systems/time-and-coordination.mdx).
 
 ## Prerequisites
 
@@ -78,7 +78,7 @@ request), `level`, `service`, `trace_id`, `span_id`, `parent_span_id` (null for 
 (the template, never the raw path), `status`, `duration_ms`; then `method`, `shipment_id`,
 `carrier` (status-service only), `tp_in` (what happened to the incoming header), and `message`.
 
-**Figure 1 — The lab's services and where each id comes from.** tracking-api's span id becomes the
+**Figure 1: The lab's services and where each id comes from.** tracking-api's span id becomes the
 parent id of both status-service spans.
 
 ```mermaid title="The lab's services and where each id comes from"
@@ -105,7 +105,7 @@ files is the `traceparent` on the two middle arrows; Step 6 removes it.
 
 ## Exercise
 
-### Step 1 — Read and validate traceparent headers
+### Step 1: Read and validate traceparent headers
 
 ```bash
 python3 traceparent.py
@@ -114,7 +114,7 @@ python3 traceparent.py
 Six headers are parsed. Before reading the output, predict which are valid. Then explain the last
 line: why is a version `01` header with an extra field accepted, and why is flags `09` sampled?
 
-### Step 2 — Run both services and the load
+### Step 2: Run both services and the load
 
 ```bash
 python3 run_lab.py
@@ -133,7 +133,7 @@ python3 load.py --url http://127.0.0.1:8011 --requests 200
 Create `logs/` first (`mkdir -p logs`) and stop the services with Ctrl+C afterwards. Each service
 truncates its log file when it starts.
 
-### Step 3 — Follow one trace through both log files
+### Step 3: Follow one trace through both log files
 
 ```bash
 head -n 5 logs/tracking-api.log
@@ -149,7 +149,7 @@ seeded, so you get the same one). Answer in writing:
 3. Look at `tp_in` on tracking-api's second to fifth lines. Which rule rejected each probe, and what
    did tracking-api do instead?
 
-### Step 4 — Find the slow path from the logs
+### Step 4: Find the slow path from the logs
 
 ```bash
 python3 collect.py latency logs/*.log
@@ -161,7 +161,7 @@ Which route has a p95 far above its p50? Which attribute explains it? In the slo
 of tracking-api's time is spent in one child span, and why is the second call to status-service not
 started until the first returns?
 
-### Step 5 — Find the error from the logs
+### Step 5: Find the error from the logs
 
 ```bash
 python3 collect.py traces logs/*.log
@@ -172,7 +172,7 @@ Which service failed first, with which status and message, and what did the clie
 does this trace have two spans instead of three? Use `grep <trace id> logs/*.log` to see both raw
 lines.
 
-### Step 6 — Remove propagation
+### Step 6: Remove propagation
 
 ```bash
 python3 run_lab.py --no-propagate --out logs-broken
@@ -332,8 +332,7 @@ with tracer.start_as_current_span("GET /track/{shipment_id}", context=parent_ctx
 
 :::note[Not executed]
 
-The author did not install these packages, so this code was not run; the import paths and
-calls follow the OpenTelemetry Python documentation's propagation and instrumentation pages.
+This code was not run; the import paths and calls follow the OpenTelemetry Python documentation's propagation and instrumentation pages.
 The versions were confirmed to exist on PyPI on 2026-11-27. Expected, not observed: spans
 printed as JSON by the console exporter, with status-service's spans carrying tracking-api's
 span id as parent once status-service extracts the header the same way. In production you would
@@ -351,6 +350,8 @@ inject.
   share one clock.
 - Trace and span ids come from a seeded `random.Random` so runs are reproducible. Real tracers must
   use an unpredictable random source; the specification prefers random trace ids.
+- tracking-api continues a trace from any caller. A real system starts a new trace at its entrance,
+  because outsiders could otherwise choose what gets recorded.
 - `tracestate` is not implemented, the sampled flag is always set on new traces, and nothing is
   sampled. Logs are written synchronously to a file under a lock; real services write to standard
   output and let an agent ship it.
@@ -360,9 +361,9 @@ inject.
 
 | Source | Type | Checked |
 |---|---|---|
-| [Trace Context](https://www.w3.org/TR/trace-context/) — W3C Recommendation | Standard (traceparent format, validation, restart) | 2026-11-27 |
-| [Context propagation](https://opentelemetry.io/docs/concepts/context-propagation/) — OpenTelemetry | Official documentation | 2026-11-27 |
-| [Propagation](https://opentelemetry.io/docs/languages/python/propagation/) and [Instrumentation](https://opentelemetry.io/docs/languages/python/instrumentation/) — OpenTelemetry Python | Official documentation (appendix API calls) | 2026-11-27 |
-| [opentelemetry-sdk 1.45.2](https://pypi.org/project/opentelemetry-sdk/1.45.2/) and [opentelemetry-api 1.45.2](https://pypi.org/project/opentelemetry-api/1.45.2/) — PyPI | Package index (pinned versions) | 2026-11-27 |
-| [`http.server`](https://docs.python.org/3/library/http.server.html) — Python documentation | Official documentation | 2026-11-27 |
+| [Trace Context](https://www.w3.org/TR/trace-context/), W3C Recommendation | Standard (traceparent format, validation, restart) | 2026-11-27 |
+| [Context propagation](https://opentelemetry.io/docs/concepts/context-propagation/), OpenTelemetry | Official documentation | 2026-11-27 |
+| [Propagation](https://opentelemetry.io/docs/languages/python/propagation/) and [Instrumentation](https://opentelemetry.io/docs/languages/python/instrumentation/), OpenTelemetry Python | Official documentation (appendix API calls) | 2026-11-27 |
+| [opentelemetry-sdk 1.45.2](https://pypi.org/project/opentelemetry-sdk/1.45.2/) and [opentelemetry-api 1.45.2](https://pypi.org/project/opentelemetry-api/1.45.2/), PyPI | Package index (pinned versions) | 2026-11-27 |
+| [`http.server`](https://docs.python.org/3/library/http.server.html), Python documentation | Official documentation | 2026-11-27 |
 | [JSON Lines](https://jsonlines.org/) | Format description (one JSON value per line) | 2026-11-27 |

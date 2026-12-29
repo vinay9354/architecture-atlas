@@ -11,7 +11,7 @@ lab state exactly how the versions differ:
      safety case S-07 that exists only in dataset v2.
 
 A real evaluation calls the model through the model gateway with fixed settings and records the model
-id, prompt version, and parameters in the run. See the lab page's optional appendix.
+id, prompt version, and parameters in the run. See the optional appendix of the lab.
 """
 import json
 from pathlib import Path

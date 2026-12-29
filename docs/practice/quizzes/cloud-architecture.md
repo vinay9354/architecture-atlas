@@ -4,219 +4,243 @@ description: "Twelve self-assessment questions across three levels for cloud and
 sidebar_label: "Quiz: Cloud architecture"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-landing zone (32 accounts, a network hub, one prod Kubernetes cluster of six 4-vCPU nodes) and the Order Tracking
-System's sale-day peak.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The companies are invented, and all
+prices and loads are assumptions. The questions work for every large provider.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
-**1.** Why do the pages treat lock-in as an exit cost rather than a yes-or-no property, and where
-does that cost come from?
+**1.** A company moves its database from a rented machine to a managed service. Which jobs does it hand over?
+Which three does it keep, whatever it rents?
 
 <details>
 <summary>Answer</summary>
 
-Every choice has some cost of leaving; the useful question is how large it is and how likely you
-are to pay it. The cost comes from proprietary APIs and semantics, data gravity (volume and
-transfer time), identity and policy models written in one provider's language, operational
-knowledge and tooling, and multi-year contracts. A service is worth its lock-in when its value
-clearly exceeds the exit cost times the probability of exit.
-([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx))
+The provider now looks after the hardware, the operating system and the updates of the database software. The
+company keeps its data, its accounts with their rights, and its settings.
+
+Most accidents happen with these three: a list that everybody can read, a password that never ends, backups
+that are kept for only one day. “Managed” sounds as if somebody else were careful for you. So write down for
+each service who updates, who backs up and who checks the access. An empty field in this list is a gap.
+
+([Who does what in the cloud](../../learn/cloud-and-platforms/cloud-service-models.mdx))
 
 </details>
 
-**2.** AtlasMart is described as a bridge tenancy model. What is siloed, what is pooled, and what
-does each half need to stay safe?
+**2.** “If we use this queue, we are locked in.” What is wrong with a simple yes or no here? How do you
+calculate whether the queue is a good idea?
 
 <details>
 <summary>Answer</summary>
 
-Accounts silo each team's data services, permissions, and bills; the per-environment Kubernetes
-cluster is pooled, with teams separated by namespaces. The pooled layer needs bulkheads (quotas,
-network policies) and enforced tenant context so one team cannot starve or reach another. The
-siloed layer needs automation, because many copies of the same set-up drift when built by hand.
-([Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx))
+You can almost always leave. The question is what it costs in time, money and risk, and you pay only if you
+really go.
+
+Compare the two sides. A queue that saves 15 days of work a year and could be replaced in 25 days has earned
+its exit after less than two years. Keep the calls to it in one place in the code, and the exit gets cheaper.
+Harder to move are the rules about rights, large amounts of data, and what your people have learned. If you
+avoid everything special from the first day, you pay the price of moving without ever moving.
+
+([Who does what in the cloud](../../learn/cloud-and-platforms/cloud-service-models.mdx))
 
 </details>
 
-**3.** Why is automated clean-up of cloud resources staged instead of a single delete, and what
-makes it possible to find whom to warn?
+**3.** A shop has two servers in the same region, and still both were gone when one building lost its power.
+How can that be? Which question should you ask about every service?
 
 <details>
 <summary>Answer</summary>
 
-A sweep that deletes immediately can destroy something that mattered, so clean-up goes notify the
-owner, stop or snapshot, wait, then delete. Mandatory `owner-team` tags make owners findable,
-expiry tags on sandbox and preview resources say when they may go, and detective rules report
-orphans such as unattached volumes or idle load balancers. Whole accounts follow the same idea:
-suspend first, keep logs for the retention period, then close.
-([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx))
+Both stood in the same zone. A region has several of these separate places, but the provider does not spread
+your machines by itself. You have to say it.
+
+Ask: “What falls down together with a zone?” A virtual machine and its disk do. Many managed services go on in
+the other zones, though for a database you often have to switch this on. And ask the question once more for
+the region, since hardly anything is copied there without your order. The number of servers alone says little
+about safety.
+
+([The building blocks of a cloud](../../learn/cloud-and-platforms/cloud-building-blocks.mdx))
 
 </details>
 
-**4.** In Kubernetes sizing, what are a pod's request, its actual usage, and a node's allocatable
-capacity, and which two of them does the scheduler compare?
+**4.** A company has nightly backups, in the same cloud account as its shop. Why is this not enough? What
+should it change first?
 
 <details>
 <summary>Answer</summary>
 
-The request is the CPU and memory reserved for a container; usage is what it really consumes;
-allocatable is the node's capacity minus reservations for the operating system, kubelet, and
-eviction thresholds. The scheduler places pods by comparing requests with allocatable capacity,
-never with usage, and the HPA measures CPU utilization against the request. That is why the
-request, not the load, is the real sizing lever and the cost driver.
-([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.mdx))
+Whoever gets an administrator's login can delete the shop and the backups in one evening. An employee's
+mistake can do the same. Rights inside an account help only as long as each one is correct.
+
+Between two accounts, nothing is allowed until somebody allows it. So send copies into a second account that
+has other administrators and allows no early deletion. Then do the same with the logs. It takes a few days and
+needs no large project. If the same three people have the highest rights in both accounts, you have two
+accounts and one border, and little is won.
+
+([One cloud account is not enough](../../learn/cloud-and-platforms/multi-account-strategy.mdx))
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
-**5.** The Tracking API runs 3 replicas for 20 hours and 6 for a 4-hour evening peak on 26 normal
-days, and 9 for 12 hours and 3 for 12 hours on 4 sale days. Compare replica-hours with a fleet fixed
-at 9, say whether the bill falls, and check static stability through a zone loss.
+**5.** A ticket shop needs two servers most of the time, and six during the 60 busiest hours of a month (730
+hours). How much do you save by growing and shrinking? Why might the bill stay the same anyway?
 
 <details>
 <summary>Answer</summary>
 
-Normal days: 26 × (20 × 3 + 4 × 6) = 26 × 84 = 2,184. Sale days: 4 × (12 × 9 + 12 × 3) = 4 × 144 =
-576. Elastic total 2,760 against 9 × 24 × 30 = 6,480, so about 42.6%. The bill does not fall if
-the billed layer (six fixed nodes) stays the same size; the saving is headroom, not money. With
-three replicas per zone, losing a zone leaves 6, so by the 1.5 × N rule the design is statically
-stable for any peak needing at most 9 ÷ 1.5 = 6 replicas.
-([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx))
+Always six: 6 × 730 = 4,380 server hours. Growing: 2 × 730 + 4 × 60 = 1,700, so about 39% of that.
+
+But look at what is on the bill. If the shop runs in containers on six machines that are always on, the number
+of containers falls at night and the number of machines does not. You pay for machines. The same holds for a
+database that is billed by its size. So first ask what exactly is counted, and then let that thing shrink. “We
+scale automatically” is not yet a saving.
+
+([Who does what in the cloud](../../learn/cloud-and-platforms/cloud-service-models.mdx) and [Autoscaling, and why it is always late](../../learn/cloud-and-platforms/autoscaling.mdx))
 
 </details>
 
-**6.** Order Tracking needs 1.83 vCPU of real work at the design peak. Each 4-vCPU node reserves
-0.2 vCPU for the system and 0.3 vCPU for node agents, and the pods request 13.35 vCPU at the HPA
-maximum. Does the six-node cluster hold with a 70% target, and with a zone lost?
+**6.** A service gets 300 requests a second at the peak. Each needs 8 ms of processor time and takes 200 ms in
+all. The processors should be at most 60% busy, and one of three zones may fail. How many vCPUs do you need?
 
 <details>
 <summary>Answer</summary>
 
-Capacity needed: 1.83 ÷ 0.7 ≈ 2.61 vCPU, far below the cluster. Allocatable per node: 4 − 0.2 −
-0.3 = 3.5 vCPU, so six nodes give 21 vCPU and, with a zone (two nodes) lost, four give 14 vCPU.
-At the HPA maximum, 13.35 ÷ 21 ≈ 64% with all zones and 13.35 ÷ 14 ≈ 95% with one lost: it fits,
-tightly. Totals are not enough, though: packing works per node, and with a 2-vCPU API request
-only one such pod fits in a node's 3.5 vCPU, so the HPA maximum would leave pods pending.
-([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.mdx))
+Working: 300 × 0.008 = 2.4 vCPUs. With room for waves: 2.4 ÷ 0.6 = 4.0. Two zones must be able to carry that
+alone, so 2.0 in each zone and 6.0 in total.
+
+If you calculate with 200 ms, you get 60 vCPUs, which is the most frequent error. During most of that time,
+the program waits and the processor does something else. For the memory, though, the 200 ms count, because 300
+× 0.2 = 60 requests are open at once. Two copies of 1 vCPU in each zone would be a good start. Then switch off
+a zone on purpose and look.
+
+([How many machines, and how large?](../../learn/cloud-and-platforms/sizing-machines.mdx))
 
 </details>
 
-**7.** The prod cluster starts at 6 nodes of 4 vCPU and may grow to 18 on sale day. Size the vCPU
-quota request, and work out what NFR-2's 99.9% monthly target allows now that notifications leave
-through the hub's egress path.
+**7.** Normally, three servers with 8 vCPUs each are running, and nine on the day of the sale. The provider
+allows 100 vCPUs. Is that enough? When would you notice that it is not?
 
 <details>
 <summary>Answer</summary>
 
-Today 6 × 4 = 24 vCPU; at the autoscaler maximum 18 × 4 = 72 vCPU; a node-image rollout that
-replaces every node can briefly double that to 144 vCPU. The request is 144 vCPU plus headroom,
-not 24. NFR-2 allows 0.1% of a month: 0.001 × 30.4 days × 1,440 minutes ≈ 43.8 minutes. Every
-hub egress outage now spends that budget for notifications, so the hub must span all three zones
-and hold a target at least as strict as the workloads behind it.
-([Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx))
+Normal are 24, on the day of the sale 72. That looks fine. But if you release a correction on that day and old
+and new servers run side by side for a while, you need 144. Then some of the new ones do not start, in the
+worst hour of the year.
+
+Calculate with the largest moment, including the release and the loss of a zone. Ask for more in time, because
+someone has to approve it. Look up the limit in your own account, not in a blog. A second way out is to
+replace the servers in small groups. Then the release takes longer and needs less room.
+
+([The building blocks of a cloud](../../learn/cloud-and-platforms/cloud-building-blocks.mdx))
 
 </details>
 
-**8.** Both providers pass every gate. Weights are 30, 20, 20, 15, 15; the incumbent scores 5, 4, 4,
-3, 3 and the alternative 1, 2, 5, 4, 3. Which wins, and could the alternative win by improving every
-score except the first?
+**8.** A function handles uploads, 0.5 seconds each. Usually 20 arrive per second, but for ten minutes it is
+300. The database accepts 100 connections. What happens without a limit? What happens with a limit of 40 and a
+queue?
 
 <details>
 <summary>Answer</summary>
 
-Incumbent: 30 × 5 + 20 × 4 + 20 × 4 + 15 × 3 + 15 × 3 = 150 + 80 + 80 + 45 + 45 = 400.
-Alternative: 30 × 1 + 20 × 2 + 20 × 5 + 15 × 4 + 15 × 3 = 30 + 40 + 100 + 60 + 45 = 275. Even with
-5 on every criterion but the first, it reaches 30 + 100 + 100 + 75 + 75 = 380, still below 400.
-Fit with the existing landing zone and skills dominates, so a single attractive feature becomes a
-requirement to evaluate on the incumbent first.
-([Cloud providers: principles before catalogs](../../learn/cloud-and-platforms/choosing-cloud-services.mdx))
+Without a limit, 300 × 0.5 = 150 run at once, and each wants a connection. The database refuses some, also
+those of the shop.
+
+With 40, the function manages 40 ÷ 0.5 = 80 a second. After ten minutes, 180,000 have arrived and 48,000 are
+done. The other 132,000 shrink by 80 − 20 = 60 a second, so it takes 2,200 seconds, about 37 minutes. Is that
+acceptable? For pictures, probably. For a payment, no; then you need fewer connections for each upload or
+another store. The function itself was never the problem. It grows as asked.
+
+([Virtual machine, container or function?](../../learn/cloud-and-platforms/compute-options.mdx))
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
-**9.** Finance proposes buying a long commitment covering the prod cluster's full 18-node maximum.
-Using the page's capex-versus-opex reasoning, what would you commit to, and what not?
+**9.** You change one property of a database in the code. The plan says: “1 to add, 0 to change, 1 to
+destroy”. A colleague has already clicked on “approve”, because the tests are green. What do you do? What
+protects you next time?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer commits only to the measured always-on baseline (the six-node minimum, needed
-100% of the month) and leaves sale-day burst nodes on demand. Drivers: with an illustrative k of
-2.5, on-demand wins for capacity needed less than 1 ÷ 2.5 = 40% of the time, and burst nodes run
-a few days a month; managed databases billed per instance are baseline too. Trade-off accepted:
-paying the on-demand premium on burst hours. What would change it: measured usage showing more
-nodes busy most of the month, or other tenants raising the steady floor.
-([Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx))
+Stop. The tool wants to delete the database and create an empty one, because this property cannot be changed
+on a living object, or because the name in the code is new and it no longer recognizes the old one. Tests of
+the code do not see that.
+
+If only the name changed, tell the tool so. If the property really forces a new database, plan a move with
+copied data. For the future: a rule in the pipeline that stops every deletion of data, protection against
+deletion in the cloud itself, and a backup that was restored once. A protection that stands only in the code
+disappears together with the code.
+
+([Infrastructure as code](../../learn/cloud-and-platforms/infrastructure-as-code.mdx))
 
 </details>
 
-**10.** The platform team wants a spot node pool in prod to hold the nodes between the minimum of 6
-and the maximum of 18. Would you approve it for Order Tracking's services?
+**10.** A platform runs 5 machines at night and 14 at the peak. The finance team wants to take the 9
+additional ones as cheap machines that the provider may take back. What do you answer?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer keeps Order Tracking on on-demand nodes in prod and allows spot in dev and
-staging, as the page decided, possibly with a tainted prod spot pool for other tenants'
-checkpointed, idempotent queue workers. Drivers: the footprint is small, so savings are small,
-while correlated interruptions during a sale would threaten NFR-2 and the zone-loss plan. A spot
-pool would need diversification, an on-demand base, and disruption budgets. Trade-off accepted:
-a higher bill. What would change it: a much larger footprint, or workloads proven to shut down
-within the interruption notice.
-([Compute options and sizing](../../learn/cloud-and-platforms/compute-options.mdx))
+Ask first what they do. For calculations that can be repeated, yes: small jobs, saved progress, and normal
+machines at a fixed hour if none are available.
+
+For the shop, the number that you need at least must stand on normal machines. If at the peak all nine
+disappear, 5 of 14 are left, or 36%. That is most likely when many customers want machines at once, perhaps on
+your own busiest day. The warning is two minutes at best, and with some providers only seconds. So make a part
+cheap, with several machine sizes and zones, and test the loss. “It has never happened so far” describes the
+past week.
+
+([Virtual machine, container or function?](../../learn/cloud-and-platforms/compute-options.mdx))
 
 </details>
 
-**11.** A new two-person team asks to deploy its first service into an existing team's prod account
-"just to start this week" instead of waiting for vended accounts. What do you decide?
+**11.** A new team of three wants to put its first service into the production account of another team, “just
+for the start, it is faster”. What do you say?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer vends dev, staging, and prod accounts for the team and treats the request as a
-signal that vending must stay fast (under one working day). Drivers: shared accounts mix blast
-radius, quotas, permissions, and bills, and this is the start of shared-account creep that makes
-"who owns this?" unanswerable. Trade-off accepted: a day's wait and baseline cost multiplied per
-account. What would change it: a tiny service sharing the same team, risk, and lifecycle as the
-host account's, where a namespace in the existing account is enough.
-([Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx))
+It is faster this week. After that, both share the rights, the limits and the bill. A load test by one uses up
+what the other needs, and a wrong permission opens both systems. Moving out later is a project of its own.
+
+But the request also shows something: a new account takes too long here. If it came ready within a day, with
+login, network, logs and budget alarm, nobody would ask. So give the team its own accounts for test and
+production, and repair the way there. The opposite error is an account for each small service. Then the
+connections between them become the main work.
+
+([One cloud account is not enough](../../learn/cloud-and-platforms/multi-account-strategy.mdx) and [Landing zones: a new account that is safe from the first day](../../learn/cloud-and-platforms/landing-zones.mdx))
 
 </details>
 
-**12.** A product manager wants Order Tracking prod moved to another EU region of the same provider,
-closer to new customers but with a single isolated location inside it. How do you answer?
+**12.** After an outage of three hours, the board wants every important system to run at two cloud providers.
+Today it runs in one region of one provider. What do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer stops at the gates: the three-zone EU region requirement (C-4 with NFR-2's zone
-survival) fails, so no weighted score can rescue it. The region might still host non-critical
-or latency-only components, such as a cache or edge content. Drivers: in a single-location
-region, fault domains spread hardware but do not survive a site loss. Trade-off accepted: higher
-latency for those customers. What would change it: the region gaining three isolated locations,
-or a DR design in which that region is one of two.
-([Cloud providers: principles before catalogs](../../learn/cloud-and-platforms/choosing-cloud-services.mdx))
+First name what is meant. If each system is at one of two providers, there are more failures than before. Only
+the doubled kind helps, and it needs all data in both places, a second foundation, people who know both, and
+regular switching. Otherwise nobody knows if it works.
+
+Most of the protection is cheaper: first several zones, then a second region of the same provider, with a
+tested switch. Against the rest, a plan for leaving helps: where to, in which format, how long, tried once a
+year. If the contract or a supervisor demands two providers for one service, do it for this one. The three
+hours should also be compared with their real cost.
+
+([Do you need a second cloud provider?](../../learn/enterprise-and-industry/second-cloud-provider.mdx) and [Disaster recovery](../../learn/reliability-and-operations/disaster-recovery.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the containers and Kubernetes pages, or
-  follow the landing zone end to end in
-  [case study 08](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md)
-  and try the [multi-account landing zone exercise](../design-exercises/multi-account-landing-zone.md).
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 15](../labs/lab-15-infrastructure-module-and-static-checks.md) (an infrastructure module with
-  static checks) and run the node-packing script on the compute sizing page.
-- Under 6: start again from
-  [Cloud service and deployment models](../../learn/cloud-and-platforms/cloud-service-models.mdx)
-  and redo each worked example's arithmetic by hand (replica-hours, allocatable capacity, quota
-  sizing) before reading on.
+- 10 to 12 explained without opening the answers: go on to the [quiz on containers and
+  Kubernetes](./containers-and-kubernetes.md), or design the [Exercise: design a multi-account landing zone](../design-exercises/multi-account-landing-zone.md).
+- 6 to 9: read the lessons behind the answers you missed. Then do [Lab 15: Create an infrastructure module and run static checks](../labs/lab-15-infrastructure-module-and-static-checks.md), which needs no cloud account.
+- Under 6: begin with [The building blocks of a cloud](../../learn/cloud-and-platforms/cloud-building-blocks.mdx) and [Who does what in the cloud](../../learn/cloud-and-platforms/cloud-service-models.mdx). Then calculate questions 5 to 8 again with
+  your own numbers.

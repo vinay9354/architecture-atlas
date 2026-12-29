@@ -27,15 +27,16 @@ the speed of any database product.
 
 ## Concepts practiced
 
-- Access-pattern-first design, partition and sort keys, single-table design, local and global
-  secondary indexes, and hot-partition management from
-  [NoSQL databases](../../learn/data/nosql-databases.mdx).
-- Normalization, composite indexes, and reading a query plan from
-  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx).
-- Hash placement and hot partitions from
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx).
+- Access-pattern-first design, partition and sort keys, single-table design, and local and global
+  secondary indexes from
+  [Modeling by access pattern](../../learn/data/modeling-by-access-pattern.mdx).
+- Normalized tables and joins from
+  [Relational databases: tables, keys and joins](../../learn/data/relational-databases.mdx), and
+  composite indexes from [Indexes and query plans](../../learn/data/indexes-and-query-plans.mdx).
+- Hash placement and spreading a hot key from
+  [Partitioning and hot partitions](../../learn/system-design/partitioning-and-hot-partitions.mdx).
 - Eventual consistency and read-your-writes from
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx).
+  [Consistency models](../../learn/distributed-systems/consistency-models.mdx).
 
 ## Prerequisites
 
@@ -74,7 +75,7 @@ payment is needed. The lab writes no files.
 | `lab07_hot.py` | The sale-day burst and its assumptions |
 | `lab07_run.py` | The subcommands used in the steps below |
 
-**Figure 1 — One dataset, two layouts.** The relational side stores each fact once and joins at
+**Figure 1: One dataset, two layouts.** The relational side stores each fact once and joins at
 read time; the key-value side stores copies where each question reads them.
 
 ```mermaid title="One dataset, two layouts"
@@ -102,7 +103,7 @@ onto items (denormalization), and the customer index holds a second copy of ever
 
 All commands run inside the lab directory.
 
-### Step 1 — Look at the data and both layouts
+### Step 1: Look at the data and both layouts
 
 ```bash
 python3 lab07_run.py data
@@ -112,7 +113,7 @@ Note the item collection printed for `SHP#S000042`: why do the `EVT#` items come
 without any sort, and why does `META` sort after them? How many items does the key-value table hold,
 and why is that more than the number of scan events?
 
-### Step 2 — Run the three designed access patterns on both stores
+### Step 2: Run the three designed access patterns on both stores
 
 ```bash
 python3 lab07_run.py patterns
@@ -127,7 +128,7 @@ Answer in writing:
    not sort?
 3. Why are "items read per query" and "rows returned per query" equal for every pattern?
 
-### Step 3 — Ask a question the key-value design did not plan for
+### Step 3: Ask a question the key-value design did not plan for
 
 ```bash
 python3 lab07_run.py adhoc
@@ -138,7 +139,7 @@ answers: SQL as designed, SQL after one `CREATE INDEX`, the key-value store by f
 key-value store after building a global index keyed `CAR#<carrier>#<day>`. What did each cost? What
 does the backfill line tell you about the price of adding an index to a large key-value table?
 
-### Step 4 — Watch a global index lag behind the base table
+### Step 4: Watch a global index lag behind the base table
 
 ```bash
 python3 lab07_run.py index-lag
@@ -148,15 +149,16 @@ A new shipment is written to both stores. Which reads see it immediately, and wh
 until `propagate()` runs? How would the Tracking API give a customer read-your-writes on "my
 shipments" with this design?
 
-### Step 5 — A sale-day burst: hot partition, then write sharding
+### Step 5: A sale-day burst: hot partition, then write sharding
 
 ```bash
 python3 lab07_run.py hot
 python3 lab07_run.py hot --shards 1 2 4 8 16
 ```
 
-The burst is 3,500 scan events per second for 10 simulated seconds (the 50× scenario from the
-scaling page), with carrier-a carrying 40% of events. Every table and index has 16 partitions and a
+The burst is 3,500 scan events per second for 10 simulated seconds (50 times today's
+peak, the growth case in
+[Choosing how to scale](../../learn/distributed-systems/partitioning-and-replication.mdx#and-if-a-big-customer-changes-everything)), with carrier-a carrying 40% of events. Every table and index has 16 partitions and a
 budget of 500 writes per partition per second (a design assumption, not a product limit). Before
 running, predict the hot ratio (hottest partition ÷ mean partition) of the unsharded carrier-day
 index. Then explain: why is the base table even, why were other carriers throttled too, why are 4
@@ -310,9 +312,9 @@ queries per support read.
 
 | Source | Type | Checked |
 |---|---|---|
-| [`sqlite3` — DB-API 2.0 interface for SQLite databases](https://docs.python.org/3/library/sqlite3.html) — Python documentation | Official documentation (`set_progress_handler`) | 2026-11-27 |
-| [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html) — SQLite | Official documentation (SCAN and SEARCH lines) | 2026-11-27 |
-| [Query progress callbacks](https://www.sqlite.org/c3ref/progress_handler.html) — SQLite C interface | Official documentation (what the step counter counts) | 2026-11-27 |
-| [Using write sharding to distribute workloads evenly](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html) — Amazon DynamoDB Developer Guide | Official documentation (random and calculated suffixes) | 2026-11-27 |
-| [Improving data access with secondary indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html) — Amazon DynamoDB Developer Guide | Official documentation (global index reads are eventually consistent) | 2026-11-27 |
-| [`bisect` — Array bisection algorithm](https://docs.python.org/3/library/bisect.html) — Python documentation | Official documentation (sorted item collections) | 2026-11-27 |
+| [`sqlite3` — DB-API 2.0 interface for SQLite databases](https://docs.python.org/3/library/sqlite3.html), Python documentation | Official documentation (`set_progress_handler`) | 2026-11-27 |
+| [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html), SQLite | Official documentation (SCAN and SEARCH lines) | 2026-11-27 |
+| [Query progress callbacks](https://www.sqlite.org/c3ref/progress_handler.html), SQLite C interface | Official documentation (what the step counter counts) | 2026-11-27 |
+| [Using write sharding to distribute workloads evenly](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html), Amazon DynamoDB Developer Guide | Official documentation (random and calculated suffixes) | 2026-11-27 |
+| [Improving data access with secondary indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/SecondaryIndexes.html), Amazon DynamoDB Developer Guide | Official documentation (global index reads are eventually consistent) | 2026-11-27 |
+| [`bisect` — Array bisection algorithm](https://docs.python.org/3/library/bisect.html), Python documentation | Official documentation (sorted item collections) | 2026-11-27 |

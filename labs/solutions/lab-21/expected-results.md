@@ -1,7 +1,7 @@
 # Lab 21 — sample results
 
 Runs on a laptop (macOS, Python 3.14.7; the same output was also produced with Python 3.9.6). Every
-block below is copied from a real run of the commands on the lab page, from inside
+block below is copied from a real run of the lab's commands, from inside
 `labs/local/lab-21-tool-calling-agent/`. Nothing in the lab is random: planners are scripted, the
 policy fixture fixes "today" at 2026-11-20, and printed lines contain no timings, so the same command
 prints the same text on any machine. Each task builds a fresh set of fixtures and a fresh registry.
@@ -200,9 +200,9 @@ $ python3 lab21_demo.py --experiment loop
    expectation  OK: every runaway planner was stopped within the limits
 ```
 
-Answer: the wanderer made 8 model calls. At the AtlasMart assumption of 3,000 input tokens per model
-call that is 8 × 3,000 = 24,000 input tokens (and 8 × 200 = 1,600 output tokens), already close to the
-30,000-token task budget. Without limits a loop making one model call per second would use 3,600 ×
+Answer: the wanderer made 8 model calls. At the assumed 3,000 input tokens per model
+call that is 8 × 3,000 = 24,000 input tokens (and 8 × 200 = 1,600 output tokens), already close to a
+budget of 30,000 tokens per task. Without limits a loop making one model call per second would use 3,600 ×
 3,000 = 10.8 million input tokens per hour; at the illustrative rate p_in = 0.5 CU per million input
 tokens, that is 5.4 CU per hour for one stuck task, before output tokens and tool load. OWASP lists
 this under LLM06:2026 Unbounded Consumption.

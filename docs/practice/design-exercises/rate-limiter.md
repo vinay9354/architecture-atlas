@@ -14,16 +14,15 @@ checked: 2026-11-20
 ## Problem statement
 
 The fictional retailer AtlasMart exposes its order Tracking API to customers (through the Tracking
-Web UI) and to support agents. The [API design page](../../learn/software-and-apis/api-design.mdx)
-set the limits: **10 requests per second per customer with a burst of 20, and 50 requests per
+Web UI) and to support agents. The team has set these limits: **10 requests per second per customer with a burst of 20, and 50 requests per
 second per support agent**, enforced at the API gateway. At 400,000 daily active users the whole
 system's design peak is 210 tracking reads per second, so a single client approaching that rate is a
 scraper or a bug.
 
 Design the rate limiter that enforces these limits across all gateway instances: the algorithm, where
 it runs, where its state lives, what the client sees when it is limited, and what happens when the
-limiter's own store fails. AtlasMart is fictional; numbers not taken from earlier pages are labelled
-as new assumptions.
+limiter's own store fails. AtlasMart is fictional; its basic numbers are on
+[its own page](../../case-studies/atlasmart.md), and new assumptions are marked.
 
 ## Your task
 
@@ -195,7 +194,7 @@ promises 20. A shared store gives one exact bucket per customer at the cost of a
 and a dependency. The reference design uses the shared store and keeps the local bucket as the
 fallback for when the store is unreachable.
 
-**Figure 1 — Containers.** C4-style container view of the limiter in front of the Tracking API.
+**Figure 1: Containers.** C4-style container view of the limiter in front of the Tracking API.
 
 ```mermaid title="Containers"
 flowchart TB
@@ -230,7 +229,7 @@ The obvious implementation reads the bucket, computes, and writes it back as thr
 commands. Two gateway instances doing that at the same moment for the same customer both see the
 last token.
 
-**Figure 2 — The lost update.** Two gateways admit two requests against one remaining token.
+**Figure 2: The lost update.** Two gateways admit two requests against one remaining token.
 
 ```mermaid title="The lost update"
 sequenceDiagram
@@ -278,7 +277,7 @@ redis.call('PEXPIRE', KEYS[1], math.ceil(capacity / rate * 1000) + 1000)
 return {allowed, math.floor(tokens), retry_ms}
 ```
 
-**Figure 3 — The atomic version.** The same two requests, now serialized by the store.
+**Figure 3: The atomic version.** The same two requests, now serialized by the store.
 
 ```mermaid title="The atomic version"
 sequenceDiagram
@@ -361,7 +360,7 @@ without the shared check; failing closed means rejecting it. Neither is right ev
 | Unauthenticated requests | Fail closed at the edge per-IP limit | No identity, highest abuse risk |
 | Synthetic probes (FR-6) | Exempt in all cases | Limiting probes would corrupt the SLO measurement |
 
-**Figure 4 — Outage decision in the gateway.**
+**Figure 4: Outage decision in the gateway.**
 
 ```mermaid title="Outage decision in the gateway"
 flowchart TB
@@ -511,27 +510,23 @@ overshoot for a few seconds is harmless, and regions stay independent.
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [API design](../../learn/software-and-apis/api-design.mdx)
-  — where the AtlasMart limits were set, and the problem details format.
-- [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
-  — clock skew and why one clock decides.
-- [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)
-  — the client side of `429` and `Retry-After`.
-- [Lab 05: reproduce a race condition and fix it](../labs/lab-05-race-condition.md) — the lost
-  update of Figure 2 in runnable form.
-- [URL shortener exercise](./url-shortener.md) — uses this limiter for creation and `404` responses.
-- **Next:** [infrastructure component exercises collection](./infrastructure-component-exercises.md);
-  [API gateway and service mesh patterns](../../learn/software-and-apis/index.md);
-  [security architecture](../../learn/networking-and-security/index.md).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Rate limiting](../../learn/system-design/rate-limiting.mdx): windows, buckets, and one limit across many servers.
+- [Timeouts and retries](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx): what the client should do after a `429`.
+- [What makes a distributed system different](../../learn/distributed-systems/time-and-coordination.mdx): why one clock decides.
+- [Load shedding and backpressure](../../learn/system-design/load-shedding-and-backpressure.mdx): protection when everybody comes at once.
+- [The front door, reverse proxy and API gateway](../../learn/system-design/reverse-proxy-and-api-gateway.mdx): the place where the limit is checked.
+- [Lab 05: reproduce a race condition and fix it](../labs/lab-05-race-condition.md): the lost update of Figure 2 as a program.
+- [URL shortener exercise](./url-shortener.md): uses this limiter for new links and `404` answers.
+- [Infrastructure component exercises](./infrastructure-component-exercises.md)
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [RFC 6585: Additional HTTP Status Codes](https://www.rfc-editor.org/rfc/rfc6585), section 4 — IETF | Standard (`429 Too Many Requests`) | 2026-11-20 |
-| [RateLimit header fields for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) — IETF HTTP API working group | Internet-Draft (draft 12, active, not an RFC; check current status) | 2026-12-28 |
-| [Scripting with Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/) — Redis documentation | Official documentation (atomic script execution, effects replication) | 2026-11-20 |
-| [Scaling your API with rate limiters](https://stripe.com/blog/rate-limiters) — Stripe engineering blog | Engineering blog (token bucket in a shared store; failing open) | 2026-11-20 |
-| [How we built rate limiting capable of scaling to millions of domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) — Cloudflare blog | Engineering blog (sliding window counter approximation) | 2026-11-20 |
-| [Site Reliability Engineering: Handling Overload](https://sre.google/sre-book/handling-overload/) — Google | Book chapter (free online; per-client limits and graceful rejection) | 2026-11-20 |
+| [RFC 6585: Additional HTTP Status Codes](https://www.rfc-editor.org/rfc/rfc6585), section 4, IETF | Standard (`429 Too Many Requests`) | 2026-11-20 |
+| [RateLimit header fields for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/), IETF HTTP API working group | Internet-Draft (draft 12, active, not an RFC; check current status) | 2026-12-28 |
+| [Scripting with Lua](https://redis.io/docs/latest/develop/programmability/eval-intro/), Redis documentation | Official documentation (atomic script execution, effects replication) | 2026-11-20 |
+| [Scaling your API with rate limiters](https://stripe.com/blog/rate-limiters), Stripe engineering blog | Engineering blog (token bucket in a shared store; failing open) | 2026-11-20 |
+| [How we built rate limiting capable of scaling to millions of domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/), Cloudflare blog | Engineering blog (sliding window counter approximation) | 2026-11-20 |
+| [Site Reliability Engineering: Handling Overload](https://sre.google/sre-book/handling-overload/), Google | Book chapter (free online; per-client limits and graceful rejection) | 2026-11-20 |

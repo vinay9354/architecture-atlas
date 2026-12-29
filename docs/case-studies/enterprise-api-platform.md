@@ -1,7 +1,6 @@
 ---
-title: "Case study 14: Enterprise API platform with authentication, quotas, and developer onboarding"
+title: Enterprise API platform
 description: "Stellbrook Bank runs partner, open-banking, and internal APIs on one platform: edge gateway, FAPI 2.0 OAuth, consent, plans and quotas, a self-service portal, and contract-first change."
-sidebar_label: "Case study 14: Enterprise API platform"
 level: advanced
 minutes: 90-120
 checked: 2026-12-12
@@ -163,7 +162,7 @@ applies, whether the consent is live, whether a limit is exceeded), **and nothin
 backend's data** (whether this account belongs to this consent's customer is checked by the
 accounts service, as in Lab 10's owner check).
 
-**Figure 1 — System context (C4 level 1).** Stellbrook's API platform, its callers, and its neighbors.
+**Figure 1: System context (C4 level 1).** Stellbrook's API platform, its callers, and its neighbors.
 
 ```mermaid title="System context (C4 level 1)"
 flowchart TB
@@ -185,7 +184,7 @@ flowchart TB
 *Figure 1. The platform sits between three outside audiences and the bank's own services; the
 regulator's directory is the source of truth for which TPPs may connect.*
 
-**Figure 2 — Containers (C4 level 2).** Grouped by request path, identity, and developer experience.
+**Figure 2: Containers (C4 level 2).** Grouped by request path, identity, and developer experience.
 
 ```mermaid title="Containers (C4 level 2)"
 flowchart TB
@@ -237,7 +236,7 @@ and configuration reach it as events, and usage leaves it as events.*
 - **Developer portal and sandbox** are a separate deployment with their own AS and certificate
   authority; nothing in the sandbox can reach production data (C-6).
 
-**Figure 3 — Deployment in one region, three zones.** Trust zones match network segments.
+**Figure 3: Deployment in one region, three zones.** Trust zones match network segments.
 
 ```mermaid title="Deployment in one region, three zones"
 flowchart TB
@@ -266,7 +265,7 @@ weaker and is why DPoP is also offered (ADR-02).*
 
 ### Happy path: a TPP reads balances with customer consent
 
-**Figure 4 — Consent, authorization, and a balance read.** FAPI 2.0-style: PAR, PKCE,
+**Figure 4: Consent, authorization, and a balance read.** FAPI 2.0-style: PAR, PKCE,
 private-key client authentication, certificate-bound tokens.
 
 ```mermaid title="Consent, authorization, and a balance read"
@@ -327,7 +326,7 @@ request listener, so health checks time out; the balancer ejects two instances, 
 survivor's load from 1,564 ÷ 6 ≈ 261/s to 1,564 ÷ 4 ≈ 391/s, and they fail next. A dependency
 holding no customer data took down every external API: a classic cascading failure.
 
-**Figure 5 — The degradation and the designed response.** Before and after ADR-04's changes.
+**Figure 5: The degradation and the designed response.** Before and after ADR-04's changes.
 
 ```mermaid title="The degradation and the designed response"
 sequenceDiagram
@@ -377,7 +376,7 @@ TPP-notification duties are a SB-15 question for the regulator.
 
 ## Data model and storage decisions
 
-**Figure 6 — Consent lifecycle.** Every state change is an event the gateway and customer UI consume.
+**Figure 6: Consent lifecycle.** Every state change is an event the gateway and customer UI consume.
 
 ```mermaid title="Consent lifecycle"
 stateDiagram-v2
@@ -474,7 +473,7 @@ Whether the regime mandates FAPI 1.0 Advanced, FAPI 2.0, or its own profile is C
   Authorization Requests (RFC 9396) is one standard carrier for fine-grained consent detail.
 - **Abuse detection** (FR-10) reads the usage stream: volume shifts, rising 403/404 rates
   (enumeration), DPoP replays, certificates used from new networks, consent-creation spikes, and
-  payment patterns shared with the fraud team ([Case study 13](./real-time-fraud-detection-pipeline.md)).
+  payment patterns shared with the fraud team ([Real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md)).
   Responses are graded: alert, tighten plan, require step-up, suspend. Suspending a **licensed
   TPP** may carry regulatory duties: **confirm with counsel**.
 - **Audit:** usage and AS events go to object-locked storage with pseudonymous customer references.
@@ -507,7 +506,7 @@ each next key before it signs anything, so no verifier meets an unknown `kid` af
   `429`/`503` counts, quota use, version in use; regulated reports (SB-15) from the same SLIs.
 - **Paging alerts** (assumptions): overhead p99 > 15 ms for 10 minutes; a limiter breaker open
   over 60 s; revocation probe failing twice; token errors > 1% for 5 minutes; bundle rollout
-  halted ([Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx)).
+  halted ([Monitoring and alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx)).
   A partner status page is part of the product; outage notices to TPPs may be a duty (SB-15).
 
 ## Deployment and release strategy
@@ -564,7 +563,7 @@ rate, and, at scale, token signing. **Monetization** at principle level: usage e
 by plan into monthly billing exports and partner reports, reconciled daily with the audit trail
 (NFR-10). Partner plans carry the platform cost; whether a bank may **charge TPPs for regulated
 access** is set by the regime: **confirm with counsel and the regulator** (see
-[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx)).
+[What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx)).
 
 ## Risks and mitigations
 
@@ -658,11 +657,11 @@ on FAPI conformance, mTLS passthrough, residency (C-6), and exit cost (see
 
 ## Related topics
 
-- **Before:** [API design: REST, GraphQL, gRPC, and async APIs](../learn/software-and-apis/api-design.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md); [Resilience mechanics: timeouts, retries, and backpressure](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
-- **Alongside:** [Integration architecture](../learn/software-and-apis/integration.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Compliance and regulatory frameworks](../learn/networking-and-security/compliance.mdx); [Microservices architecture](../learn/software-and-apis/microservices.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.mdx); [Case study 13: real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Capacity estimation](../learn/system-design/capacity-estimation.mdx).
-- **Next:** [application architecture for web, mobile, and SaaS](../learn/software-and-apis/saas-tenancy.mdx);
-  [scaling and optimization techniques](../learn/distributed-systems/partitioning-and-replication.mdx);
-  [cyber resilience](../learn/enterprise-and-industry/cyber-resilience.mdx).
+- **Before:** [API design](../learn/software-and-apis/api-design.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Exercise: design a rate limiter](../practice/design-exercises/rate-limiter.md); [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md); [Timeouts and retries](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Alongside:** [Integrating systems](../learn/software-and-apis/integration.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Compliance for architects](../learn/networking-and-security/compliance.mdx); [Microservices](../learn/software-and-apis/microservices.mdx); [Platform engineering](../learn/cloud-and-platforms/platform-engineering.mdx); [Banking and finance architecture](../learn/enterprise-and-industry/banking-and-finance.mdx); [Real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); [Zero-trust application architecture](./zero-trust-application-architecture.md); [Multi-model AI gateway](./multi-model-ai-gateway.md); [Capacity estimation](../learn/system-design/capacity-estimation.mdx).
+- **Next:** [Many customers, one system](../learn/software-and-apis/saas-tenancy.mdx);
+  [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx);
+  [Recovering from ransomware](../learn/enterprise-and-industry/cyber-resilience.mdx).
 
 ## References
 

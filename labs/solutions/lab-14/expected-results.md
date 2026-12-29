@@ -181,7 +181,7 @@ Every outcome matches the default seed; only the port numbers in the (omitted) f
 2. **Group references express intent.** In experiment b, `sg-db` allows 5432 only from interfaces
    carrying `sg-app`. `web-1` is rejected at `sg-db in`, logged on `eni-db-1`; so is `ingest-1`,
    although it sits in the same subnet as `app-1`: the rule is about what a host is, not where it is.
-   This is STRIDE finding T6 from the threat modeling page, enforced in the network.
+   Even if somebody takes over the Webhook Ingestor, it has no way to the database.
 3. **Stateful means no return rules.** In every accepted flow the response passes `sg-db tracked` and
    `sg-app tracked`: the security groups remember the connection, so neither needs an outbound or
    return rule.
@@ -206,7 +206,7 @@ Every outcome matches the default seed; only the port numbers in the (omitted) f
    tier gains a subnet, every CIDR-based layer must be updated, or the address plan must keep the tier
    under one summary prefix.
 
-## Answers to the questions in the lab page
+## Answers to the questions
 
 - **Which rule stopped `web-1 -> db-1:5432` in Step 2, and where was it logged?** `sg-db in`, no allow
   rule matched; logged on `eni-db-1`, the database's interface, because that is where the inbound

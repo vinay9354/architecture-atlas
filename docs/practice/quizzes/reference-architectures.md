@@ -12,7 +12,7 @@ frameworks, reviews and ready-made designs well. You need not know any list of p
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** Three questions arrive in one week: “Is the shop ready for the sale?”, “What keeps us from moving 120
 programs to the cloud?” and “Which systems do we have, and which should we have?” Which kind of framework fits
@@ -84,7 +84,7 @@ itself is enough at the start. Building the perfect foundation for a year is the
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A database has 900 GB. The goal is to run again one hour after a failure, and checking the data takes
 20 minutes of that hour. In a test, a copy of 100 GB came back in 10 minutes. Is the goal met? What do you
@@ -159,7 +159,7 @@ review systems in your own data center.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** You take over fourteen templates, lists and regular meetings from your predecessor, all from well-known
 frameworks. How do you decide what stays?

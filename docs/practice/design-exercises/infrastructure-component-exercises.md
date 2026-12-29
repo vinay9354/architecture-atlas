@@ -12,21 +12,13 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Every exercise is meant to be worked with the [twelve-step design method](../../learn/system-design/design-method.mdx): understand
-the problem, write requirements, estimate, then design boundaries, contracts, data, style, deployment,
-security, resilience, operations, and cost, recording trade-offs as you go.
+Follow the [design method](../../learn/system-design/design-method.mdx), and write down what you decide and why.
 
-- **Pick one, set a timer.** Give yourself 45-60 minutes for your own design before reading any reference
-  solution. A design you produced and then compared teaches far more than one you read.
-- **Use the stated scale.** The numbers in each brief are labelled assumptions, mostly derived from the
-  fictional AtlasMart retailer used across this site. Do the arithmetic first; in several of these
-  exercises it shows that the component is smaller than the name suggests.
-- **Start from the three decisions.** Each brief names the decisions that dominate the design. A good
-  answer makes each one explicitly, names the alternative it rejected, and says what would change the
-  choice.
-- **Read first, not after.** The "read first" pages hold the concepts the exercise assumes.
-- **Then check yourself.** Each guided exercise ends with worked numbers, a strong answer, common
-  mistakes, and two self-check questions. Read them after your own attempt, then score yourself with the
+- **Calculate before you draw.** In several exercises the numbers show that the component is smaller than its name
+  suggests. They are assumptions, mostly derived from [AtlasMart](../../case-studies/atlasmart.md), an invented shop.
+- **Look for the three decisions.** Each brief names those that shape the design. Say what you rejected, and when you
+  would choose it after all.
+- **Compare at the end.** Read the strong answer after your own attempt, and score yourself with the
   [grading rubric](#how-to-grade-your-answer).
 
 ## Exercises
@@ -41,11 +33,11 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Decisions that dominate.** (1) Partitioning and placement: consistent hashing with virtual nodes versus
   fixed slots. (2) Replication and failover semantics: what a client sees, and what is lost, when a primary
   dies. (3) Routing: smart client versus proxy tier.
-- **Read first.** [Caching architecture](../../learn/data/caching.mdx);
-  [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
+- **Read first.** [Caching](../../learn/data/caching.mdx);
+  [Consistent hashing](../../learn/system-design/consistent-hashing.mdx);
+  [Cache tiers and hot keys](../../learn/system-design/cache-tiers-and-hot-keys.mdx);
   [Lab 08: sharding and consistent hashing](../labs/lab-08-sharding-and-consistent-hashing.md).
-- **Status.** Full exercise: [Design a distributed cache](./distributed-cache.md).
+- **Full exercise.** [Distributed cache](./distributed-cache.md).
 
 ### Distributed lock service
 
@@ -59,7 +51,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   issued with every grant. (3) Client API: blocking acquire versus try-acquire, watches, and session
   expiry when a client disconnects.
 - **Worked numbers.** 400 renewals + 50 acquisitions = 450 consensus writes per second, modest for one
-  replicated log. At 4 KB per lease (assumption IE-1), 2,000 × 4 KB = 8 MB of state, held in memory on
+  replicated log. At 4 KB per lease (assumption), 2,000 × 4 KB = 8 MB of state, held in memory on
   every member. Five members placed 2-2-1 need a quorum of 3 and keep it after losing any zone; three
   placed 1-1-1 need 2 and survive one zone. A 15 s lease, three renewal intervals (a design choice), means
   a crashed holder's lock is free again within 15 s.
@@ -83,12 +75,11 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Self-check.** (1) A holder pauses 20 s for garbage collection, another client takes the lock, then
   the first wakes and writes; what stops the write? (2) The zone holding the leader fails; how long are
   acquisitions unavailable, and what sets that time?
-- **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
-  (leases, fencing, quorums, consensus);
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
+- **Read first.** [Locks and leases](../../learn/system-design/locks-and-leases.mdx);
+  [Consensus with Raft](../../learn/distributed-systems/consensus-with-raft.mdx);
+  [Consistency models](../../learn/distributed-systems/consistency-models.mdx);
   [Lab 05: race condition](../labs/lab-05-race-condition.md).
-- **Status.** Guided exercise (this page); full write-up not planned. Leases and fencing tokens in use
-  appear in the [job scheduler exercise](./job-scheduler.md).
+- **More.** The [job scheduler exercise](./job-scheduler.md) uses leases and fencing tokens.
 
 ### Rate limiter
 
@@ -101,10 +92,10 @@ security, resilience, operations, and cost, recording trade-offs as you go.
 - **Decisions that dominate.** (1) Algorithm: token bucket, fixed window, or sliding window, and how each
   treats bursts. (2) Where counters live: local per instance, a shared store, or a hybrid with periodic
   synchronization. (3) Failure behavior: fail open or fail closed when the counter store is unavailable.
-- **Read first.** [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Caching architecture](../../learn/data/caching.mdx);
+- **Read first.** [Rate limiting](../../learn/system-design/rate-limiting.mdx);
+  [Timeouts and retries](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
   [API design](../../learn/software-and-apis/api-design.mdx).
-- **Status.** Full exercise: [Design a rate limiter](./rate-limiter.md).
+- **Full exercise.** [Rate limiter](./rate-limiter.md).
 
 ### Configuration service
 
@@ -120,7 +111,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   rollout: schema validation, staged rollout by percentage or zone, and automatic rollback on error-rate
   regression.
 - **Worked numbers.** Most of the 100 polls per second carry a snapshot version and get "not modified",
-  so bandwidth is negligible. If the 50 changes land in an 8-hour working day (assumption IE-2), one
+  so bandwidth is negligible. If the 50 changes land in an 8-hour working day (assumption), one
   starts every 480 ÷ 50 ≈ 9.6 minutes; a four-stage rollout (1%, 10%, 50%, 100%) with a 5-minute watch per
   stage (a design choice) takes about 20 minutes, so two or three rollouts overlap and must be tracked
   separately. The 30 s target applies to each stage, not to the whole rollout.
@@ -143,11 +134,9 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - The configuration service on the start-up critical path with no local cache.
 - **Self-check.** (1) A bad value reaches the canary stage; what detects it, and how many instances did it
   touch? (2) The configuration service is down for an hour; what still works, and what does not?
-- **Read first.** [Trade-offs, principles, ADRs, and architecture governance](../../learn/architecture-practice/decisions-and-governance.mdx);
-  [High availability design](../../learn/reliability-and-operations/high-availability.mdx) (static
-  stability); [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
-
+- **Read first.** [Service discovery and configuration](../../learn/system-design/service-discovery-and-configuration.mdx);
+  [Static stability](../../learn/reliability-and-operations/failure-containment.mdx) (working on when the service is gone);
+  [Rolling, blue-green and canary releases](../../learn/cloud-and-platforms/releasing-safely.mdx).
 ### Service discovery
 
 - **Brief.** Design how AtlasMart's services find healthy instances of each other as instances start,
@@ -160,8 +149,8 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   heartbeats or platform-driven registration from the orchestrator. (3) Registry consistency: favor
   availability and tolerate brief staleness, or favor consistency and risk the registry blocking lookups.
 - **Worked numbers.** 10 changes per minute is 10 ÷ 60 ≈ 0.17 registry writes per second, but heartbeats
-  every 5 s from 1,500 instances (assumption IE-3) are 1,500 ÷ 5 = 300 per second: liveness, not change,
-  is the load. At about 200 B per entry (assumption IE-3), the whole catalogue is 1,500 × 200 B = 300 KB,
+  every 5 s from 1,500 instances (assumption) are 1,500 ÷ 5 = 300 per second: liveness, not change,
+  is the load. At about 200 B per entry (assumption), the whole catalogue is 1,500 × 200 B = 300 KB,
   small enough for every client or sidecar to hold in full.
 - **A strong answer.**
     - **Platform-driven registration:** the orchestrator adds an instance when its readiness check passes
@@ -182,12 +171,10 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - A strongly consistent registry that refuses lookups during a partition.
 - **Self-check.** (1) An instance is killed without warning; how many requests fail, and for how long?
   (2) The registry is down for ten minutes during a deployment; what breaks?
-- **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx);
-  [Distributed system patterns](../../learn/software-and-apis/cqrs-and-event-sourcing.mdx);
-  [Consistency models, CAP, and PACELC](../../learn/distributed-systems/consistency-models.mdx);
-  [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
-
+- **Read first.** [Service discovery and configuration](../../learn/system-design/service-discovery-and-configuration.mdx);
+  [How DNS works](../../learn/networking-and-security/how-dns-works.mdx);
+  [Consistency models](../../learn/distributed-systems/consistency-models.mdx);
+  [Networking and storage in Kubernetes](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx).
 ### Job scheduler
 
 - **Brief.** Design a shared scheduler for one-off and cron-style jobs, such as AtlasMart's tracking
@@ -199,11 +186,12 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   a time-bucketed table, or in-memory timing wheels. (2) Coordination: single leader, leased partitions with
   fencing tokens, or competing dispatchers. (3) Execution semantics: at-least-once with idempotent handlers,
   plus retry, dead-letter, and catch-up policies.
-- **Read first.** [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx);
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+- **Read first.** [Job scheduling](../../learn/system-design/job-scheduling.mdx);
+  [Locks and leases](../../learn/system-design/locks-and-leases.mdx);
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md);
   [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md).
-- **Status.** Full exercise: [Design a distributed job scheduler](./job-scheduler.md).
+- **Full exercise.** [Job scheduler](./job-scheduler.md).
 
 ### Event bus
 
@@ -217,9 +205,9 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   subscriber) and what replay costs in each. (2) Partition key and ordering: which events must stay in
   order relative to which. (3) Schema governance: a registry, compatibility rules, and versioning of event
   contracts.
-- **Worked numbers.** At 1 KB per event with three replicas (assumption IE-4), 7 days hold 1,000,000 × 7
+- **Worked numbers.** At 1 KB per event with three replicas (assumption), 7 days hold 1,000,000 × 7
   × 1 KB = 7 GB, × 3 = 21 GB. Reads at peak are 30 groups × 150 = 4,500 events per second. A new consumer
-  replaying all 7,000,000 retained events at 1,000 per second (assumption IE-4) needs 7,000 s, about two
+  replaying all 7,000,000 retained events at 1,000 per second (assumption) needs 7,000 s, about two
   hours. Partition counts follow consumer parallelism and ordering keys, not throughput.
 - **A strong answer.**
     - **Log-based:** partitioned, replicated, replayable topics; each consumer group tracks its own
@@ -239,13 +227,10 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - Commands dressed as events ("send the email"), which tie the producer to one consumer.
 - **Self-check.** (1) A consumer ran with a bug for three days; how does it rebuild correct state?
   (2) A producer must rename a field; what sequence of releases avoids breaking 30 consumer groups?
-- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Integration architecture](../../learn/software-and-apis/integration.mdx);
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx);
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
-
+- **Read first.** [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx);
+  [Event streaming with a log](../../learn/software-and-apis/event-streaming.mdx);
+  [Outbox and inbox](../../learn/distributed-systems/outbox-and-inbox.mdx);
+  [Integrating systems](../../learn/software-and-apis/integration.mdx).
 ### Task queue
 
 - **Brief.** Design a background task queue for work that must happen soon but not inside a user's
@@ -258,7 +243,7 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   tasks extend them. (2) Retries, poison tasks, and dead-letter handling. (3) Priority, fairness, and
   autoscaling workers on queue depth and age rather than CPU.
 - **Worked numbers.** Little's Law: tasks in progress = arrival rate × duration. If 90% of tasks average
-  1 s and 10% average 60 s (assumption IE-5), the mean is 0.9 × 1 + 0.1 × 60 = 6.9 s, so the 200 per
+  1 s and 10% average 60 s (assumption), the mean is 0.9 × 1 + 0.1 × 60 = 6.9 s, so the 200 per
   second peak keeps 200 × 6.9 = 1,380 tasks in progress, and the long tenth holds 200 × 0.1 × 60 = 1,200
   of them. Long tasks need their own pool, and a 5-minute task needs a visibility timeout above 5 minutes
   or a heartbeat that extends it.
@@ -279,12 +264,12 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - Unlimited retries of a poison task.
 - **Self-check.** (1) A worker dies 4 minutes into a 5-minute task; when does the task run again, and
   what makes the second run safe? (2) Which metric pages the on-call engineer, and at what threshold?
-- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx);
+- **Read first.** [Queues and logs](../../learn/system-design/queues-and-logs.mdx);
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Timeouts and retries](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
+  [Autoscaling, and why it is always late](../../learn/cloud-and-platforms/autoscaling.mdx) (scaling workers by the length of the queue);
+  [Latency and throughput](../../learn/reliability-and-operations/performance-fundamentals.mdx);
   [Lab 03: queue retries and dead letters](../labs/lab-03-queue-retries-and-dead-letter.md).
-- **Status.** Guided exercise (this page); full write-up not planned. Scaling workers on queue signals is
-  covered in [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx).
 
 ### API gateway
 
@@ -297,8 +282,8 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   (backend for frontend). (2) What runs at the edge: token validation, rate limiting, request
   transformation, and what must stay in services. (3) Resilience: per-route timeouts, circuit breakers,
   and load shedding so one slow backend cannot exhaust the gateway.
-- **Worked numbers.** At a 200 ms average backend time (assumption IE-6), Little's Law gives 5,000 × 0.2 =
-  1,000 requests in flight. If one route carrying 500 requests per second slows to 5 s (assumption IE-6),
+- **Worked numbers.** At a 200 ms average backend time (assumption), Little's Law gives 5,000 × 0.2 =
+  1,000 requests in flight. If one route carrying 500 requests per second slows to 5 s (assumption),
   it alone holds 500 × 5 = 2,500, two and a half times the normal total, so without per-route limits one
   slow backend exhausts the gateway. The 10 ms overhead budget also rules out calling the identity
   provider on every request.
@@ -321,16 +306,13 @@ security, resilience, operations, and cost, recording trade-offs as you go.
     - One global timeout for every route.
 - **Self-check.** (1) The recommendations backend hangs; what happens to tracking requests in the next 30
   s? (2) A token is revoked; how long can it still be used at your gateway, and is that acceptable?
-- **Read first.** [API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx);
-  [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
-  [Microservices architecture](../../learn/software-and-apis/microservices.mdx);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
-  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
-  [Case study 14](../../case-studies/enterprise-api-platform.md) builds an enterprise API
-  platform at full depth for a different fictional company (one edge gateway, layered limits with local
-  fallback and priority shedding, generated gateway configuration); concurrency limits and load shedding
-  are covered in [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx).
+- **Read first.** [The front door, reverse proxy and API gateway](../../learn/system-design/reverse-proxy-and-api-gateway.mdx);
+  [API design](../../learn/software-and-apis/api-design.mdx);
+  [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx);
+  [Rate limiting](../../learn/system-design/rate-limiting.mdx);
+  [Load shedding and backpressure](../../learn/system-design/load-shedding-and-backpressure.mdx).
+- **More.** [Enterprise API platform](../../case-studies/enterprise-api-platform.md) builds a whole API
+  platform for another company: one gateway at the edge, limits in layers, and an order in which requests are refused.
 
 ### Multi-region application
 
@@ -343,15 +325,14 @@ security, resilience, operations, and cost, recording trade-offs as you go.
   (2) Cross-region data replication: asynchronous with a stated loss window, or synchronous at a latency
   cost, and how conflicts are handled. (3) Traffic routing and failover: DNS or a global load balancer,
   automated or human-triggered.
-- **Read first.** [High availability design](../../learn/reliability-and-operations/high-availability.mdx);
-  [SLAs, SLOs, SLIs, error budgets, and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Lab 09: replication lag](../labs/lab-09-replication-lag.md);
-  [Disaster recovery strategies](../../learn/reliability-and-operations/disaster-recovery.mdx).
-- **Status.** Full exercise: [Multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md),
+- **Read first.** [Disaster recovery](../../learn/reliability-and-operations/disaster-recovery.mdx);
+  [Service levels and recovery objectives](../../learn/architecture-practice/service-levels-and-recovery-objectives.mdx);
+  [Reads and writes in several regions](../../learn/system-design/multi-region-reads-and-writes.mdx);
+  [Lab 09: replication lag](../labs/lab-09-replication-lag.md).
+- **Full exercise.** [Exercise: multi-region disaster recovery for a retail platform](./multi-region-disaster-recovery.md),
   which recovers all of AtlasMart's services with order tracking in tier 1;
-  [case study 10](../../case-studies/multi-region-disaster-recovery.md) is a full-depth case
-  study for a different fictional company.
+  [Multi-region disaster recovery](../../case-studies/multi-region-disaster-recovery.md) designs
+  one system of another company across two regions.
 
 ## How to grade your answer
 
@@ -368,66 +349,3 @@ other teams than one that is brilliant on throughput and vague about failure.
 | Security | Not mentioned | Service-to-service authentication | Per-team or per-topic authorization, audited changes, and quotas so one team cannot exhaust a shared primitive |
 | Cost | Not mentioned | Counts nodes | Sizes the component from the numbers and says what a second zone or region adds |
 | Trade-offs | One option presented as the answer | Mentions an alternative | For each dominating decision: the choice, the rejected alternative, what would change it, and when an existing product beats building one |
-
-## How the exercises map to the curriculum
-
-**Figure 1 — Which domains each infrastructure exercise practises.** Each arrow points from an exercise
-to a domain whose ideas it exercises most heavily.
-
-```mermaid title="Which domains each infrastructure exercise practises"
-flowchart LR
-    subgraph EX["Infrastructure component exercises"]
-        CA["Distributed cache"]
-        LK["Lock service"]
-        RL["Rate limiter"]
-        CF["Configuration service"]
-        SD["Service discovery"]
-        JS["Job scheduler"]
-        EB["Event bus"]
-        TQ["Task queue"]
-        GW["API gateway"]
-        MR["Multi-region app"]
-    end
-    subgraph DOM["Curriculum domains"]
-        D04["Distributed systems"]
-        D06["Databases, storage, caching"]
-        D08["Messaging and streaming"]
-        D05["Application and API"]
-        D09["Networking"]
-        D13["Reliability and DR"]
-    end
-    CA --> D04
-    CA --> D06
-    LK --> D04
-    RL --> D05
-    RL --> D06
-    CF --> D04
-    CF --> D13
-    SD --> D09
-    SD --> D04
-    JS --> D04
-    JS --> D08
-    EB --> D08
-    TQ --> D08
-    GW --> D05
-    GW --> D09
-    MR --> D13
-    MR --> D04
-```
-
-How to read it: domains with many incoming arrows (distributed systems, messaging) are the ones these
-exercises drill hardest; if a domain is new to you, read its pages before attempting the exercises that
-point at it.
-
-| Exercise | Main domains | Secondary domains | Go deeper |
-|---|---|---|---|
-| Distributed cache | Distributed systems, Databases and storage | Performance and scalability | [Full exercise](./distributed-cache.md) |
-| Distributed lock service | Distributed systems | Reliability | [Job scheduler exercise](./job-scheduler.md) (leases and fencing) |
-| Rate limiter | Application and API, Databases and storage | Security (abuse protection) | [Full exercise](./rate-limiter.md); [Case study 14](../../case-studies/enterprise-api-platform.md) |
-| Configuration service | Distributed systems, Reliability | DevOps (safe rollout) | [CI/CD pipeline design and deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx) |
-| Service discovery | Networking, Distributed systems | Containers and Kubernetes | [Kubernetes networking, storage, and service mesh](../../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx) |
-| Job scheduler | Distributed systems, Messaging | Observability | [Full exercise](./job-scheduler.md) |
-| Event bus | Messaging and streaming | Integration, Data | [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx) |
-| Task queue | Messaging and streaming | Performance and scalability | [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx) |
-| API gateway | Application and API, Networking | Security | [Case study 14](../../case-studies/enterprise-api-platform.md); [Scaling and optimization techniques](../../learn/distributed-systems/partitioning-and-replication.mdx) |
-| Multi-region application | Reliability and DR, Distributed systems | FinOps (the cost of a second region) | [Full exercise](./multi-region-disaster-recovery.md); [Case study 10](../../case-studies/multi-region-disaster-recovery.md) |

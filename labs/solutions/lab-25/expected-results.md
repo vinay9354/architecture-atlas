@@ -1,7 +1,7 @@
 # Lab 25 — sample results
 
 Runs on a laptop (macOS, Python 3.14.7; the same output, byte for byte, was also produced with Python
-3.9.6). Every block below is copied from a real run of the commands on the lab page, from inside
+3.9.6). Every block below is copied from a real run of the lab's commands, from inside
 `labs/local/lab-25-versioned-evaluation-dataset/`. Nothing in the lab varies between runs: the models
 are canned tables, the scorers are deterministic, hashes are SHA-256 over canonical JSON, and the
 bootstrap uses `random.Random(25)`.

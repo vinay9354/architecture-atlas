@@ -12,7 +12,7 @@ services, and all their numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A customer sees the status of a parcel one hour late. Each of the five programs on the way reports that
 it worked fast. Metric, trace, log: in which order do you use them, and what does each one tell you?
@@ -85,7 +85,7 @@ people help at once, nobody can say afterwards what worked.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A metric for response times has 12 series for each combination of labels. The labels are 10 routes, 4
 copies of the program and 5 regions. How many series are stored? A colleague adds the customer number, with
@@ -160,7 +160,7 @@ little.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** Of 200,000 traces a day, 500 contain an error. The longest takes 45 seconds. Today a collector waits 60
 seconds and then keeps all errors, all slow ones and 2% of the rest. To save memory, somebody suggests a wait

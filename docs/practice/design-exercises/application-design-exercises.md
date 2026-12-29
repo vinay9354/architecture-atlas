@@ -12,22 +12,15 @@ checked: 2026-12-17
 
 ## How to use these exercises
 
-Work every exercise with the [twelve-step design method](../../learn/system-design/design-method.mdx).
+Work every exercise with the [design method](../../learn/system-design/design-method.mdx).
 
-- **Pick one, set a timer.** Spend 45-60 minutes on your own design before looking at any reference
-  solution, then compare. Comparing your own attempt teaches more than reading a finished answer.
-- **Use the stated scale.** Every number in a brief is a labelled assumption. Most come from the fictional
-  AtlasMart retailer used across this site; a few exercises (the URL shortener, email) use their own
-  fictional company because AtlasMart would not build that product. Do the estimate before any boxes and
-  arrows; it decides which of the three decisions matters most.
-- **Start from the three decisions.** Each brief names the decisions that dominate the design. A strong
-  answer makes each one explicitly, names the rejected alternative, and says what would change the choice.
-- **Read first.** The listed pages hold the concepts each exercise assumes; read them before you start,
-  not after.
-- **Then check yourself.** Each guided exercise ends with worked numbers, a strong answer, common
-  mistakes, and two self-check questions. Read them only after your own attempt, then score yourself with
-  the [grading rubric](#how-to-grade-your-answer). A different choice with a stated reason and an honest
-  trade-off is not a mistake.
+- **Do the arithmetic first.** It decides which of the three decisions matters most. Every number in a brief is an
+  assumption. Most briefs play at [AtlasMart](../../case-studies/atlasmart.md), an invented online shop. The URL
+  shortener and email have invented companies of their own.
+- **Then make the three decisions.** For each one, name what you chose, what you rejected, and what would change your
+  mind.
+- **Read the answer last.** Then use the [grading rubric](#how-to-grade-your-answer). A different choice with a good
+  reason is not a mistake.
 
 ## Exercises
 
@@ -44,11 +37,10 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   path: cache placement, permanent versus temporary redirects, and how a disabled link is purged from
   caches. (3) Click analytics kept off the redirect path: an asynchronous event pipeline with aggregation.
 - **Read first.** [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
-  [Caching architecture](../../learn/data/caching.mdx);
-  [API design](../../learn/software-and-apis/api-design.mdx);
-  [Transport and application protocols](../../learn/networking-and-security/protocols.mdx) (HTTP
-  redirects and caching).
-- **Status.** Full exercise: [Design a URL shortener](./url-shortener.md).
+  [Unique IDs](../../learn/system-design/unique-ids.mdx);
+  [Caching](../../learn/data/caching.mdx);
+  [API design](../../learn/software-and-apis/api-design.mdx).
+- **Full exercise.** [Exercise: design a URL shortener](./url-shortener.md).
 
 ### File sharing
 
@@ -63,7 +55,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   (3) Storage lifecycle: versioning, deduplication, quarantine until scanned, and tiering cold files.
 - **Worked numbers.** Request rate is trivial: 50,000 ÷ 86,400 s ≈ 0.58 uploads per second. Bandwidth and
   storage are not: 100 GB ÷ 86,400 s ≈ 1.2 MB/s (about 9 Mbit/s) on average, and 36.5 TB a year. A 2 GB
-  file sent in 8 MB parts (assumption AE-1) is 2,000 ÷ 8 = 250 parts, each retryable on its own. Metadata
+  file sent in 8 MB parts (assumption) is 2,000 ÷ 8 = 250 parts, each retryable on its own. Metadata
   stays small: 50,000 × 365 ≈ 18.3 million file records a year, comfortable for one relational database.
 - **A strong answer.**
     - **Upload:** the API opens an upload session and returns a short-lived signed URL per part; the
@@ -87,12 +79,10 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - Public, non-expiring links as the default way to share.
 - **Self-check.** (1) A supplier loses access at 10:00; until when can they still download a file they
   opened at 09:59, and why? (2) Where does a 2 GB upload resume after the network drops at 1.5 GB?
-- **Read first.** [API design](../../learn/software-and-apis/api-design.mdx);
-  [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
-  (metadata); [Storage architecture](../../learn/data/storage.mdx);
+- **Read first.** [Object storage](../../learn/system-design/object-storage.mdx);
+  [API design](../../learn/software-and-apis/api-design.mdx);
+  [Relational databases: tables, keys and joins](../../learn/data/relational-databases.mdx) (for the facts about each file);
   [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. The business portal this serves is
-  part of [Application architecture for web, mobile, and SaaS](../../learn/software-and-apis/saas-tenancy.mdx).
 
 ### Notification service
 
@@ -109,7 +99,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Worked numbers.** Transactional traffic averages 240,000 ÷ 86,400 s ≈ 2.8 per second; a campaign at
   556 per second is about 556 ÷ 2.8 ≈ 200 times that, which is why the lanes must be separate. The
   deduplication store takes 240,000 + 2,000,000 = 2,240,000 keys on a campaign day; at about 100 B per key
-  kept 7 days (assumption AE-2), 2,240,000 × 7 × 100 B ≈ 1.6 GB.
+  kept 7 days (assumption), 2,240,000 × 7 × 100 B ≈ 1.6 GB.
 - **A strong answer.**
     - **Lanes:** a transactional lane and a bulk lane with separate queues, consumer pools, and reserved
       provider quota, so a campaign can be slowed or paused without touching parcel updates.
@@ -132,15 +122,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) A campaign starts at 18:00; how long does an "out for delivery" message created at
   18:00:05 wait in your design? (2) The SMS provider times out after possibly accepting a message; what
   does your service do next, and why?
-- **Read first.** [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx);
-  [Integration architecture](../../learn/software-and-apis/integration.mdx);
-  [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md);
-  [Case study 06: real-time notification and event platform](../../case-studies/real-time-notification-and-event-platform.md).
-- **Status.** Guided exercise (this page); full write-up not planned. [Case study 06](../../case-studies/real-time-notification-and-event-platform.md)
-  builds the same shape at full depth for a different fictional company (priority lanes, idempotent sends,
-  provider failover), and the [e-commerce page](../../learn/enterprise-and-industry/e-commerce.mdx) places it among
-  AtlasMart's bounded contexts.
+- **Read first.** [Notification delivery](../../learn/system-design/notification-delivery.mdx);
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx);
+  [Lab 04: idempotency and duplicates](../labs/lab-04-idempotency-and-duplicates.md).
+- **More.** [Notification platform](../../case-studies/real-time-notification-and-event-platform.mdx)
+  builds the same kind of service for another company, with priority lanes, idempotent sends and provider failover.
 
 ### Chat
 
@@ -155,8 +142,8 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   (2) Ordering and storage per conversation: a per-conversation sequence number and an append-only message
   store. (3) Offline delivery and resynchronization after reconnect, plus agent routing and assignment.
 - **Worked numbers.** 160,000 ÷ 86,400 s ≈ 1.85 messages per second on average, 1.85 × 5 ≈ 9.3 at a
-  ×5 daily peak (the top of the capacity page's 2-5× range). At 1 KB stored per message with metadata
-  (assumption AE-3), 160,000 × 1 KB = 160 MB a day, about 58 GB a year. 10,000 + 300 = 10,300
+  ×5 daily peak (assumption). At 1 KB stored per message with metadata
+  (assumption), 160,000 × 1 KB = 160 MB a day, about 58 GB a year. 10,000 + 300 = 10,300
   connections fit on a few gateway nodes, one or more per zone. Chat is a correctness problem far more
   than a scale problem.
 - **A strong answer.**
@@ -183,13 +170,11 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) The gateway node holding a customer's connection crashes; trace how the customer
   receives the two messages the agent sent while they reconnected. (2) How does a client know message 41 is
   missing when message 42 arrives?
-- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
-  [Distributed systems fundamentals](../../learn/distributed-systems/time-and-coordination.mdx)
-  (ordering); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. Connection gateways and registries
-  are covered in [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx) and in ADR-04 of
-  [case study 06](../../case-studies/real-time-notification-and-event-platform.md).
+- **Read first.** [Real-time connections](../../learn/system-design/real-time-connections.mdx);
+  [What makes a distributed system different](../../learn/distributed-systems/time-and-coordination.mdx) (why device clocks cannot decide the order);
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx).
+- **More.** The case study [Chat application](../../case-studies/chat-application.mdx) designs a messenger for
+  20 million people a day. Its messages are encrypted from end to end, so its servers cannot read them.
 
 ### Email
 
@@ -228,13 +213,11 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) A disk fails between accepting a message and delivering it to the mailbox; is the
   message lost? (2) A customer's domain has no DMARC record; what do you tell them, and what can you not
   fix on their behalf?
-- **Read first.** [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx);
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Storage architecture](../../learn/data/storage.mdx);
+- **Read first.** [How DNS works](../../learn/networking-and-security/how-dns-works.mdx);
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Choosing how to scale](../../learn/distributed-systems/partitioning-and-replication.mdx);
+  [Object storage](../../learn/system-design/object-storage.mdx);
   [Application security](../../learn/networking-and-security/application-security.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
-
 ### Social feed
 
 - **Brief.** AtlasMart adds a social shopping feed: customers follow sellers, creators, and friends and see
@@ -249,19 +232,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Worked numbers.** Reads average 2,000,000 ÷ 86,400 s ≈ 23 per second, 23 × 5 ≈ 116 at a ×5 daily
   peak. One post by a 500,000-follower account is 500,000 inserts in one burst, 5% of the day's 10,000,000.
   Feeds materialized only for daily-active users and capped at 500 entries of 16 B (post id and score;
-  assumption AE-4) take 400,000 × 500 × 16 B = 3.2 GB, which fits in memory.
-- **A strong answer.**
-    - **Hybrid fan-out:** fan-out on write for ordinary accounts; accounts above a follower threshold
-      (10,000 here, a tunable design parameter, assumption AE-5) are not fanned out, and their recent
-      posts are merged in at read time.
-    - **Feed store:** a capped list of post ids per active user in an in-memory store, partitioned by user
-      id and rebuilt on demand for someone returning after a long absence.
-    - **Hydration:** posts stored once and fetched by id through a cache, so an edit or delete never
-      rewrites millions of feed entries.
-    - **Ranking:** start chronological; when scoring arrives, rank a few hundred candidates at read time
-      in a ranking service, with chronological order as the fallback when it is slow.
-    - **Most forgotten:** deletes, blocks, and privacy changes. Posts already fanned out must disappear,
-      which is simplest as a filter applied at read time.
+  assumption) take 400,000 × 500 × 16 B = 3.2 GB, which fits in memory.
 - **Common mistakes.**
     - Pure fan-out on write, which falls over on the first very popular account.
     - Copying full post bodies into every follower's feed.
@@ -269,11 +240,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) A seller with 500,000 followers posts; what work happens in the next second, and
   what happens when a follower opens the feed? (2) A post is removed for breaking the rules; how long
   until it disappears from every feed?
-- **Read first.** [Caching architecture](../../learn/data/caching.mdx);
+- **Read first.** [Fan-out on write or on read](../../learn/system-design/fan-out-on-write-or-read.mdx);
+  [Caching](../../learn/data/caching.mdx);
   [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [NoSQL databases](../../learn/data/nosql-databases.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned.
+  [NoSQL databases: key-value, document and wide-column](../../learn/data/nosql-databases.mdx).
+- **More.** Compare your design with the case study [Social media platform](../../case-studies/social-media-platform.mdx).
+  It has 50 million people a day, so expect other numbers, and perhaps another line between the two kinds of fan-out.
 
 ### Search engine
 
@@ -282,14 +254,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   must appear in results within a minute. (A web-scale crawler and search engine is a stretch variant.)
 - **Scale to assume.** 50,000 products (150,000 SKUs); 400,000 DAU × 6 searches = 2,400,000 queries per day ≈ 28 per
   second on average, × 5 daily peak × 3 sale-day factor ≈ 420 per second; 50,000 product updates per day
-  (assumptions, using the capacity page's peak factors).
+  (assumptions).
 - **Decisions that dominate.** (1) Index build and update path: full rebuilds plus near-real-time updates
   from catalogue change events. (2) Relevance: text matching, ranking signals, and how relevance is
   evaluated. (3) Index sharding and replication for query throughput and availability.
-- **Worked numbers.** The [e-commerce page](../../learn/enterprise-and-industry/e-commerce.mdx) sizes it: 50,000 × 8
-  KB = 400 MB of documents (about 600 MB on disk once indexed, as the
-  [search page](../../learn/enterprise-and-industry/search-architecture.mdx) sizes it), one shard with a full copy on each node; a readiness test at 420 × 1.5 = 630
-  queries per second ÷ 150 per node = 4.2, so 5 nodes across three zones. Updates average 50,000 ÷
+- **Worked numbers.** 50,000 × 8 KB = 400 MB of documents, so one shard with a full copy on each node is enough. A test
+  at 420 × 1.5 = 630 queries per second ÷ 150 per node (assumption) = 4.2, so 5 nodes across three zones. Updates average 50,000 ÷
   86,400 s ≈ 0.58 per second, so freshness is threatened by bursts (a bulk price change), not the average.
 - **A strong answer.**
     - **Derived index:** the catalogue store stays the system of record; an indexer consumes catalogue,
@@ -308,14 +278,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - No full rebuild, so an index that drifts from the catalogue can never be repaired.
 - **Self-check.** (1) A product sells out; trace the path, and the time, until it stops showing as in
   stock. (2) Which number would make you split the index into several shards?
-- **Read first.** [Relational databases and SQL internals](../../learn/data/relational-databases.mdx)
-  (why the database is not the search engine); [Programming fundamentals, data structures, and algorithms](../../learn/foundations/data-structures-and-algorithms.mdx);
-  [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx);
-  [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx);
-  [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. AtlasMart's search tier is worked
-  in [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx) and
-  [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx).
+- **Read first.** [How a search index works](../../learn/system-design/search-index.mdx);
+  [Search that finds what people want](../../learn/enterprise-and-industry/search-architecture.mdx);
+  [Event streaming with a log](../../learn/software-and-apis/event-streaming.mdx);
+  [Choosing how to scale](../../learn/distributed-systems/partitioning-and-replication.mdx).
+- **More.** [E-commerce systems](../../learn/enterprise-and-industry/e-commerce.mdx) sizes the whole shop for the sale. For the
+  web-scale variant, read the case study [Search engine with its own crawler](../../case-studies/search-engine-with-crawler.mdx).
 
 ### Image hosting
 
@@ -330,7 +298,7 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   immutable, versioned URLs so caches never need purging. (3) Upload safety: content-type validation,
   size limits, metadata stripping, and moderation.
 - **Worked numbers.** 200,000 ÷ 86,400 s ≈ 2.3 uploads per second, × 5 renditions ≈ 11.6 resize jobs per
-  second: a small worker pool. At 200 KB per rendition (assumption AE-6), renditions add 200,000 × 5 ×
+  second: a small worker pool. At 200 KB per rendition (assumption), renditions add 200,000 × 5 ×
   200 KB = 200 GB a day, so 600 + 200 = 800 GB a day, about 292 TB a year. Originals are three quarters
   of that and are rarely read after processing, so they belong in a cheaper tier.
 - **A strong answer.**
@@ -353,14 +321,10 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
 - **Self-check.** (1) The CDN hit ratio falls from 95% to 80% on sale day; how many requests per second
   reach your origin, and does it cope? (2) A seller uploads a 50,000 × 50,000 pixel image; which check
   stops it, and where does that check run?
-- **Read first.** [Caching architecture](../../learn/data/caching.mdx) (CDN and HTTP
-  caching); [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx);
-  [Storage architecture](../../learn/data/storage.mdx);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. Media storage tiers and origin
-  shielding are covered in [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx); the
-  product pages that show these images are in [E-commerce architecture](../../learn/enterprise-and-industry/e-commerce.mdx).
+- **Read first.** [Content delivery network](../../learn/system-design/content-delivery-network.mdx) (origin shield, and names that change with the content);
+  [Object storage](../../learn/system-design/object-storage.mdx);
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx);
+  [Capacity estimation](../../learn/system-design/capacity-estimation.mdx).
 
 ### Video streaming
 
@@ -372,11 +336,11 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   formats. (2) Delivery: CDN distribution, origin shielding, and what happens when a CDN edge fails mid-event.
   (3) Live latency target: a few seconds of delay with standard segments versus lower latency at higher cost,
   and how the purchase button stays in sync with the stream.
-- **Worked numbers.** A one-hour event (assumption AE-7) delivers 300 Gbit/s × 3,600 s ÷ 8 = 135,000 GB,
-  about 135 TB. With 2 s segments and a 5-rung ladder (assumption AE-8), each origin shield asks the origin
+- **Worked numbers.** A one-hour event (assumption) delivers 300 Gbit/s × 3,600 s ÷ 8 = 135,000 GB,
+  about 135 TB. With 2 s segments and a 5-rung ladder (assumption), each origin shield asks the origin
   for 5 ÷ 2 = 2.5 segments per second plus playlists, however many viewers sit behind it, provided requests
-  are collapsed. The [media page's](../../learn/enterprise-and-industry/media-and-streaming.mdx) latency budget puts
-  2 s segments at about 10 s behind live and low-latency parts at about 3.3 s.
+  are collapsed. Segments of 2 s arrive about 10 s behind live, low-latency parts about 3 s
+  ([why live is late](../../learn/enterprise-and-industry/media-and-streaming.mdx#why-live-is-late)).
 - **A strong answer.**
     - **VOD:** transcode each upload once into the ladder, package once as CMAF with HLS and DASH
       playlists, keep masters in a cold tier, and serve segments from the CDN with immutable URLs.
@@ -389,20 +353,20 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
       promotional videos; licensed content would change that judgment.
     - **Most forgotten:** the commerce spike. The product reveal turns viewers into buyers within seconds,
       so the buy path needs flash-sale protections
-      ([case study 04](../../case-studies/e-commerce-with-flash-sale-traffic.md)).
+      ([Online shop with flash sales](../../case-studies/e-commerce-with-flash-sale-traffic.mdx)).
 - **Common mistakes.**
     - Live segments served from the origin with no shield or request collapsing.
     - The lowest latency everywhere, paying higher request rates and more stalls where 10 s would do.
     - A purchase button driven by a server timer rather than by the stream.
 - **Self-check.** (1) One CDN fails ten minutes into the event; what do viewers see, and for how many
   seconds? (2) What does each extra rung in your ladder cost in storage, encoding, and cache hit ratio?
-- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
-  [Caching architecture](../../learn/data/caching.mdx);
-  [Performance fundamentals and Little's Law](../../learn/reliability-and-operations/performance-fundamentals.mdx);
-  [Media and streaming architecture](../../learn/enterprise-and-industry/media-and-streaming.mdx);
-  [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. The full reference architecture,
-  with a worked delivery bill, is [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx).
+- **Read first.** [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx);
+  [Content delivery network](../../learn/system-design/content-delivery-network.mdx);
+  [Choosing a protocol](../../learn/networking-and-security/protocols.mdx);
+  [Latency and throughput](../../learn/reliability-and-operations/performance-fundamentals.mdx).
+- **More.** The case study [Video streaming platform](../../case-studies/video-streaming-platform.mdx) designs the
+  on-demand half in full: upload, processing, playback, two delivery networks and the monthly bill. Live video is only an
+  outlook there.
 
 ### Real-time messaging
 
@@ -419,9 +383,9 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
   with resynchronization on reconnect, coalescing updates (send only the latest counter), and backpressure
   for slow clients.
 - **Worked numbers.** The counter dominates: 1,000,000 messages per second against 70 for tracking. At
-  about 100 B per message (assumption AE-9) that is 100 MB/s, about 800 Mbit/s of egress; coalescing to
+  about 100 B per message (assumption) that is 100 MB/s, about 800 Mbit/s of egress; coalescing to
   one counter update per client per second cuts it tenfold, to 100,000 messages per second. If a
-  deployment drops every client and all reconnect within 10 s (assumption AE-10), gateways face 100,000 ÷
+  deployment drops every client and all reconnect within 10 s (assumption), gateways face 100,000 ÷
   10 = 10,000 new connections per second; random jitter over 60 s brings that to 100,000 ÷ 60 ≈ 1,667.
 - **A strong answer.**
     - **Protocol:** server-sent events where push is one-way, WebSocket where clients also send; either
@@ -441,15 +405,12 @@ Work every exercise with the [twelve-step design method](../../learn/system-desi
     - Restarting all gateways at once and creating the reconnect storm the design should absorb.
 - **Self-check.** (1) A client is offline for two minutes; what does it receive when it returns? (2) How
   many gateway nodes do you need, and which resource limits each one?
-- **Read first.** [Transport and application protocols](../../learn/networking-and-security/protocols.mdx);
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx);
-  [Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx);
-  [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx);
+- **Read first.** [Real-time connections](../../learn/system-design/real-time-connections.mdx);
+  [Choosing a protocol](../../learn/networking-and-security/protocols.mdx);
+  [Load shedding and backpressure](../../learn/system-design/load-shedding-and-backpressure.mdx);
   [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx).
-- **Status.** Guided exercise (this page); full write-up not planned. AtlasMart's live tracking push and
-  stock counter are worked in [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx); the
-  WebSocket gateway fleet of [case study 06](../../case-studies/real-time-notification-and-event-platform.md)
-  is a full-depth example.
+- **More.** [Notification platform](../../case-studies/real-time-notification-and-event-platform.mdx)
+  sizes a fleet of WebSocket gateways for 700,000 connections.
 
 ## How to grade your answer
 
@@ -466,70 +427,3 @@ scaling and silent on security.
 | Security | Not mentioned | Authentication and TLS | Per-object authorization, the product's abuse case (phishing, malware, spam, scraping), personal data minimized and retained for a stated period |
 | Cost | Not mentioned | Names the expensive resource | Puts a number on the dominant cost (storage per year, CDN delivery, provider messages) and one way to cut it |
 | Trade-offs | One option presented as the answer | Mentions an alternative | For each dominating decision: the choice, the rejected alternative, and what would change the choice |
-
-## How the exercises map to the curriculum
-
-**Figure 1 — Which domains each application exercise practises.** Each arrow points from an exercise to
-a domain whose ideas it exercises most heavily.
-
-```mermaid title="Which domains each application exercise practises"
-flowchart LR
-    subgraph EX["Application design exercises"]
-        US["URL shortener"]
-        FS["File sharing"]
-        NS["Notification service"]
-        CH["Chat"]
-        EM["Email"]
-        SF["Social feed"]
-        SE["Search engine"]
-        IH["Image hosting"]
-        VS["Video streaming"]
-        RT["Real-time messaging"]
-    end
-    subgraph DOM["Curriculum domains"]
-        D05["Application and API"]
-        D06["Databases, storage, caching"]
-        D08["Messaging and streaming"]
-        D09["Networking and CDN"]
-        D04["Distributed systems"]
-        D27["Search and real-time"]
-        D26["Media industry"]
-    end
-    US --> D06
-    US --> D05
-    FS --> D06
-    FS --> D05
-    NS --> D08
-    CH --> D27
-    CH --> D04
-    EM --> D08
-    EM --> D06
-    SF --> D06
-    SF --> D04
-    SE --> D27
-    SE --> D06
-    IH --> D09
-    IH --> D06
-    VS --> D26
-    VS --> D09
-    RT --> D27
-    RT --> D08
-```
-
-How to read it: databases, storage, and caching receive the most arrows, because most consumer
-products are read-heavy and their designs turn on where data lives and how it is cached; the [industry architectures](../../learn/enterprise-and-industry/index.md) and [emerging architectures](../../learn/enterprise-and-industry/index.md)
-arrows lead to the pages with the most product-specific depth (media and streaming, search
-architecture, real-time systems).
-
-| Exercise | Main domains | Secondary domains | Go deeper |
-|---|---|---|---|
-| URL shortener | Databases, storage, caching; Application and API | Performance; Security (abuse) | [Full exercise](./url-shortener.md) |
-| File sharing | Storage; Application and API | Security (sharing, malware) | [Storage architecture](../../learn/data/storage.mdx); [Application architecture](../../learn/software-and-apis/saas-tenancy.mdx) |
-| Notification service | Messaging and streaming | Integration; Delivery guarantees | [Case study 06](../../case-studies/real-time-notification-and-event-platform.md) |
-| Chat | Real-time systems; Distributed systems (ordering) | Networking | [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx) |
-| Email | Messaging (queues and retries); Storage | Networking (DNS); Security | [Storage architecture](../../learn/data/storage.mdx); [Application security](../../learn/networking-and-security/application-security.mdx) |
-| Social feed | Databases and caching; Partitioning | Performance | [NoSQL databases](../../learn/data/nosql-databases.mdx) |
-| Search engine | Search architecture; Databases | Change events; Data | [Search architecture](../../learn/enterprise-and-industry/search-architecture.mdx); [E-commerce](../../learn/enterprise-and-industry/e-commerce.mdx) |
-| Image hosting | Networking and CDN; Storage | Asynchronous processing | [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx) |
-| Video streaming | Media and streaming; CDN | Performance; Cost | [Media and streaming](../../learn/enterprise-and-industry/media-and-streaming.mdx); [Case study 04](../../case-studies/e-commerce-with-flash-sale-traffic.md) |
-| Real-time messaging | Real-time systems; Publish and subscribe | Backpressure; Networking | [Real-time systems](../../learn/enterprise-and-industry/real-time-systems.mdx); [Case study 06](../../case-studies/real-time-notification-and-event-platform.md) |

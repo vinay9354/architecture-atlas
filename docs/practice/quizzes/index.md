@@ -12,7 +12,8 @@ A quiz shows you what you cannot explain yet. That is worth more than a high sco
 3. The questions have three levels: understand an idea, apply it, and make an architecture decision with it. Stop at the
    level that is hard for you, and come back later.
 
-Many questions use one example company. Its numbers are on the [AtlasMart page](../../case-studies/atlasmart.md).
+A few questions use the invented companies of the lessons, such as [AtlasMart](../../case-studies/atlasmart.md). You find
+every number that you need in the question itself.
 
 ## Domain quizzes
 

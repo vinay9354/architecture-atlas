@@ -1,5 +1,5 @@
 ---
-title: "Case study 12: Data lakehouse with batch and streaming ingestion"
+title: Data lakehouse with batch and streaming ingestion
 description: "Corvina Mobility turns scooter telemetry and trip records into seconds-fresh fleet alerts, minute-fresh dashboards, daily finance, and monthly city reports on one lakehouse."
 level: advanced
 minutes: 90-120
@@ -13,10 +13,10 @@ checked: 2026-11-27
 > sends everything at once.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx),
-[Batch, streaming, ETL/ELT, and pipelines](../learn/data/data-pipelines.mdx),
-[Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx),
-[Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx),
+[Warehouse, lake or lakehouse](../learn/data/warehouses-lakes-and-lakehouses.mdx),
+[Data pipelines](../learn/data/data-pipelines.mdx),
+[Processing data on many machines](../learn/data/processing-engines-and-table-formats.mdx),
+[Event streaming with a log](../learn/software-and-apis/event-streaming.mdx),
 and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx) without
 repeating them. Every number is a labelled **Corvina assumption** or arithmetic from one; for prices,
 quotas, and service limits, check the provider's current documentation.
@@ -174,7 +174,7 @@ from tables.** The stream processor reads the log once and does two jobs: it rai
 seconds, and it writes Bronze and Silver tables every minute. Batch jobs build Gold and do the
 reconciliation that finance and regulators need.
 
-**Figure 1 — System context (C4 level 1).** Corvina's data platform, its producers, and its four
+**Figure 1: System context (C4 level 1).** Corvina's data platform, its producers, and its four
 consumer groups.
 
 ```mermaid title="System context (C4 level 1)"
@@ -199,7 +199,7 @@ flowchart TB
 How to read it: two producers, five consumer groups, and four freshness classes. Regulators receive
 only aggregates; no arrow carries rider identity out of the platform.
 
-**Figure 2 — Containers (C4 level 2).** Ingestion, processing, and the three table layers; the
+**Figure 2: Containers (C4 level 2).** Ingestion, processing, and the three table layers; the
 alert path and the table path share the log and the stream processor.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -253,7 +253,7 @@ exports; data science notebooks (not drawn) read Silver and Gold through the sam
 - **Catalog and SQL engine.** The catalog holds table metadata plus owners, classifications,
   contracts, and access policies; the SQL engine enforces its row and column policies.
 
-**Figure 3 — Deployment.** One EU region, three zones; everything stateful is either replicated
+**Figure 3: Deployment.** One EU region, three zones; everything stateful is either replicated
 across zones or lives in regional object storage.
 
 ```mermaid title="Deployment"
@@ -305,7 +305,7 @@ Lake, and Apache Hudi. Corvina chose Iceberg (ADR-01); the design works with any
 
 ### Happy path: a low-battery message becomes an alert and a dashboard tile
 
-**Figure 4 — One telemetry message, end to end.** Times are budgets (assumptions), not measurements.
+**Figure 4: One telemetry message, end to end.** Times are budgets (assumptions), not measurements.
 
 ```mermaid title="One telemetry message, end to end"
 sequenceDiagram
@@ -351,7 +351,7 @@ some resend the last batch they never saw acknowledged.
   model), so consumer lag grows for a few minutes and then drains; nothing is lost.
 - **Duplicates:** assume 5% of the backlog is resent: about **11,500 duplicate messages**.
 
-**Figure 5 — Late and duplicate telemetry after City D's outage.** Event time decides which window a
+**Figure 5: Late and duplicate telemetry after City D's outage.** Event time decides which window a
 message belongs to; the merge key decides whether it is new.
 
 ```mermaid title="Late and duplicate telemetry after City D's outage"
@@ -682,8 +682,8 @@ Option A becomes the better choice when any of these holds:
 
 ## Related topics
 
-- **Before:** [Warehouses, lakes, lakehouses, and data mesh](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Batch, streaming, ETL/ELT, and pipelines](../learn/data/data-pipelines.mdx); [Event streaming and log-based architecture](../learn/software-and-apis/event-streaming.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Alongside:** [Big data processing engines and table formats](../learn/data/processing-engines-and-table-formats.mdx); [Data modeling, metadata, and data governance](../learn/data/data-modeling-and-governance.mdx); [OLTP vs OLAP, dimensional modeling, and BI](../learn/data/analytics-and-dimensional-modeling.mdx); [Storage architecture](../learn/data/storage.mdx); [Message queues and brokers](../learn/software-and-apis/message-queues-and-brokers.mdx); [Transactions, sagas, and delivery guarantees](../learn/distributed-systems/transactions-and-sagas.mdx); [Monitoring, alerting, and on-call](../learn/reliability-and-operations/monitoring-and-alerting.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Case study 13](./real-time-fraud-detection-pipeline.md); exercises: [data lake](../practice/design-exercises/data-lake.md), [CDC pipeline](../practice/design-exercises/cdc-pipeline.md), [real-time analytics](../practice/design-exercises/real-time-analytics.md).
+- **Before:** [Warehouse, lake or lakehouse](../learn/data/warehouses-lakes-and-lakehouses.mdx); [Data pipelines](../learn/data/data-pipelines.mdx); [Event streaming with a log](../learn/software-and-apis/event-streaming.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Alongside:** [Processing data on many machines](../learn/data/processing-engines-and-table-formats.mdx); [Data models, owners and catalogs](../learn/data/data-modeling-and-governance.mdx); [Star schemas for reports](../learn/data/analytics-and-dimensional-modeling.mdx); [Storage: blocks, files and objects](../learn/data/storage.mdx); [What a message broker does](../learn/software-and-apis/message-queues-and-brokers.mdx); [Transactions across services](../learn/distributed-systems/transactions-and-sagas.mdx); [Monitoring and alerting](../learn/reliability-and-operations/monitoring-and-alerting.mdx); [What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx); [Lab 04: idempotency and duplicates](../practice/labs/lab-04-idempotency-and-duplicates.md); [Real-time fraud detection pipeline](./real-time-fraud-detection-pipeline.md); exercises: [data lake](../practice/design-exercises/data-lake.md), [CDC pipeline](../practice/design-exercises/cdc-pipeline.md), [real-time analytics](../practice/design-exercises/real-time-analytics.md).
 - **Next:** [feature stores and ML data pipelines](../learn/ai-and-machine-learning/mlops.mdx);
   [transportation and mobility industry architecture](../learn/enterprise-and-industry/index.md).
 

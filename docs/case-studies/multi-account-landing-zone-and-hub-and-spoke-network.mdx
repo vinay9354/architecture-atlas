@@ -1,0 +1,675 @@
+---
+title: Enterprise cloud landing zone
+description: How an insurance group moves 15 systems into 52 cloud accounts, with one inspected network, logs that nobody can erase, a new account in an hour, and walls that hold when a key leaks.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseLandingZone} from '@site/src/viz/scenarios/case-landing-zone';
+
+An auditor asks three simple questions. Who can change the claims system? Who can delete the record of such a change? Which cloud systems can reach
+the company's own data center? Nobody in the room can answer.
+
+**Tessaly Insurance Group** is a fictional insurer with 3,200 employees and three divisions: Motor, Home and Life. A fourth unit, Group IT, runs
+what all of them share. Six years ago somebody opened a cloud account to try something out. Today it holds the systems that calculate car insurance
+prices. All numbers on this page are assumptions or are calculated from them, unless a source is named.
+
+Four words first:
+
+- An **account** is a closed area at a cloud provider, with its own systems, rights and bill. Azure calls it a subscription, Google Cloud a project.
+- A **landing zone** is the prepared foundation that every account stands on: sign-in, network, logs and rules.
+- A **guardrail** is a rule that holds for a whole group of accounts, whatever their administrators do.
+- A **hub** is a central router that all networks are attached to.
+
+The ideas have their own lessons: [why several accounts](../learn/cloud-and-platforms/multi-account-strategy.mdx), [what a landing zone
+is](../learn/cloud-and-platforms/landing-zones.mdx) and [how a hub works](../learn/networking-and-security/connecting-many-networks.mdx). Here you
+see the decisions, the numbers and the price.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What the auditors found](#what-the-auditors-found) |
+| 2. Requirements | [What the foundation must do, and what it leaves out](#what-the-foundation-must-do-and-what-it-leaves-out) |
+| 3. Scale | [15 systems become 52 accounts](#15-systems-become-52-accounts) |
+| 4. Architecture selection | [Where to put the walls](#where-to-put-the-walls) |
+| 5. Components | [The accounts and their jobs](#the-accounts-and-their-jobs) |
+| 6. APIs | [A new account in an hour](#a-new-account-in-an-hour) |
+| 7. Data | [Logs that nobody can erase](#logs-that-nobody-can-erase), [the register](#the-register-knows-every-exception) |
+| 8. and 9. Infrastructure, networking | [One network with one checkpoint](#one-network-with-one-checkpoint), [Addresses](#addresses-for-the-next-ten-years), [Data center and names](#the-way-to-the-data-center) |
+| 10. Security | [Who may do what](#who-may-do-what-without-asking), [Guardrails](#rules-that-stop-and-rules-that-tell) |
+| 11. Availability and recovery | [When the foundation fails](#when-the-foundation-fails) |
+| 12. Performance | [Three milliseconds, and ten times the load](#three-milliseconds-and-ten-times-the-load) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [A new rule, and the big move](#a-new-rule-and-the-big-move) |
+| 15. Cost | [People cost more than the cloud](#people-cost-more-than-the-cloud) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What the auditors found
+
+Two cloud accounts exist. The older one holds test and production of Motor in one network. Home opened the second one on its own.
+
+- **The logs belong to the people they record.** Every administrator can delete them.
+- **40 people have keys that never expire.** Most of them can change production at any time.
+- **A tunnel to the data center lets everything through.** Nobody can list who uses it.
+
+The teams suffer too. A new environment takes six weeks. The time goes into waiting:
+
+| Ticket | Working days |
+| --- | ---: |
+| Approval | 5 |
+| Account and billing | 3 |
+| Addresses and routes | 8 |
+| Firewall openings | 7 |
+| Rights for the team | 4 |
+| Security review | 3 |
+| **Sum** | **30** |
+
+So teams try things out in production. The slow way causes the unsafe one. The board gives the platform team of eight people twelve months:
+
+| Goal | Today | Target |
+| --- | --- | --- |
+| New account, ready for work | 30 working days | 1 hour for normal cases |
+| People with permanent write access to production | 40 | 0 |
+| Accounts whose record of actions is safe from their own administrators | 0 of 2 | All |
+| Open exceptions without an owner and an end date | Unknown | 0 |
+
+## What the foundation must do, and what it leaves out
+
+It creates and closes accounts, connects them with each other and with the data center, signs people in, collects the logs, enforces the rules and
+shows each team what it spends.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Way out through the hub | 99.95% a month, 21.6 minutes of failure in 30 days | Every system depends on it, and those promise 99.9% |
+| Alarm after a dangerous event | Within 15 minutes | A thief needs minutes, not days |
+| Records of actions | Kept for 7 years, not deletable | Tessaly's own rule; what the law asks for is a question for counsel |
+| Way to the data center | One failed path is replaced within 1 minute | Life's contracts stay there for four more years |
+| Place of the data | Two regions in the same country | Life stores medical answers of its customers |
+| Selling a division | Its accounts and addresses can leave without renumbering the others | The board has sold one before |
+
+Left out on purpose: a second cloud provider, the inside of the 15 systems, and a tool for searching attacks, which the [case study on central
+logging](./centralized-logging-and-security-monitoring.md) designs.
+
+## 15 systems become 52 accounts
+
+| Step | Calculation | Result |
+| --- | --- | ---: |
+| Systems | Motor 5, Home 4, Life 3, Group IT 3 | 15 |
+| Accounts for them | × 3 (development, test, production) | 45 |
+| Accounts for the platform | See below | 7 |
+| **Together** | | **52** |
+| In three years | + 6 new systems a year × 3 accounts × 3 years | 106 |
+
+A second estimate decides the size of the network. 80% of the traffic falls into 10 business hours, and the peak is 2.5 times the average of those
+hours.
+
+| Traffic through the hub | GB a day | Peak in Mbit/s |
+| --- | ---: | ---: |
+| Production to partners on the internet | 400 | 178 |
+| Test and development to the internet | 150 | 67 |
+| From system to system | 100 | 44 |
+| To and from the data center | 300 | 133 |
+| **Sum** | **950** | **422** |
+
+That is 28.5 TB a month, and less than half a gigabit per second at peak. **Speed is no problem here.** But the provider charges for each gigabyte
+at each station, so the amount matters for the bill.
+
+Third, the logs: 52 accounts × 150,000 recorded actions a day × 1.5 KB are 11.7 GB. Records of network connections (18.8 GB), firewall (7.5 GB) and
+name lookups (6 GB) bring the total to 44 GB a day.
+
+## Where to put the walls
+
+Rights inside one account separate systems only as long as every single right is correct. Between accounts, nothing is allowed until somebody allows
+it. How many walls do we need?
+
+| | A. One landing zone for each division | B. One large account for each division and environment | C. One account for each system and environment |
+| --- | --- | --- | --- |
+| Accounts | 45, plus 3 or 4 foundations | 12, plus platform | 45, plus platform |
+| A stolen key opens | One system | All systems of a division in that environment | One system |
+| Rules and hubs to maintain | Three or four sets | One | One |
+| Selling a division | Easiest | Hard to cut apart | A list of accounts |
+| Works without automation | No | Yes | No |
+
+**C wins.** What decided was the question “how much is lost with one key?” B keeps today's problem and makes it only a little smaller. A builds
+everything several times, with eight people. It becomes right when a sale is already agreed, or when the divisions have different supervisors.
+
+The price of C: nobody can care for 52 accounts by hand. So the automatic way to create and repair accounts comes first.
+
+## The accounts and their jobs
+
+```mermaid title="Groups of accounts, sorted by the rules they need"
+flowchart TB
+  O["Top account:<br/>groups, bill, nothing else"] --> P["Platform:<br/>5 accounts"]
+  O --> W["Systems"]
+  O --> T["Rule test:<br/>1 account"]
+  O --> S["Sandbox:<br/>up to 20, for 30 days"]
+  O --> Q["Quarantine:<br/>normally empty"]
+  W --> PR["Production:<br/>12 accounts"]
+  W --> PL["Production, medical data:<br/>3 accounts"]
+  W --> N["Test and development:<br/>30 accounts"]
+```
+
+The divisions do not appear. Motor and Home need the same rules, so they share a group. Life's production accounts stand apart because of their
+medical data, not because of their division.
+
+The foundation itself needs seven accounts. The top account is one of them. The others:
+
+- **Network** holds the hub, the firewalls and the tunnel to the data center.
+- **Log archive** receives records and gives nothing back except for reading.
+- **Security** looks into all accounts, raises alarms and can put an account into quarantine.
+- **Shared tools** hold the build system and the store for finished programs.
+- **Backups** keep copies that the owners of the originals cannot delete.
+- **Rule test** is where each new guardrail is tried first.
+
+No system runs in the top account. On AWS, the preventive rules have no effect there, so whoever gets in is stopped by nothing.
+
+## A new account in an hour
+
+A team asks for an account with a small file in a repository:
+
+```yaml
+name: motor-telematics        # also the key: one name, one set of accounts
+division: motor
+environments: [dev, test, prod]
+data: internal                # internal, confidential or medical
+public: false                 # may customers reach it from the internet?
+network: standard             # 4,096 addresses for each environment
+owner: team-motor-telematics
+monthly_budget_usd: {dev: 400, test: 600, prod: 2500}
+```
+
+The answer comes as a comment on the same change:
+
+```yaml
+status: ready
+accounts: {dev: motor-telematics-dev, test: motor-telematics-test, prod: motor-telematics-prod}
+networks: {dev: 10.71.80.0/20, test: 10.70.80.0/20, prod: 10.68.80.0/20}
+checks: 23 of 23 passed
+```
+
+| Case | Answer |
+| --- | --- |
+| `data: internal` and `public: false` | No person needed; the pipeline starts at once |
+| Medical data, or open to customers | A security engineer looks at it first, within one working day |
+| The same file again | Nothing new is created. What is missing or was changed is repaired |
+| Name taken, or budget missing | Refused, with the reason, before anything is built |
+| A step fails | It is repeated twice. Then the platform team is called, and the team gets no half-finished account |
+
+The three environments are built side by side. This is where the hour goes:
+
+| Step | Minutes |
+| --- | ---: |
+| Check the file | 2 |
+| Create the account | 8 |
+| Move it into its group, so that the rules hold | 1 |
+| Reserve addresses, build the network, connect it to the hub | 12 |
+| Recording, alarms, budget | 6 |
+| Roles for the team | 5 |
+| Tests, also of what must **not** work | 10 |
+| **Sum** | **44** |
+
+16 minutes remain for a step that has to run twice.
+
+Where did the six weeks go? The network and security teams made their decisions once, and wrote them into the pipeline. It also runs over all old
+accounts every night, so an account from two years ago is as good as a new one.
+
+### A budget for each account
+
+Because each account has its own bill, no labels are needed to see what a team spends. The owner hears at 50, 80 and 100% of the budget, and also
+when the forecast is above it. In a sandbox, with 100 dollars a month, new machines are refused at 100%. In production, nothing is ever switched off
+for money. Shared costs, such as the hub, are divided by gigabytes ([who spends
+what](../learn/reliability-and-operations/unit-cost-and-allocation.mdx)).
+
+**A budget is not a burglar alarm.** AWS updates its budget data up to three times a day, typically 8 to 12 hours apart.
+
+## One network with one checkpoint
+
+Each of the 45 accounts gets its own network. None is connected to another. Whatever leaves goes to the hub, and from there through a firewall.
+
+```mermaid title="Everything that leaves an account passes a firewall"
+flowchart TB
+  P["15 production networks"] --> H{"Hub"}
+  T["30 test and<br/>development networks"] --> H
+  S["Shared tools, names"] --- H
+  H <-->|"production traffic"| FP["Firewall production,<br/>3 zones"]
+  H <-->|"test traffic"| FT["Firewall test,<br/>3 zones"]
+  H <-->|"2 tunnels"| D["Data center"]
+  FP -->|"listed names only"| I["Internet"]
+  FT -->|"listed names only"| I
+```
+
+- **The default is no.** A firewall lets a connection pass only if it is in the register: from where, to where, why, whose, until when. The rules
+  are generated from there, and nobody edits them by hand.
+- **Test never reaches production.** The hub's table for test drops these addresses before a firewall sees them. The firewall network for test does
+  not know the way either. So one wrong firewall rule cannot open it.
+- **Two sets of firewalls.** A new rule meets test first. A mistake stops developers, not claims.
+- **Customers come in directly.** Four systems are open to the internet, each with a load balancer and a filter for web attacks in its own account.
+  When the hub fails, customers still get in.
+
+### What inspection costs
+
+Is central inspection expensive? We take the traffic to the internet, 550 GB a day or 16,500 GB a month, at AWS list prices for Frankfurt of
+December 2026 and 730 hours a month:
+
+| | Calculation | USD a month |
+| --- | --- | ---: |
+| Central, inspected | 6 firewalls × 0.395 × 730 + 16,500 × (0.02 hub + 0.065 firewall) | 3,133 |
+| An exit in each account, 3 zones each, not inspected | 135 gateways × 0.052 × 730 + 16,500 × 0.052 | 5,983 |
+| The same, but only 1 zone in test and development | 75 gateways × 0.052 × 730 + 16,500 × 0.052 | 3,705 |
+
+Here the checkpoint is **cheaper**. 45 accounts would each rent gateways that are nearly idle. (An address-translating gateway next to the firewall
+costs nothing extra at AWS.) But look at the price for one more gigabyte: 0.085 against 0.052. With more traffic, the picture turns. Against the
+third row, that happens at about 34,000 GB a month, twice today's amount.
+
+So large flows with a harmless destination get a way of their own. File storage of the same provider, for example, is reached through a [private
+endpoint](../learn/networking-and-security/cloud-network-plan.mdx) in the account.
+
+## Addresses for the next ten years
+
+Addresses are the one decision that is nearly impossible to correct. Two networks with the same range can never be connected directly, and changing
+the range means building the network again. ([Reading a range such as /14](../learn/networking-and-security/ip-routing-and-dns.mdx))
+
+| Range | For |
+| --- | --- |
+| `10.0.0.0/10` | Data center and offices |
+| `10.64.0.0/11` | Cloud, first region |
+| `10.96.0.0/11` | Cloud, second region, same pattern, still empty |
+| `10.128.0.0/10` | Free, for a company that Tessaly may buy |
+| `10.192.0.0/10` | Holds the old Motor network, free after the move |
+
+The first region is divided into eight blocks of size /14: platform, Motor, Home, Life, Group IT, and three free ones. Inside its block, each
+division has the same pattern:
+
+| Motor: `10.68.0.0/14` | Room for |
+| --- | --- |
+| Production: `10.68.0.0/15` | 32 standard networks of 4,096 addresses |
+| Test: `10.70.0.0/16` | 16 |
+| Development: `10.71.0.0/16` | 16 |
+
+Why the division first, and the environment second? If Home is sold, one line in each routing table goes with it. The price: “all of production” is
+not one range but four, so the hub needs four lines to keep test out of production. The pipeline writes them.
+
+Only the pipeline reserves addresses, and only from the division's own block.
+
+## The way to the data center
+
+Life's contracts stay in the old data center for four more years. New programs in the cloud ask for them all day.
+
+**First a tunnel, then a line.** Two encrypted tunnels over the internet connect two routers in the data center with the hub, and if one goes
+silent, the other takes over ([hybrid connectivity](../learn/networking-and-security/hybrid-connectivity.mdx)). 133 Mbit/s at peak is little for
+them. But 60 TB of claims documents have to move to the cloud:
+
+- Through a tunnel at 200 Mbit/s: 60 × 10¹² × 8 ÷ (200 × 10⁶) = 2.4 million seconds, **28 days**.
+- Over a line with 1 Gbit/s, 80% used: 600,000 seconds, **7 days**.
+
+A month with a full tunnel would slow down everything else. So the line is ordered at once, the documents wait for it, and the tunnels remain as a
+spare.
+
+**Both sides accept only what was agreed.** The cloud announces its own ranges and the data center announces its own; anything else is ignored. The
+old tunnel, which let everything through, now ends at the hub, behind the firewall.
+
+### Names
+
+Programs ask for names, not addresses.
+
+| Name | Who answers | Who may change it |
+| --- | --- | --- |
+| `corp.tessaly.example` | The data center; the hub passes the question on | Network team there |
+| `claims.motor.cloud.tessaly.example` | The account of that system | Its team, without a ticket |
+| `cloud.tessaly.example` | The network account | Platform team |
+
+Each question has exactly one place that answers. If both sides forwarded the same name to each other, it would run in a circle. And cloud names
+must not depend on the data center. Otherwise a power cut there stops systems here.
+
+## Logs that nobody can erase
+
+Three things make the promise true.
+
+1. **The recording is switched on from above.** The top account orders it for all accounts, new ones included. An account can see it, but not stop
+   it.
+2. **The records leave at once.** They go to the log archive, where the recorded people have no rights to write or delete. AWS names about 5 minutes
+   on average, without a guarantee.
+3. **The storage itself refuses.** Each file is locked until its date. In the strict mode of AWS, not even the highest user of the account can
+   delete it or shorten the time.
+
+There is one way around it: a locked file disappears early if the whole account is deleted. A guardrail forbids that from inside. The top account
+could still do it, but it takes two people and raises an alarm, AWS keeps a closed account for up to 90 days, and a second locked copy lies in the
+backup account, in the other region.
+
+The lock cuts both ways. Whoever types 70 years instead of 7 pays for 70. So the team used a lock of one day for the first month, and compliance
+signed the final number. And because nobody can delete, **no personal contents may get in**: the records say who opened which file, never what was
+in it.
+
+| Data | Kept, locked | Size, compressed 8 to 1 |
+| --- | --- | ---: |
+| Records of actions | 7 years | 3.7 TB |
+| Network, firewall and name records | 1 year | 1.5 TB |
+| Searchable copy for the security team, 27 GB a day | 90 days, not locked | 2.4 TB, not compressed |
+
+### The register knows every exception
+
+One repository holds the list of accounts, address blocks, permitted connections and **exceptions**. Every exception has a reason, an owner and an
+end date, at most 90 days away. Two weeks before, the owner gets a message. On the day itself, the pipeline takes the exception out. To keep it,
+somebody must ask again. Forgetting it is enough to end it.
+
+## Who may do what without asking
+
+```mermaid title="Three ways in, and none with a permanent password in the account"
+flowchart TB
+  M["Employee"] -->|"company login,<br/>second proof"| L["Sign-in service"]
+  L -->|"role for 1 to 8 hours"| A["Account"]
+  B["Build system"] -->|"signed proof of<br/>repository and branch"| A
+  N["Emergency key,<br/>2 in sealed safes"] -->|"alarm at once"| T["Top account"]
+  T -->|"repairs"| L
+```
+
+| Who | From the start | On request, for one hour | Never |
+| --- | --- | --- | --- |
+| Developer | Change development and test, read the settings of production | Change production of the own system; a colleague confirms | Logs, rules, routes |
+| Build system | Change production, only from the reviewed main branch | | Other systems |
+| Platform team | Read | Change the foundation; security confirms | Shorten the lock of the logs |
+| Security team | Read all accounts, put one into quarantine | | Change systems |
+| Auditor | Read settings and records | | Change anything |
+
+The access keys of the 40 people disappear. People get [a role for some hours](../learn/networking-and-security/identity-and-access-management.mdx),
+and the build system [proves who it is](../learn/cloud-and-platforms/secure-delivery.mdx) for each run. What does not exist cannot be published by
+mistake.
+
+**When the login itself is down,** there are two emergency users in the top account. They do not depend on the company login, which gets its users
+from the data center. Their hardware keys lie in safes at two sites, and it takes two people to open one. Each use wakes the security team. They are
+tried every 90 days, as Microsoft also advises for its cloud. In the top account, no guardrail holds, hence the ceremony.
+
+## Rules that stop, and rules that tell
+
+[Three kinds of guardrails](../learn/cloud-and-platforms/landing-zones.mdx#three-kinds-of-guardrails) exist. The question for each rule is: **is
+there a good reason to break it, on some night?** If no, it may stop people. If yes, it should tell somebody.
+
+| Rule | Kind | Why this kind |
+| --- | --- | --- |
+| Nobody stops the recording, leaves the organization or changes the platform's roles | Stops | Never right |
+| Only the two regions in the country | Stops | A promise to customers. Both are allowed, so the emergency plan still works |
+| No permanent keys, no users with a password | Stops, exceptions in the register | There is a better way for nearly every case |
+| No own way to the internet or to other networks | Stops, unless `public: true` | It would go around the checkpoint |
+| No large machines in test and sandbox | Stops, exceptions in the register | Cheap to ask, expensive to forget |
+| Storage is encrypted and not public | Checked before building | The author sees the mistake with its solution |
+| Storage has become public, a setting was changed by hand | Tells, within an hour | Finds what went past the pipeline |
+| Rights unused for 90 days, missing updates | Tells, weekly | Needs a person who knows the system |
+
+Five rules stop, no more. Two limits of such rules are easily missed. They never *give* a right; they only cap what others give. And at AWS, they
+bind the users of your own accounts, not strangers. If a storage area is opened to the world, a stranger's read is not stopped by them. For that you
+need a second kind of rule, on the storage itself: only identities of our organization.
+
+| Threat | What stops it |
+| --- | --- |
+| A stolen permanent key | There are nearly none; the account is the wall for the rest |
+| An administrator who covers tracks | The log archive is in other hands, and its files are locked |
+| Malware that travels from test to production | No route, a firewall, separate roles |
+| Data sent out by a hacked system | Only listed names on the internet |
+| Someone who changes the foundation itself | Two teams confirm each change; changes past the pipeline raise an alarm |
+
+## When the foundation fails
+
+| Failure | What teams notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| Firewall in one zone | Calls to the outside from this zone hang; open connections break once | 1 minute, traffic takes another zone | None |
+| One tunnel or router | Nothing, or a short pause | 1 minute | None |
+| Company login | Nobody can sign in; systems keep running | 15 minutes, with the emergency users | None |
+| Pipeline for accounts | No new accounts; existing ones work | Next working day | None, everything is in the repository |
+| Log archive | Nothing; the provider delivers again later | 4 hours | None expected; delivery is checked for each account |
+| Whole region | All systems there are down | Foundation in the second region: 4 hours. The systems follow [their own plans](../learn/reliability-and-operations/disaster-recovery.mdx) | At most 15 minutes of logs |
+
+The login row shows a good property: **the foundation is needed for changing things, not for running them.** The hub is the exception, so it has the
+strictest target and people on call at night.
+
+For the last row, the platform team builds the foundation in the second region once a quarter, as a drill.
+
+## Three milliseconds, and ten times the load
+
+A call from Life's price calculation to the data center:
+
+| Part | Milliseconds (assumed; measure yours) |
+| --- | ---: |
+| From the account to the hub | 0.5 |
+| Through the firewall and back to the hub | 1 |
+| Hub to the data center, through the tunnel | 6 |
+| Contract system | 40 |
+| The way back | 7.5 |
+| **Sum** | **55** |
+
+Hub and firewall cost 1.5 milliseconds in each direction, 3 for a call. A program that asks its database 200 times for
+one page would lose 0.6 seconds. So a program and its database live in the same account.
+
+**What breaks first at ten times the size,** with 150 systems?
+
+1. **Addresses in Motor's block.** 50 systems need 50 production networks, and there is room for 32. Small systems should get networks of 1,024
+   addresses instead of 4,096, which makes four from one. Starting with that today costs nothing, so the request form will offer it.
+2. **People who approve.** Sensitive requests and exceptions grow with the number of teams. Divisions then get security engineers of their own.
+3. **The price per gigabyte.** 4.2 Gbit/s are possible, but large flows must leave the center.
+
+The number of routing tables stays at seven, one for each group of networks with the same rights.
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **One identity is refused by guardrails** | Fewer than 5 times an hour | 20 times in 10 minutes |
+| A permanent key is used from a new address (added after the failure below) | Never | Once |
+| Emergency user, or a rule changed past the pipeline | Never, except in drills | Once |
+| Test calls from each network through each firewall | All arrive | 3 in a row fail |
+| Age of the last record from each account | Under 15 minutes | 60 minutes of silence |
+| Time to build an account | 44 minutes | Over 60: next working day |
+
+The first row is the first alarm to build. A guardrail that stops something is also a sensor, and honest programs seldom cause many refusals.
+
+## A new rule, and the big move
+
+Guardrails, routes and firewall rules are code. A change goes to the rule test account, then to sandboxes, then to test, and after 48 hours without
+surprises to production. A new stopping rule first only counts what it *would* refuse. The way back is the previous version, and it takes minutes.
+An emergency user can apply it too, because a wrong rule can lock out its author.
+
+**The risky migration** is the way out of the old shared account. Its order:
+
+1. **Months 0 to 2:** new top account, log archive, sign-in. The two old accounts join as normal members. Recording first, because without it nobody
+   can say what the later steps broke.
+2. **Months 2 to 4:** hub and firewalls. The old network is attached and the tunnel moves. For 30 days the firewall only writes down who talks to
+   whom. From that list, owners claim their connections. What nobody claims is closed.
+3. **Months 4 to 10:** one system at a time is built from code in its new account. Data is copied, then the name points to the new place, in a
+   window of 30 minutes. The old copy stays for two weeks as the way back.
+4. **Months 10 to 12:** the 40 permanent users go, the stopping rules cover the old accounts, and these are closed.
+
+Step 2 is the dangerous one, because the open tunnel hides connections that nobody remembers. One for the yearly report will not show up in 30 days.
+So for a year, a closed connection can be reopened within an hour.
+
+## People cost more than the cloud
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Hub: connections | 52 × 0.06 × 730 | 2,278 |
+| Hub: data; inner traffic passes twice | (16,500 + 12,000 × 2) × 0.02 | 810 |
+| Firewalls | 6 × 0.395 × 730 + 28,500 × 0.065 | 3,583 |
+| Tunnels | 2 × 0.05 × 730 | 73 |
+| Log archive, two copies | 2 × 5,208 GB × 0.0245 | 255 |
+| Recording and detection in each account (assumption) | 52 × 60 | 3,120 |
+| Searchable logs (assumption) | | 3,000 |
+| Dedicated line (assumption) | | 1,500 |
+| **Cloud and line** | | **About 14,600** |
+| Platform team (assumption) | 8 × 9,000 | 72,000 |
+| **Total** | | **About 86,600** |
+
+The prices are AWS list prices for Frankfurt, without tax or discount.
+
+83% of the cost is people. For each of the 45 accounts, the foundation costs about 1,900 dollars a month, and with 99 of them in three years about
+1,050, if the team stays the same size and the cloud part grows with the accounts. Only the pipeline makes that possible.
+
+Seven years in the locked archive cost 255 dollars. 90 days in the searchable copy cost twelve times as much. So **keep
+everything, but make only a little of it searchable.**
+
+## A failure, step by step: the published key
+
+One exception was open. A partner's scanner program uploads claims papers and knows only permanent keys. So the register allowed one key in the
+account `motor-claims-test` until the end of March. To save time, it was given wide rights inside the account. Then a developer pasted the program's
+settings into a public web page.
+
+Security researchers of Unit 42 put keys on GitHub as a trap in 2023, and saw them used within five minutes. AWS had
+restricted the key after two, because GitHub reported it. Do not plan with that help: nobody watches our web page.
+
+<FlowPlayer scenario={caseLandingZone} />
+
+**What could the stranger reach?**
+
+| Attempt | Result | Because of |
+| --- | --- | --- |
+| Large machines, other regions | Refused | Guardrails that stop |
+| A second login to stay | Refused | The same |
+| Delete the traces | Refused | Recording from above, locked archive |
+| Other accounts, production | Nothing | Accounts as walls: no role trusts this key |
+| Contact from the new machines to the outside or to production | Dropped | Firewall and hub |
+| Eight small machines, the test documents | **Worked** | The rights of the key |
+
+The network is missing in the first four rows. The key talks to the provider's own interface, over the internet. **The largest part of the cloud bill, hub and firewalls, never saw
+these calls.** The rules and the walls between accounts did the work.
+
+What would it have cost without the two rules? 100 large machines at 4 dollars an hour (assumption), for the 10 hours until a budget alarm: 4,000
+dollars. With them it was less than one.
+
+### Containing the account
+
+1. **Switch the key off, do not delete it.** It is still needed to find its traces in the records.
+2. **Cut the temporary logins.** A stranger can exchange a key for temporary ones. At AWS, these are valid for up to 36 hours unless their rights
+   are taken away. Quarantine does that for everything in the account.
+3. **Save the evidence:** copies of the disks, then delete the machines.
+4. **Read the records.** What was tried, what worked, and was anything changed?
+5. **Build again from code,** and give out new secrets for everything that was stored in the account.
+
+22 minutes passed from the first use to the quarantine. In production, the second step would hurt: programs that fetch files or secrets from the
+provider would stop as well. So for production accounts, it was agreed in advance that the person on call switches off the key alone, and the
+division's manager on duty decides about quarantine within 15 minutes. [Responding to a security
+incident](../learn/networking-and-security/security-incident-response.mdx) explains the general order.
+
+**What the design changed because of it:**
+
+- **A permanent key works only from registered addresses.** One condition in the rule, and the stranger's first call would have been refused. The
+  first draft of the exception form asked only for reason and date.
+- **An exception names its rights.** The scanner may put files into one storage area, and nothing else.
+- **Reading is recorded where an exception exists.** By default, AWS records actions on settings, not each file that is read. So nobody could say
+  which documents were copied, and all of them had to be counted as lost. They were invented test papers, but proving that took two days.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| A firewall rule blocks all partners | Quotes in production fail | Test gets it 48 hours earlier; back to the old version in minutes |
+| A new guardrail stops the nightly backup | Nobody notices for days | The counting phase; an alarm for a missing backup |
+| Both sides forward the same name | Lookups run in a circle and fail | One owner for each name, checked by the pipeline |
+| Someone renews every exception | The register becomes a list of permanent holes | A second renewal needs the head of the division |
+
+## A simpler design: one shared network
+
+Some providers let one account own a network and lend parts of it to others. AWS calls this VPC sharing, Google Cloud
+Shared VPC.
+
+```mermaid title="The simpler design: two networks, lent to all accounts"
+flowchart TB
+  N["Network account"] -->|"owns"| P["Production network,<br/>1 exit in each zone"]
+  N -->|"owns"| T["Test network,<br/>1 exit in each zone"]
+  P -->|"lends a part"| A["Production accounts"]
+  T -->|"lends a part"| B["Test accounts"]
+  P --> I["Internet"]
+  T --> I
+```
+
+Accounts, sign-in, locked logs and the five stopping rules stay the same. What goes is the hub, the firewalls and 45 networks. The six exits cost 6
+× 0.052 × 730 = 228 dollars a month, plus the data. The teams cannot change routes, but they write the access rules for their own machines.
+
+What you give up: inside the production network, a route from each system to each other one exists. Only those access rules separate them. One
+careless rule opens a door, and no checkpoint sees it.
+
+It is the better choice with up to about ten systems, two or three platform people, and no division that may be sold. A hub can be added later, if
+the address plan leaves room for it.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Walls | One account for each system and environment | One large account for each division | One key opens one system | Systems become very small and many |
+| Groups | By rules | By division | Each rule exists once | A division gets its own supervisor |
+| Exit | Central, inspected | One in each account | One list of what may leave, and cheaper here | Traffic passes 34 TB a month |
+| Addresses | Division first | Environment first | A division can leave | Never; too late |
+| Data center | Tunnels now, a line for the documents | Only tunnels | 7 days instead of 28 | The data center closes |
+| Logs | A lock that nobody can open | A lock with a master key | The auditors' first finding | Privacy law requires deletion inside the records |
+| Stopping rules | Five | Everything | The platform team would become a ticket office | An incident shows a sixth |
+| Exceptions | End by themselves, after 90 days at most | Reviewed once a year | Forgetting closes the hole | Most are renewed; then the rule is wrong |
+
+## Your turn
+
+**1. Home will be sold in 18 months. What moves, what stays, and what is hard?**
+
+<details>
+<summary>One possible answer</summary>
+
+Its 12 accounts can move to the buyer's organization, and its address block goes with them. The names under `home.cloud.tessaly.example` must be
+renamed, because the buyer does not own that domain.
+
+Hard are the things that are shared: the rules and roles come from Tessaly's top account and end with the move, so the buyer's foundation must be
+ready first. The old logs of Home stay locked in Tessaly's archive. The contract must say who may read them, and for how long.
+
+</details>
+
+**2. Motor wants to load 5 TB a day from a partner that records driving behavior. Does it go through the hub?**
+
+<details>
+<summary>One possible answer</summary>
+
+5,000 GB × 30 × 0.085 = 12,750 dollars a month, nearly as much as the whole cloud part of the foundation today. An exit of its own costs 3 × 0.052 ×
+730 + 150,000 × 0.052 = 7,914. Better still, the partner delivers directly into a storage area at the provider, so that the data needs neither.
+
+</details>
+
+**3. Life wants a sandbox with real medical data to try out a model. Do you allow it?**
+
+<details>
+<summary>One possible answer</summary>
+
+Not in a sandbox. Its rules are loose because nothing valuable is in it. The data decides the group, not the purpose. So the account goes to the
+group for medical data, with its rules, no way to the internet, access for named people, and an end date after which it is deleted. Ask first
+whether invented or anonymous data would do.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- AWS, [Service control policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html): they cap rights and
+  never give them, bind all users of member accounts, and have no effect in the top account or on outsiders. [Resource control
+  policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html): the second kind, for requests from outside.
+- AWS, [Creating a trail for an organization](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html): new
+  accounts are included, and members cannot change it. [How CloudTrail
+  works](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/how-cloudtrail-works.html): about 5 minutes on average.
+  [Concepts](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html): reading of files is not recorded by default.
+- AWS, [Closing a member account](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_close.html): 90 days.
+- AWS, [S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html): compliance mode, and deleting the account as the
+  only way around it.
+- AWS, [Disabling permissions for temporary
+  credentials](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_disable-perms.html): up to 36 hours. [Data
+  perimeters](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_data-perimeters.html): use only from expected networks. [Updating
+  access keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/id-credentials-access-keys-update.html): deactivate before deleting.
+- AWS, [Managing costs with AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html): updated up to
+  three times a day.
+- Palo Alto Networks Unit 42, [research on exposed
+  keys](https://unit42.paloaltonetworks.com/malicious-operations-of-exposed-iam-keys-cryptojacking/), 2023: use within five minutes, machines
+  started in many regions.
+- Microsoft, [Emergency access accounts](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access): at
+  least two, independent of the normal login, tested every 90 days.
+- AWS, [Shared VPC subnets](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-share-limitations.html), and Google Cloud, [Shared
+  VPC](https://docs.cloud.google.com/vpc/docs/shared-vpc): who controls what in a shared network.
+- AWS, price files for Frankfurt, December 2026: [hub and
+  tunnels](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/eu-central-1/index.csv),
+  [firewall](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSNetworkFirewall/current/eu-central-1/index.csv), [address-translating
+  gateways](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-central-1/index.csv) and
+  [storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv). What is charged when: [transit
+  gateway](https://aws.amazon.com/transit-gateway/pricing/) and [network firewall](https://aws.amazon.com/network-firewall/pricing/), which includes
+  the gateway next to it.

@@ -1,7 +1,6 @@
 ---
-title: "Case study 19: Secure MCP server exposing read-only enterprise tools"
+title: Secure MCP server for enterprise tools
 description: "Brennick Engineering exposes its people directory, project wiki, and ticket system to employees' AI clients through remote, read-only MCP servers with OAuth, per-user downstream authorization, and full audit."
-sidebar_label: "Case study 19: Secure MCP server for enterprise tools"
 level: advanced
 minutes: 90-120
 checked: 2026-12-04
@@ -16,8 +15,8 @@ checked: 2026-12-04
 **MCP revision:** 2026-07-28 (checked 2026-12-04)
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.mdx),
-[Tools and actions](../learn/generative-ai/tools-and-actions.mdx),
+[MCP and A2A](../learn/generative-ai/mcp-and-a2a-protocols.mdx),
+[Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx),
 [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx),
 [Application security](../learn/networking-and-security/application-security.mdx), and
 [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx).
@@ -145,7 +144,7 @@ NFR-1 and NFR-2 are zero targets (each failure is an incident), so both are **te
 Option C. The rule in one sentence: **the MCP layer authenticates, narrows, and records, but the
 source systems decide what a user may see**, using a token issued for that user and that system.
 
-**Figure 1 — System context (C4 level 1).** Three read-only servers sit between AI clients and
+**Figure 1: System context (C4 level 1).** Three read-only servers sit between AI clients and
 three systems of record.
 
 ```mermaid title="System context (C4 level 1)"
@@ -171,7 +170,7 @@ flowchart TB
 How to read it: the dotted line is the boundary the MCP layer cannot control: tool results enter
 the client's prompt and go to its model provider, hence client approval (C-4) and minimization.
 
-**Figure 2 — Containers (C4 level 2).** One gateway in front of three servers; identity, policy,
+**Figure 2: Containers (C4 level 2).** One gateway in front of three servers; identity, policy,
 and audit beside them.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -223,7 +222,7 @@ needs the body and the source system; only the token broker calls the IdP's toke
 - **Policy data:** the restricted-space and restricted-project lists, field allowlists, and size
   caps, versioned in Git and loaded at start-up and on change.
 
-**Figure 3 — Deployment.** One region of Brennick's cloud tenancy, two zones; the ticket system
+**Figure 3: Deployment.** One region of Brennick's cloud tenancy, two zones; the ticket system
 is reached over private connectivity.
 
 ```mermaid title="Deployment"
@@ -285,7 +284,7 @@ in phase 1 (ADR-05).
 
 ### Happy path: first use and a wiki search
 
-**Figure 4 — An engineer's assistant searches the wiki for the first time.** Discovery and
+**Figure 4: An engineer's assistant searches the wiki for the first time.** Discovery and
 consent happen once; afterwards each call carries a short-lived, audience-bound token.
 
 ```mermaid title="An engineer's assistant searches the wiki for the first time"
@@ -336,7 +335,7 @@ Client Registration (deprecated in this revision) are disabled for these resourc
 A contractor's laptop is infected; malware copies an access token for the wiki server from the AI
 client's memory and starts reading pages.
 
-**Figure 5 — Stolen token: what it buys and how it is shut off.** Short life, one audience, read
+**Figure 5: Stolen token: what it buys and how it is shut off.** Short life, one audience, read
 scope, the victim's own permissions, and a rate limit bound the damage before anyone reacts.
 
 ```mermaid title="Stolen token"
@@ -376,7 +375,7 @@ A client (buggy, or steered by injected text in a ticket) sends requests designe
 checks: a `limit` of 100,000, a `page_id` of `../../admin`, a ticket key from a project the user
 cannot see, or an `Mcp-Name` header of `wiki_search` on a body that calls another tool.
 
-**Figure 6 — Layered checks on every call.** Each stage refuses a different class of crafted
+**Figure 6: Layered checks on every call.** Each stage refuses a different class of crafted
 request; the source system has the last word on access.
 
 ```mermaid title="Layered checks on every call"
@@ -407,7 +406,7 @@ return the same "not found" as missing ones, so the answer does not confirm they
 
 ### Failure path: a source system is slow or down
 
-**Figure 7 — The ticket system stops responding.** Timeouts, one retry, and a circuit breaker keep
+**Figure 7: The ticket system stops responding.** Timeouts, one retry, and a circuit breaker keep
 the failure inside one server.
 
 ```mermaid title="The ticket system stops responding"
@@ -511,7 +510,7 @@ client's trace, the gateway, the server, and the source system call join into on
   as the specification recommends, which keeps the hash stable and helps client prompt caching.
 - **Server review checklist:** read-only verified twice (code review and write-incapable downstream
   scopes); schema bounds; output allowlists; description wording; SBOM and signed images (see
-  [Infrastructure and supply-chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx));
+  [Software supply-chain security](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx));
   toy injected text in canary tickets must come back labelled and unchanged.
 - **Transport hygiene:** `Origin` validated on every request (403 when present and invalid), TLS
   everywhere, no public endpoint, egress allowlist. **Excessive agency (OWASP LLM03)** is designed
@@ -693,8 +692,8 @@ specification says stdio servers take credentials from the environment rather th
 
 ## Related topics
 
-- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx); [API design](../learn/software-and-apis/api-design.mdx).
-- **Alongside:** [MCP and A2A protocols](../learn/generative-ai/mcp-and-a2a-protocols.mdx); [Tools and actions](../learn/generative-ai/tools-and-actions.mdx); [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Lab 21: tool-calling agent](../practice/labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../practice/design-exercises/mcp-server-platform.md); [Case study 20: cloud operations agent](./cloud-operations-agent-with-least-privilege.md); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [Case study 15: zero-trust application architecture](./zero-trust-application-architecture.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
+- **Before:** [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx); [Application security](../learn/networking-and-security/application-security.mdx); [Threat modeling](../learn/networking-and-security/threat-modeling.mdx); [API design](../learn/software-and-apis/api-design.mdx).
+- **Alongside:** [MCP and A2A](../learn/generative-ai/mcp-and-a2a-protocols.mdx); [Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx); [The agent runtime](../learn/generative-ai/agent-components-and-runtime.mdx); [Lab 21: tool-calling agent](../practice/labs/lab-21-tool-calling-agent.md); [Exercise: MCP server platform](../practice/design-exercises/mcp-server-platform.md); [Cloud operations agent with least privilege](./cloud-operations-agent-with-least-privilege.md); [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx); [Zero-trust application architecture](./zero-trust-application-architecture.md); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx).
 - **Next:** [AI platform and gateways](../learn/generative-ai/index.md);
   [AI observability](../learn/generative-ai/ai-observability.mdx);
   [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx).

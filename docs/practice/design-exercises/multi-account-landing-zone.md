@@ -185,7 +185,7 @@ account becomes pooled prod-US after everything else is carved out of it.
 
 ### Accounts and organizational units
 
-**Figure 1 — Kalvent's organization.** OUs follow guardrail differences: environment, residency, and
+**Figure 1: Kalvent's organization.** OUs follow guardrail differences: environment, residency, and
 whether the account belongs to Kalvent or to one tenant.
 
 ```mermaid title="Kalvent's organization"
@@ -240,7 +240,7 @@ The pooled tier's weak point is a missing tenant filter in code. Tenant-scoped c
 bug fail closed: the IAM policy on the pooled data allows access only under the prefix that matches
 the caller's `tenant_id` session tag, so even buggy code cannot read another tenant's objects.
 
-**Figure 2 — A pooled request with tenant-scoped credentials.**
+**Figure 2: A pooled request with tenant-scoped credentials.**
 
 ```mermaid title="A pooled request with tenant-scoped credentials"
 sequenceDiagram
@@ -268,7 +268,7 @@ logged and alerted as a possible isolation bug.
 
 ### Network
 
-**Figure 3 — Kalvent's estate on a transit gateway, Dedicated accounts isolated by construction.**
+**Figure 3: Kalvent's estate on a transit gateway, Dedicated accounts isolated by construction.**
 
 ```mermaid title="Kalvent's estate on a transit gateway, Dedicated accounts isolated by construction"
 flowchart TB
@@ -349,12 +349,12 @@ compliance, so nobody works in the management account day to day.
 
 ### Vending: teams and tenants
 
-Team accounts are vended from a pull request to the account-definitions repository through AFT, as
-on the [multi-account strategy page](../../learn/cloud-and-platforms/multi-account-strategy.mdx).
+Team accounts are vended from a pull request to the account-definitions repository through AFT
+([Landing zones](../../learn/cloud-and-platforms/landing-zones.mdx) shows such a pipeline).
 Dedicated tenants are vended by the product: the control plane emits a provisioning event when a
 contract is activated.
 
-**Figure 4 — Onboarding a Dedicated tenant.**
+**Figure 4: Onboarding a Dedicated tenant.**
 
 ```mermaid title="Onboarding a Dedicated tenant"
 sequenceDiagram
@@ -480,32 +480,25 @@ to Suspended (all access denied by SCP), and close it after the retention period
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Cloud building blocks and landing zones](../../learn/cloud-and-platforms/cloud-building-blocks.mdx)
-  — silo, pool, and bridge tenancy; guardrail types.
-- [Multi-account strategy and infrastructure automation](../../learn/cloud-and-platforms/multi-account-strategy.mdx)
-  — account vending and lifecycle.
-- [Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx)
-  — transit routers, private endpoints, central egress.
-- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx) —
-  federation, permission sets, JIT access.
-- [Case study 08](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.md)
-  — a regulated enterprise version of the same problem.
-- [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md) — the
-  collection this exercise belongs to.
-- **Next:** [Case study 03: multi-tenant SaaS](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.md);
-  [FinOps and sustainability](../../learn/reliability-and-operations/index.md);
-  [Platform engineering](../../learn/cloud-and-platforms/platform-engineering.mdx).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [One cloud account is not enough](../../learn/cloud-and-platforms/multi-account-strategy.mdx): why, and how many accounts.
+- [Landing zones: a new account that is safe from the first day](../../learn/cloud-and-platforms/landing-zones.mdx): account vending and the three kinds of guardrails.
+- [Many customers, one system](../../learn/software-and-apis/saas-tenancy.mdx): silo, pool, and bridge.
+- [Connecting many networks](../../learn/networking-and-security/connecting-many-networks.mdx): the transit hub and one exit to the internet.
+- [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx): one login, and powerful access for an hour.
+- [Enterprise cloud landing zone](../../case-studies/multi-account-landing-zone-and-hub-and-spoke-network.mdx): the same problem in a regulated company.
+- [SaaS platform for many customers](../../case-studies/multi-tenant-saas-platform-with-tenant-isolation.mdx): the product side of keeping customers apart.
+- [Cloud and enterprise platform exercises](./cloud-and-enterprise-platform-exercises.md)
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [Service control policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html) and [resource control policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html) — AWS Organizations User Guide | Official documentation | 2026-11-21 |
-| [What is IAM Identity Center?](https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html) — AWS documentation | Official documentation | 2026-11-21 |
-| [What is AWS Control Tower?](https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html), [how it works](https://docs.aws.amazon.com/controltower/latest/userguide/how-control-tower-works.html), and [AFT overview](https://docs.aws.amazon.com/controltower/latest/userguide/aft-overview.html) — AWS documentation | Official documentation (landing zone, controls, vending) | 2026-11-21 |
-| [What is AWS Transit Gateway?](https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html) and [What is AWS PrivateLink?](https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html) — AWS documentation | Official documentation | 2026-11-21 |
-| [Creating a trail for an organization](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html) — AWS CloudTrail User Guide | Official documentation | 2026-11-21 |
-| [Tenant isolation](https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html) — AWS Well-Architected SaaS Lens; [session tags](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html) — IAM User Guide | Official guidance and documentation | 2026-11-21 |
-| [Azure landing zones](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/) and [subscription vending](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/design-area/subscription-vending) — Microsoft Cloud Adoption Framework | Official guidance (equivalents) | 2026-11-21 |
-| [Landing zone design in Google Cloud](https://cloud.google.com/architecture/landing-zones) and [VPC Service Controls overview](https://cloud.google.com/vpc-service-controls/docs/overview) — Google Cloud | Official guidance (equivalents) | 2026-11-21 |
+| [Service control policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html) and [resource control policies](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html), AWS Organizations User Guide | Official documentation | 2026-11-21 |
+| [What is IAM Identity Center?](https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html), AWS documentation | Official documentation | 2026-11-21 |
+| [What is AWS Control Tower?](https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html), [how it works](https://docs.aws.amazon.com/controltower/latest/userguide/how-control-tower-works.html), and [AFT overview](https://docs.aws.amazon.com/controltower/latest/userguide/aft-overview.html), AWS documentation | Official documentation (landing zone, controls, vending) | 2026-11-21 |
+| [What is AWS Transit Gateway?](https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html) and [What is AWS PrivateLink?](https://docs.aws.amazon.com/vpc/latest/privatelink/what-is-privatelink.html), AWS documentation | Official documentation | 2026-11-21 |
+| [Creating a trail for an organization](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/creating-trail-organization.html), AWS CloudTrail User Guide | Official documentation | 2026-11-21 |
+| [Tenant isolation](https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/tenant-isolation.html), AWS Well-Architected SaaS Lens; [session tags](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_session-tags.html), IAM User Guide | Official guidance and documentation | 2026-11-21 |
+| [Azure landing zones](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/) and [subscription vending](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/design-area/subscription-vending), Microsoft Cloud Adoption Framework | Official guidance (equivalents) | 2026-11-21 |
+| [Landing zone design in Google Cloud](https://cloud.google.com/architecture/landing-zones) and [VPC Service Controls overview](https://cloud.google.com/vpc-service-controls/docs/overview), Google Cloud | Official guidance (equivalents) | 2026-11-21 |

@@ -25,13 +25,16 @@ loses one order and invents another.
 
 ## Concepts practiced
 
-- Events vs commands, routing and filtering, CloudEvents-shaped envelopes, ordering rules, replay,
-  choreography, CDC, and the transactional outbox from
+- Events and commands, CloudEvents envelopes, order, and replay from
   [Event-driven architecture](../../learn/software-and-apis/event-driven-architecture.mdx).
-- At-least-once delivery, acknowledgments, and idempotent consumers from
-  [Message queues and brokers](../../learn/software-and-apis/message-queues-and-brokers.mdx).
-- Dual writes, sagas, and compensating transactions from
-  [Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx).
+- A queue for each service and filters from
+  [What a message broker does](../../learn/software-and-apis/message-queues-and-brokers.mdx).
+- The dual write, the outbox, and the table of handled events (the inbox) from
+  [Outbox and inbox](../../learn/distributed-systems/outbox-and-inbox.mdx).
+- At-least-once delivery and harmless repeats from
+  [Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx).
+- Sagas, compensations, and choreography from
+  [Transactions across services](../../learn/distributed-systems/transactions-and-sagas.mdx).
 
 ## Prerequisites
 
@@ -75,7 +78,7 @@ each; 1 to 3 units per order; when switched on, 30% of successful deliveries hav
 acknowledgment "lost" and are redelivered later, and 30% of deliveries take a slightly newer event
 first.
 
-**Figure 1 — Topics, subscriptions, and events in the lab.** Each service owns one topic and
+**Figure 1: Topics, subscriptions, and events in the lab.** Each service owns one topic and
 subscribes to others, filtered to the event types it handles.
 
 ```mermaid title="Topics, subscriptions, and events in the lab"
@@ -94,7 +97,7 @@ writes its outgoing events to its own `outbox` table, and a relay per service pu
 
 ## Exercise
 
-### Step 1 — The happy path
+### Step 1: The happy path
 
 ```bash
 python3 lab16_workflow.py --experiment happy --trace AM-1001
@@ -107,7 +110,7 @@ shipment, and stock equal to 50 minus what shipped. The trace lists every delive
 Answer in writing: why 40 events and 60 deliveries? Why does "stale ignored" show 8 when the bus has
 no faults switched on?
 
-### Step 2 — Crash between the database commit and the publish
+### Step 2: Crash between the database commit and the publish
 
 First, stop at the moment of the crash. This snippet places all ten orders, then runs the Orders
 relay once with a crash planted before it publishes `ord-0003`:
@@ -147,7 +150,7 @@ Without the `sqlite3` shell, use
 Questions: where was the event for AM-1003 while the relay was down? Why were 41 events published
 instead of 40, and which two deliveries in the AM-1005 trace absorbed the extra one?
 
-### Step 3 — Duplicate and out-of-order delivery
+### Step 3: Duplicate and out-of-order delivery
 
 ```bash
 python3 lab16_workflow.py --experiment duplicates
@@ -158,14 +161,14 @@ The experiment runs twice on the same seeded faults: with idempotent consumers, 
 events instead of 40? Why are there more shipments than payments? Why is Orders still right in the
 naive run?
 
-### Step 4 — Replay
+### Step 4: Replay
 
 The idempotent block's `replay` line comes from `bus.replay("orders", "inventory")`: every
 `order.placed` ever published is delivered to Inventory again, as a new consumer or a bug-fix
 rebuild would request. Explain why nothing changed, and what a real system would also have to
 suppress if Inventory sent emails.
 
-### Step 5 — Payment failure and compensation
+### Step 5: Payment failure and compensation
 
 ```bash
 python3 lab16_workflow.py --experiment payment-failure --trace AM-1004
@@ -175,7 +178,7 @@ AM-1004 and AM-1008 pay with `test-card-declined`, and the bus still duplicates 
 AM-1004's trace: which service compensates, and which event triggers it? Which delivery would have
 moved the order from CANCELLED back to RESERVED without Orders' state precedence rule?
 
-### Step 6 — Compare with a naive dual write
+### Step 6: Compare with a naive dual write
 
 ```bash
 python3 lab16_workflow.py --experiment dual-write --trace AM-1006
@@ -185,7 +188,7 @@ Here Orders commits and publishes as two separate steps. AM-1003 crashes after t
 publishes and then its transaction fails. Explain each of the three broken invariants, and why no
 retry logic in Orders could repair AM-1003.
 
-### Step 7 — Vary the faults
+### Step 7: Vary the faults
 
 ```bash
 python3 lab16_workflow.py --duplicate-rate 0.6 --experiment duplicates
@@ -241,7 +244,7 @@ Summary of a correct run:
 | payment-failure | 8 SHIPPED, 2 CANCELLED | 8 authorized, 2 declined / 8 | 29 of 29 injected | OK, SKU-C back to 50 |
 | dual-write | 8 SHIPPED, 1 PENDING | 9 / 9 | 0 | 3 broken: a lost event and a ghost order |
 
-**Figure 2 — The crash experiment's two failures.** The outbox covers the gap after the commit; the
+**Figure 2: The crash experiment's two failures.** The outbox covers the gap after the commit; the
 processed-event table covers the duplicate publish.
 
 ```mermaid title="The crash experiment's two failures"
@@ -358,8 +361,8 @@ shipments for 10 orders; the naive dual write lost AM-1003 and created a ghost A
 
 | Source | Type | Checked |
 |---|---|---|
-| [CloudEvents specification v1.0.2](https://github.com/cloudevents/spec/tree/v1.0.2/cloudevents) — CNCF CloudEvents project | Specification (envelope attributes) | 2026-11-27 |
-| [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html) — Chris Richardson, microservices.io | Pattern description | 2026-11-27 |
-| [Pattern: Saga](https://microservices.io/patterns/data/saga.html) — Chris Richardson, microservices.io | Pattern description (choreography and orchestration) | 2026-11-27 |
-| [Pattern: Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html) — Chris Richardson, microservices.io | Pattern description | 2026-11-27 |
-| [`sqlite3` — DB-API 2.0 interface for SQLite databases](https://docs.python.org/3/library/sqlite3.html) — Python documentation | Official documentation (transactions with the connection context manager) | 2026-11-27 |
+| [CloudEvents specification v1.0.2](https://github.com/cloudevents/spec/tree/v1.0.2/cloudevents), CNCF CloudEvents project | Specification (envelope attributes) | 2026-11-27 |
+| [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html), Chris Richardson, microservices.io | Pattern description | 2026-11-27 |
+| [Pattern: Saga](https://microservices.io/patterns/data/saga.html), Chris Richardson, microservices.io | Pattern description (choreography and orchestration) | 2026-11-27 |
+| [Pattern: Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html), Chris Richardson, microservices.io | Pattern description | 2026-11-27 |
+| [`sqlite3` — DB-API 2.0 interface for SQLite databases](https://docs.python.org/3/library/sqlite3.html), Python documentation | Official documentation (transactions with the connection context manager) | 2026-11-27 |

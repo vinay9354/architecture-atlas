@@ -13,10 +13,10 @@ span for every model call and tool call, plus the checks and approval waits arou
 replays three pre-recorded, fictional traces of the AtlasMart support agent assistant step by step,
 on a span timeline, with the tokens, latency, and estimated cost of each step and the totals a
 platform team would watch. It supports
-[Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx),
-[Tools and actions](../learn/generative-ai/tools-and-actions.mdx),
-[Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx),
-[Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx), and
+[The agent runtime](../learn/generative-ai/agent-components-and-runtime.mdx),
+[Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx),
+[What an AI agent is](../learn/generative-ai/agent-fundamentals.mdx),
+[Agents that work for days](../learn/generative-ai/advanced-and-long-running-agents.mdx), and
 [AI observability](../learn/generative-ai/ai-observability.mdx), and replays two of the traces
 that [Lab 23](../practice/labs/lab-23-agent-traces-tokens-and-cost.md) records.
 
@@ -137,7 +137,7 @@ The other two traces at the same prices:
 | B. Refund above threshold | 82,495 ms | 76,000 ms | 4 | 4 (1 retry) | 8,046 / 191 | 0.004405 | OK |
 | C. Runaway search | 8,211 ms | 0 | 8 (limit) | 8 | 18,878 / 185 | 0.009809 | ERROR, `budget_exceeded.model_calls` |
 
-**Figure 1 — Trace A as a span tree.** The root span carries the sums; its children ran in this
+**Figure 1: Trace A as a span tree.** The root span carries the sums; its children ran in this
 order.
 
 ```mermaid title="Trace A as a span tree"
@@ -156,21 +156,12 @@ Input grows on every call (1,377, 1,483, 1,556, 1,899) because each tool result 
 conversation that the next call re-reads.
 
 ## Related pages
-
-- [Agent fundamentals](../learn/generative-ai/agent-fundamentals.mdx): the plan, act, observe loop and its
-  stopping conditions.
-- [Agent components and runtime](../learn/generative-ai/agent-components-and-runtime.mdx): where each limit is
-  enforced, loop detection, audit, and observability.
-- [Tools and actions](../learn/generative-ai/tools-and-actions.mdx): risk classes, timeouts and retries,
-  approvals, idempotency, and the AM-100402 refund flow.
-- [Advanced and long-running agents](../learn/generative-ai/advanced-and-long-running-agents.mdx): durable
-  waits, cost and execution limits, termination.
-- [AI observability](../learn/generative-ai/ai-observability.mdx): GenAI spans, token and cost
-  attribution, failure classes, and loop analysis.
-- Labs: [Lab 21](../practice/labs/lab-21-tool-calling-agent.md) (a tool-calling agent),
-  [Lab 22](../practice/labs/lab-22-human-approval-for-agent-actions.md) (human approval),
-  [Lab 23](../practice/labs/lab-23-agent-traces-tokens-and-cost.md) (traces, tokens, and cost), and
-  [Lab 24](../practice/labs/lab-24-prompt-injection-defenses.md) (prompt-injection defenses).
+- [What an AI agent is](../learn/generative-ai/agent-fundamentals.mdx)
+- [The agent runtime](../learn/generative-ai/agent-components-and-runtime.mdx)
+- [Designing tools for an agent](../learn/generative-ai/tools-and-actions.mdx)
+- [Agents that work for days](../learn/generative-ai/advanced-and-long-running-agents.mdx)
+- [AI observability](../learn/generative-ai/ai-observability.mdx)
+- Labs: [Lab 21](../practice/labs/lab-21-tool-calling-agent.md)
 - Case studies:
   [Customer-support assistant with human handoff](../case-studies/customer-support-assistant-with-human-handoff.md)
   and [Cloud operations agent with least privilege](../case-studies/cloud-operations-agent-with-least-privilege.md).

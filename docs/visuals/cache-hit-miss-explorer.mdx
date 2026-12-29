@@ -12,7 +12,7 @@ How do key skew, cache size, and TTL change the hit ratio, the average read late
 that reaches the database? This explorer replays ten simulated minutes of AtlasMart tracking reads
 and carrier scans through a cache-aside cache with a TTL and an eviction policy, the same model as
 [Lab 02](../practice/labs/lab-02-cache-hit-and-miss.md). It supports
-[Caching architecture](../learn/data/caching.mdx) (TTL, invalidation,
+[Caching](../learn/data/caching.mdx) (TTL, invalidation,
 eviction, sizing, and hit-rate arithmetic).
 
 :::info[About this visualization]
@@ -50,7 +50,7 @@ details are under [Simplifications](#simplifications).
    56.9% and the last 71.8%: the bars show the cache warming. Untick **Start with an empty (cold)
    cache** and every window is near 72%. With the default 30 s TTL warm-up takes a single window,
    because no entry lives longer than that anyway. For the extreme case,
-   [case study 04](../case-studies/e-commerce-with-flash-sale-traffic.md)'s
+   [Online shop with flash sales](../case-studies/e-commerce-with-flash-sale-traffic.mdx)'s
    "now serving" document is one key read by everyone with a 2 s TTL: set **Distinct keys** to 1,
    **TTL** to 2, untick invalidation, set **Updates** to 1 and **Reads** to 500. Almost every read
    hits, and many are stale by up to 2 s, which that design accepts.
@@ -118,7 +118,7 @@ a 5,000-entry LRU cache, 30 s TTL with delete-on-write, 1 ms cache reads and 20 
 | Evictions | 27,816 |
 | Hit ratio, first and last 30 s windows | 56.9% and 60.3% |
 
-**Figure 1 — Hit ratio against cache size.** Same defaults, capacity varied; the curve flattens at
+**Figure 1: Hit ratio against cache size.** Same defaults, capacity varied; the curve flattens at
 5,000 entries (20 MB), the working set of one 30-second TTL window.
 
 ```mermaid title="Hit ratio against cache size"
@@ -148,14 +148,8 @@ a 3 ms mean, and 99% means 2.1 reads/s and 1.2 ms, which is why hit ratios are d
 "nines".
 
 ## Related pages
-
-- [Caching architecture](../learn/data/caching.mdx) — patterns, TTL and
-  invalidation, eviction policies, sizing, and the AtlasMart Status Cache.
-- [Lab 02: add a cache and compare hit/miss behavior](../practice/labs/lab-02-cache-hit-and-miss.md) — the
-  same model in Python, plus stampedes and jittered expiry.
-- [Case study 04: e-commerce with flash-sale traffic](../case-studies/e-commerce-with-flash-sale-traffic.md)
-  — a CDN-cached hot document and a cache that must never hold the stock counter.
-- [Performance fundamentals and Little's Law](../learn/reliability-and-operations/performance-fundamentals.mdx)
-  — the hit rate as the most sensitive assumption in the latency budget.
-- [Consistency models, CAP, and PACELC](../learn/distributed-systems/consistency-models.mdx)
-  — bounded staleness, the consistency a TTL cache offers.
+- [Caching](../learn/data/caching.mdx)
+- [Lab 02: add a cache and compare hit/miss behavior](../practice/labs/lab-02-cache-hit-and-miss.md)
+- [Online shop with flash sales](../case-studies/e-commerce-with-flash-sale-traffic.mdx)
+- [Latency and throughput](../learn/reliability-and-operations/performance-fundamentals.mdx)
+- [Consistency models](../learn/distributed-systems/consistency-models.mdx)

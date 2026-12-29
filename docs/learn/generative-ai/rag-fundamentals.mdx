@@ -20,7 +20,7 @@ After this lesson you can:
 - choose between RAG, fine-tuning, a long prompt and plain search;
 - find out which stage failed when an answer is wrong.
 
-You should know what a token, a prompt and a context window are ([LLM fundamentals](./llm-fundamentals.mdx)).
+You should know what a token, a prompt and a context window are ([How a language model works](./llm-fundamentals.mdx)).
 
 ## What a model cannot know by itself
 
@@ -53,7 +53,7 @@ flowchart TB
 
 **Ahead of time**, a pipeline turns each document into clean text and cuts it into passages, called **chunks**. Each chunk keeps
 its document, version, section and access rights. An embedding model turns it into a list of numbers that stands for its meaning
-([Embeddings and vector indexes](./embeddings-and-vector-indexes.mdx)). [Ingestion and
+([Embeddings and vector search](./embeddings-and-vector-indexes.mdx)). [Ingestion and
 chunking](./document-ingestion-and-chunking.mdx) covers this half.
 
 **For each question**, the system does this:

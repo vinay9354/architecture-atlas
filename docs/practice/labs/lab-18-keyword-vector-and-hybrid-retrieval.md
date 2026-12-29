@@ -33,14 +33,13 @@ number.
 
 ## Concepts practiced
 
-- Lexical retrieval, BM25 term-frequency saturation and document-length normalization, vector
-  retrieval, hybrid retrieval, RRF, and retrieval metrics from
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
+- Search by words, search by meaning, hybrid search, and RRF from
+  [Retrieval and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx). BM25 is a common
+  formula for the search by words; Step 1 takes it apart.
 - Cosine similarity and what an embedding is from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) and
-  [Neural networks and deep learning](../../learn/ai-and-machine-learning/deep-learning.mdx).
-- Building a labelled evaluation set and reading per-segment results, as in
-  [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx).
+  [Embeddings and vector search](../../learn/generative-ai/embeddings-and-vector-indexes.mdx).
+- A set of questions with known answers, recall at k, MRR, and a result for each kind of question from
+  [Measuring retrieval](../../learn/generative-ai/measuring-retrieval.mdx).
 
 ## Prerequisites
 
@@ -84,7 +83,7 @@ Elasticsearch documents); a tokenizer that lowercases, splits on anything that i
 (`TRK-4014` becomes `trk` and `4014`), drops 78 common stopwords, and does **not** stem; character 3- and
 4-grams hashed into 16,384 buckets; RRF with `k = 60` over each retriever's top 20.
 
-**Figure 1 — What the lab runs.** Both retrievers index the same snippets; every labelled question
+**Figure 1: What the lab runs.** Both retrievers index the same snippets; every labelled question
 goes through all three methods and is scored against its labels.
 
 ```mermaid title="What the lab runs"
@@ -105,7 +104,7 @@ different scales. The metrics compare each method's ranked list with the hand-wr
 
 ## Exercise
 
-### Step 1 — Read BM25's arithmetic
+### Step 1: Read BM25's arithmetic
 
 ```bash
 python3 lab18_compare.py --explain q01
@@ -116,7 +115,7 @@ python3 lab18_compare.py --explain q12
 frequency and contribution. Check by hand that `idf(4014) = ln(1 + (30 − 1 + 0.5) / (1 + 0.5))`. Why
 does s30 score 4.42 without containing the code? In q12, why do four of the five terms have idf 0?
 
-### Step 2 — Look at single queries through all three retrievers
+### Step 2: Look at single queries through all three retrievers
 
 ```bash
 python3 lab18_compare.py --query "customer order shows TRK-4014 on the parcel delivery"
@@ -130,7 +129,7 @@ vector stand-in rank the TRK-4014 snippet only fourth? In the third, why does BM
 why does the hybrid list demote the snippet the vector list put first? In the last, is the "Damaged
 items" hit at rank 5 evidence that the stand-in understands meaning?
 
-### Step 3 — Run the full comparison
+### Step 3: Run the full comparison
 
 ```bash
 python3 lab18_compare.py
@@ -140,7 +139,7 @@ Read the two tables by query type, then the per-query ranks. For each query type
 wins and the mechanism behind it. Then find the query whose answer the vector stand-in alone leaves
 outside its top 5 but the hybrid list keeps (q06), and work out its fused score by hand.
 
-### Step 4 — Change the knobs
+### Step 4: Change the knobs
 
 ```bash
 python3 lab18_compare.py --b 0
@@ -154,7 +153,7 @@ python3 lab18_compare.py --rrf-k 1
 sets how many candidates each retriever passes to fusion, and `--rrf-k` changes the RRF constant.
 Which setting changes recall@5? Is the BM25 typo improvement with `--b 0` real?
 
-### Step 5 — Label your own question
+### Step 5: Label your own question
 
 Add a row to `queries.md`, for example a question about Harbourline Couriers' same-day cut-off, with
 the snippet ids you believe answer it, and rerun Step 3. Write the label **before** you look at any
@@ -296,7 +295,7 @@ snippet id, not from a better setting.
 
 ## Optional appendix: swapping in a real embedding model (not executed)
 
-Not run for this page, and not needed for the lab. To compare with a real embedding model, replace
+Not needed for the lab. To compare with a real embedding model, replace
 `CharNgramIndex.embed()` (and the document vectors built in `__init__`) with calls to an embedding
 endpoint whose URL your platform provides, read from an environment variable. Use only the fictional
 corpus in this folder or other non-sensitive text, authenticate the way your model gateway requires

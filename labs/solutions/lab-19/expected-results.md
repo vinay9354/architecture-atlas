@@ -398,13 +398,13 @@ Answers:
    survives. Heading-aware chunking re-embeds and deletes exactly one chunk, the edited section.
 2. All v4 chunks carry `access=all-support version=4 effective=2027-01-15`, copied from the source
    document's metadata header, not from the text. Until the effective date the index should serve v3
-   chunks; the switch and deletion order are on the topic page (Figure 4).
+   chunks. Write the v4 chunks first, switch on that date, and delete the v3 chunks a little later.
 
-## Step 8 — The AtlasMart estimate
+## Step 8 — The estimate
 
 ```text
 $ python3 lab19_visualize.py --step estimate
-== estimate: AtlasMart support corpus (assumptions from the topic page)
+== estimate: AtlasMart support corpus (assumed numbers)
    source tokens      6,000 documents x 2,000 tokens = 12,000,000
    stride             400 - 50 overlap = 350 tokens
    stream estimate    12,000,000 / 350 = 34,286 chunks (about 34,000)

@@ -23,7 +23,7 @@ DAYS = 7
 
 # Share of shipments per carrier. Normal days: the largest carrier has 20% (lab assumption).
 NORMAL_SHARE = {c: (0.20 if c == "carrier-a" else 0.80 / 11) for c in CARRIERS}
-# Sale day: a promotion ships with carrier-a's express service, which takes 40% (page assumption).
+# Sale day: a promotion ships with carrier-a's express service, which takes 40% (lab assumption).
 SALE_SHARE = {c: (0.40 if c == "carrier-a" else 0.60 / 11) for c in CARRIERS}
 DELAY_RATE = {c: (0.25 if c == "carrier-c" else 0.05) for c in CARRIERS}
 

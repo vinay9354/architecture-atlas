@@ -93,7 +93,8 @@ erasure, leaks), an evaluation plan offline and online, and a cost line per work
 
 ### Stated assumptions
 
-Values from earlier pages are cited; new ones are **exercise assumptions**.
+The basic numbers of AtlasMart are on [its own page](../../case-studies/atlasmart.md). All other values are
+assumptions for this exercise.
 
 | Id | Assumption | Value |
 |---|---|---|
@@ -199,7 +200,7 @@ a design with no fallback is not.
 
 ### Containers
 
-**Figure 1 — Container diagram for AtlasMart recommendations.** Three paths: online serving (top),
+**Figure 1: Container diagram for AtlasMart recommendations.** Three paths: online serving (top),
 streaming freshness (middle), and nightly batch (bottom); cylinders are data stores.
 
 ```mermaid title="Container diagram for AtlasMart recommendations"
@@ -250,7 +251,7 @@ numbers over 12 months:
 | A and C, batteries (a best seller) | 20,000 | 300 | 1 | 300 ÷ √(1,000 × 20,000) = 300 ÷ 4,472 ≈ 0.067 | 2 |
 
 The normalized score is the **cosine similarity** of the two products' purchase vectors (see
-[Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)): `score(A, B) =
+[The mathematics behind machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)): `score(A, B) =
 both(A, B) ÷ √(count(A) × count(B))`. Batteries co-occur with nearly everything, so their raw count
 is high but says little about cameras; the normalization asks "more often than popularity alone
 explains?". Item-based collaborative filtering in this form goes back to Sarwar et al. (WWW 2001).
@@ -267,13 +268,13 @@ The nightly job builds candidates from four sources and keeps up to 200 per cust
 and Koenigstein, 2016, which treats sessions like sentences) or a two-tower model for customers and
 products, and take nearest neighbours. They capture similarity beyond direct co-occurrence but need
 training infrastructure (optionally a GPU for weekly training, an optional extension, not in the
-base cost) and a neighbour index; brute-force search at request time is costly, as the
-[math page's](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx) 3.2 million multiply-adds per query
-illustrates, so neighbours are precomputed here too.
+base cost) and a neighbour index; comparing with every product at request time is costly
+(50,000 products × 64 numbers each, an assumption, are 3.2 million multiplications per request), so neighbours are
+precomputed here too.
 
 ### Ranking, rules, and the funnel
 
-**Figure 2 — From 50,000 products to 10 on the page.** Candidate sources feed a ranker; rules and
+**Figure 2: From 50,000 products to 10 on the page.** Candidate sources feed a ranker; rules and
 the stock filter cut the list down at the end.
 
 ```mermaid title="From 50,000 products to 10 on the page"
@@ -294,13 +295,12 @@ request. Storing 20 instead of 10 leaves room to drop out-of-stock items at serv
 recomputing.
 
 The **ranker** is a gradient-boosted tree model (see
-[Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx)) predicting the
+[Learning from tables with lines, trees and groups](../../learn/ai-and-machine-learning/classical-machine-learning.mdx)) predicting the
 probability that a customer adds a candidate to the basket, from features such as each candidate
 source's score, category affinity, price band relative to the customer's history, product
 popularity and age, and whether the customer already bought it (consumables may repeat; a camera
 should not). It is trained weekly on logged impressions and outcomes (8 vCPU-hours, assumption),
-registered, and promoted through the [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and
-[MLOps](../../learn/ai-and-machine-learning/mlops.mdx) process. Training on logged impressions matters: what the
+registered, and promoted step by step ([Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx)). Training on logged impressions matters: what the
 model learns from is what it was shown, which is the root of the feedback loop discussed below.
 The two-stage shape (cheap candidate generation, then a more expensive ranker on a few hundred
 items) is the standard recommender architecture described in Google's recommendation systems
@@ -308,7 +308,7 @@ course and in Covington et al. (RecSys 2016).
 
 ### Serving: precomputed lists, merged at request time
 
-**Figure 3 — A product page request.** The storefront never waits more than 50 ms and always has a
+**Figure 3: A product page request.** The storefront never waits more than 50 ms and always has a
 fallback.
 
 ```mermaid title="A product page request"
@@ -406,7 +406,7 @@ an **A/B test** (Kohavi, Tang, and Xu): customers randomly split by pseudonym, p
 add-to-basket from the slot per session, with guardrails on page p99 latency, revenue per session,
 and opt-out rate. Shadow runs of a new ranker (computing its lists without serving them) catch
 errors before any customer sees them, as in
-[CI/CD deployment strategies](../../learn/cloud-and-platforms/delivery-pipelines.mdx).
+[Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx).
 
 ### Cost
 
@@ -418,10 +418,8 @@ errors before any customer sees them, as in
 | Weekly ranker training | 8 × 52 ÷ 12 | 35 |
 | **Total** | | **≈ 1,442** |
 
-That is 72% of NFR-6's 2,000 CU. As in the [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx)
-ETA example, the always-on floor (API and updater, 1,095 CU, 76%) outweighs all the machine learning.
-The key-value store (about 2 GB of memory with a replica) is priced with the provider's calculator
-(see [Cloud cost models and FinOps](../../learn/reliability-and-operations/cloud-cost.mdx)).
+That is 72% of NFR-6's 2,000 CU. The always-on floor (API and updater, 1,095 CU, 76%) outweighs all the machine learning.
+The key-value store (about 2 GB of memory with a replica) is priced with the provider's calculator.
 No GPU is in the base design; optional GPU training for embeddings would add its own line.
 
 ## Alternatives and trade-offs
@@ -487,7 +485,7 @@ No GPU is in the base design; optional GPU training for embeddings would add its
 2. **Embeddings and a GPU.** Replace co-view neighbours with item embeddings trained weekly on a GPU
    node pool (optional). What do queueing, scale-to-zero, and evaluation look like, and when does
    an approximate nearest-neighbour index pay off (see
-   [embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx))?
+   [Approximate nearest neighbor search](../../learn/generative-ai/approximate-nearest-neighbor-search.mdx))?
 3. **Email recommendations.** Send a weekly "picked for you" email. How do opt-out, sensitive
    categories, and stale stock change when the list is read days later?
 4. **Sale-day surge.** Traffic triples and stock changes ten times faster. Which component saturates
@@ -497,34 +495,29 @@ No GPU is in the base design; optional GPU training for embeddings would add its
 
 ## Related topics
 
-- [The architecture design method](../../learn/system-design/design-method.mdx) — the twelve steps used above.
-- [Data lake exercise](./data-lake.md) — Silver, pseudonymization, and the erasure ledger this design
-  builds on; [Data platform exercises](./data-platform-exercises.md) — the brief this exercise expands.
-- [Classical machine learning](../../learn/ai-and-machine-learning/classical-machine-learning.mdx) — collaborative
-  filtering, content-based methods, gradient-boosted trees, offline versus online evaluation;
-  [Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx) — cosine similarity.
-- [ML lifecycle](../../learn/ai-and-machine-learning/ml-lifecycle.mdx), [MLOps](../../learn/ai-and-machine-learning/mlops.mdx), and
-  [ML infrastructure](../../learn/ai-and-machine-learning/ml-infrastructure.mdx) — training, registry, release,
-  batch versus online inference, and sizing.
-- [Caching architecture](../../learn/data/caching.mdx) — the key-value store
-  and in-pod caches; [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx)
-  — the clickstream topic.
-- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx) —
-  pseudonymization and keyed hashing.
-- [Multi-region DR exercise](./multi-region-disaster-recovery.md) — degraded mode for
-  recommendations.
-- **Next:** [retrieval, vector search, and approximate nearest neighbours](../../learn/generative-ai/rag-fundamentals.mdx);
-  [AI evaluation, observability, security, and governance](../../learn/generative-ai/index.md).
+- [The design method](../../learn/system-design/design-method.mdx)
+- [Precomputing results](../../learn/system-design/precomputing-results.mdx): lists that are ready before anyone asks.
+- [The mathematics behind machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx): cosine similarity.
+- [Learning from tables with lines, trees and groups](../../learn/ai-and-machine-learning/classical-machine-learning.mdx): boosted trees.
+- [From a business question to a model in use](../../learn/ai-and-machine-learning/ml-lifecycle.mdx): from a decision to a model, and feature stores.
+- [Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx): shadow runs, canaries, and A/B tests.
+- [Serving predictions](../../learn/ai-and-machine-learning/ml-infrastructure.mdx): in advance or on request, and how many machines.
+- [Caching](../../learn/data/caching.mdx)
+- [Event streaming with a log](../../learn/software-and-apis/event-streaming.mdx)
+- [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx): pseudonyms and hashes with a key.
+- [Data lake exercise](./data-lake.md): the Silver tables and the erasure ledger used here.
+- [Multi-region disaster recovery exercise](./multi-region-disaster-recovery.md): what the shop does without recommendations.
+- [Data platform exercises](./data-platform-exercises.md)
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [Recommendation systems](https://developers.google.com/machine-learning/recommendation) — Google for Developers, Machine Learning course | Course (candidate generation, scoring, re-ranking, collaborative and content-based filtering) | 2026-11-29 |
+| [Recommendation systems](https://developers.google.com/machine-learning/recommendation), Google for Developers, Machine Learning course | Course (candidate generation, scoring, re-ranking, collaborative and content-based filtering) | 2026-11-29 |
 | Badrul Sarwar, George Karypis, Joseph Konstan, and John Riedl, [Item-based Collaborative Filtering Recommendation Algorithms](https://files.grouplens.org/papers/www10_sarwar.pdf), WWW 2001 | Paper (authors' group copy; item-to-item similarity, cosine) | 2026-11-29 |
 | Paul Covington, Jay Adams, and Emre Sargin, [Deep Neural Networks for YouTube Recommendations](https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/), RecSys 2016 | Paper (two-stage candidate generation and ranking) | 2026-11-29 |
 | Oren Barkan and Noam Koenigstein, [Item2Vec: Neural Item Embedding for Collaborative Filtering](https://arxiv.org/abs/1603.04259), arXiv:1603.04259, 2016 | Paper (item embeddings from co-occurrence) | 2026-11-29 |
 | Allison Chaney, Brandon Stewart, and Barbara Engelhardt, [How Algorithmic Confounding in Recommendation Systems Increases Homogeneity and Decreases Utility](https://arxiv.org/abs/1710.11214), arXiv:1710.11214 (RecSys 2018) | Paper (feedback loops, homogenization) | 2026-11-29 |
-| [What is Amazon Personalize?](https://docs.aws.amazon.com/personalize/latest/dg/what-is-personalize.html) — Amazon Personalize documentation | Vendor documentation (managed recommender) | 2026-11-29 |
-| [About recommendation models](https://cloud.google.com/retail/docs/models) — Google Cloud, AI Commerce Search documentation | Vendor documentation (managed recommendation model types) | 2026-11-29 |
+| [What is Amazon Personalize?](https://docs.aws.amazon.com/personalize/latest/dg/what-is-personalize.html), Amazon Personalize documentation | Vendor documentation (managed recommender) | 2026-11-29 |
+| [About recommendation models](https://cloud.google.com/retail/docs/models), Google Cloud, AI Commerce Search documentation | Vendor documentation (managed recommendation model types) | 2026-11-29 |
 | Ron Kohavi, Diane Tang, and Ya Xu, *Trustworthy Online Controlled Experiments* (Cambridge University Press, 2020) | Book (A/B testing, guardrail metrics) | 2026-11-29 |

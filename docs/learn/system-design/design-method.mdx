@@ -142,14 +142,14 @@ A system with a language model goes through the same twelve steps. Some of them 
 | ------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------- |
 | **Evaluation:** what is a good enough answer, as a number on a fixed set of tests? | 2, 11 | [AI evaluation](../generative-ai/ai-evaluation.mdx)                 |
 | **Capacity:** how many tokens (pieces of text) per second at the peak? | 3, 8 | [Model serving](../generative-ai/model-serving.mdx)                               |
-| **Knowledge:** look facts up for each question (retrieval), or train the model further (fine-tuning)? | 6 | [RAG fundamentals](../generative-ai/rag-fundamentals.mdx) |
-| **Data permissions:** which documents may be retrieved for this user? | 6, 9 | [RAG platform components](../generative-ai/rag-platform-components.mdx)            |
-| **Model:** which one, large or small, or several?            | 8      | [LLM architecture decisions](../generative-ai/llm-architecture-decisions.mdx)             |
-| **Hosting:** call a provider, or run the model yourself?     | 8      | [AI platform and LLMOps](../generative-ai/ai-platform-and-llmops.mdx)                     |
-| **Autonomy:** what may an agent do alone, and what needs a person's approval? | 9 | [Agent fundamentals](../generative-ai/agent-fundamentals.mdx)              |
-| **Tools:** which systems may it call, and with whose rights? | 9      | [Tools and actions](../generative-ai/tools-and-actions.mdx)                               |
+| **Knowledge:** look facts up for each question (retrieval), or train the model further (fine-tuning)? | 6 | [Retrieval-augmented generation (RAG)](../generative-ai/rag-fundamentals.mdx) |
+| **Data permissions:** which documents may be retrieved for this user? | 6, 9 | [Access rights and cost in a RAG system](../generative-ai/rag-platform-components.mdx)            |
+| **Model:** which one, large or small, or several?            | 8      | [Choosing a language model and where it runs](../generative-ai/llm-architecture-decisions.mdx)             |
+| **Hosting:** call a provider, or run the model yourself?     | 8      | [AI platforms and releasing changes](../generative-ai/ai-platform-and-llmops.mdx)                     |
+| **Autonomy:** what may an agent do alone, and what needs a person's approval? | 9 | [What an AI agent is](../generative-ai/agent-fundamentals.mdx)              |
+| **Tools:** which systems may it call, and with whose rights? | 9      | [Designing tools for an agent](../generative-ai/tools-and-actions.mdx)                               |
 | **Protection:** what stops harmful input and output?         | 9      | [AI safety and security](../generative-ai/ai-safety-and-security.mdx)                     |
-| **Fallback:** what happens if the model is slow or gone?     | 10     | [LLM architecture decisions](../generative-ai/llm-architecture-decisions.mdx)             |
+| **Fallback:** what happens if the model is slow or gone?     | 10     | [Choosing a language model and where it runs](../generative-ai/llm-architecture-decisions.mdx)             |
 | **Cost control:** what limits the spending for each request and each team? | 12 | [Cloud cost](../reliability-and-operations/cloud-cost.mdx)                     |
 
 Three rules matter more here than elsewhere:
@@ -212,7 +212,7 @@ Three rules matter more here than elsewhere:
 
 ## Practice
 
-Choose the [URL shortener](../../practice/design-exercises/url-shortener.md) or the [rate
+Choose the [Exercise: design a URL shortener](../../practice/design-exercises/url-shortener.md) or the [rate
 limiter](../../practice/design-exercises/rate-limiter.md). Read only the problem and the requirements, copy the checklist and set a timer for 45
 minutes. Afterwards, mark each row as done, half done or missing, and compare with the solution. Repeat a week later with the other one, and look at your two weakest rows.
 

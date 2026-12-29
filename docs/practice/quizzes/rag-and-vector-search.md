@@ -12,7 +12,7 @@ of the lessons: technicians ask an assistant about 900 manuals with 27 million t
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A technician reports a wrong answer from the assistant. How do you find the stage that failed before
 you change anything?
@@ -84,7 +84,7 @@ list, and that is not the same as an empty source.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** The 27 million tokens are cut into chunks of 400 tokens with 50 tokens of overlap. A colleague suggests
 512 tokens with 128 of overlap. Compare the number of chunks, the tokens to embed, and the size of a prompt
@@ -157,7 +157,7 @@ the minimum score or the number of passages. Changing the chunks would treat the
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** Two sources shall be added: an archive of scanned claim forms, and a wiki whose access rights change
 often. Design how they get into the index.
@@ -238,7 +238,7 @@ asks.
 
 ## Scoring yourself
 
-- 10 to 12 explained without opening the answers: follow the idea through a whole company in [Case study 16: Enterprise document RAG with access control](../../case-studies/enterprise-document-rag-with-access-control.md).
+- 10 to 12 explained without opening the answers: follow the idea through a whole company in [Enterprise RAG platform](../../case-studies/enterprise-document-rag-with-access-control.mdx).
 - 6 to 9: read the lessons of the answers you missed again. Then do [Lab 18: Compare keyword, vector, and hybrid retrieval](../labs/lab-18-keyword-vector-and-hybrid-retrieval.md) and [Lab 20: Add source citations and access filters to a RAG demo](../labs/lab-20-citations-and-access-filters.md).
 - Under 6: start with [Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx),
   then do [Lab 17: Implement a basic RAG pipeline using local documents](../labs/lab-17-basic-rag-pipeline.md)

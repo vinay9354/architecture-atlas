@@ -1,5 +1,5 @@
 ---
-title: "Case study 15: Zero-trust application architecture"
+title: Zero-trust application architecture
 description: "Orrinway Freight moves its dispatch application from a VPN and a flat network to per-request, identity-based access for staff, drivers' handhelds, services, and partners."
 level: advanced
 minutes: 90-120
@@ -11,7 +11,7 @@ checked: 2026-11-21
 > every request, and the architecture still lets a driver finish a delivery in a mobile dead spot and
 > a dispatcher keep working when the identity provider is down.
 
-**Applies:** [security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx), [identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), [network security architecture](../learn/networking-and-security/network-security.mdx), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx), [security operations](../learn/networking-and-security/security-operations.mdx), [application security](../learn/networking-and-security/application-security.mdx)
+**Applies:** [Threat modeling](../learn/networking-and-security/threat-modeling.mdx), [identity and access management](../learn/networking-and-security/identity-and-access-management.mdx), [Firewalls and segmentation](../learn/networking-and-security/network-security.mdx), [data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx), [Detecting attacks](../learn/networking-and-security/security-operations.mdx), [application security](../learn/networking-and-security/application-security.mdx)
 
 ## Business context and outcome
 
@@ -164,7 +164,7 @@ policy engine is centralized for authoring but **distributed for evaluation**: p
 as code in one repository, compiled into bundles, and pushed to each PEP, which decides locally in
 microseconds and keeps deciding if the central plane is briefly unreachable.
 
-**Figure 1 — System context.** Who uses the dispatch application and what it depends on.
+**Figure 1: System context.** Who uses the dispatch application and what it depends on.
 
 ```mermaid title="System context"
 flowchart TB
@@ -191,7 +191,7 @@ How to read it: three kinds of subject (people with browsers, devices with a dri
 companies' servers) reach one system, and each kind is authenticated by a different trust anchor:
 the identity provider, device management, and the partner authorization server.
 
-**Figure 2 — Containers and enforcement points.** Every arrow into a service passes a PEP; the
+**Figure 2: Containers and enforcement points.** Every arrow into a service passes a PEP; the
 policy plane feeds them all.
 
 ```mermaid title="Containers and enforcement points"
@@ -246,7 +246,7 @@ the console, driver, and partner backends, plus the retention job (not drawn).
   belongs to carrier P-17. NIST SP 800-207A describes the same layering for cloud-native
   applications: identity-based policy at gateways and sidecars, not just network rules.
 
-**Figure 3 — Deployment and microsegmentation.** Namespaces are segments; the database and the
+**Figure 3: Deployment and microsegmentation.** Namespaces are segments; the database and the
 consignee store accept connections only from named workloads.
 
 ```mermaid title="Deployment and microsegmentation"
@@ -292,7 +292,7 @@ made zero-trust themselves.
 
 ## Request and data flow walkthrough
 
-**Figure 4 — Happy path: a partner carrier reads a consignment assigned to it.** The token is
+**Figure 4: Happy path: a partner carrier reads a consignment assigned to it.** The token is
 short-lived, scoped, and bound to the partner's certificate; the object check happens in the service.
 
 ```mermaid title="Happy path"
@@ -322,7 +322,7 @@ stolen token is useless without the partner's private key; a compromised Partner
 ask for consignees of other carriers' consignments because the Consignee data service applies the
 same assignment rule again (defense in depth for the most sensitive data).
 
-**Figure 5 — Failure path: a handheld goes offline at a depot and reconnects.** The driver keeps
+**Figure 5: Failure path: a handheld goes offline at a depot and reconnects.** The driver keeps
 working; trust is re-established on reconnection, not assumed.
 
 ```mermaid title="Failure path"
@@ -357,7 +357,7 @@ device management, then a session to the console only, with no network route to 
 
 ## Data model and storage decisions
 
-**Figure 6 — Data model around consignee details.** Personal data lives in one store, keyed by a
+**Figure 6: Data model around consignee details.** Personal data lives in one store, keyed by a
 token that the rest of the system uses instead of the data itself.
 
 ```mermaid title="Data model around consignee details"
@@ -491,7 +491,7 @@ provider fails closed, dispatch stops. The design makes each of them either redu
 | Mesh CA | Existing certificates (24 h lifetime, renewed at 12 h) | New pods after about 12 h | CA in two zones; alert when renewal fails |
 | Key management service | Cached DEKs for 5 minutes | New consignee decryptions | Regional service, multi-zone; console shows consignments without consignee details |
 
-**Figure 7 — Identity provider outage and break-glass.** Existing sessions degrade gracefully; new
+**Figure 7: Identity provider outage and break-glass.** Existing sessions degrade gracefully; new
 access goes through a controlled emergency path, never back to the VPN.
 
 ```mermaid title="Identity provider outage and break-glass"
@@ -540,7 +540,7 @@ For the managed identity provider's objectives, check the provider's current doc
 - **Sources:** identity provider sign-ins and MFA type, posture changes, decision logs (subject,
   device, resource, action, decision, policy version), mesh telemetry (peer identities, mTLS mode),
   key management calls, and break-glass use, shipped to an immutable archive and the SIEM
-  ([security operations](../learn/networking-and-security/security-operations.mdx)).
+  ([Detecting attacks](../learn/networking-and-security/security-operations.mdx)).
 - **Signals flow back into decisions.** A device falling out of compliance, a credential change, or
   an "impossible travel" detection is published as an event that the proxy and gateway consume to
   end sessions early. The OpenID Foundation's Continuous Access Evaluation Profile (CAEP) defines
@@ -563,7 +563,7 @@ requests, signed, and shipped by the service pipeline; risky changes run a week 
 (identify actors, assets, and processes, then deploy and expand), and run the old and new paths in
 parallel until the new one is proven.
 
-**Figure 8 — Migration timeline.** Each phase ends with a measurable gate.
+**Figure 8: Migration timeline.** Each phase ends with a measurable gate.
 
 ```mermaid title="Migration timeline"
 timeline
@@ -673,14 +673,14 @@ C-1 is lifted; access then becomes SSO and conditional access to the vendor, plu
 
 ## Related topics
 
-- **Before:** [Security principles and threat modeling](../learn/networking-and-security/threat-modeling.mdx);
+- **Before:** [Threat modeling](../learn/networking-and-security/threat-modeling.mdx);
   [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx);
-  [Network security architecture](../learn/networking-and-security/network-security.mdx).
+  [Firewalls and segmentation](../learn/networking-and-security/network-security.mdx).
 - **Alongside:** [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx);
   [Application security](../learn/networking-and-security/application-security.mdx);
-  [Security operations](../learn/networking-and-security/security-operations.mdx);
-  [Kubernetes networking, storage, and service mesh](../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx);
-  [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx);
+  [Detecting attacks](../learn/networking-and-security/security-operations.mdx);
+  [Networking and storage in Kubernetes](../learn/cloud-and-platforms/kubernetes-networking-and-storage.mdx);
+  [Connecting an office to the cloud](../learn/networking-and-security/hybrid-connectivity.mdx);
   [Zero-trust enterprise exercise](../practice/design-exercises/zero-trust-enterprise.md) (workforce-wide counterpart);
   [Lab 10: REST API authentication and validation](../practice/labs/lab-10-rest-api-auth-and-validation.md);
   [Lab 14: network segmentation](../practice/labs/lab-14-network-segmentation.md).
@@ -692,11 +692,11 @@ C-1 is lifted; access then becomes SSO and conditional access to the vendor, plu
 
 | Source | Type | Checked |
 |---|---|---|
-| [NIST SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) — NIST, August 2020 | Standard (logical components, deployment variations, threats to ZTA, migration steps) | 2026-11-21 |
-| [NIST SP 800-207A: A Zero Trust Architecture Model for Access Control in Cloud-Native Applications in Multi-Cloud Environments](https://csrc.nist.gov/pubs/sp/800/207/a/final) — NIST, September 2023 | Standard (gateways, sidecars, and workload identity as enforcement points) | 2026-11-21 |
-| [Zero Trust Maturity Model, version 2.0](https://www.cisa.gov/zero-trust-maturity-model) — CISA, April 2023 | Government guidance (pillars and maturity stages) | 2026-11-21 |
-| [RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens](https://www.rfc-editor.org/rfc/rfc8705) — IETF | Standard | 2026-11-21 |
-| [RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)](https://www.rfc-editor.org/rfc/rfc9449) — IETF | Standard | 2026-11-21 |
-| [RFC 7523: JWT Profile for OAuth 2.0 Client Authentication and Authorization Grants](https://www.rfc-editor.org/rfc/rfc7523) — IETF | Standard (signed client assertions) | 2026-11-21 |
-| [SPIFFE overview](https://spiffe.io/docs/latest/spiffe-about/overview/) — SPIFFE project (CNCF) | Open standard (workload identity) | 2026-11-21 |
-| [OpenID Continuous Access Evaluation Profile 1.0](https://openid.net/specs/openid-caep-1_0-final.html) — OpenID Foundation, 2025 | Standard (session and device-compliance events) | 2026-11-21 |
+| [NIST SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final), NIST, August 2020 | Standard (logical components, deployment variations, threats to ZTA, migration steps) | 2026-11-21 |
+| [NIST SP 800-207A: A Zero Trust Architecture Model for Access Control in Cloud-Native Applications in Multi-Cloud Environments](https://csrc.nist.gov/pubs/sp/800/207/a/final), NIST, September 2023 | Standard (gateways, sidecars, and workload identity as enforcement points) | 2026-11-21 |
+| [Zero Trust Maturity Model, version 2.0](https://www.cisa.gov/zero-trust-maturity-model), CISA, April 2023 | Government guidance (pillars and maturity stages) | 2026-11-21 |
+| [RFC 8705: OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens](https://www.rfc-editor.org/rfc/rfc8705), IETF | Standard | 2026-11-21 |
+| [RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)](https://www.rfc-editor.org/rfc/rfc9449), IETF | Standard | 2026-11-21 |
+| [RFC 7523: JWT Profile for OAuth 2.0 Client Authentication and Authorization Grants](https://www.rfc-editor.org/rfc/rfc7523), IETF | Standard (signed client assertions) | 2026-11-21 |
+| [SPIFFE overview](https://spiffe.io/docs/latest/spiffe-about/overview/), SPIFFE project (CNCF) | Open standard (workload identity) | 2026-11-21 |
+| [OpenID Continuous Access Evaluation Profile 1.0](https://openid.net/specs/openid-caep-1_0-final.html), OpenID Foundation, 2025 | Standard (session and device-compliance events) | 2026-11-21 |

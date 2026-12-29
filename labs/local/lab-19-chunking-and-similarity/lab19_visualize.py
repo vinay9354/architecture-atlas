@@ -257,7 +257,7 @@ def atlasmart_estimate(docs=6000, avg_tokens=2000, size=400, overlap=50):
 
 def step_estimate(docs, args, out):
     e = atlasmart_estimate()
-    print("== estimate: AtlasMart support corpus (assumptions from the topic page)", file=out)
+    print("== estimate: AtlasMart support corpus (assumed numbers)", file=out)
     print(f"   source tokens      6,000 documents x 2,000 tokens = {e['total_tokens']:,}", file=out)
     print(f"   stride             400 - 50 overlap = {e['stride']} tokens", file=out)
     print(f"   stream estimate    {e['total_tokens']:,} / {e['stride']} = {e['stream_estimate']:,.0f} "

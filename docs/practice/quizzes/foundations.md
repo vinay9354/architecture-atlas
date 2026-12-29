@@ -12,7 +12,7 @@ question brings its own numbers, and they are assumptions unless the answer says
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** Four jobs that calculate take 7.6 seconds one after the other in Python, and 7.5 seconds with four
 threads. Four jobs that only wait for one second take 4 seconds in a row, and 1 second with threads. Explain
@@ -86,7 +86,7 @@ processor would not help, since the program is not calculating.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A request takes 40 ms: 8 ms of calculating and 32 ms of waiting for a database. There are 250 requests
 a second. How many requests are in progress at any moment, and how many cores are busy? Is one event loop
@@ -157,7 +157,7 @@ condition in the program, you have found a real mistake.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** You take over one long function that checks a scan from a carrier, looks whether it is known,
 calculates the new status, saves it and sends an email. New features must go on. How do you improve the

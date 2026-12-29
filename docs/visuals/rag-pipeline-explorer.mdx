@@ -14,9 +14,9 @@ support documents: it chunks them with the size and overlap you choose, scores e
 question, keeps the top K, packs whole chunks into a context budget, and shows the prompt that
 would be sent. It marks where a chunk boundary cuts the sentence that answers the question, so you
 can watch a retrieval "miss" happen before any model is involved. It supports
-[RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx),
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx), and
-[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
+[Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx),
+[Ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx), and
+[Retrieval and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
 and is the in-browser companion to [Lab 19](../practice/labs/lab-19-chunking-and-similarity.md).
 
 :::info[About this visualization]
@@ -97,7 +97,7 @@ search**, counts **words as tokens**, and **calls no model**; the details are un
 ### Simplifications
 
 - **Words stand in for tokens.** A real tokenizer usually produces more tokens than words, and the
-  count depends on the model ([LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx)).
+  count depends on the model ([How a language model works](../learn/generative-ai/llm-fundamentals.mdx)).
 - **Keyword scoring stands in for embeddings.** BM25 matches spelling, not meaning; real RAG runs
   keyword and vector search together and fuses them (hybrid search with reciprocal rank fusion),
   which this explorer does not do.
@@ -137,7 +137,7 @@ All five fit: `42 + 25 + 42 + 31 + 42 = 182` of 210 tokens. The answer sentence 
 ranking failure: S1 ends at "hygiene seal" and S2 starts at "returned once their hygiene seal", so
 the exception "unless they are faulty" sits in a different source from the rule it qualifies.
 
-**Figure 1 — The answer sentence across fixed-size chunk boundaries.** Word positions in the
+**Figure 1: The answer sentence across fixed-size chunk boundaries.** Word positions in the
 `returns-policy` document at the defaults; the overlap (words 71-75) appears in both chunks.
 
 ```mermaid title="The answer sentence across fixed-size chunk boundaries"
@@ -161,19 +161,10 @@ With the same question and budget, the other presets give:
 | Fixed 80, overlap 10 | 8 | 30 of 31 | no | 189 of 210 (3 of 5 chunks; 2 dropped) |
 
 ## Related pages
-
-- [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx): the ingestion and query workflows
-  this explorer shortens.
-- [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx):
-  chunking strategies, overlap, and the chunk-count arithmetic.
-- [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx): what the
-  keyword stand-in replaces.
-- [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx):
-  BM25, fusion, reranking, thresholds, and top-K.
-- [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx): the
-  context budget and template v3.2.
-- Labs: [Lab 17](../practice/labs/lab-17-basic-rag-pipeline.md) (a whole RAG pipeline),
-  [Lab 18](../practice/labs/lab-18-keyword-vector-and-hybrid-retrieval.md) (keyword, vector, and hybrid
-  retrieval), [Lab 19](../practice/labs/lab-19-chunking-and-similarity.md) (chunking and similarity), and
-  [Lab 20](../practice/labs/lab-20-citations-and-access-filters.md) (citations and access filters).
-- Case study: [Enterprise document RAG with access control](../case-studies/enterprise-document-rag-with-access-control.md).
+- [Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx)
+- [Ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx)
+- [Embeddings and vector search](../learn/generative-ai/embeddings-and-vector-indexes.mdx)
+- [Retrieval and reranking](../learn/generative-ai/retrieval-and-reranking.mdx)
+- [Prompt and context engineering](../learn/generative-ai/prompt-and-context-engineering.mdx)
+- Labs: [Lab 17](../practice/labs/lab-17-basic-rag-pipeline.md)
+- Case study: [Enterprise document RAG with access control](../case-studies/enterprise-document-rag-with-access-control.mdx)

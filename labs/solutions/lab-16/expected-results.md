@@ -45,7 +45,7 @@ Answers:
 
 ## Step 2 — Crash between commit and publish
 
-The moment of the crash, from the snippet on the lab page:
+The moment of the crash, from the snippet in the instructions:
 
 ```text
 crash: orders relay crashed before publishing ord-0003 (8 outbox rows unpublished)

@@ -16,15 +16,16 @@ an answer, and then compare it with a worked solution.
    of alternatives, and check that you can say what it costs.
 5. **Score yourself with the rubric**, then try one of the extensions.
 
-New to this? Do the [URL shortener](./url-shortener.md) first, then the [rate limiter](./rate-limiter.md).
+New to this? Do the [Exercise: design a URL shortener](./url-shortener.md) first, then the [rate limiter](./rate-limiter.md).
 
 ## Full exercises
 
-These take 45 to 50 minutes, and each has hints, a worked solution and a rubric.
+These take 45 to 50 minutes, and each has hints and a rubric. The worked solution is on the same page, or it is a full
+[case study](../../case-studies/index.md) that the exercise links to.
 
 | Area | Exercises |
 |---|---|
-| Building blocks | [URL shortener](./url-shortener.md), [rate limiter](./rate-limiter.md), [distributed cache](./distributed-cache.md), [job scheduler](./job-scheduler.md) |
+| Building blocks | [Exercise: design a URL shortener](./url-shortener.md), [rate limiter](./rate-limiter.md), [distributed cache](./distributed-cache.md), [job scheduler](./job-scheduler.md) |
 | Data | [Data lake](./data-lake.md), [change data capture](./cdc-pipeline.md), [real-time analytics](./real-time-analytics.md), [recommendations](./recommendation-engine.md) |
 | Platforms | [Landing zone](./multi-account-landing-zone.md), [disaster recovery in several regions](./multi-region-disaster-recovery.md), [zero trust](./zero-trust-enterprise.md) |
 | AI | [Enterprise RAG](./enterprise-rag.md), [AI gateway](./ai-gateway.md), [MCP server platform](./mcp-server-platform.md), [GPU inference cluster](./gpu-inference-cluster.md) |

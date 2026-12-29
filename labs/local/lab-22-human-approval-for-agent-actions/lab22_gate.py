@@ -6,7 +6,7 @@ Life of one approval record:
        |  \--reject--> rejected                  |  \--arguments changed--> invalidated
        \--15 minutes pass--> expired  <-----------/
 
-Rules the gate enforces (the lab's policy, an assumption modelled on the AtlasMart running example):
+Rules the gate enforces (the lab's policy, an assumption):
 
 - Only `create_refund_request` and `open_carrier_claim` pass through here; the agent has no other
   route to the store.

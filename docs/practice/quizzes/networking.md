@@ -4,231 +4,243 @@ description: "Twelve self-assessment questions across three levels for networkin
 sidebar_label: "Quiz: Networking"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's
-cloud network as the [networking](../../learn/networking-and-security/index.md) pages build it (`10.10.0.0/16`
-for prod, the network hub and transit router, the office VPN, and the planned data-centre link).
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Take a sheet of paper for the
+address ranges. Distances and loads are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
-**1.** Why does AtlasMart's address plan allocate each `/16` by zone first and by tier second,
-rather than giving each tier one block across all zones?
+**1.** Does `10.0.50.9` belong to `10.0.32.0/20` or to `10.0.48.0/20`? Why must you know the ranges of all
+offices and partners before you choose one for a new cloud network?
 
 <details>
 <summary>Answer</summary>
 
-A summary prefix only works when the blocks it covers are aligned and contiguous. Allocating per
-zone first puts every subnet of a zone (public, application, data) inside one `/18`, so a single
-prefix such as `10.10.0.0/18` can stand for "zone a" in a route, a firewall rule, or a VPN
-advertisement. Reserved, aligned gaps inside each zone let a new tier or subnet be added later
-without touching existing routes.
-([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx))
+A `/20` leaves four bits free in the third number, so ranges start at multiples of 16: 32, 48, 64. 50 lies
+between 48 and 64, so it belongs to `10.0.48.0/20`.
+
+Private addresses may be used by everybody. If the office and the cloud have both chosen `10.0.0.0/16`, a
+packet has two possible destinations, and the networks cannot simply be joined. Changing addresses later is
+slow and risky. The range that a tool suggests is the most dangerous one, because it suggests the same to all
+others.
+
+([IP addresses, subnets and routes](../../learn/networking-and-security/ip-routing-and-dns.mdx))
 
 </details>
 
-**2.** Why is connection reuse called the cheapest performance improvement in most services, and
-what goes wrong when a client's pool keeps idle connections longer than a load balancer does?
+**2.** A page of 100 KB loads slowly for visitors on another continent. Someone wants to buy a line with ten
+times the bandwidth. Why will that hardly help? What does help?
 
 <details>
 <summary>Answer</summary>
 
-A new connection pays the TCP handshake, the TLS handshake, and slow start before it can use the
-link fully; a reused connection pays only one round trip per request. Pools and keep-alive remove
-those costs for every request after the first. Intermediaries close idle connections after their
-own timeout; if the client pool keeps a connection longer, its next request is sent on a closed
-connection and gets a reset, a spurious error after idle periods. Set client pool timeouts below
-every intermediary's idle timeout.
-([Transport and application protocols](../../learn/networking-and-security/protocols.mdx))
+Most of the time is spent waiting for messages to go there and back. Opening the connection, agreeing on the
+encryption, and then the first small portions: a new connection starts carefully and doubles with each round
+trip. The line is almost empty the whole time.
+
+What helps is fewer round trips and shorter ones: keep connections open, send less, and answer close to the
+visitors with a content delivery network. Bandwidth matters for large files. Measure the time for a round trip
+first. If it is 150 ms, you know where to look.
+
+([How TCP works](../../learn/networking-and-security/how-tcp-works.mdx))
 
 </details>
 
-**3.** What is the difference between a reverse proxy and a forward proxy, and which threat does
-each mainly address?
+**3.** You change the address of your shop in DNS. “It takes a day until the change has spread,” says a
+colleague. What is wrong with this picture? How do you move without losing visitors?
 
 <details>
 <summary>Answer</summary>
 
-A reverse proxy stands in front of servers: clients see only the proxy, which chooses a backend
-per connection or request; every L7 load balancer, ingress controller, and CDN edge is one, and it
-is where TLS termination and a WAF filter inbound attacks. A forward proxy stands in front of
-clients: it allows or denies outbound destinations, logs them, and presents one source address.
-Egress through a forward proxy or FQDN-aware firewall is the main defence against a compromised
-workload sending data to an arbitrary internet host.
-([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
+Nothing spreads. Resolvers keep their copy until its time has run out. If you allowed a day, it takes up to a
+day, and if you allowed a minute, a minute.
+
+So lower the time to 60 seconds, and wait until the old, long time has passed. That is the step that is often
+left out. Then change the address, watch both servers, and leave the old one running, since some programs hold
+on to an address for longer. Lowering the time together with the change does not help. Whoever has the old
+copy does not know about it.
+
+([How DNS works](../../learn/networking-and-security/how-dns-works.mdx))
 
 </details>
 
-**4.** A dedicated private connection is often described as "secure". What does it give, what does
-it not give, and why do two VPN tunnels from one office router not make the office path fully
-redundant?
+**4.** “We have our own private line to the cloud, so we do not need encryption.” Is that right? 5 TB a night
+must be copied. Is a VPN tunnel with 1.25 Gbit/s enough for that?
 
 <details>
 <summary>Answer</summary>
 
-A dedicated connection gives predictable latency and capacity because traffic does not cross the
-public internet, but it is private, not encrypted: use TLS end to end, IPsec over the link, or
-link encryption where offered. Providers terminate a VPN on two tunnels to two endpoints, which
-protects against provider-side failures only; one customer device and one internet line remain
-single points of failure, so both tunnels fail together if either does. Full redundancy needs a
-second device, ideally on a second internet provider.
-([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx))
+Private only means that the traffic does not cross the internet. Equipment of other companies stands along the
+way, and by default nothing is encrypted. So use TLS between the programs, or a VPN over the line.
+
+5 TB are 40,000 gigabits. Divided by 1.25, that is 32,000 seconds, almost 9 hours, and in practice more. It
+might just fit into a night, without any reserve. The line gives steady response times and more speed, and it
+takes weeks to arrive. Begin with the VPN, measure, and keep it later as a backup.
+
+([Connecting an office to the cloud](../../learn/networking-and-security/hybrid-connectivity.mdx))
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
-**5.** The prod network reserves `10.10.192.0/18` for a fourth zone. Following the same pattern as
-zone a (a `/22` public, a `/20` application, and a `/22` data subnet, each on its own aligned
-boundary), give the three subnets with their last addresses. How many addresses does the
-application subnet hold, and why is it a `/20`?
+**5.** In each zone, 25 machines run, each with 40 pods. Every pod and every machine needs an address. During
+a release, twice as many may exist for a short time. Is a `/21` with 2,048 addresses enough?
 
 <details>
 <summary>Answer</summary>
 
-Public `10.10.192.0/22` (to `10.10.195.255`). The `/20` must start on a multiple of 16 in the third
-octet, so the first aligned block after the public subnet is `10.10.208.0/20` (to
-`10.10.223.255`). Data `10.10.224.0/22` (to `10.10.227.255`). A `/20` holds 2^(32 − 20) = 4,096
-addresses, a little fewer usable after the provider's reservations. It is sized for one address
-per pod and blue/green doubling, because over-allocating inside private space costs nothing and
-under-allocating costs a migration.
-([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx))
+25 + 25 × 40 = 1,025. Twice that is 2,050, two more than the range has. And the provider keeps a few for
+itself. So take a `/20` with 4,096.
+
+This error does not show on a normal day. It appears in the middle of a release, when new copies get no
+address. Inside a private range, a larger subnet costs nothing, while enlarging it later is work. Also leave
+one part free for a fourth zone. Counting servers and not pods is the usual mistake.
+
+([Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx))
 
 </details>
 
-**6.** A phone with an 80 ms round-trip time opens the tracking page directly at the origin, with
-DNS answered from the resolver's cache and 50 ms of server time. Estimate the time to first byte over
-HTTP/2 with TLS 1.3, the same with TLS 1.2, and on an already-open warm connection.
+**6.** A page has 100,000 bytes. A round trip takes 60 ms, and the first portion is 14,600 bytes and then
+doubles. Two round trips are needed for the connection and the encryption. How long does it take without loss?
+And with 15 ms to a nearby server?
 
 <details>
 <summary>Answer</summary>
 
-TLS 1.3: DNS 1 + TCP 1 + TLS 1 + request 1 = 4 round trips, 4 × 80 + 50 = 370 ms. TLS 1.2 needs two
-round trips of its own, so 5 × 80 + 50 = 450 ms. Warm connection: one round trip plus processing,
-80 + 50 = 130 ms. The API meets its 300 ms gateway target in every case; the handshakes are what
-the customer feels, which is why the design adds a client-side time-to-first-byte metric and
-moves handshakes to a nearby edge.
-([Transport and application protocols](../../learn/networking-and-security/protocols.mdx))
+After one round trip, 14,600 bytes have arrived, after two 43,800, after three 102,200. So three for the page
+and two for the opening make five: 300 ms. At 15 ms, it is 75 ms.
+
+With a connection that is already open, two are saved, and its first portion is usually larger. HTTP/3
+combines the two openings into one round trip. If the page had 40,000 bytes, one more would be saved. All
+these savings can be calculated before anybody buys anything.
+
+([How TCP works](../../learn/networking-and-security/how-tcp-works.mdx) and [TLS and QUIC](../../learn/networking-and-security/tls-and-quic.mdx))
 
 </details>
 
-**7.** AtlasMart puts a stateless ACL on the three private-data subnets so the API and Event
-Processor in the three private-app `/20`s can reach PostgreSQL (5432) and Redis (6379). How many
-rules does it need, and what happens if the outbound rules allow only 5432 and 6379?
+**7.** The office is connected by a fast line and by a slow VPN as a backup. The line announces
+`172.16.0.0/16`. For the VPN, somebody announces two halves of it, two `/17` ranges. Which way does the
+traffic take? How do you notice?
 
 <details>
 <summary>Answer</summary>
 
-The three application `/20`s are not contiguous, so each needs its own rules: 3 subnets × 2 ports
-= 6 inbound allows, plus 3 outbound allows for TCP 1024-65535 to each application `/20` (replies to
-the clients' ephemeral ports), plus the default deny: 10 entries. With "symmetric" outbound rules
-for 5432 and 6379, every database reply goes to an ephemeral port, matches nothing, and is dropped:
-connections hang and time out while the database logs nothing wrong, and flow logs show the
-inbound packet accepted and the reply rejected.
-([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
+The VPN, for everything. The more specific range always wins, before any preference that you set. The fast
+line stands empty.
+
+At first nobody notices, because everything works. Then the VPN fills up, and people say that “the cloud is
+slow”. So announce exactly the same ranges on both ways and let the preference decide. Watch the traffic on
+each. Each side should also accept only what it expects, or a wrong default route can lead all of the traffic
+into the office. Turn the main line off on a quiet evening, and see whether the switch works.
+
+([Connecting an office to the cloud](../../learn/networking-and-security/hybrid-connectivity.mdx) and [IP addresses, subnets and routes](../../learn/networking-and-security/ip-routing-and-dns.mdx))
 
 </details>
 
-**8.** After provider maintenance on office tunnel 1, traffic moves to tunnel 2. The staging
-dashboard opens, but CSV exports hang. The tunnel MTU is 1,400 bytes. What is the likely cause, what
-MSS values should be clamped for IPv4 and IPv6, and what change prevents a repeat?
+**8.** At the peak, a shop needs 8 servers. It runs in three zones. How many do you start so that one zone may
+fail? In one zone, there are 2 servers and in another 6, and each zone gets half of the traffic. What happens?
 
 <details>
 <summary>Answer</summary>
 
-Size-dependent hangs after a path change point to MTU: full-size segments enter tunnel 2 and are
-dropped because the MSS clamp was configured only on tunnel 1 and "packet too big" messages do not
-get back. MSS = MTU − IP header − TCP header: IPv4 1,400 − 20 − 20 = 1,360 bytes; IPv6
-1,400 − 40 − 20 = 1,340 bytes. Clamp both tunnel interfaces (and later every path to the
-smallest MTU), and add "tunnels configured identically" to the change checklist.
-([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx))
+Two zones must provide 8, so 4 in each and 12 in total. With 3 in each, 9 would run, and after a failure only
+6 would be left.
+
+In the second case, each of the 2 servers gets 25% of the traffic, and each of the 6 about 8%. The two are
+overloaded while the others rest. Either let the load balancer send requests across zones, which may cost
+something, or keep the numbers equal. The total of 8 looks right in both cases. What counts is how the traffic
+reaches them.
+
+([Bringing users to a healthy region](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
-**9.** AtlasMart plans a second EU prod region for disaster recovery. Design its addressing and the
-DNS changes it needs, and say what you would check before committing.
+**9.** The shop runs in two regions. A check asks each region every 30 seconds, and three failures in a row
+count. DNS answers are valid for 60 seconds. How long do visitors see errors? Should the switch between
+regions happen by itself?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer takes `10.11.0.0/16`, left free for this purpose, so the single prefix
-`10.10.0.0/15` summarizes all of AtlasMart prod in routes, rules, and advertisements, and repeats
-the zone-first `/18` plan inside it. It registers the block centrally and checks it against the
-office, data-centre, and other cloud ranges. DNS: records that take part in failover keep short
-TTLs (30-60 s), clients re-resolve on connection failure, and private zones exist per region.
-Trade-off accepted: large blocks reserved early. What would change it: `10.11` already in use
-elsewhere, which breaks the clean summary and needs a separate advertisement.
-([Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx))
+3 × 30 + 60 = 150 seconds, longer for programs that ignore the time. An entry with one address in many places
+reacts within seconds, but it costs money and stands in the path of every request.
+
+For a server, switch automatically. For a region, a person should decide, with one prepared command. The check
+itself may be broken, the other region may not be ready for everybody, or it may lack the last orders. Then
+the automatic switch turns a small fault into a large one. Move 10% first and look. And practice it, or the
+command will not work on the day.
+
+([Bringing users to a healthy region](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
 
 </details>
 
-**10.** A security reviewer asks AtlasMart to replace the HMAC signature on carrier webhooks with
-mutual TLS. How would you decide, and what would a strong recommendation contain?
+**10.** Since yesterday, the branch office has been connected by a tunnel. Signing in works, short pages load,
+but downloads stop at once. The provider says that the tunnel is fine. What do you suspect? How do you prove
+it?
 
 <details>
 <summary>Answer</summary>
 
-The decision: keep the signature on every request as the primary control, with TLS 1.2 minimum
-and TLS 1.3 preferred on the endpoint. Drivers: a signature over the body works through any
-intermediary (the WAF and load balancer terminate TLS before the Ingestor), and twelve carriers
-would otherwise have to manage client certificates. mTLS suits partners able to manage
-certificates where strong transport identity is needed. Trade-off accepted: identity is proven at
-the application layer, not the transport. What would change it: few partners who can run
-certificates, or a requirement that names client certificates.
-([Transport and application protocols](../../learn/networking-and-security/protocols.mdx))
+Large packets do not fit. The tunnel needs some room for its own wrapping, so a packet of 1,500 bytes is too
+large. The message “please send smaller ones” is often thrown away by a firewall, and the sender never learns
+why.
+
+Test with growing packets that must not be divided: small ones get through, and from a certain size on, none
+do. The repair is a smaller limit for the size, which the router agrees on when a connection opens. Set it on
+both tunnels, not only on the first. If you look only at the firewall rules for ports, you will find nothing,
+because the port is open.
+
+([Connecting an office to the cloud](../../learn/networking-and-security/hybrid-connectivity.mdx))
 
 </details>
 
-**11.** The central security team wants all public ingress for every workload moved into one ingress
-hub with a single WAF policy. AtlasMart currently runs ingress per workload network. Make the case
-either way.
+**11.** 30 cloud networks of a company are connected to a hub, which also leads to the internet. The security
+team wants every visitor to come in through the hub too. And a test shows that test machines reach production.
+What do you answer?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer keeps per-workload ingress for the Order Tracking System. Drivers: customer reads
-(about 1.2 million a day, 4.8 GB) and scans stay off the hub; a hub outage then breaks only egress
-and cross-network flows, not customers; latency against the 300 ms p95 target; each team owns its
-edge. It meets the security goal differently: WAF policy and certificates enforced as code in
-every workload network, and origins that accept traffic only from their edge. Trade-off accepted:
-more WAF instances to keep consistent. What would change it: partners needing one public range to
-allowlist, or a requirement for one centrally operated WAF policy.
-([Network security, load balancing, and traffic flow](../../learn/networking-and-security/load-balancing-and-traffic-flow.mdx))
+One central way out is useful: one list of allowed destinations, one log. For visitors, I would let each team
+keep its own entrance with common rules. Otherwise a fault in the hub stops all shops at once, and each
+gigabyte is paid for several times.
+
+Test reaches production probably because both have a default route to the shared network, and that one knows
+both. Put a line into the table for test that drops everything for production. It is more specific, so it
+wins. And check forbidden connections regularly and automatically. Also ask what is really needed: for a
+single service, a private endpoint is enough.
+
+([Connecting many networks](../../learn/networking-and-security/connecting-many-networks.mdx))
 
 </details>
 
-**12.** The corporate WAN between the office and the distribution-centre data centre is slow, and
-both site teams propose routing office-to-data-centre traffic through the cloud transit router
-instead. What do you recommend?
+**12.** “From now on, all our interfaces use gRPC. It is faster.” The company has a website, partners that
+report deliveries, and two services that call each other 5,000 times a second. What do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-The default is to decline: the design deliberately does not advertise each site's prefix to the
-other, because the cloud would become an uninspected corporate WAN with its own cost and an
-unplanned dependency. If it is accepted as a deliberate decision, a strong answer requires it to be
-designed: advertise exactly the needed prefixes with filters both ways, associate both sites'
-attachments so traffic passes the hub firewall, size and price transit and data transfer, and test
-failover in both directions. What would change the recommendation: a funded plan to retire the
-WAN, recorded as an ADR with the residency check for every path.
-([Hybrid connectivity and VPNs](../../learn/networking-and-security/hybrid-connectivity.mdx))
+gRPC for the two services: both ends are ours, there are many small calls, and the contract is checked when
+building. But the load balancer must distribute requests and not connections, or one server gets everything.
+
+The website stays with HTTP and JSON, because browsers cannot speak gRPC directly. Partners send a signed
+HTTPS request, which they can do today. What nobody waits for goes into a queue. Whether it is faster must be
+measured. If each call waits 30 ms for a database, the format does not matter. Each additional protocol needs
+tools and knowledge, so have few, and a reason for each.
+
+([Choosing a protocol](../../learn/networking-and-security/protocols.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the cloud architecture pages, or follow
-  the design end to end in
-  [case study 09](../../case-studies/hybrid-migration-with-private-connectivity.md).
-- 6-9: reread the pages linked in the answers you missed, then do
-  [Lab 14](../labs/lab-14-network-segmentation.md) (network segmentation, security groups, and
-  network ACLs).
-- Under 6: start again from
-  [Networking fundamentals: IP, CIDR, routing, and DNS](../../learn/networking-and-security/ip-routing-and-dns.mdx)
-  and do each page's mini-lab (the address plan, the curl timings, the ephemeral-port trap) rather
-  than reading only.
+- 10 to 12 explained without opening the answers: design the [Exercise: design a multi-account landing zone](../design-exercises/multi-account-landing-zone.md), and calculate every address range yourself.
+- 6 to 9: read the lessons behind the answers you missed. [Lab 14: Network segmentation with security groups and network ACLs](../labs/lab-14-network-segmentation.md) lets you test which connections must not work.
+- Under 6: begin with [What happens when you open a web page](../../learn/networking-and-security/opening-a-web-page.mdx) and [IP addresses, subnets and routes](../../learn/networking-and-security/ip-routing-and-dns.mdx). With them, the rest becomes much
+  easier.

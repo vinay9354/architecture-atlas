@@ -13,7 +13,7 @@ numbers are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** In a list of requirements, two things must be “real time”: the display of remaining tickets and the
 gate that pushes a parcel off a moving belt. Why are these different kinds? What does each do when it gets no
@@ -89,7 +89,7 @@ show where the other person is writing.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A warehouse works without its line for 5 hours and stores 12 scans a second. Then the cloud accepts 40
 scans a second from it, while 10 new ones arrive each second. How long does catching up take? What makes it
@@ -166,7 +166,7 @@ of the budget, and tell the partner the range of the error.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** Six carriers and a shop argue about when parcels were handed over. A consultant suggests a common
 blockchain. How do you decide?

@@ -12,7 +12,7 @@ given in cost units (CU) or euros, and everything you need for a calculation is 
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** A team makes its containers smaller, and at night only half of them run. The bill for the servers does
 not change. Why? What is missing?
@@ -84,7 +84,7 @@ network, the backups or the standby copy also makes the score look better, and i
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A server costs 4 CU an hour, or 2.4 CU with a commitment for one year. A new job will run 16 hours a
 day on 30 days a month. A month has 730 hours. Do you commit? What could make this decision wrong?
@@ -158,7 +158,7 @@ the right size, and only then look at the price.
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A cluster needs six servers in every hour of the month. In about six months a team wants to make its
 services smaller, and then five will be enough. A commitment lasts one year and costs 60% of the normal price.

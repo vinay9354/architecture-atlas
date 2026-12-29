@@ -11,9 +11,8 @@ checked: 2026-12-04
 
 ## Goal and expected result
 
-You will run a small version of the **AtlasMart support knowledge assistant** (the running
-example: an internal assistant for AtlasMart's 400 support agents) over ten short fictional support
-documents. Every document carries an **access label**: `all-support`, `supervisors` (refund
+You will run a small version of the **AtlasMart support knowledge assistant**, an internal
+assistant for people who answer customers, over ten short fictional support documents. Every document carries an **access label**: `all-support`, `supervisors` (refund
 exceptions, fraud escalation), or `team-<name>` for a team's runbook. Three simulated users belong to
 different groups. A local retriever ranks paragraph-sized chunks, and a local answer builder quotes
 the best sentences with a **citation** after each one, in the form `[doc-id#chunk]`.
@@ -31,21 +30,21 @@ place that knows a document's label.
 
 ## Concepts practiced
 
-- Access-controlled and enterprise RAG, citations, and RAG security from
-  [Advanced RAG patterns](../../learn/generative-ai/advanced-rag-patterns.mdx), and the authorization
-  component of [RAG platform components](../../learn/generative-ai/rag-platform-components.mdx).
-- Metadata filters and top-k retrieval from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) and
-  [Retrieval, hybrid search, and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
-- Groups, RBAC and ABAC, object-level authorization, and revocation delay from
+- Where to check access, where labels come from, and how quickly a withdrawn right applies from
+  [Access rights and cost in a RAG system](../../learn/generative-ai/rag-platform-components.mdx).
+- Answers that cite their sources from
+  [Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx).
+- Filters and the number of passages to keep from
+  [Retrieval and reranking](../../learn/generative-ai/retrieval-and-reranking.mdx).
+- Roles, attributes, and the check of each single object from
   [Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx#rules-for-who-may-do-what).
-- Data classification and least privilege from
+- Labels for data that have consequences from
   [Data security and privacy](../../learn/networking-and-security/data-security-and-privacy.mdx).
 
 ## Prerequisites
 
 - Knowledge: what retrieval-augmented generation (RAG) does
-  ([RAG fundamentals](../../learn/generative-ai/rag-fundamentals.mdx)); reading a short Python program.
+  ([Retrieval-augmented generation (RAG)](../../learn/generative-ai/rag-fundamentals.mdx)); reading a short Python program.
 - Completed labs: none required. [Lab 17](./lab-17-basic-rag-pipeline.md) builds the basic pipeline and
   [Lab 18](./lab-18-keyword-vector-and-hybrid-retrieval.md) compares retrievers; this lab adds the
   controls around them.
@@ -107,7 +106,7 @@ the leaks and the fixes in this lab depend on where filtering happens, not on ra
 
 :::
 
-**Figure 1 — Where the access filter can sit.** Four placements of the same `can_read()` check
+**Figure 1: Where the access filter can sit.** Four placements of the same `can_read()` check
 around ranking, top-k, and answer building.
 
 ```mermaid title="Where the access filter can sit"
@@ -131,7 +130,7 @@ builder gets wrong.
 
 ## Exercise
 
-### Step 1 — No filter: watch the leak
+### Step 1: No filter: watch the leak
 
 ```bash
 python3 lab20_demo.py --experiment no-filter
@@ -144,7 +143,7 @@ wrong with the ranking: the restricted chunk really is the best answer, which is
 Answer in writing: the answer is correctly cited and accurate. Why is it still a security incident?
 What would an agent do with a goodwill limit they were never meant to know?
 
-### Step 2 — Post-filter: no leak, but nothing left
+### Step 2: Post-filter: no leak, but nothing left
 
 ```bash
 python3 lab20_demo.py --experiment post-filter
@@ -166,7 +165,7 @@ With k = 5 the collapse disappears for this question, because four restricted ch
 all five slots. Questions: what decides how far you must over-fetch? What happens to that number when
 the supervisors' corpus grows from four fraud chunks to four thousand?
 
-### Step 3 — Pre-filter: correct and complete
+### Step 3: Pre-filter: correct and complete
 
 ```bash
 python3 lab20_demo.py --experiment pre-filter --audit
@@ -181,7 +180,7 @@ with which groups, what was retrieved with which labels and scores, what was cit
 and any stale entries. Question: which fields would you need to answer "who has ever been shown the
 goodwill limit?" a year from now?
 
-### Step 4 — Validate citations
+### Step 4: Validate citations
 
 ```bash
 python3 lab20_demo.py --experiment citations
@@ -203,7 +202,7 @@ Four of five sentences fail, each for a different reason, and only the honest se
 Question: check 3 alone would have stopped the goodwill-limit sentence. Why keep check 4, which
 `test_validator_checks_authorization_even_for_retrieved_chunks` in the smoke test exercises on its own?
 
-### Step 5 — A label changes, the index does not
+### Step 5: A label changes, the index does not
 
 ```bash
 python3 lab20_demo.py --experiment stale-label
@@ -219,7 +218,7 @@ Questions: the check made ana's answer empty rather than incomplete. When the re
 the other way (from `supervisors` to `all-support`), what does ana see before re-indexing, and is that
 a security problem or a freshness problem?
 
-### Step 6 — Change the corpus
+### Step 6: Change the corpus
 
 Add a document of your own to `corpus/` (copy a header, choose a label), or add a group to a user in
 `users.json`, then run `python3 lab20_demo.py` again. Which experiments change, and does every
@@ -306,7 +305,7 @@ Summary of a correct run:
 | citations | 0; 4 of 5 simulated sentences rejected | n/a | A citation is a claim to check, not a proof |
 | stale-label | 2 leaked by the index alone; 0 with the query-time check | n/a | The index's copy of a label goes stale; the source of truth decides |
 
-**Figure 2 — The stale-label experiment.** The index learns about a reclassification only when the
+**Figure 2: The stale-label experiment.** The index learns about a reclassification only when the
 document is re-indexed; the query-time check asks the source of truth on every request.
 
 ```mermaid title="The stale-label experiment"
@@ -368,8 +367,9 @@ with `git checkout -- labs/local/lab-20-citations-and-access-filters/`.
    `exp_stale_label` instead. What does ana see before re-indexing, and does `search_checked()` help?
    (It cannot add what the pre-filter already excluded.)
 2. **Revocation.** Remove `supervisors` from sam's groups between two questions. Which component in
-   this lab would have to be told, and how quickly? Compare with the revocation-delay discussion on
-   the [IAM page](../../learn/networking-and-security/identity-and-access-management.mdx#blocked-does-not-mean-out).
+   this lab would have to be told, and how quickly? Compare with what happens to open
+   sessions when an account is closed
+   ([Identity and access management](../../learn/networking-and-security/identity-and-access-management.mdx#blocked-does-not-mean-out)).
 3. **Answer cache.** Add a cache keyed on the question text. Show that it leaks sam's answer to ana,
    then fix the key (hint: the user's groups, or better a hash of the readable-label set, must be part
    of it).

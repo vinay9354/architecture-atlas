@@ -1,7 +1,7 @@
 # Lab 20 — sample results
 
 Runs on a laptop (macOS, Python 3.14.7; the same output was also produced with Python 3.9.6). Every
-block below is copied from a real run of the commands on the lab page, from inside
+block below is copied from a real run of the lab's commands, from inside
 `labs/local/lab-20-citations-and-access-filters/`. Nothing in the lab is random: ranking is TF-IDF
 with ties broken by chunk id, so the same command prints the same numbers on any machine. Each
 experiment builds a fresh document store and index, so experiments never affect each other.

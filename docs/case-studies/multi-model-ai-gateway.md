@@ -1,7 +1,6 @@
 ---
-title: "Case study 18: Multi-model AI gateway with routing, fallback, quotas, and cost controls"
+title: Multi-model AI gateway
 description: "Veridane Insurance puts every model call from 14 teams behind one gateway that routes by data class, use case, cost tier, and health, enforces team budgets, redacts, caches safely, and audits."
-sidebar_label: "Case study 18: Multi-model AI gateway"
 level: advanced
 minutes: 90-120
 checked: 2026-12-05
@@ -15,10 +14,10 @@ checked: 2026-12-05
 > two different models are interchangeable.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and applies
-[LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx) (the model
+[Choosing a language model and where it runs](../learn/generative-ai/llm-architecture-decisions.mdx) (the model
 gateway, routing, cascades, fallback, version pinning),
-[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx),
-[Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx),
+[AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx),
+[What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx),
 [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx),
 and [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx). No provider
 or model is named: "Provider A", "B", and "C" stand for hosted LLM APIs with the properties stated.
@@ -148,7 +147,7 @@ C2 or C3.
 Option C. The rule in one sentence: **the application says what it is doing and for whom; the
 gateway decides where that may go, how much it may cost, and records it.**
 
-**Figure 1 — System context (C4 level 1).** Fourteen teams' applications reach three providers only
+**Figure 1: System context (C4 level 1).** Fourteen teams' applications reach three providers only
 through the gateway.
 
 ```mermaid title="System context (C4 level 1)"
@@ -173,7 +172,7 @@ flowchart TB
 How to read it: only the gateway has egress to providers. Provider C is reachable only for C0 and
 C1 traffic, enforced by routing and by egress, so a routing bug alone cannot send it customer data.
 
-**Figure 2 — Containers (C4 level 2).** A thin data plane on every request; a control plane that
+**Figure 2: Containers (C4 level 2).** A thin data plane on every request; a control plane that
 changes what the data plane enforces.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -227,7 +226,7 @@ Four differences matter more than syntax:
 
 ### Routing policy
 
-**Figure 3 — How the router chooses a route.** Each step can only narrow the set; health is
+**Figure 3: How the router chooses a route.** Each step can only narrow the set; health is
 checked last.
 
 ```mermaid title="How the router chooses a route"
@@ -314,7 +313,7 @@ Per use case, a match is **masked** with a reversible placeholder (`[PERSON_1]`)
 The mapping lives only in the request's memory, never in logs. Masking is defence in depth, not a
 guarantee: detectors miss things and context can still identify a person (OWASP LLM02).
 
-**Figure 4 — Deployment.** One EU region, three zones; providers reached over private endpoints
+**Figure 4: Deployment.** One EU region, three zones; providers reached over private endpoints
 where offered.
 
 ```mermaid title="Deployment"
@@ -348,7 +347,7 @@ dominates.
 
 ### Happy path: a streamed claims summary
 
-**Figure 5 — A claims handler opens an injury claim.** C3 data goes only to Provider A, under the
+**Figure 5: A claims handler opens an injury claim.** C3 data goes only to Provider A, under the
 contract; the stream passes through without buffering.
 
 ```mermaid title="A claims handler opens an injury claim"
@@ -380,7 +379,7 @@ chunks is restored; if the handler closes the stream, it cancels the upstream re
 
 ### Failure path: provider outage
 
-**Figure 6 — Provider B starts timing out during the morning peak.** The breaker opens, approved
+**Figure 6: Provider B starts timing out during the morning peak.** The breaker opens, approved
 fallbacks take over, and use cases without one queue.
 
 ```mermaid title="Provider B starts timing out during the morning peak"
@@ -410,7 +409,7 @@ at most 80% of each provider quota. Streams already sending output are not switc
 
 ### Failure path: a runaway team budget
 
-**Figure 7 — An actuarial experiment loops.** Per-request caps, rate limits, and the hard limit stop
+**Figure 7: An actuarial experiment loops.** Per-request caps, rate limits, and the hard limit stop
 it at different depths.
 
 ```mermaid title="An actuarial experiment loops"
@@ -444,7 +443,7 @@ A refactor of the semantic cache key drops the access-scope hash. The HR FAQ app
 both all staff and HR managers; a manager asks about salary-band rules for a department, and an
 hour later an employee asks a similar question.
 
-**Figure 8 — A cross-scope hit caught by the read-side check.**
+**Figure 8: A cross-scope hit caught by the read-side check.**
 
 ```mermaid title="A cross-scope hit caught by the read-side check"
 sequenceDiagram
@@ -691,9 +690,9 @@ evaluation logic beside it anyway.
 
 ## Related topics
 
-- **Before:** [LLM architecture decisions](../learn/generative-ai/llm-architecture-decisions.mdx); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching architecture](../learn/data/caching.mdx); [Cloud cost models and FinOps](../learn/reliability-and-operations/cloud-cost.mdx).
-- **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Exercise: design an AI gateway](../practice/design-exercises/ai-gateway.md); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Case study 19: secure MCP server](./secure-mcp-server-for-enterprise-tools.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Next:** [Case study 14: enterprise API platform with authentication, quotas, and developer onboarding](./enterprise-api-platform.md).
+- **Before:** [Choosing a language model and where it runs](../learn/generative-ai/llm-architecture-decisions.mdx); [How a language model works](../learn/generative-ai/llm-fundamentals.mdx); [Resilience mechanics](../learn/distributed-systems/timeouts-retries-and-backpressure.mdx); [Caching](../learn/data/caching.mdx); [What drives a cloud bill](../learn/reliability-and-operations/cloud-cost.mdx).
+- **Alongside:** [AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Exercise: design an AI gateway](../practice/design-exercises/ai-gateway.md); [Rate limiter exercise](../practice/design-exercises/rate-limiter.md); [Secure MCP server for enterprise tools](./secure-mcp-server-for-enterprise-tools.md); [Production AI platform with governance](./production-ai-platform-with-governance.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Next:** [Enterprise API platform](./enterprise-api-platform.md).
 
 ## References
 

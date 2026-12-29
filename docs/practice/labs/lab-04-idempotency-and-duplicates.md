@@ -24,16 +24,14 @@ application logic, that rejects the duplicate.
 
 ## Concepts practiced
 
-- At-least-once delivery, idempotent consumers, the inbox table, and why exactly-once *processing* is
-  built rather than given
-  ([Transactions, sagas, and delivery guarantees](../../learn/distributed-systems/transactions-and-sagas.mdx)).
+- At-least-once delivery, idempotent consumers, and the inbox table
+  ([Outbox and inbox](../../learn/distributed-systems/outbox-and-inbox.mdx)).
 - Idempotency keys on non-idempotent API operations, replayed responses, and rejecting a reused key
   with a different request
-  ([API design: REST, GraphQL, gRPC, and async APIs](../../learn/software-and-apis/api-design.mdx)).
-- Timeouts and retries: a timeout tells the client nothing about whether the server acted
-  ([Resilience mechanics: timeouts, retries, and backpressure](../../learn/distributed-systems/timeouts-retries-and-backpressure.mdx)).
-- Using a primary key or UNIQUE constraint as the arbiter
-  ([Relational databases and SQL internals](../../learn/data/relational-databases.mdx)).
+  ([Idempotency and delivery guarantees](../../learn/distributed-systems/idempotency-and-delivery.mdx)).
+- Unknown results: a timeout tells the client nothing about whether the server acted
+  ([What makes a distributed system different](../../learn/distributed-systems/time-and-coordination.mdx)).
+- Letting a primary key or UNIQUE constraint decide which request came first.
 
 ## Prerequisites
 
@@ -75,7 +73,7 @@ crashed before acknowledging.
 
 ## Exercise
 
-### Step 1 — Retry without an idempotency key
+### Step 1: Retry without an idempotency key
 
 ```bash
 python3 idempotency_sim.py --mode no-key
@@ -93,7 +91,7 @@ Questions to answer in writing:
 2. How many orders were charged more than once? Relate the number to the loss rate.
 3. The `gave up` orders: was the customer charged? Does the client know?
 
-### Step 2 — Add an idempotency key
+### Step 2: Add an idempotency key
 
 ```bash
 python3 idempotency_sim.py --mode no-key key
@@ -103,7 +101,7 @@ The same seed gives both modes the same amounts and the same lost responses, so 
 comparable. Compare `charges`, `double chgd`, `replays`, and `identical`. Read the line printed below
 the table: the script reuses one key with a different amount and expects HTTP 422.
 
-### Step 3 — Find the constraint that does the work
+### Step 3: Find the constraint that does the work
 
 Open `idempotency_sim.py` and find `idem_key TEXT PRIMARY KEY`. In `capture()`, follow what happens on
 a repeated key: the `INSERT` into `idempotency_keys` raises `sqlite3.IntegrityError` before any charge
@@ -111,7 +109,7 @@ is written, and the handler returns the stored response. Then answer: why does t
 *first* and the charge *second*, inside one transaction, rather than checking `SELECT ... WHERE
 idem_key = ?` and inserting afterwards? (Lab 05 shows what goes wrong with check-then-act.)
 
-### Step 4 — Deduplicate redelivered events with an inbox
+### Step 4: Deduplicate redelivered events with an inbox
 
 ```bash
 python3 idempotency_sim.py --mode inbox
@@ -120,7 +118,7 @@ python3 idempotency_sim.py --mode inbox
 Both consumers process the same delivery log. Compare `applied`, `dup dropped`, `double appl` (orders
 with more than one payment row), and `ledger total` against `expected`.
 
-### Step 5 — Change the failure rates
+### Step 5: Change the failure rates
 
 ```bash
 python3 idempotency_sim.py --mode no-key key --max-attempts 1
@@ -155,7 +153,7 @@ PaymentCaptured consumer (at-least-once delivery)
        inbox |         1000 |         1105 |         1000 |          105 |            0 |    105671.04 |    105671.04
 ```
 
-**Figure 1 — A lost response and a safe retry.** The server finished the work; only the answer was
+**Figure 1: A lost response and a safe retry.** The server finished the work; only the answer was
 lost. The retry carries the same key, the key insert fails on the UNIQUE constraint, and the stored
 response is returned.
 
@@ -269,10 +267,10 @@ over-recorded payments on 97 orders.
 
 | Source | Type | Checked |
 |---|---|---|
-| [Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) — Amazon Builders' Library | Article | 2026-11-20 |
-| [The Idempotency-Key HTTP header field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) — IETF HTTPAPI working group | Internet-Draft | 2026-11-20 |
+| [Making retries safe with idempotent APIs](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/), Amazon Builders' Library | Article | 2026-11-20 |
+| [The Idempotency-Key HTTP header field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), IETF HTTPAPI working group | Internet-Draft | 2026-11-20 |
 | [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) (section 9.2.2, idempotent methods) | Standard | 2026-11-20 |
-| [Pattern: Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html) — Chris Richardson, microservices.io | Pattern description | 2026-11-20 |
-| [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html) — Chris Richardson, microservices.io | Pattern description | 2026-11-20 |
+| [Pattern: Idempotent Consumer](https://microservices.io/patterns/communication-style/idempotent-consumer.html), Chris Richardson, microservices.io | Pattern description | 2026-11-20 |
+| [Pattern: Transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html), Chris Richardson, microservices.io | Pattern description | 2026-11-20 |
 | [Python `sqlite3` documentation](https://docs.python.org/3/library/sqlite3.html) | Official documentation | 2026-11-20 |
 | Martin Kleppmann, *Designing Data-Intensive Applications*, O'Reilly, 2017 (chapter 11, "Stream Processing", on idempotence and exactly-once) | Book | 2026-11-20 |

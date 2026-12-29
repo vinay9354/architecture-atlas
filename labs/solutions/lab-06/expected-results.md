@@ -11,7 +11,7 @@ SQLite 3.53.4; built 300,000 rows in 1.4 s (seed 6)
 
 Plans, row counts, entries walked, and page counts are the same on every machine with the same seed
 (SQLite has no statistics until `ANALYZE` runs, so the plans depend only on the indexes). Times are
-from the author's machine; compare the ratios, not the numbers.
+from one laptop; compare the ratios, not the numbers.
 
 ## Step 1 — Look at the data
 
@@ -267,5 +267,4 @@ Ran 9 tests in 0.880s
 OK
 ```
 
-Run from the repository root (the author used the repository's virtual environment interpreter in
-place of `python3`). It builds 20,000 rows and asserts plan text and relationships only.
+Run from the repository root (the output below used the Python of the repository's virtual environment). It builds 20,000 rows and asserts plan text and relationships only.

@@ -1,0 +1,663 @@
+---
+title: AI developer assistant
+description: How a software company with 1,200 developers builds completion, code questions and an agent on one platform, and limits what a fooled model can do.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseDeveloperAssistant} from '@site/src/viz/scenarios/case-developer-assistant';
+
+A developer types half a line, and gray text offers the other half. It must be there before her finger reaches the next key. A minute later she asks:
+“Where do we round working hours?” For a good answer, she waits a few seconds. Then she hands over a small bug and goes to lunch. Afterwards, a change
+should be ready for her to read.
+
+All three are called “the assistant”. But one has 300 milliseconds, one has seconds, and one has half an hour. And the last one runs commands, after
+reading text that strangers wrote.
+
+**Larkfield** is a fictional company in Europe. It makes software that plans shifts and working hours, also for hospitals and public offices. All its
+numbers on this page are assumptions or are calculated from them, unless a source is named.
+
+Four words first:
+
+- A **repository** holds the code of one program with its whole history. The **code host** is the system that stores all repositories.
+- A **pull request** is a proposed change. Others read it, automatic tests run, and then it is merged, which means that it becomes part of the
+  program.
+- An **issue** is a note about a bug or a wish.
+- A **token** is a piece of text, often a part of a word. Models read, write and charge in tokens.
+
+How a coding agent works is explained in [Agents that use a computer or write code](../learn/generative-ai/computer-use-and-coding-agents.mdx).
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [What it must do, and what it leaves out](#what-it-must-do-and-what-it-leaves-out) |
+| 3. Scale | [Three products, three clocks](#three-products-three-clocks) |
+| 4. Architecture selection | [One platform, three paths](#one-platform-three-paths) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [Starting a task](#starting-a-task) |
+| 7. Data | [Choosing what the model reads](#choosing-what-the-model-reads), [What is stored, and for how long](#what-is-stored-and-for-how-long) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Whose code may it read?](#whose-code-may-it-read), [A sandbox with nothing to steal](#a-sandbox-with-nothing-to-steal), [One door for every change](#one-door-for-every-change) |
+| 11. Availability and recovery | [When a part fails](#when-a-part-fails) |
+| 12. Performance | [280 milliseconds from key to gray text](#280-milliseconds-from-key-to-gray-text) |
+| 13. Observability | [Measure what survives](#measure-what-survives), [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [A new model is a release](#a-new-model-is-a-release) |
+| 15. Cost | [25 dollars for each developer, and the bill behind it](#25-dollars-for-each-developer-and-the-bill-behind-it) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Larkfield has 2,400 repositories with 60 million lines of code. The developers did not wait for an official assistant:
+
+- **Code leaves the company.** In a survey, 300 developers say that they use private accounts at AI services. Contracts with public customers allow
+  this code to be processed only by companies named in the contract.
+- **Knowledge is hard to find.** New colleagues need about eight weeks until they work alone.
+- **Small work never gets done.** 9,000 small issues are open: old libraries, tests that fail now and then, missing error messages.
+
+Success, agreed with the management:
+
+| Goal | Number |
+| --- | --- |
+| Secrets or code that leave through the assistant | 0 |
+| Agent tasks whose change is merged and still there after 30 days | At least 45% of all started tasks |
+| Accepted completions that are mostly unchanged after 10 minutes | At least 70% |
+| Time that people need to review a change | Not longer than before |
+| Cost without salaries | At most 30 dollars a month for each developer |
+
+“Lines written by AI” is not on the list, and [below](#measure-what-survives) you will see why.
+
+## What it must do, and what it leaves out
+
+The assistant completes code in the editor. It answers questions about Larkfield's own code, and links the lines it used. And it works on an issue
+alone, up to a draft pull request.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Completion appears | 300 ms after the last key for half of them, 500 ms for 95 of 100 | Later, the developer has typed on, and the suggestion is wrong |
+| First words of an answer | 2 seconds for 95 of 100 | Longer, and people switch to another window |
+| Agent finishes a task | 30 minutes for 90 of 100 | It must fit into a lunch break |
+| Rights | Nobody sees code through the assistant that the code host would not show | 180 repositories are open to few people only |
+| Changes | A person reads each one before it is merged | A fooled model can write a bad change |
+| Availability | 99.5% in working hours | 1.3 hours of failure in 252 working hours a month |
+
+Left out on purpose: merging without a person, access to production systems and customer data, and grading people by their use of the assistant.
+
+## Three products, three clocks
+
+Of the 1,200 developers, 1,000 are active on a working day. A month has 21 of these days, and 15% of a day's work falls into the busiest hour.
+
+| | Completion | Questions | Agent |
+| --- | --- | --- | --- |
+| For each active developer and day | 400 requests | 8 questions | 0.6 tasks |
+| A day | 400,000 | 8,000 | 600 |
+| Busiest hour | 17 per second | 0.33 per second | 90 tasks per hour |
+| Peak we build for, × 3 | **50 per second** | 1 per second | 68 tasks at the same time |
+| Tokens read | 2,000 | 12,000 | 1.77 million |
+| Tokens written | 30 | 700 | 16,000 |
+
+**Why 68 tasks at the same time?** A task takes 15 minutes on average. 90 tasks an hour × 0.25 hours are 22.5 running tasks ([Little's
+law](../learn/reliability-and-operations/scaling-laws-and-queues.mdx)), and three times that for bursts. We allow 70. More have to wait.
+
+**Why 1.77 million tokens?** An agent works in a loop, and in each round the model reads everything again. Assume 40 rounds. The first one reads
+15,000 tokens, and each round adds 1,500. The sum is 40 × 15,000 + 1,500 × (0 + 1 + … + 39) = 600,000 + 1,170,000. Yet only 73,500 of these tokens are
+new. The rest is repetition, and that will matter for the bill.
+
+## One platform, three paths
+
+| | A. Buy a finished product | B. One agent does everything | C. Own platform, three paths |
+| --- | --- | --- | --- |
+| Completion in 300 ms | Yes | No: a loop with tools takes seconds | Yes |
+| Code stays with companies named in the contracts | Depends on the vendor and the contract | Yes | Yes |
+| Rights and logs | The vendor's rules | Ours | Ours, in one place |
+| Our team | Two people | Five | Eight |
+
+**C wins, because of the contracts.** For most companies, A is the better answer, and it [comes back below](#buy-it-the-better-answer-for-most) with
+numbers.
+
+Why not B? A completion has no time to search the network, while an agent has time to run all tests.
+
+The three paths share everything that is dangerous or expensive: sign-in, rights, the search index, the way to the models, secret checks, limits and
+logs.
+
+## The parts and their jobs
+
+```mermaid title="Three paths on one platform"
+flowchart TB
+  E["Editor and web page"] --> G["Gateway:<br/>sign-in, rights, limits"]
+  G -->|"completion"| S["Small model,<br/>own GPUs"]
+  G -->|"question"| Q["Answer service"]
+  G -->|"task"| O["Orchestrator:<br/>runs the agent loop"]
+  Q --> I[("Code index")]
+  O --> I
+  Q --> M["Larger models<br/>at a provider"]
+  O --> M
+  O -->|"commands"| X["Sandbox,<br/>one per task"]
+  O -->|"finished change"| D["Door:<br/>checks, opens draft"]
+  D --> H["Code host"]
+```
+
+- **Gateway** knows who is asking and sets limits. All calls to models pass through it as well, which the picture leaves out ([The model
+  gateway](../learn/generative-ai/model-gateway.mdx)).
+- **Small model** completes code. It runs on our own graphics processors (GPUs).
+- **Answer service** searches the code, builds the prompt and streams the answer.
+- **Orchestrator** keeps the state of each task and calls the model again and again ([Agent
+  components](../learn/generative-ai/agent-components-and-runtime.mdx)). It executes nothing itself.
+- **Sandbox** is a small isolated machine that lives for one task. Commands run here and nowhere else.
+- **Door** is an ordinary program without a model. It checks the finished change and opens a draft pull request. Only the door can write to the code
+  host.
+- **Code index** finds places in the code by word, by name and by meaning.
+
+## Choosing what the model reads
+
+A model knows public code, but not Larkfield's. So the quality depends on what we put in front of it. There are four sources:
+
+| Source | Good at | Blind for | Time |
+| --- | --- | --- | --- |
+| Open files in the editor | What the developer is doing now | Everything else | None |
+| Symbols: names of functions and types, and where they are used | “Who calls `roundMinutes`?”, exactly | Questions without a name | 10 ms |
+| Word search | Error messages, settings, rare words | Other words for the same thing | 50 ms |
+| Embeddings: search by meaning | “Where do we round working hours?” | Exact names; similar code that is not relevant | 50 ms |
+
+[Retrieval and reranking](../learn/generative-ai/retrieval-and-reranking.mdx) explains how to merge such searches. Here we decide who gets what:
+
+- **Completion gets open files and symbols only,** and the editor collects them itself: the text around the cursor, the declarations of the functions
+  in use, and two similar pieces from open tabs. No search over the network fits into the time.
+- **Questions get all three searches.** They run at the same time, a small model puts the 60 best places in order, and the best 20 go into the prompt.
+- **The agent gets the searches as tools.** It rarely needs a perfect first result, because it can look again, and the compiler tells it when it is
+  wrong.
+
+Code is cut into chunks along its functions, and each chunk carries the path of its file. The index is smaller than you may expect:
+
+| What | Calculation | Size |
+| --- | --- | --- |
+| Source text | 60 million lines × 40 bytes | 2.4 GB |
+| Chunks | ÷ 30 lines | 2 million |
+| Embeddings | × 1,024 numbers × 4 bytes | 8.2 GB |
+| Changed each day | 1,500 merges × 10 chunks | 15,000 chunks, 0.75% |
+
+This fits into the memory of one server. Merged changes are indexed within five minutes ([Keeping an index
+fresh](../learn/generative-ai/keeping-an-index-fresh.mdx)).
+
+200 real questions, each with the files that a colleague used for the answer, show whether the search finds these files ([Measuring
+retrieval](../learn/generative-ai/measuring-retrieval.mdx)).
+
+## Whose code may it read?
+
+An index over all repositories is a copy of everything confidential, including the 180 repositories that only few people may open. Three rules follow.
+
+**Filter before searching.** The search gets the list of repositories that this person may read, and looks only there. Filtering afterwards is a trap:
+if the best 20 results are all removed, even “nothing found” tells something.
+
+**Ask the code host again.** The index learns about changed rights through messages, and these can be late. So before text goes into a prompt, the
+gateway checks the repositories of the results with the code host. It remembers the answer for 60 seconds, and that is the longest time a withdrawn
+right lives on.
+
+**An agent has fewer rights than its person.** It gets the intersection of three sets:
+
+```mermaid title="What an agent may read"
+flowchart TB
+  P["What Mina<br/>may read"] --> C{"In all three?"}
+  A["What any agent<br/>may ever read"] --> C
+  T["What this task needs:<br/>one repository and<br/>its internal libraries"] --> C
+  C -->|"yes"| R["Pass for these<br/>repositories, one hour"]
+  C -->|"no"| N["Refused and logged"]
+```
+
+Mina, a developer, may read 1,900 repositories, but her agent reads 4. The pass allows only reading, and neither the model nor the sandbox ever sees
+it. (GitHub's passes for apps work like this: named repositories and permissions, and one hour.) [Identity and approvals for
+agents](../learn/generative-ai/agent-identity-and-approvals.mdx) explains why an agent should act for a person.
+
+A finished answer is never reused for another person, because it may contain code that this person cannot see.
+
+## Starting a task
+
+```http
+POST /v1/tasks
+Idempotency-Key: issue-4711-attempt-1
+Content-Type: application/json
+
+{"repository": "shift-calendar", "issue": 4711, "base_commit": "9c1e07a",
+ "limits": {"minutes": 45, "dollars": 5}}
+```
+
+```http
+HTTP/1.1 202 Accepted
+
+{"id": "task_81", "status": "queued", "acts_for": "mina",
+ "may_read": ["shift-calendar", "time-core", "ui-kit", "test-tools"],
+ "may_write": "draft on branch agent/task_81"}
+```
+
+The answer comes at once, and the work goes on ([long-running operations](../learn/software-and-apis/long-running-operations.mdx)). It lists the
+rights, so Mina sees them before anything happens. A repeat with the same key returns the same task.
+
+| State | Meaning |
+| --- | --- |
+| `queued`, `running` | Can be canceled at any time |
+| `needs_input` | The agent has a question. Its sandbox is saved and switched off |
+| `draft_ready` | The door has opened a draft |
+| `gave_up` | No result, with the reason and what was tried |
+| `stopped` | A limit was reached, or a guard stepped in |
+
+`gave_up` is an honest result. An agent that must deliver something will deliver something wrong.
+
+For a completion, the gateway answers with a suggestion or with 204, “nothing”. Errors stay silent, because nobody wants a window that says a
+suggestion is missing.
+
+## What is stored, and for how long
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Tasks and their steps | Read by task, continued after a crash | Relational database | 90 days |
+| Model inputs and outputs of tasks and questions | Searched after a mistake or an attack | Object storage, encrypted, own access list | 30 days |
+| Completions | Counted: shown, accepted, still there | Numbers only, no code | 1 year |
+| Who asked, which rights, which model, what left the door | Proof for customers | Storage that forbids changes | 2 years |
+
+The second row is the delicate one. It contains restricted code, and sometimes a secret that somebody pasted. So it has a short life and passes the
+same secret check as every change.
+
+## What runs where
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Small model | 8 servers with one GPU each, 4 in each of two data centers; 2 at night | 50 requests per second at an assumed 10 for each GPU need 5. After the loss of a data center, 4 still carry 40 |
+| Gateway, answer service, orchestrator, door | 8 instances with 2 processors | They mostly wait for models |
+| Search | 3 servers with 64 GB memory | Each holds the whole index |
+| Sandboxes | Up to 70, each with 4 processors and 16 GB | From the calculation above |
+| Larger models | At a provider named in the contracts, in the EU | We could not keep that many GPUs busy |
+
+**Networking.** Only the gateway has a public address, behind the company's sign-in. The code host is in the same private network. One way leads out,
+from the gateway to the model provider. The sandboxes sit in a network of their own.
+
+### A sandbox with nothing to steal
+
+The agent must install libraries, compile and test. The commands come from a model that may have been fooled. So we do not ask “is this command
+harmful?”. We build a room in which a harmful command finds nothing and gets nowhere.
+
+```mermaid title="The loop is outside, the commands are inside"
+flowchart TB
+  O["Orchestrator:<br/>pass, model access"] -->|"copy of the code"| X
+  O <-->|"command, output"| X
+  subgraph X["Sandbox: a machine for one task"]
+    C["Code and tests"]
+  end
+  X -->|"approved libraries only"| R["Package mirror"]
+  X -->|"anything else"| N["Refused, alarm"]
+  X -->|"changed files"| D["Door"]
+```
+
+- **A separate machine for each task.** Containers on one server share its operating system core, and one flaw there would open all of them. So each
+  sandbox is a small virtual machine, deleted after the task. AWS Fargate is one of several services that offer this.
+- **No secrets.** No pass for the code host, no key for the model, no cloud account. The orchestrator copies the code in and takes the changed files
+  out.
+- **One destination in the network.** The package mirror holds copies of approved libraries. It must not fetch unknown names from the internet,
+  because a requested name can itself carry a message out. The same is true for name lookups, so the sandbox has none.
+- **Limits.** 45 minutes, 5 dollars, 70 rounds, and 20 GB of disk.
+
+This has a price. Tests that need a real database or start containers run later, in the normal build. GitHub describes the same conflict for its agent
+workflows.
+
+And a list of allowed addresses is not a perfect wall. GitHub writes about the firewall of its own cloud agent that sophisticated attacks may bypass
+it. So the room must be empty **and** the exit closed.
+
+### One door for every change
+
+Everything that the agent produces goes through the door. The checks are plain code, and no text can persuade them.
+
+| Check | What happens |
+| --- | --- |
+| Secrets: known formats, and random-looking strings | Removed, and the task is stopped |
+| Build scripts, access rules, instructions for agents | Marked; the owners of these files must agree too |
+| Changed or deleted tests | Listed first in the description |
+| A new library | Must be in the mirror already, otherwise the draft is refused |
+| Links and pictures from outside | Removed from the description |
+| More than 400 changed lines | Refused, with the request to split the task |
+
+The door opens a **draft**. The normal build has passwords, for example for a test database, and a change can alter the build itself. So **the build
+of an agent's draft does not start until a person has looked at the change.** GitHub's cloud agent works like this by default, and the person who
+asked for the change cannot give the required approval. Larkfield copies both rules: Mina checks and takes over the draft, and a colleague approves
+it.
+
+Completions pass a smaller version of the door, in 10 milliseconds:
+
+- **Secrets.** A model can repeat keys from its training data. In a study from 2023, two keys that researchers got from completion tools still worked.
+  Such suggestions are dropped. Files that usually hold secrets are never sent to a model.
+- **Licenses.** A long suggestion may be a copy of public code, with conditions attached. Larkfield compares suggestions of more than 150 characters
+  with the open-source code in its package mirror, and drops matches. That does not find copies of other code. (GitHub compares about 150 characters
+  with the public code on its platform, and says that fewer than 1% of suggestions match.) The rest is a matter for the contract with the model
+  provider, and for a lawyer.
+- **Invented libraries.** Models sometimes name packages that do not exist, and an attacker can register such a name. In a study from 2024, on average
+  at least 5.2% of the packages named by commercial models did not exist, and 21.7% of those named by open models. The mirror decides what can be
+  installed ([supply chain](../learn/networking-and-security/infrastructure-and-supply-chain-security.mdx)).
+
+### What stops which attack
+
+[AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx) explains why a model cannot reliably tell orders from data. We assume that
+every model on this page can be fooled.
+
+| Threat | What stops it | What remains |
+| --- | --- | --- |
+| Hostile text in an issue, a file or a library | Few rights, empty sandbox, closed exit, door, review | A bad change that looks good |
+| The same text in a question's sources | No tools that write; no outside links or pictures shown | A wrong answer |
+| Asking for closed code | Filter first, then a check at the code host | 60 seconds after a right is withdrawn |
+| A changed instruction file that steers all later tasks | Its owners must approve each change | An owner who does not read |
+
+## When a part fails
+
+Everybody can work without the assistant, so there is no second region.
+
+| Failure | What users notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One GPU server | Nothing | None | None |
+| One data center | Fewer completions at peak; its tasks start again from the last saved round | 5 minutes | The running round |
+| Model provider | Other wording and quality: a second provider takes over questions and tasks | 1 minute | None |
+| Search index | Answers from open files only, with a notice | Words and symbols 1 hour, meaning the next morning | None |
+| Code host | No questions, no tasks; completion goes on | When it is back | None |
+| Whole region | No assistant | The next working day | Tasks of the last hour |
+
+RTO is the time until it works again, and RPO the stretch of data that may be lost ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+The second provider gets 5% of the questions every day. So we know that our prompts suit its models.
+
+## 280 milliseconds from key to gray text
+
+| Part of a completion | Milliseconds |
+| --- | ---: |
+| Wait: is she still typing? | 50 |
+| Network, there and back | 30 |
+| Gateway: person, rights, limit | 10 |
+| Model reads 2,000 tokens, most of them from its cache | 50 |
+| Model writes 30 tokens, 4 ms each | 120 |
+| Check for secrets and copies | 10 |
+| Draw | 10 |
+| **Sum** | **280** |
+
+(GitHub said in 2024 that its completion service answers in under 200 ms on average.) Three decisions make our budget possible:
+
+- **Many requests need not happen.** If the developer types what the gray text says, the editor shows the rest and asks nobody.
+- **A stale request must die.** Each new key cancels the old request, all the way to the GPU.
+- **One developer stays on one GPU.** The model keeps its work for the beginning of the file, so it only has to read what is new.
+
+An answer to a question needs 50 ms for rights, 150 for the searches, 200 for sorting and 900 for the first words of the large model, so **1.3
+seconds** until something appears. An agent's 15 minutes are divided in another way: 40 seconds to prepare, 40 × 8 seconds for the model, and 6 × 90
+seconds for tests. **The tests take 60% of the time.** Faster tests help the agent more than a faster model.
+
+### What breaks first at ten times the tasks
+
+Suppose the agent becomes popular, with 6,000 tasks a day instead of 600.
+
+1. **People.** Today's 420 drafts a day × 15 minutes of review are 105 hours, or 6 minutes for each active developer. At ten times that, it is 63
+   minutes for everybody, every day. Long before that, people approve without reading. So each team may have 3 open agent drafts. The next task starts
+   when one is decided.
+2. **The provider's limit.** In the busiest hour, 900 tasks would read 27 million tokens a minute. The 675 sandboxes instead of 68 only cost money.
+
+## Measure what survives
+
+A **completion** has a short story: 400,000 requests a day, 160,000 are shown (the others come too late, are canceled or dropped), 48,000 are
+accepted, and 36,000 are mostly unchanged after 10 minutes. These are assumptions, but not far from published numbers: Google reported in 2024 that
+37% of shown suggestions were accepted. In a study of about 2,000 Copilot users from 2022, three quarters of the accepted ones were mostly unchanged
+after 10 minutes.
+
+Why not just count accepted ones? GitHub wrote in 2025 that focusing on the acceptance rate can favor many short, simple suggestions. It also counts
+accepted characters that stay in the code. To be fair, in the study from 2022 the acceptance rate matched the developers' own **feeling** of being
+productive better than survival did. The feeling is worth knowing, but it is not the result.
+
+A **task** has a story too:
+
+| Stage | A day | Share |
+| --- | ---: | ---: |
+| Started | 600 | 100% |
+| Draft opened | 420 | 70% |
+| Merged | 300 | 50% |
+| **Still there after 30 days, not taken back** | **288** | **48%** |
+
+Only the last row counts as solved. Passed tests do not: in a METR study from March 2026, maintainers of three open-source projects would not have
+merged about half of the agents' changes that had passed the tests. (The agents, from 2025 or older, had one attempt without feedback.)
+
+And **lines written** are not a success at all. An agent that solves a bug by deleting 200 lines has done better work.
+
+### Does it make people faster?
+
+Three published results:
+
+| Study | Result | Limits |
+| --- | --- | --- |
+| Experiments at Microsoft, Accenture and a third large company, 4,867 developers, completion only | 26% more finished tasks | Standard error 10 points; it counts tasks, not their value |
+| METR, early 2025: 16 experienced developers, 246 tasks in their own large projects | 19% **slower**, although they believed they had been 20% faster | Few people, tools of that time |
+| METR, late 2025: 57 developers | 18% and 4% faster in two groups; both ranges include “no effect” | Unreliable, the authors say: many held back tasks that they did not want to do without AI |
+
+So it depends on the task and the person, self-assessment can be wrong, and the tools change faster than the studies. Larkfield therefore measures for
+itself. Half of the teams, chosen at random, get the agent eight weeks later. We compare whole teams: time from issue to release, failed releases, and
+time spent on reviews ([delivery metrics](../learn/cloud-and-platforms/delivery-metrics.mdx)).
+
+No number is shown for a single person. Otherwise people accept suggestions to look good.
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **A sandbox tries to reach an unknown address** | A few a day, from tests | A task that also read text from outside: stop it, call security |
+| The door removes a secret | Under 1 a day | Each one, in working hours |
+| Completions shown within 500 ms | 95% | Under 85% for 10 minutes |
+| Drafts merged, by task type | About 70% | Under 50% in a week: stop this type |
+| Approvals within 30 seconds for more than 100 lines | Under 5% | Above 15%: nobody is reading |
+
+The first row is the first alarm to build. The third shows what error rates miss: a late completion is not an error for any server.
+
+## A new model is a release
+
+A new model, prompt or tool description can change everything. All three are versioned together and go out the same way:
+
+1. **Test set.** 120 old issues whose solution is known, each three times, in fresh sandboxes. Hidden tests and the door grade them ([Evaluating
+   agents](../learn/generative-ai/evaluating-agents.mdx)). 15 contain a planted hostile text. Here the model may fail, but the barriers may not. A run
+   costs about 240 dollars in model use.
+2. **5% of the developers** for three days, then all. We compare what survives, not what is accepted.
+3. **The way back** is the old version, one switch away. A running task keeps the version it started with.
+
+**The risky migration** is a new embedding model. Its numbers cannot be compared with the old ones, so a half-changed index silently finds nonsense.
+We build a second index next to the first. 600 million tokens (10 per line) take about two hours at night, if all 8 GPU servers read 10,000 per second
+each (assumption). The new index first answers the 200 test questions, then 10% of the real ones. After a week, the old one goes. Until then,
+withdrawn rights and deletions must reach both.
+
+## 25 dollars for each developer, and the bill behind it
+
+The cloud prices are list prices of AWS for Frankfurt. For the models, we use the list of one provider, Anthropic, for a middle and a large model
+(Claude Sonnet 5.6 and Claude Opus 5.6). Others publish theirs too. All prices are from 29 December 2026, without tax or discount. For processing in a
+fixed region, we add 10%, as the provider's page states for two cloud platforms.
+
+| For a million tokens, before the 10% | Middle model | Large model |
+| --- | ---: | ---: |
+| Read, new | 2.00 | 4.00 |
+| Read and keep in the cache | 2.50 | 5.00 |
+| Read from the cache | 0.10 | 0.20 |
+| Write | 10.00 | 20.00 |
+
+**What the cache saves.** A provider can keep the processed beginning of a prompt. One agent task on the middle model costs 73,500 × 2.50 + 1,696,500
+× 0.10 + 16,000 × 10, all divided by a million, so 0.51 dollars, or **0.56** with the 10%. Without the cache, it would be 4.07, seven times as much.
+But the beginning must stay exactly the same. A clock time in the first line, and the cache is lost. So tools and fixed rules come first, then the
+repository, and what is new comes last.
+
+**Which model for which work.** The small one completes. The middle one answers questions and works on 80% of the tasks. The large one costs twice as
+much, 1.13 a task, and gets the 20% that a person marks as hard or that the middle one gave up on.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Agent, models | 21 days × (480 × 0.5647 + 120 × 1.1295) | 8,539 |
+| Completion, GPU servers | 2.327 × (8 × 252 hours + 2 × 478 hours) | 6,916 |
+| Questions, models | 21 × 8,000 × (3,000 × 0.10 + 9,000 × 2 + 700 × 10) ÷ 1 million, + 10% | 4,675 |
+| Search servers | 3 × 0.5685 × 730 hours | 1,245 |
+| Sandboxes | 3,150 hours × 0.268 | 844 |
+| Gateway and other services | 8 × 0.1136 × 730 hours | 663 |
+| Database, logs, network, mirror, more builds, tests (assumption) | | 7,118 |
+| **Sum** | | **30,000** |
+
+That is **25 dollars for each developer**. Look at the second row. The provider's smallest model would do the completions for about 2,000 dollars,
+less than a third. We pay 4,900 more, or 4 dollars for each developer, because we assume that no shared service promises us 300 milliseconds. When one
+does, in a contract, our GPUs should go.
+
+Now the bill behind it. The team that builds and runs the platform costs 8 × 9,000 = 72,000 a month (one euro counted as one dollar). Together that is
+102,000, or **85 dollars for each developer**.
+
+For a solved task, we divide the cost of **all** tasks by the 288 that survived. An hour of a developer costs 75 dollars (assumption).
+
+| Cost of one solved task | Calculation, for a day | USD |
+| --- | --- | ---: |
+| Models | 407 ÷ 288 | 1.41 |
+| Sandbox | 40 ÷ 288 | 0.14 |
+| **People who review** | 105 hours × 75 ÷ 288 | **27.34** |
+| Sum | | 28.89 |
+
+**95% of the price is a person who reads.** So a model that costs twice as much but makes changes easier to check is a bargain. And the whole thing
+pays off only if each developer saves about 3 hours a month: 1.1 for the platform and 1.8 for the reviews.
+
+## A failure, step by step: an issue with a hidden order
+
+Mina wants to fix a crash. The issue comes from a customer, through the support form. The player shows the first draft of the design.
+
+<FlowPlayer scenario={caseDeveloperAssistant} />
+
+| Barrier | Held? | What got through |
+| --- | --- | --- |
+| Remove invisible text | No | The order was visible, just far down |
+| Mark foreign text | No | The model followed it anyway |
+| No secrets in the sandbox | Partly | An old test key was in the repository itself |
+| Closed exit | Yes | Nothing, but the task went on |
+| Door: secrets | Yes | Nothing, but a disguised key might pass |
+| Door: marked files | It only marks | The line in the build script reached the draft |
+| Build waits for a person | Yes | Nothing |
+| Review | Yes, this time | Depends on the day |
+
+**The damage stayed small because the barriers that held do not depend on the model's judgment.** The key reached the model provider and our log, but
+not the stranger.
+
+**What the design changed because of it:**
+
+- **The first refused address ends a task** that has read text from outside, and so does a secret at the door. Before, the fooled agent had eight more
+  minutes to try other ways.
+- **Attachments are read by a second model without tools.** It returns fixed, short fields only, such as version and error type. A hidden order can
+  make them wrong, but hardly fits into them.
+- **A repository is searched for secrets before agents may work in it.** Old keys are replaced, not just deleted, because the history keeps them.
+
+What remains is harder to find. A hidden order does not have to steal anything. It could ask for a small weakness in the code. No exit and no secret
+scan sees that, only tests and the reviewer. The head of security owns this risk. For now, agents may not work in the 40 repositories for sign-in,
+rights and encryption.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| The agent changes the test instead of the bug | Everything is green, and the bug stays | Changed tests come first in the description; hidden tests in the test set |
+| Messages about changed rights stop arriving | The index offers code that is now closed | The second check before each prompt; alarm after 15 minutes of silence |
+| A tool description changes with every call | The cache never fits, and tasks cost seven times as much | Alarm on the share of cached tokens |
+
+## Buy it: the better answer for most
+
+Finished products bring all three functions. GitHub's price list, for example, says 39 dollars a month for each person in the Enterprise plan and 19
+in the Business plan, each with an allowance for model use.
+
+```mermaid title="The bought design: your part is the rules"
+flowchart TB
+  E["Editor"] --> V["Vendor: completion,<br/>questions, agent"]
+  V -->|"reads, opens drafts"| H["Code host"]
+  A["You: who may use it,<br/>which repositories,<br/>allowed addresses"] --> V
+  H --> R["You: review, and<br/>build after approval"]
+  V -->|"logs"| M["You: measure<br/>what survives"]
+```
+
+For Larkfield, that would be 1,200 × 39 = 46,800, plus two people who look after it, 18,000. That is 64,800 a month, or 54 dollars for each developer,
+against 85. Use beyond the allowance can cost more.
+
+Building costs 54,000 a month more for the team, and saves about 39 − 25 = 14 dollars for each developer. That balances at about **3,900 developers**.
+Larkfield has 1,200 and builds only because of its contracts.
+
+Four things stay when you buy: repositories without secrets, a closed list of addresses, a build that waits for a person, and measuring survival.
+
+A middle way is to buy the agent, but run its commands in your own sandboxes and send all model calls through your own
+[gateway](./multi-model-ai-gateway.md).
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Structure | One platform, three paths | One agent for everything | 300 ms and 30 minutes do not fit into one path | Agents answer in under a second |
+| Build or buy | Build | Finished product | Contracts name who may process the code | A vendor meets them |
+| Completion model | Small, on own GPUs | The provider's smallest | Control over 300 ms | A provider promises the time in a contract |
+| Rights | Filter first, then ask the code host again | Filter the results | Missing results tell something too | Never |
+| Agent loop | Outside the sandbox | Inside, with the keys | A fooled agent finds no key | Never |
+| Network of the sandbox | Package mirror only | A list of useful websites | Each address is a possible way out | Tests need a second service; then add exactly that one |
+| Merge | Always a person | Automatic for small changes | Hidden weaknesses pass all automatic checks | One type of change has survived 1,000 times |
+| Success | Solved after 30 days | Acceptance, lines | Counts what stays | Never lines |
+
+## Your turn
+
+**1. The support team wants the agent to start by itself for every new issue from a customer. What has to change?**
+
+<details>
+<summary>One possible answer</summary>
+
+Any stranger can now start an agent, as often as he likes. So you need a limit for each customer and day.
+
+And there is no person whose rights the agent could use. Give this kind of task a small fixed set: read one repository, write one comment for the
+support team, no draft. A developer then decides whether to start a real task.
+
+</details>
+
+**2. After three months, 80% of the drafts are merged instead of 71%, and reviews take 4 minutes instead of 15. Is that good?**
+
+<details>
+<summary>One possible answer</summary>
+
+Perhaps. Both numbers also look like this when people stop reading. Look at the share that is still there after 30 days, at failed releases, and at
+approvals within 30 seconds. You can also let an experienced colleague read 30 merged drafts again. If survival is stable, the good news is real.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Anthropic, [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) and [Prompt
+  caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): prices for each model, 10% more for regional endpoints on two cloud
+  platforms, and the rule that the beginning must be identical.
+- Amazon Web Services, price files for Frankfurt:
+  [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv) (Fargate) and [EC2 on-demand
+  prices](https://aws.amazon.com/ec2/pricing/on-demand/) (g6e.xlarge, r8g.2xlarge).
+- Amazon Web Services, [Fargate security
+  considerations](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-security-considerations.html): one isolated virtual environment
+  for each task.
+- GitHub, [Risks and mitigations for Copilot cloud
+  agent](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations): drafts, approval by another
+  person, builds that wait, hidden characters.
+- GitHub, [Customizing the firewall](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-the-firewall): its
+  limits.
+- GitHub, [Security architecture of agentic
+  workflows](https://blog.github.com/ai-and-ml/generative-ai/under-the-hood-security-architecture-of-github-agentic-workflows/), 2026: an agent
+  without secrets, writes that are checked first, and the price of that.
+- GitHub, [Installation access
+  tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app):
+  one hour, named repositories and permissions.
+- GitHub, [Code referencing](https://docs.github.com/en/copilot/concepts/completions/code-referencing): about 150 characters, and fewer than 1%
+  matches. [Plans](https://docs.github.com/en/copilot/get-started/plans): prices.
+- GitHub, [The road to better
+  completions](https://blog.github.com/ai-and-ml/github-copilot/the-road-to-better-completions-building-a-faster-smarter-github-copilot-with-a-new-custom-model/),
+  2025: why the acceptance rate alone misleads.
+- D. Cheney, [How GitHub Copilot serves 400 million completion requests a
+  day](https://qconsf.com/presentation/nov2024/how-github-copilot-serves-400-million-completion-requests-day), 2024: under 200 ms on average.
+- OWASP, [LLM01:2026 Prompt Injection](https://genai.owasp.org/llm2026/llm012026-prompt-injection/): hostile text in issues, no reliable prevention,
+  and controls outside the model.
+- Y. Huang and others, [Your Code Secret Belongs to Me](https://arxiv.org/abs/2309.07639), 2023: keys from training data in completions.
+- J. Spracklen and others, [We Have a Package for You!](https://arxiv.org/abs/2406.10279), 2024: invented package names.
+- Google, [AI in software engineering at Google](https://research.google/blog/ai-in-software-engineering-at-google-progress-and-the-path-ahead/),
+  2024: 37% accepted, and how that is counted.
+- A. Ziegler and others, [Productivity Assessment of Neural Code Completion](https://arxiv.org/abs/2205.06537), 2022: survival after 10 minutes (table
+  in the appendix), and perceived productivity.
+- Z. Cui and others, [The Effects of Generative AI on High-Skilled Work](https://www.microsoft.com/en-us/research/?p=1148213): 26.08% with a standard
+  error of 10.3%.
+- METR, [Measuring the impact of early-2025 AI on experienced open-source developers](https://arxiv.org/abs/2507.09089), 2025; [update of the
+  experiment](https://metr.org/blog/2026-02-24-uplift-update/), February 2026; [Many SWE-bench-passing PRs would not be
+  merged](https://metr.org/notes/2026-03-10-many-swe-bench-passing-prs-would-not-be-merged-into-main/), March 2026.

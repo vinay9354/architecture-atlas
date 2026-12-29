@@ -4,229 +4,242 @@ description: "Twelve self-assessment questions across three levels for data engi
 sidebar_label: "Quiz: Data engineering and analytics"
 level: mixed
 minutes: 25-35
-checked: 2026-12-18
+checked: 2026-12-29
 ---
 
-Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). Questions use AtlasMart's EU
-lakehouse (Bronze, Silver, and Gold, the nightly ELT, clickstream, and the delivery-performance star schema) as the
-[data engineering](../../learn/data/index.md) pages build it.
+Answer first, then open the solution ([how to use a quiz](./index.md#how-to-use-a-quiz)). The examples come from invented
+companies: a bicycle rental, a parcel service, a concert agency. All amounts of data are assumptions.
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
-**1.** What is the difference between data profiling and data validation, and why does every
-quality rule need both a threshold and an action?
+**1.** A table contains 39,400 orders. All pass the checks: numbers present, quantities possible, nothing
+twice. The shop counts 40,000. Which kind of check was missing? Why does a green job prove so little?
 
 <details>
 <summary>Answer</summary>
 
-Profiling computes statistics on the actual data (null rates, distinct values, ranges, patterns)
-to discover its real shape; validation checks data against written rules on every load. They form
-a loop: profile, write rules with the owner, validate, re-profile to catch slow drift. A rule
-without a threshold produces arguments about whether it failed; a rule without an action produces
-a dashboard of red checks that nobody acts on.
-([Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx))
+Validation looks at the rows that are there. It cannot see the 600 that are not. For that, you need
+reconciliation, the comparison with a number from outside the pipeline, such as the shop's own count and
+total.
+
+A job is green if it did not crash. It is also green with zero rows. Comparing with yesterday is only half a
+help, because a public holiday changes the number as well. Exactly double the expected amount suggests a
+second run. A few too many or too few often suggest an error with the time zone.
+
+([Data pipelines](../../learn/data/data-pipelines.mdx))
 
 </details>
 
-**2.** ETL and ELT both extract, transform, and load. What actually differs, why did ELT become the
-default, and why is AtlasMart's platform described as mixed?
+**2.** Many pipelines first store the raw data unchanged and calculate afterwards. What do you gain? What does
+the raw copy oblige you to do? When must you change the data before you store it?
 
 <details>
 <summary>Answer</summary>
 
-The difference is where the raw copy lives and which engine transforms: ETL transforms outside the
-destination and loads only curated data; ELT lands raw data and transforms it with the
-destination's own engine. Cheap object storage and scalable SQL engines made ELT the default,
-because a transformation bug is fixed by rerunning from raw rather than re-extracting. AtlasMart is
-ELT, except that customer identifiers are pseudonymized on the way into Silver and raw Bronze is
-restricted and kept only 90 days: ETL-style reduction where sensitive data must not spread.
-([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx))
+You can repair. If you find an error in the calculation in May, you correct the code and calculate again from
+March. Without the raw copy, you would have to ask the source, which has perhaps long since deleted the data.
+
+In return, this copy contains everything, names and addresses too. Only a few people may read it, and it needs
+an end date. How far back you want to repair decides how long it stays. Change the data first if something
+must not arrive at all, for example names that may not leave the country. Reports that read the raw data
+directly are the tempting shortcut. They count repeats twice.
+
+([Data pipelines](../../learn/data/data-pipelines.mdx) and [Warehouse, lake or lakehouse](../../learn/data/warehouses-lakes-and-lakehouses.mdx))
 
 </details>
 
-**3.** A proposal uses "data mesh" and "data fabric" as if they were the same thing. What does each
-change, and what should you ask when someone proposes a "data fabric"?
+**3.** A customer asks for her data to be deleted. You delete the rows from a table in the data lake, and a
+query no longer finds them. Why are you not finished? What do you have to know before you promise her a date?
 
 <details>
 <summary>Answer</summary>
 
-Data mesh redistributes ownership: domains own and publish their analytical data as products, on a
-self-serve platform, under federated computational governance. Data fabric, in most vendor usage,
-centralizes metadata and access (catalog, lineage, policy) across stores that may stay where they
-are, often querying in place; it has no standard definition. A fabric-style catalog can be part of
-a mesh's platform. Ask which concrete capabilities are meant (catalog, lineage, policy enforcement,
-virtualization) and evaluate those.
-([Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx))
+The table is a list of files. Deleting makes a new version, and the old one still points to the file with her
+rows. Anyone who may look back in time, or open the files directly, can still read them.
+
+Add up the longest way: until the next deletion run, until the old version expires, until the cleaning job has
+removed the file. That can be two weeks. If deletions are only noted beside the file, it must also be written
+anew. And lineage tells you which other tables contain a copy. “The query finds nothing” is a statement about
+the current version only.
+
+([Open table formats](../../learn/data/open-table-formats.mdx) and [Data models, owners and catalogs](../../learn/data/data-modeling-and-governance.mdx))
 
 </details>
 
-**4.** Classify these measures as additive, semi-additive, or non-additive, and say how each should
-be aggregated: scan event count; shipments in transit at the end of the day; on-time delivery rate.
+**4.** Which of these may you add up, and across what: number of rentals, bicycles standing at a station at
+midnight, share of rides without a fault? What happens if you use a dashboard to average the shares of all
+cities?
 
 <details>
 <summary>Answer</summary>
 
-Scan event count is additive: it sums across every dimension, including time. Shipments in transit
-at day end is semi-additive: it sums across carriers and regions for one day, but not across days
-(take the last value or the daily average). On-time rate is non-additive: compute it from additive
-parts (on-time deliveries divided by deliveries) at query time, never by summing or averaging rates
-of groups of different sizes, which gives small regions the weight of large ones.
-([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx))
+Rentals may be added across everything. Bicycles at midnight may be added across stations, but not across
+days, because it is mostly the same bicycles each night. The share may not be added at all.
+
+The average of the shares gives a village as much weight as a capital city. So store the two counts, rides and
+rides without a fault, and divide at the very end. This error does not look like one, since the result is a
+plausible percentage. A shared definition in one place prevents each new dashboard from repeating it.
+
+([Star schemas for reports](../../learn/data/analytics-and-dimensional-modeling.mdx))
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
-**5.** AtlasMart's Bronze clickstream sink commits every minute with 12 writer tasks, and each task
-writes at least one file per commit. The day's raw volume is about 16 GB. How many files a day, of
-what average size, and how many after 90 days without compaction? What does hourly compaction to a
-256 MB target buy, and at what cost?
+**5.** A stream writes 8 GB a day into a table, every two minutes with 6 tasks. How many files is that a day,
+and how large are they? What becomes slow? What do you do about it, and when?
 
 <details>
 <summary>Answer</summary>
 
-Commits: 60 × 24 = 1,440 a day. Files: 12 × 1,440 = 17,280 a day, averaging 16,000 MB ÷ 17,280 ≈
-0.93 MB. After 90 days: 17,280 × 90 = 1,555,200 files, each an object-store request and a manifest
-entry for every query touching its partition. Compacting each hour to 256 MB gives about 63-72
-files a day (an average hour of about 667 MB becomes 3 files), roughly 250× fewer. The cost is
-rewriting Bronze bytes a second time: 2 vCPU for 5 minutes per hour, 2 × 5/60 × 24 = 4 CU a day.
-([Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx))
+6 × 720 = 4,320 files of less than 2 MB, and almost 130,000 after 30 days. A question about one day must open
+4,320 files, each with its own request. Not the amount is the problem but the number.
+
+A job combines small files into large ones. With a target of 256 MB, an hour of 333 MB fits into two files, so
+48 a day. Choose hours that are over, or the job gets in the way of the stream. Writing every ten minutes also
+helps if nobody needs it faster. Dividing the table by customer as well would make everything worse.
+
+([Open table formats](../../learn/data/open-table-formats.mdx))
 
 </details>
 
-**6.** The nightly ELT takes about 230 minutes on a 16-vCPU pool, starts at 01:00, and Gold is due
-by 16:00. If it fails at its last step, how many full reruns fit before the deadline? A transform
-bug now needs 7 days of history reprocessed: why does that run on a separate pool, and how long does
-it take on 64 vCPU?
+**6.** A table has 50 million rows and 30 columns of 8 bytes, over 20 months. A report adds up one column by a
+second one, for one month. How much is read at most if the data is stored by row, and how much if it is stored
+by column and month? When would storage by column be wrong?
 
 <details>
 <summary>Answer</summary>
 
-A normal run ends at 05:00, leaving 11 hours. Full reruns fit at 05:00-09:00 and 09:00-13:00; a
-third would end at 17:00 and miss, so two (and with idempotent tasks the orchestrator usually reruns
-only the failed task and its descendants). The backfill is 7 × 64 = 448 vCPU-hours: on the nightly
-pool, 448 ÷ 16 = 28 hours, which collides with the next night. On a separate 64-vCPU pool it takes
-448 ÷ 64 = 7 hours (448 CU) during the day.
-([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx))
+By row: 50 million × 30 × 8 bytes = 12 GB, without a suitable index. By column: two columns are 800 MB, and
+one month of 20 is 40 MB. That is 300 times less, even before compression.
+
+`SELECT *` would throw the largest part of this away. Storage by column is wrong where single records are
+shown or changed. One order then lies in 30 places. So most companies keep both: rows for the business, and a
+copy by column for questions. Sort the copy by time, otherwise no part can be skipped.
+
+([Why analytics stores data by column](../../learn/data/column-storage.mdx))
 
 </details>
 
-**7.** The weekly on-time query reads four ISO weeks from `fact_shipment_event` (480,000 rows a day,
-44 bytes per row uncompressed) and needs five 4-byte columns. Estimate the bytes read by a column
-store with partition pruning, by a row store reading the same rows, and by a full scan of about 185
-days.
+**7.** Carrier A delivered 4,000 parcels, 3,920 of them on time. Carrier B delivered 16,000, of which 14,400
+were on time. A report shows “94% on time”. How was that calculated? What is right?
 
 <details>
 <summary>Answer</summary>
 
-Partition pruning keeps 28 daily partitions: 28 × 480,000 = 13.44 million rows. A column store
-reads only the five columns, 5 × 4 = 20 bytes per row: 13.44 M × 20 B ≈ 269 MB before compression.
-A row store reads whole rows: 13.44 M × 44 B ≈ 591 MB. A full scan of the retained fact is
-480,000 × 185 = 88.8 M rows × 44 B ≈ 3.9 GB. Compression of similar column values widens the gap
-further.
-([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx))
+A has 98%, B 90%, and the middle is 94%. But 18,320 of 20,000 parcels were on time, and that is 91.6%. B
+carries four times as many parcels, so it counts four times as much.
+
+Keep the two counts in the table and calculate the share only at the end. The question of who is better is a
+second one: does B perhaps drive to the more distant places? For that you need the grain “one row per parcel”.
+From a daily total, you can never get back to it.
+
+([Star schemas for reports](../../learn/data/analytics-and-dimensional-modeling.mdx))
 
 </details>
 
-**8.** On a day with about 60,000 shipments, the new `silver.shipment` snapshot has 2 duplicate
-`shipment_id` rows, and 350 rows fail the carrier-and-dates rule (Q2). What happens to the snapshot,
-and why are the two checks treated differently?
+**8.** A bicycle rental has 2 million rides a day. Some bicycles report late: 99% have arrived after one day,
+99.9% after four. The nightly job calculates only yesterday. How many rides are missing for good? How do you
+repair that, and what does it cost?
 
 <details>
 <summary>Answer</summary>
 
-Q1 (uniqueness) blocks at zero duplicates, so the snapshot is held and the previous one stays
-visible; a duplicate would double count deliveries in Gold. For Q2, the warn threshold is 0.1%
-(60 rows) and the block threshold 1% (600 rows); 350 is between them, so on its own it would
-publish and open a ticket for the steward. The thresholds follow the harm: one duplicate corrupts
-every count, while a small share of invalid rows is a known defect to fix without losing a day's
-data. Here Q1 decides: nothing is published until the duplicates are fixed.
-([Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx))
+One percent, so 20,000 rides a day, arrive after the job and are never counted. If you count them on the day
+they arrive, the other day's numbers become wrong instead.
+
+Every night, calculate the last five days again: yesterday and the four before it. 2,000 rides, or 0.1%, are
+then still missing. The work is five times as much as for one day, and still small compared with a year. The
+job must replace each day and not add to it. Mark the last days as provisional. For the settlement with the
+cities, wait longer or correct in the next month.
+
+([Incremental processing, late data and backfills](../../learn/data/incremental-processing.mdx))
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
-**9.** A year after launch, dashboard users complain about SQL concurrency on the Gold layer, and a
-vendor proposes moving AtlasMart to a managed cloud data warehouse. How do you decide, and what
-would a strong answer contain?
+**9.** A job distributes 120 GB over 300 tasks. 299 are finished after a minute, the last one takes three
+quarters of an hour. Your colleague wants to double the machines. What is probably going on, and what do you
+do?
 
 <details>
 <summary>Answer</summary>
 
-A strong answer goes back to the recorded decision: the lakehouse was chosen for raw retention and
-replay from Bronze, ML on the same copy, one pipeline instead of two, and an open format for exit;
-the accepted cost was weaker SQL concurrency, with "BI concurrency becomes the main pain" as the
-revisit trigger. It then separates the options: scale the SQL engine over the small Gold layer;
-serve Gold from a warehouse while Bronze and Silver stay in the lakehouse (a second copy and
-pipeline that can drift); or a full move (losing replay and the shared ML copy). It names the
-evidence needed (concurrency, query latency, cost) and records the outcome as a new ADR.
-([Warehouses, lakes, lakehouses, and data mesh](../../learn/data/warehouses-lakes-and-lakehouses.mdx))
+One key has far more data than the others. If 15% belong to it, 18 GB go to one task, while a fair share is
+0.4 GB. That is 45 times as much. More machines would only add more that wait, and you pay for them.
+
+First look at which key it is. Often it is an empty value, and then a filter is enough. If a small table is
+joined, copy it to all machines, so that the large one need not travel. Otherwise split the key into 20 or
+more parts and combine the results. The average time of the tasks shows nothing. Look at the slowest.
+
+([Processing data on many machines](../../learn/data/processing-engines-and-table-formats.mdx))
 
 </details>
 
-**10.** The sessionization query uses a 10-minute watermark, and about 2% of events arrive later
-than that. Merchandising asks to raise the watermark to 60 minutes "so the live numbers are right".
-How do you respond?
+**10.** A stream connects clicks on an advertisement (500 a second, 200 bytes each) with ticket sales. The job
+has been getting slower for weeks. What is missing? The marketing team wants to count sales up to 14 days
+after the click. What do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-The decision is to keep a short watermark and label live numbers provisional, because the nightly
-ELT already restates every hour from Bronze by event date. Drivers: the live number steers a sale
-within the hour, and a longer watermark delays every hourly row (an hour already settles only
-around H + 1 h 30 min), holds far more session state, and still misses the latest arrivals. Trade-off
-accepted: the live aggregate undercounts slightly. What would change it: if the live number became
-the reported or billed figure, or the late share grew well beyond 2%; then measure the delay
-distribution and choose the watermark from it.
-([Big data processing engines and table formats](../../learn/data/processing-engines-and-table-formats.mdx))
+A time limit is missing. Without it, the job must remember each click forever, since the sale might still
+come.
+
+With 30 minutes, it holds 900,000 clicks, or 180 MB. With 14 days, it is 605 million and 121 GB, which must be
+saved and restored after each crash. It is possible, but what for? If the numbers are read once a day, a daily
+job over stored files does the same more simply. If the team wants a quick picture, show the sales within 30
+minutes at once and the complete number the next morning. Ask who does what with it before you choose the
+technology.
+
+([Windows and joins in a stream](../../learn/data/windows-and-stream-joins.mdx))
 
 </details>
 
-**11.** The OMS team needs to rename the `channel` field in their CDC events to `sales_channel`. The
-registry subject runs in `BACKWARD` mode and three consumers read the stream. Design the rollout.
+**11.** The order team wants to rename a column that is used by two dashboards, a forecast and a job that
+finance runs once a quarter. “We will send an email on Friday and change it on Monday.” What do you suggest?
 
 <details>
 <summary>Answer</summary>
 
-A rename is not compatible in Avro without an alias, so the registry would reject it in place.
-A strong answer: agree the change through the data contract; publish a new subject or topic
-version carrying `sales_channel` in parallel with the old one for a stated migration period; move
-consumers first (the upgrade order `BACKWARD` assumes), with reconciliation counts compared across
-both versions; retire the old version only when every consumer has switched. Trade-off: a period
-of double publishing and storage. A cheaper path (an Avro alias) is acceptable only if every
-consumer's reader supports it.
-([Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx))
+For the readers, renaming is the same as deleting. Put the new column next to the old one, name an end date,
+and let everybody switch in their own time. The slowest one decides: the job of the finance team must run once
+with the new column, so at least one quarter plus some days.
+
+Who reads the old column? The log of accesses or the lineage says so, not memory. A check in the order team's
+build should have refused the change and named the readers. If the unit changes too, choose a new name as
+well. No tool notices when euros become cents.
+
+([Data contracts between teams](../../learn/data/data-contracts.mdx))
 
 </details>
 
-**12.** Logistics wants a one-row-per-shipment table with picked-up, out-for-delivery, and delivered
-dates because "the event fact is hard to use". Do you replace the event-grain fact, add the new
-table, or refuse? Justify it.
+**12.** A concert agency has 150 GB of tables from two systems and three analysts who know SQL. A consultant
+recommends a lakehouse with three layers, streaming, and a data mesh. What do you recommend? What would change
+your mind?
 
 <details>
 <summary>Answer</summary>
 
-Add an accumulating snapshot at shipment grain beside the event-grain transaction fact, sharing
-conformed dimensions (date, carrier, region, shipment). Drivers: milestone durations and on-time
-rates are easier at one row per shipment, while scan-gap and sequence questions need the event
-grain, which cannot be rebuilt once dropped. Trade-offs: another table to load and keep consistent,
-rows updated as milestones occur, and care for repeated delivery attempts; both carry shipment keys,
-so both keep the 180-days-after-delivery retention. Replace instead only if no one asks event-level
-questions.
-([OLTP vs OLAP, dimensional modeling, and BI](../../learn/data/analytics-and-dimensional-modeling.mdx))
+A managed warehouse and a nightly job. For 150 GB, no cluster is needed, and the reports are read in the
+morning. Add from the start what is cheap now and expensive later: raw copies with an end date, an owner for
+each table, a comparison with the sources.
+
+A mesh solves the problem that a central team has a long queue. Three people with a short queue do not have
+it. Streaming is worth it when somebody names a decision that must be made within minutes. A lakehouse becomes
+interesting with much raw data and machine learning. Write these signs down. A list of modern words is no
+requirement.
+
+([Warehouse, lake or lakehouse](../../learn/data/warehouses-lakes-and-lakehouses.mdx) and [Central data team or data mesh](../../learn/data/data-mesh.mdx))
 
 </details>
 
 ## Scoring yourself
 
-- 10-12 explained without opening the answers: move on to the messaging and streaming pages, starting
-  with [Event streaming and log-based architecture](../../learn/software-and-apis/event-streaming.mdx).
-- 6-9: reread the pages linked in the answers you missed, then do the in-page lab on
-  [Batch, streaming, ETL/ELT, and pipelines](../../learn/data/data-pipelines.mdx)
-  (an idempotent daily load with reconciliation).
-- Under 6: start again from
-  [Data modeling, metadata, and data governance](../../learn/data/data-modeling-and-governance.mdx)
-  and work through the [data engineering](../../learn/data/index.md) pages in order, doing each page's mini-lab rather than reading only.
+- 10 to 12 explained without opening the answers: design the [Exercise: design an analytics data lake](../design-exercises/data-lake.md) or the [Exercise: design a sale-day real-time analytics dashboard](../design-exercises/real-time-analytics.md), and calculate the number of files in your design.
+- 6 to 9: read the lessons behind the answers you missed. Repeat questions 5 to 8 with the numbers of a system
+  that you know.
+- Under 6: start with [Data pipelines](../../learn/data/data-pipelines.mdx) and [Star schemas for reports](../../learn/data/analytics-and-dimensional-modeling.mdx). The others build on them.

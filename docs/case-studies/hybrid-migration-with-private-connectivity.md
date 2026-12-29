@@ -1,5 +1,5 @@
 ---
-title: "Case study 09: Hybrid migration with private connectivity"
+title: Hybrid migration with private connectivity
 description: "AtlasMart moves its distribution-centre Warehouse Management System to the cloud over a dedicated private link with a VPN backup, while scanners and printers stay on the warehouse floor."
 level: advanced
 minutes: 90-120
@@ -12,8 +12,8 @@ checked: 2026-11-27
 > scanners resolve, and the moment after which going back costs more than going forward.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and uses AtlasMart
-itself: values from [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx) and
-[Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx)
+itself: values from [Connecting an office to the cloud](../learn/networking-and-security/hybrid-connectivity.mdx) and
+[What to do with an old system](../learn/enterprise-and-industry/legacy-modernization.mdx)
 are reused unchanged; new numbers are labelled assumptions (W-A*n*). Check provider documentation for
 prices, quotas, port speeds, and limits.
 
@@ -23,7 +23,7 @@ AtlasMart (fictional, `atlasmart.example`) ships its 60,000 orders a day from on
 (assumption W-A1), whose data centre (`172.16.0.0/16`) runs a packaged **Warehouse Management System
 (WMS)** on out-of-support virtualization hardware. The enterprise architecture review kept the package
 (good business fit) and decided to move its hosting
-([enterprise architecture practice](../learn/enterprise-and-industry/enterprise-architecture-practice.mdx)).
+([Know what the company runs](../learn/enterprise-and-industry/enterprise-architecture-practice.mdx)).
 The portfolio programme classifies the WMS as **replatform** and schedules it, with about ten related
 applications as one move group, in **wave 8 of 10**.
 
@@ -175,7 +175,7 @@ is continuous replication, not a long export. Option D returns as the alternativ
 
 ## Chosen architecture and rationale
 
-**Figure 1 — System context (C4 level 1).** The WMS, its people, the devices that stay on the floor,
+**Figure 1: System context (C4 level 1).** The WMS, its people, the devices that stay on the floor,
 and the systems it exchanges data with.
 
 ```mermaid title="System context (C4 level 1)"
@@ -201,7 +201,7 @@ flowchart TB
 How to read it: operators and devices stay on site, so their arrows cross the hybrid link after the
 move; the OMS and inventory arrows become cloud-to-cloud calls, shorter than today.
 
-**Figure 2 — Containers after the move (C4 level 2).** What runs in the cloud and what stays.
+**Figure 2: Containers after the move (C4 level 2).** What runs in the cloud and what stays.
 
 ```mermaid title="Containers after the move (C4 level 2)"
 flowchart TB
@@ -233,7 +233,7 @@ How to read it: one load balancer name is the only entry point from the floor. P
 flow outwards from the application servers; the outage pack is pushed to the site so it is there when
 the cloud is not.
 
-**Figure 3 — Deployment across the distribution centre and the cloud.** Two paths from two edge
+**Figure 3: Deployment across the distribution centre and the cloud.** Two paths from two edge
 routers, both ending on the transit router and inspected by the hub firewall.
 
 ```mermaid title="Deployment across the distribution centre and the cloud"
@@ -294,7 +294,7 @@ Hybrid DNS and transit names are in the [hybrid connectivity page's table](../le
 
 ### Happy path: a pick scan after the move
 
-**Figure 4 — One pick scan.** The request crosses the link once; the 15 database queries stay inside
+**Figure 4: One pick scan.** The request crosses the link once; the 15 database queries stay inside
 the region.
 
 ```mermaid title="One pick scan"
@@ -324,7 +324,7 @@ firewall zone and the stateful rule sees the whole conversation.
 
 ### Failure path: the dedicated link fails mid-shift
 
-**Figure 5 — Dedicated link cut, BGP moves traffic to the backup VPN.** No human acts; scanners
+**Figure 5: Dedicated link cut, BGP moves traffic to the backup VPN.** No human acts; scanners
 retry.
 
 ```mermaid title="Dedicated link cut, BGP moves traffic to the backup VPN"
@@ -378,7 +378,7 @@ but the hub's `corp` rule (outbound `10.0.3.5`, `10.0.19.5`) targets only the of
 servers (`192.168.10.10`, `.11`, `172.16.10.10`, `.11`). Discovery also found the sorter and two
 interface jobs using the IP literal `172.16.20.10`; they switch to the name in wave 7 (W-A19).
 
-**Figure 6 — A scanner resolves the WMS after cutover.** Each resolver forwards only the other
+**Figure 6: A scanner resolves the WMS after cutover.** Each resolver forwards only the other
 side's domain, so there is no loop.
 
 ```mermaid title="A scanner resolves the WMS after cutover"
@@ -427,7 +427,7 @@ assumptions W-A19):
 A replication slot keeps WAL on the source until the subscriber confirms it, so a weekend link outage
 could fill the disk: `max_slot_wal_keep_size` is 200 GB (five days) and an alert fires at 80 GB.
 
-**Figure 7 — Data migration phases.** Weeks of replication, hours of cutover, two weeks of
+**Figure 7: Data migration phases.** Weeks of replication, hours of cutover, two weeks of
 reversibility.
 
 ```mermaid title="Data migration phases"
@@ -678,14 +678,14 @@ would need two writers on one stock ledger.
 
 ## Related topics
 
-- **Before:** [Hybrid connectivity and VPNs](../learn/networking-and-security/hybrid-connectivity.mdx);
-  [Networking fundamentals: IP, CIDR, routing, and DNS](../learn/networking-and-security/ip-routing-and-dns.mdx);
-  [Legacy modernization and migration](../learn/enterprise-and-industry/legacy-modernization.mdx).
-- **Alongside:** [Hybrid and multi-cloud architecture](../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx);
-  [Multi-account strategy and infrastructure automation](../learn/cloud-and-platforms/multi-account-strategy.mdx);
-  [Disaster recovery strategies](../learn/reliability-and-operations/disaster-recovery.mdx);
-  [Network security, load balancing, and traffic flow](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
-  [Scaling, partitioning, and replication](../learn/distributed-systems/partitioning-and-replication.mdx);
+- **Before:** [Connecting an office to the cloud](../learn/networking-and-security/hybrid-connectivity.mdx);
+  [IP addresses, subnets and routes](../learn/networking-and-security/ip-routing-and-dns.mdx);
+  [What to do with an old system](../learn/enterprise-and-industry/legacy-modernization.mdx).
+- **Alongside:** [Your own building and the cloud together](../learn/enterprise-and-industry/hybrid-and-multi-cloud.mdx);
+  [One cloud account is not enough](../learn/cloud-and-platforms/multi-account-strategy.mdx);
+  [Disaster recovery](../learn/reliability-and-operations/disaster-recovery.mdx);
+  [Bringing users to a healthy region](../learn/networking-and-security/load-balancing-and-traffic-flow.mdx);
+  [Choosing how to scale](../learn/distributed-systems/partitioning-and-replication.mdx);
   [Cloud and enterprise platform exercises](../practice/design-exercises/cloud-and-enterprise-platform-exercises.md)
   (hybrid network and cloud migration briefs).
 - **Next:** [CDC and low-downtime database migration in depth](../learn/data/advanced-databases.mdx);
@@ -696,10 +696,10 @@ would need two writers on one stock ledger.
 | Source | Type | Checked |
 |---|---|---|
 | PostgreSQL documentation: [Logical Replication](https://www.postgresql.org/docs/current/logical-replication.html), its [Restrictions](https://www.postgresql.org/docs/current/logical-replication-restrictions.html), and [Replication settings](https://www.postgresql.org/docs/current/runtime-config-replication.html) (`max_slot_wal_keep_size`) | Official documentation | 2026-11-27 |
-| [About the migration strategies](https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html) — AWS Prescriptive Guidance | Official guidance | 2026-11-27 |
-| [Plan your migration](https://learn.microsoft.com/azure/cloud-adoption-framework/migrate/plan-migration) — Microsoft Cloud Adoption Framework | Official guidance (cutover and rollback planning) | 2026-11-27 |
-| [Migrate to Google Cloud: Transfer your large datasets](https://cloud.google.com/architecture/migration-to-google-cloud-transferring-your-large-datasets) — Google Cloud Architecture Center | Official guidance (transfer time and methods) | 2026-11-27 |
-| [Patterns of Legacy Displacement](https://martinfowler.com/articles/patterns-legacy-displacement/) — Ian Cartwright, Rob Horn, and James Lewis | Article series (transitional architecture, dark launching) | 2026-11-27 |
-| [Using S2S VPN as a backup for Azure ExpressRoute Private Peering](https://learn.microsoft.com/azure/expressroute/use-s2s-vpn-as-backup-for-expressroute-privatepeering) — Microsoft; [AWS Direct Connect Resiliency Toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html) — AWS | Official documentation (dedicated link with VPN backup, resiliency models) | 2026-11-27 |
+| [About the migration strategies](https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html), AWS Prescriptive Guidance | Official guidance | 2026-11-27 |
+| [Plan your migration](https://learn.microsoft.com/azure/cloud-adoption-framework/migrate/plan-migration), Microsoft Cloud Adoption Framework | Official guidance (cutover and rollback planning) | 2026-11-27 |
+| [Migrate to Google Cloud: Transfer your large datasets](https://cloud.google.com/architecture/migration-to-google-cloud-transferring-your-large-datasets), Google Cloud Architecture Center | Official guidance (transfer time and methods) | 2026-11-27 |
+| [Patterns of Legacy Displacement](https://martinfowler.com/articles/patterns-legacy-displacement/), Ian Cartwright, Rob Horn, and James Lewis | Article series (transitional architecture, dark launching) | 2026-11-27 |
+| [Using S2S VPN as a backup for Azure ExpressRoute Private Peering](https://learn.microsoft.com/azure/expressroute/use-s2s-vpn-as-backup-for-expressroute-privatepeering), Microsoft; [AWS Direct Connect Resiliency Toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html), AWS | Official documentation (dedicated link with VPN backup, resiliency models) | 2026-11-27 |
 | [RFC 5880: Bidirectional Forwarding Detection (BFD)](https://www.rfc-editor.org/rfc/rfc5880) | Standard | 2026-11-27 |
 | Names in the equivalence table: [AWS Direct Connect](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html), [AWS Site-to-Site VPN](https://docs.aws.amazon.com/vpn/latest/s2svpn/VPC_VPN.html), [Multi-AZ DB instance deployments for Amazon RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html), [AWS Database Migration Service](https://docs.aws.amazon.com/dms/latest/userguide/Welcome.html), [Azure ExpressRoute](https://learn.microsoft.com/azure/expressroute/expressroute-introduction), [Azure VPN Gateway](https://learn.microsoft.com/azure/vpn-gateway/vpn-gateway-about-vpngateways), [High availability in Azure Database for PostgreSQL flexible server](https://learn.microsoft.com/azure/postgresql/high-availability/concepts-high-availability), [Migration service in Azure Database for PostgreSQL](https://learn.microsoft.com/azure/postgresql/migrate/migration-service/overview-migration-service-postgresql), [Cloud Interconnect](https://cloud.google.com/network-connectivity/docs/interconnect/concepts/overview), [Cloud VPN](https://cloud.google.com/network-connectivity/docs/vpn/concepts/overview), [Cloud SQL for PostgreSQL high availability](https://cloud.google.com/sql/docs/postgres/high-availability), [Database Migration Service](https://cloud.google.com/database-migration/docs/overview) | Official documentation | 2026-11-27 |

@@ -1,0 +1,580 @@
+---
+title: GPU inference platform
+description: How a media company serves several language models to six teams on seven GPUs, why memory decides who gets an answer, and what it costs compared with buying tokens.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseGpuInference} from '@site/src/viz/scenarios/case-gpu-inference';
+
+An editor has an unpublished story of twelve pages and asks a language model for three headlines. In the same minute, a program wants to
+translate 400 subtitles, and a subscriber asks the support chat how to change a password. All three need the same few graphics processors (GPUs). The editor
+is in a hurry, the subscriber can be helped elsewhere, and the subtitles can wait until midnight. The GPU knows none of this.
+
+**Orbitell** is a fictional media company in the European Union. It publishes news, films and podcasts. Its contracts with authors and film studios
+forbid it to send their material to outside AI providers. So Orbitell runs its own models. All its numbers on this page are assumptions or
+are calculated from them, unless a source is named.
+
+Five words first:
+
+- A **token** is a piece of text, often a part of a word. Models read and write tokens.
+- The **weights** are the numbers that a model has learned. They must be in the memory of the GPU all the time.
+- The **cache** is what the GPU remembers of one conversation. It grows with each token, and it is thrown away afterwards.
+- A **copy** is one running program with one set of weights on one GPU.
+- **Time to first token** is how long the screen stays empty.
+
+[Model serving](../learn/generative-ai/model-serving.mdx) explains how a GPU produces an answer. Here we decide who may use it, and when.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [What the platform promises, and what it leaves out](#what-the-platform-promises-and-what-it-leaves-out) |
+| 3. Scale | [From 72,000 requests to 59 gigabytes](#from-72000-requests-to-59-gigabytes) |
+| 4. Architecture selection | [Twelve GPUs, seven, or none](#twelve-gpus-seven-or-none) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs) |
+| 6. APIs | [A request says how long it can wait](#a-request-says-how-long-it-can-wait), [Who gets a place](#who-gets-a-place-when-there-are-not-enough) |
+| 7. Data | [Numbers are kept, texts are not](#numbers-are-kept-texts-are-not) |
+| 8. and 9. Infrastructure, networking | [What runs where, by day and by night](#what-runs-where-by-day-and-by-night) |
+| 10. Security | [The unpublished story is the secret](#the-unpublished-story-is-the-secret) |
+| 11. Availability and recovery | [When a GPU disappears](#when-a-gpu-disappears) |
+| 12. Performance and scaling | [Two waiting times, two budgets](#two-waiting-times-two-budgets), [A new machine comes too late](#a-new-machine-comes-too-late) |
+| 13. Observability | [What wakes somebody up](#what-wakes-somebody-up) |
+| 14. Deployment | [A new version must show how much room it needs](#a-new-version-must-show-how-much-room-it-needs) |
+| 15. Cost | [What a month costs, and when owning pays](#what-a-month-costs-and-when-owning-pays) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Three teams have rented GPUs on their own. The newsroom's are asleep at night, the subtitle team's are asleep by day, and nobody may use the
+other's. When news breaks, the newsroom assistant shows an empty box for a minute. Three other teams would like to start and have no machines.
+
+The management, the legal department and the six teams agreed on this:
+
+| Goal | Number |
+| --- | --- |
+| Protected texts that reach an outside provider | 0 |
+| GPUs for all six teams | At most 7 |
+| The newsroom assistant at twice the normal rush, with one GPU broken | Still within its promised times |
+| From “this version is bad” to the old version | Less than 10 minutes |
+
+## What the platform promises, and what it leaves out
+
+Teams choose a model by name. Every request belongs to one of three classes: **now** (a person is
+looking at the screen), **soon** (within a minute), **later** (by a given time).
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| First token, class “now” | 1.5 s for 95 of 100; 3 s when a long story is read for the first time | After that, people wonder whether it works and press again |
+| Speed of the text | At least 20 tokens a second | Faster than most people read |
+| Availability | 99.9% a month get an answer or an immediate, clear “not now” | That allows 43 minutes in 30 days. The tools also work without the assistant |
+| Subtitles of the day | Ready by 06:00 | The editors start then |
+| Fairness | A team that sends too much slows down only itself | Otherwise nobody trusts a shared machine |
+| Protected texts | Never outside, never in a log | Contracts, and the safety of sources |
+
+Left out on purpose: training, pictures and speech.
+
+## From 72,000 requests to 59 gigabytes
+
+Orbitell uses four models:
+
+| Model | For whom | Size | Load a day |
+| --- | --- | --- | --- |
+| **Writer** | Newsroom | 24 billion parameters | 24,000 requests, 8,000 tokens in, 400 out |
+| **Writer** | Support chat | The same model | 48,000 requests, 1,500 in, 250 out |
+| **Writer** | Archive: keywords for old films, class “later” | The same model | 20,000 items, 1,000 in, 100 out |
+| **Translator** | Subtitles, class “later” | 24 billion, trained by the team | 60 million tokens in, 12 million out |
+| **Guard** | Reader comments, class “soon” | 8 billion | 600,000 comments, 300 in, 5 out |
+| **Finder** | Search: turns text into numbers | Small | 90 million tokens in |
+
+The GPU is an NVIDIA H100. Its maker lists 80 GB of memory, read at 3.35 TB per second.
+
+**How many conversations run at the same time?** 15% of a day falls into the busiest hour, and an answer flows at 25 tokens a second. With one second
+until the first token, a conversation lasts:
+
+| | Newsroom | Support |
+| --- | ---: | ---: |
+| Requests per second in the busiest hour | 24,000 × 15% ÷ 3,600 = 1 | 48,000 × 15% ÷ 3,600 = 2 |
+| Duration | 1 + 400 ÷ 25 = 17 s | 1 + 250 ÷ 25 = 11 s |
+| **At the same time** ([Little's law](../learn/reliability-and-operations/scaling-laws-and-queues.mdx)) | **17** | **22** |
+
+**How much memory does each one need?** Writer has 40 layers, 8 key-value heads and 128 numbers in each head. (These are the real proportions of an
+open model, Mistral Small.) With 2 bytes for each number:
+
+- One token: 2 × 40 × 8 × 128 × 2 = 163,840 bytes.
+- A newsroom conversation: 8,400 tokens × 163,840 = **1.38 GB**.
+- A support conversation: 1,750 tokens × 163,840 = **0.29 GB**.
+
+**How much is there?** We use 90% of the 80 GB, because the program needs some for itself. The weights take 24 billion × 2 bytes = 48 GB. So
+72 − 48 = **24 GB for conversations on each GPU**. That is 17 editors or 83 subscribers.
+
+Now everything together:
+
+| Step | Calculation | Result |
+| --- | --- | ---: |
+| Busiest hour | 17 × 1.376 + 22 × 0.287 | 29.7 GB |
+| Breaking news | × 2 | **59.4 GB** |
+| Copies, at most 85% full | 59.4 ÷ (24 × 0.85) = 2.9 | 3 |
+| One may fail | + 1 | **4 copies of Writer** |
+
+The support chat sends twice as many requests as the newsroom and needs about a quarter of its memory. **Counting requests would be counting the wrong thing.**
+
+### Is memory really the limit?
+
+Check the two other candidates, with breaking news and only three copies:
+
+- **Reading prompts.** Three of four newsroom requests are further questions about a story that the copy has already read, so on average only 2,000 of
+  8,000 tokens are new. For support it is 500 of 1,500. That makes 2 × 2,000 + 4 × 500 = 6,000 new tokens a second, 2,000 for each copy. We assume that a copy can read 6,000.
+- **Writing.** Each pass reads the weights and all caches from memory: (48 + 19.8) GB ÷ 3,350 GB per second = 20 ms at best. The 25 tokens a second allow
+  40 ms, and the difference is needed for the prompts.
+
+Both fit. Memory is full first. The 6,000 and the 25 are the numbers most likely to be wrong, so a load test comes before any
+contract for machines.
+
+Guard and Finder are small and share two GPUs. The seventh GPU is the **workbench**: new versions are tested there, and it replaces a broken machine.
+
+## Twelve GPUs, seven, or none
+
+| | A. Every team rents its own | B. Buy tokens from a provider | C. One shared platform |
+| --- | --- | --- | --- |
+| GPUs | 12: newsroom 4, support 2, comments 2, search 2, subtitles 1, archive 1 | None | 7, one of them for tests |
+| Protected texts stay inside | Yes | **No** | Yes |
+| Breaking news | Newsroom full, others idle | The provider's limits apply | Others step aside |
+| New model version | Six ways to do it | The provider decides when the old one ends | One way, with tests |
+| Cost | Highest | Lowest by far | In between |
+
+B fails because of the contracts. **C wins**, with one element of B: support questions contain nothing from
+the archive or the newsroom, and subscribers' data may be processed by an EU provider under contract. So **support may overflow to a provider** when the house is full.
+
+Why not send support there all the time? Because it would not save a GPU. The newsroom alone needs 46.8 GB in a rush. That is 2.3 copies at 85%, so three, and one more for a failure. Support fits into
+the room that is left, for free.
+
+## The parts and their jobs
+
+```mermaid title="The parts of the platform"
+flowchart TB
+  T["Tools of six teams"] -->|"request with class"| G["Gateway:<br/>who, how urgent, how big"]
+  G -->|"fits, best copy"| W["Writer, 4 copies"]
+  G --> S["Guard and Finder,<br/>two shared GPUs"]
+  G -->|"support overflow only"| P["Provider in the EU"]
+  L["Release control"] -->|"which version"| G
+  B[("Weight store")] -->|"checked weights"| W
+  W -->|"memory in use, waiting time"| G
+```
+
+- The **gateway** is the only door. It knows the team by the identity of the calling program, estimates how much memory a request needs, and lets it in, lets it wait or
+  refuses. [Model gateway](../learn/generative-ai/model-gateway.mdx) covers the general idea.
+- The **copies** run a serving engine, here vLLM. It joins conversations into one pass and hands out memory in small blocks. SGLang would do as well ([Serving
+  technologies](../learn/generative-ai/serving-technologies.mdx)).
+- **Release control** decides which version stands behind a name, and its share of the requests.
+- The **weight store** holds approved model files, each under the fingerprint of its content.
+
+The queue is in the gateway, not in the engines. An engine normally works in order of arrival and does not know teams.
+
+The gateway also picks the copy. It prefers the one that has already read this story, unless it is more than 85% full ([Scaling model
+serving](../learn/generative-ai/scaling-model-serving.mdx)).
+
+## A request says how long it can wait
+
+The API follows the style that most engines and providers share. Three additions carry the design: the class, the
+longest acceptable wait, and a key for the topic.
+
+```http
+POST /v1/chat/completions
+Content-Type: application/json
+
+{"model": "writer", "stream": true, "max_tokens": 600,
+ "class": "now", "max_wait_seconds": 10, "topic_key": "story-8841-user-17",
+ "messages": [{"role": "user", "content": "Three headlines for this story: ..."}]}
+```
+
+```http
+HTTP/1.1 503 Service Unavailable
+Retry-After: 15
+
+{"error": "no_place", "expected_wait_seconds": 24, "message": "Breaking news: the assistant is full."}
+```
+
+| Answer | Meaning | What the tool does |
+| --- | --- | --- |
+| 200, stream | The text flows | Show it |
+| 429 | Your team is over its share | Wait, slow down |
+| 503, `no_place` | The platform is full | Say so, and offer to try again after the given time |
+| 200, then the event `interrupted` | The copy failed in the middle | Keep the text, offer “continue” |
+
+**The topic key makes a repeat harmless.** If the same person asks about the same story again, the new request replaces the old one, whether that
+is still waiting or already running. And if someone closes the window, the gateway stops the answer. Otherwise the GPU writes for nobody.
+
+The gateway cannot know how long an answer will be. It plans with `max_tokens` first, and corrects the plan when the answer ends.
+
+## Who gets a place when there are not enough
+
+```mermaid title="What the gateway decides for each request"
+flowchart TB
+  A["Request:<br/>tokens × bytes per token"] --> B{"Room on a copy,<br/>within the team's share<br/>or in unused room?"}
+  B -->|"yes"| R["Let it in"]
+  B -->|"no"| C{"Class?"}
+  C -->|"later"| Q["Keep it for a quiet hour"]
+  C -->|"now, soon"| D{"Expected wait shorter<br/>than allowed?"}
+  D -->|"yes"| W["Wait in the queue"]
+  D -->|"no, support"| P["Send to the provider"]
+  D -->|"no, others"| N["Refuse at once"]
+```
+
+**Shares are gigabytes.** Even with one copy broken there are 72 GB. Of these, the newsroom is sure of 52, support of 16 and the archive of 4. Breaking news needs 46.8 and 12.6. Unused room may
+be borrowed by anyone. If its owner needs it back, no answer is stopped. Conversations end within seconds, so it is enough to let no more borrowers in.
+
+**The expected wait can be calculated.** A gigabyte is held for about 16 seconds on average, so three full copies free 72 ÷ 16 = 4.5 GB each second. If 45 GB are waiting before you, that
+is 10 seconds, or about 33 newsroom conversations. The 34th is refused **immediately**. [Load
+shedding](../learn/system-design/load-shedding-and-backpressure.mdx) shows why a queue without a limit helps nobody.
+
+When it gets tight, the order is fixed:
+
+1. Work of the class “later” stops.
+2. New support questions go to the provider.
+3. Newsroom answers are limited to 300 tokens.
+4. Whoever would wait more than 10 seconds is refused.
+
+## Numbers are kept, texts are not
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Model catalog: name, version, license, test results, bytes per token | Read at each release | Git | Always |
+| Weights, by fingerprint | Read when a copy starts | Object storage, and a local disk in each GPU machine | The current version and two before |
+| Usage: team, model, version, tokens, gigabyte-seconds, times | Summed by team and hour | Time-partitioned table | 13 months |
+| Prompts and answers | Not needed after the answer | Only in GPU memory | Until the space is used again |
+| Samples for quality checks | Read by the team that owns them | Storage of that team | 30 days, never from the newsroom |
+
+About 800,000 requests a day at 0.5 KB make 0.4 GB of usage data, or 160 GB in 13 months. The hard decision is the fourth row. Engineers would love to see
+the prompts when something goes wrong. They see lengths, times and versions instead.
+
+## What runs where, by day and by night
+
+The platform runs in one cloud region, on the Kubernetes cluster that Orbitell already has. A copy asks for one whole GPU, and the GPU machines are closed
+to all other programs ([Kubernetes scheduling](../learn/cloud-and-platforms/kubernetes-scheduling.mdx)). Each machine has one GPU, 256 GB of ordinary memory and a fast local disk, so a broken machine costs one copy and not eight.
+
+| GPU | Data center | 06:00 to 23:00 | 23:00 to 06:00 |
+| --- | --- | --- | --- |
+| 1, 2 | A, B | Writer | Writer |
+| 3, 4 | A, B | Writer | **Translator** |
+| 5, 6 | A, B | One half Guard, one half Finder | The same |
+| 7 | A | Workbench | Workbench |
+
+**Sharing in time.** At night, two copies of Writer are enough. A scheduled job stops the other two and starts Translator there. Its work is 60 million ÷ 6,000 + 12 million ÷ 1,500 tokens per second =
+18,000 seconds, or 5 hours for one GPU and 2.5 for two. (Subtitles are short, so many fit into one pass. We assume 1,500 written tokens a second.) If one
+of the two fails, it is still ready by 06:00.
+
+**Sharing in space.** The H100 can be cut into two parts of 40 GB, each with 3 of its 7 calculating units and its own memory. Guard has a third of
+Writer's weights, so we assume that a whole GPU reads 18,000 tokens a second, and a part 7,700. The busiest hour brings 25 comments a second, 7,500 tokens. Two parts handle twice that. If one
+fails during breaking news, comments wait, which their class allows. ([GPUs for language models](../learn/generative-ai/gpus-and-distributed-training.mdx) compares the ways to share a GPU.)
+
+**The way of a request.** Tools call the gateway at a private address. There is no public one. The gateway runs three times on ordinary machines. The GPU machines accept connections from the gateway only, and can open them only to the weight store and the monitoring. They have no way to the internet.
+
+## The unpublished story is the secret
+
+The worst case is an embargoed report that appears elsewhere, or the name of a source.
+
+| Threat | What stops it |
+| --- | --- |
+| A protected text goes to the provider by mistake | A separate exit program holds the provider's key and accepts only the identity of the support chat. A label in the request cannot change that |
+| Prompts in logs, error reports or traces | Engines log numbers only. Memory dumps are switched off. Every night, a made-up story with a marked phrase is sent, and all logs are searched for it |
+| **One team learns what another has asked** | A story that was read before gets a faster first token, and that can be measured. The engine keeps read beginnings apart by a secret value for each team, and the investigation desk has one for each story |
+| Somebody calls the engine directly | The network allows only the gateway. The key of the engine is no substitute, because it protects only some of its addresses |
+| Exchanged or manipulated weights | Weights come only from our store, are checked against their fingerprint, and use a file format that cannot contain a program |
+| A tool in an endless loop | The share of the team is its limit |
+
+An operator can still reach the memory of a running GPU. Orbitell accepts this: three people have that right, for one hour at a time, and each use is recorded ([Identity and
+access](../learn/networking-and-security/identity-and-access-management.mdx)).
+
+## When a GPU disappears
+
+In a rush, a copy holds about 20 conversations. If its machine fails, their caches are gone. Nobody can repair that, so what matters is what each person sees:
+
+- **No token shown yet:** the gateway sends the request to another copy. The person waits a little longer.
+- **Text already on the screen:** the stream ends with `interrupted`. A silent restart could show a different text, because a model rarely writes the same
+  answer twice. With “continue”, the tool sends the partial answer along, and another copy goes on from there.
+
+| Failure | What users notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One GPU of Writer | About 20 interrupted answers | Seconds; the workbench is the fourth copy after 1 minute | Conversations on it |
+| Data center A | Two copies are left. Support goes to the provider, the newsroom just fits | Seconds, with less reserve | Conversations there |
+| The provider | Nothing, unless there is a rush | Not needed | None |
+| Weight store | Nothing. Copies restart from their local disks. No releases | Hours are fine | None |
+| Whole region | No assistant. All tools work without it | A day or more | Up to 1 hour of usage data |
+
+The last row is a decision: GPUs in a second region would double the largest bill, for tools that people can do without for a day.
+
+## Two waiting times, two budgets
+
+A new story of 8,000 tokens would block a copy for 1.3 seconds if it were read in one go, and everybody else's text would stand still. So the engine reads it in
+pieces of 500 tokens. A pass with a piece takes 83 + 20 = 103 ms, and one without takes 20.
+
+| Until the first token | New story | Further question |
+| --- | ---: | ---: |
+| Gateway: identity, size, choice of the copy | 15 ms | 15 ms |
+| Waiting for a place (19 of 20 wait less) | 300 ms | 300 ms |
+| Reading: 16 pieces, or 1 | 1,650 ms | 103 ms |
+| Way back to the screen | 25 ms | 25 ms |
+| **Sum** | **1,990 ms** | **443 ms** |
+
+While the story is read, the others get about 10 tokens a second instead of 25. Pieces of 250 tokens would make this
+dip smaller and the first token later. No setting is best for both, so the team chose with the editors, at a real screen.
+
+If further questions were not sent to the copy that knows the story, all 8,000 tokens would be new each time: 2 × 8,000 + 4 × 500 = 18,000 tokens a
+second, exactly what three copies can read when they write nothing. No answer would ever be written.
+
+### What breaks first at ten times the load
+
+594 GB of conversations would need 30 copies of Writer and one spare.
+
+1. **The supply of GPUs.** More than 30 machines cannot be ordered in the week when they are needed.
+2. **So the weights must shrink.** With 1 byte per parameter, they take 24 GB and leave 48 for conversations, twice as much. Then 15 copies and one spare are enough. This needs a
+   test with real tasks, above all with names and numbers.
+3. **Long stories disturb everybody.** At this size it is worth reading prompts and writing answers on separate GPUs.
+
+## A new machine comes too late
+
+Why not start more machines when it gets busy? Look at the clock:
+
+| Step | Time |
+| --- | ---: |
+| Get a machine with a GPU, **if there is one** | 420 s |
+| Fetch the program | 40 s |
+| Load 48 GB of weights from the store, at 1 GB per second | 48 s |
+| Start, and answer test questions | 30 s |
+| **Together** | **538 s, about 9 minutes** |
+
+Meanwhile, 3,200 requests arrive. So the design does not count on new machines:
+
+- **For the known rush** there are four copies from 06:00 on, not when it gets busy.
+- **For the sudden rush** there is borrowed room, then the provider, then refusal. These work within a second.
+- **For a broken machine** there is the workbench. The weights are already on its local disk, at 4 GB per second: 12 seconds to load, about one minute in all.
+- **For slow growth** a person orders machines. The signal is memory above 32% in a normal busiest hour. That looks harmless, but doubled, it fills three copies to 85%. Orbitell is at 31% already.
+
+The seven GPUs are reserved. AWS, for example, charges the normal price for a reservation, used or not.
+
+## A new version must show how much room it needs
+
+Teams use the name `writer`. Behind it stands a fixed version: weights, engine and settings. If one of them changes, it is a new version, because each can change
+answers, speed or memory.
+
+| Gate | Question | Stops the release if |
+| --- | --- | --- |
+| 1. On paper | How many bytes per token? Do conversations still fit? | Breaking news would fill three copies above 85% |
+| 2. Test tasks, on the workbench | Are the answers as good? | A must-pass case fails, or a team's score drops by more than 2 points |
+| 3. Load test, on the workbench | Yesterday's lengths, at the pace of breaking news | The first token or the text is too slow |
+| 4. Shadow | A copy of 1% of the real requests; nobody sees the answers | Errors, or answers twice as long |
+| 5. 5%, 25%, then 100% | Do people accept the answers? | More aborted or repeated requests |
+
+[AI evaluation](../learn/generative-ai/ai-evaluation.mdx) explains gate 2. Gate 1 needs only a calculator. It was missing at first, and the failure below is the reason why it exists.
+
+**The way back is prepared before the way forward.** Until a new version has survived one busiest hour, two of the four copies keep the old one. The weights of both are on every local disk. Going back means changing the shares in the gateway, in
+seconds.
+
+**The risky migration** is not a model but the driver, the program between the operating system and the GPU. It must fit the engine, and it can only be changed on an empty
+machine. So driver, engine and settings are tested as one package on the workbench. Then one machine a day is emptied and changed, never in the busiest hour.
+The way back is the old machine image, which is kept for two weeks.
+
+## What wakes somebody up
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **Time to first token, class “now”** | Under 1.5 s for 95 of 100 | Over 5 s for one minute |
+| Memory in use, for each copy | 31% in the busiest hour, 62% with breaking news | Over 85% for 5 minutes |
+| Gigabytes per conversation, for each team and version | 1.38 and 0.29 | 20% more than last week: message in working hours |
+| Conversations that the engine threw out and calculated again | 0 | More than 10 in a minute |
+| Refused requests, for each team | 0 | More than 1% |
+| Subtitles left at 04:00 | None | Any |
+
+The first row is the first alarm to build, because people feel it. The third finds the reason. “GPU use” is missing on purpose: one busy conversation can already push it close to 100%.
+
+## What a month costs, and when owning pays
+
+A machine with one H100 costs 8.60 dollars an hour at AWS in Frankfurt (list price without tax, December 2026, `p5.4xlarge`). A month has 730 hours.
+
+| Part | Calculation | USD a month |
+| --- | --- | ---: |
+| Seven GPU machines | 7 × 8.60 × 730 | 43,900 |
+| Gateway, storage, monitoring | Assumption | 2,000 |
+| Three people who build and run it | 3 × 9,000 (assumption) | 27,000 |
+| **Sum** | | **72,900** |
+
+Now the same work, bought. In the price file for the same region, a model of similar size, Qwen3 32B, costs 0.20 dollars for a million input tokens and 0.79 for a million output tokens. Finder is left out.
+
+| Work | Million tokens a day, in and out | USD a day |
+| --- | ---: | ---: |
+| Newsroom | 192 and 9.6 | 46.0 |
+| Support | 72 and 12 | 23.9 |
+| Subtitles | 60 and 12 | 21.5 |
+| Comments | 180 and 3 | 38.4 |
+| Archive | 20 and 2 | 5.6 |
+| **Sum** | **524 and 38.6** | **135, or 4,100 a month** |
+
+**The machines alone cost almost 11 times as much as the tokens.** There are two reasons:
+
+- **Empty hours.** All this work needs 19 GPU-hours a day, and Orbitell pays for 168. That is 11%.
+- **Cheap tokens.** Providers mix the load of thousands of customers, so their GPUs have few empty hours.
+
+### The point where owning pays
+
+One copy of Writer can answer 2 requests a second in our mix. In a full hour, that is 26.4 million tokens in and 2.16 million out. What would they cost at a provider?
+
+`share of the time that must be busy = price of the GPU-hour ÷ price of the tokens in a full hour`
+
+| If you replace a model at this price (in, out) | Tokens of a full hour | Busy share needed |
+| --- | ---: | ---: |
+| 0.20 and 0.79 (Qwen3 32B) | 6.99 | 123%: never |
+| 0.48 and 2.40 (Devstral 2, 123 billion parameters) | 17.86 | 48% |
+| 2.00 and 6.00 (Pixtral Large) | 65.76 | 13% |
+
+People are not included, so the real shares are higher. A cheaper machine lowers them: at 5.97 dollars, which AWS asks in London for machines booked in advance as a block, the first row needs 85%. So owning pays:
+
+- **Hardly**, if you run the same small model as the provider.
+- **Yes**, if a small model of your own, trained for your task, does the work of a large bought one, and it is busy for a good part of the day and night.
+- **Yes**, if you have a reason that is worth more than the difference.
+
+Orbitell has the third. Without the ban, everything could be bought, and the [simpler design](#a-simpler-design-buy-the-tokens) would do for about 10,600 dollars a month. So the ban costs about 62,000 a month. The management should
+know this number when the contracts come up again.
+
+**Who pays what?** Teams are charged by gigabyte-seconds, memory times duration, and not by requests. For Writer that gives the newsroom 77%, support 21% and the archive 2%. By
+requests, support would pay more than half.
+
+## A failure, step by step: the version that looked the same
+
+Version 8 of Writer has as many parameters as version 7, and its file has the same size. But its makers gave it 16 key-value heads instead of 8. Models with fewer of these heads save memory, and with more they often answer a little better. Both the
+answers and the speed passed all tests. This happened before gate 1 existed.
+
+<FlowPlayer scenario={caseGpuInference} />
+
+**Why did nobody see it?** One token now needs 327,680 bytes, twice as many. In a normal busiest hour that is 59 of 96 GB, harmless on every screen. The load test had used short
+questions. And the gateway was blind as well: its table still said 163,840, so it believed that the copies were half empty, and let everybody in.
+
+**What limited the damage?**
+
+- The alarm looked at what people feel, not at the calculated memory. It fired although the table was wrong.
+- Refusing and moving support stopped the growth. Without them, 3,900 requests would have been waiting at 10:15, the oldest for more than five minutes.
+- An empty GPU was there. With 94 of 96 GB in use, no copy could have been taken away for a restart.
+
+Still, for 100 seconds nobody was protected, and for four more minutes editors waited about 10 seconds for each answer.
+
+**What the design changed because of it:**
+
+- Gate 1: 118.8 GB on three copies would be 165% full. Today, version 8 stops on paper.
+- The gateway no longer has a table that people fill in. It asks each engine at the start how many bytes a token needs, and compares that with the measured use.
+- The topic key. Almost half of the queue at the alarm were repeats. Now a repeat replaces the first request at once.
+- Two copies keep the old version until a busiest hour has passed.
+
+And version 8? Its answers are better. It would need 118.8 ÷ 20.4 = 5.8 copies, so six and one spare, three GPUs more than today. **The better answers cost 18,800 dollars a month.** Now the newsroom can
+decide whether they are worth it.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| Someone uploads a book of 120,000 tokens | It needs 20 GB, almost a whole copy | A limit of 32,000 tokens for each request; longer texts are divided or run at night |
+| The provider refuses the overflow | Support stands still in the worst minute | An agreed limit above the 420,000 tokens a minute of a rush, and a test with real questions every week |
+| After an update, the engine cannot use its cache of known beginnings | Three times as many tokens to read, first tokens become late | The share of known beginnings is measured at gate 3 |
+
+## A simpler design: buy the tokens
+
+Without the contracts, Orbitell would not own a single GPU:
+
+```mermaid title="The simpler design: a gateway and two providers"
+flowchart TB
+  T["Tools of six teams"] --> G["Gateway:<br/>identity, limits, usage"]
+  G -->|"normal way"| P["Provider in the EU"]
+  G -->|"if it fails"| Q["Second provider,<br/>tested with the same tasks"]
+  G --> U[("Usage by team,<br/>no texts")]
+```
+
+The classes, the limits for each team, the topic key and the test tasks stay. Copies, night schedule and drivers are gone. With half a person instead of three, a month costs about 4,100 + 2,000 + 4,500 = 10,600 dollars, a seventh.
+
+It is the better choice for almost every company whose texts may go to a provider under contract. What you give up: the provider decides when a version ends, and in a rush its limits
+apply.
+
+**Between the two** lies a rented endpoint: the provider runs the GPUs, and you bring the weights. You still pay for each hour, so the calculation above stays the same. It fits a team that has its own model and nobody for the night.
+
+### The answer to the exercise
+
+The shop in the exercise [Design a GPU inference cluster](../practice/design-exercises/gpu-inference-cluster.md) has 19,000 calls a day. Try it first.
+
+<details>
+<summary>Should the shop own GPUs?</summary>
+
+In a burst it needs 4,817 tokens a second. That is 1.4 GPUs at 70% load, so two. The 16 conversations take only 6.4 of 56 GB. Two data centers need one GPU each anyway, and these two are 6.7% busy. At the prices of the exercise, they cost
+**54 times** as much as the tokens. Even a GPU that is always full would cost 3.6 times as much.
+
+So the shop keeps buying. What would change that: a rule that texts must stay inside, a model of its own that wins the test, or enough work for the nights. If it builds
+the cluster one day, the provider stays as the second way, for every call and not only for some.
+
+</details>
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Where the models run | Own GPUs, overflow to a provider | Only bought tokens | Contracts forbid it for most texts | The contracts change |
+| Who owns the GPUs | One platform | Each team its own | 7 instead of 12, and one way to release | A team fills its own GPUs day and night |
+| What is shared out | Gigabytes of memory | Requests, or tokens per minute | Memory is full first | Weights shrink, and reading becomes the limit |
+| Where people wait | In the gateway, 10 s at most | In the engine, as long as it takes | Only the gateway knows teams and classes | The engine can do both reliably |
+| Reserve for a rush | Fixed copies, others step aside | New machines on demand | They take 9 minutes and may not exist | Machines start in seconds |
+| Night | Other models on the same GPUs | A GPU for each model | The work fits into the empty hours | It needs more than 14 GPU-hours |
+| Size of the weights | 2 bytes | 1 byte | Not yet tested with names and numbers | The test passes: one GPU less |
+| Second region | None | GPUs waiting there | Tools work without the assistant | A tool cannot do without it any more |
+
+## Your turn
+
+**1. The test shows that Writer with 1 byte per parameter is just as good. What changes?**
+
+<details>
+<summary>One possible answer</summary>
+
+The weights take 24 GB, so 72 − 24 = 48 GB remain on each GPU. Breaking news needs 59.4 ÷ (48 × 0.85) = 1.5, so two copies and one spare. That is **one GPU less, 6,300 dollars a month**.
+
+But check the other limits. If one of three copies fails, the other two must read 3,000 new tokens a second each. That is half of what a copy can read, and it leaves less time for writing. Only a load test can tell.
+
+You could also keep four copies and offer version 8, which needs twice the cache: 118.8 GB on three copies with 144 GB is 83%. It fits.
+
+</details>
+
+**2. The newsroom wants to ask questions about whole investigation files, 60,000 tokens each. Ten people work on this at the same time.**
+
+<details>
+<summary>One possible answer</summary>
+
+One conversation needs 60,000 × 163,840 bytes = 9.8 GB. Only two fit on a copy, so ten need five copies. This would more than double Writer.
+
+First ask what they need. Usually it is a few passages, so a search that finds them and sends 6,000 tokens is enough ([Retrieval](../learn/generative-ai/rag-fundamentals.mdx)). For the rest, one copy with a queue of its own could take two people at a time.
+
+</details>
+
+**3. The support chat is to become a product for other publishers, with 20 times as many questions. Does it stay on the platform?**
+
+<details>
+<summary>One possible answer</summary>
+
+No longer for free. A rush would need 12.6 × 20 = 252 GB, 12.4 copies at 85%, so 13 more GPUs, about 82,000 dollars a month. The tokens would cost 24 × 20 = 480 dollars a day, about 14,500 a month.
+
+These texts are not protected, so buy them. The argument “the room is there anyway” holds only as long as the room is there. Other companies' texts on the same machines as unpublished stories are a second reason
+to separate them.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026. The figures of the failure come from a small simulation written for this page.
+
+- NVIDIA, [H100](https://www.nvidia.com/en-us/data-center/h100/): memory and its speed. NVIDIA, [supported MIG profiles](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/supported-mig-profiles.html): two parts with 40 GB and 3 of 7 units each.
+- Mistral AI, [configuration of Mistral Small 3.2](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/raw/main/config.json): 40 layers, 8 key-value heads, 128 numbers in each.
+- Joshua Ainslie and others, [GQA](https://arxiv.org/abs/2305.13245), 2023: the number of key-value heads as a choice between memory and quality.
+- Woosuk Kwon and others, [PagedAttention](https://arxiv.org/abs/2309.06180), 2023: memory in small blocks.
+- vLLM documentation: [optimization](https://docs.vllm.ai/en/latest/configuration/optimization/) (reading in pieces, throwing out conversations when memory is full), [engine
+  arguments](https://docs.vllm.ai/en/latest/configuration/engine_args/) (order of arrival as the default), [prefix
+  caching](https://docs.vllm.ai/en/latest/design/prefix_caching/) (secret value against measuring times), [metrics](https://docs.vllm.ai/en/latest/usage/metrics/) (waiting, memory in use, first token) and
+  [security](https://docs.vllm.ai/en/latest/usage/security/) (what the key does not protect).
+- Amazon Web Services: [P5 machines](https://aws.amazon.com/ec2/instance-types/p5/), [price of EC2 on demand](https://aws.amazon.com/ec2/pricing/on-demand/), [price file of Bedrock for
+  Frankfurt](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrock/current/eu-central-1/index.json) of 28 December 2026, [billing of capacity
+  reservations](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/capacity-reservations-pricing-billing.html) and [price of booked blocks](https://aws.amazon.com/ec2/capacityblocks/pricing/).

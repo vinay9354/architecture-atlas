@@ -11,7 +11,7 @@ that predicts when a parcel arrives, for an invented shop with twelve carriers. 
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** For a long time, the first layers of deep networks hardly learned anything. Why? Calculate what is left
 of the signal after eight sigmoid layers. What does ReLU change?
@@ -82,7 +82,7 @@ parallelism. Before either of them, try one larger machine.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** A model shall predict which customers will leave next month. In the test it is excellent, in real use
 poor. The rows were shuffled before they were divided, each customer appears in several months, and one column
@@ -156,7 +156,7 @@ total hides that. The limits were chosen before the result was known, and must n
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** A shop gets 300 photos of damaged parcels a day and wants to sort them into five kinds of damage. It
 has 2,000 photos that people have already sorted. Which way do you choose?
@@ -235,6 +235,6 @@ it has shown itself.
 
 ## Scoring yourself
 
-- 10 to 12 explained without opening the answers: see how such a model decides within milliseconds in [Case study 13: Real-time fraud detection pipeline](../../case-studies/real-time-fraud-detection-pipeline.md).
+- 10 to 12 explained without opening the answers: see how such a model decides within milliseconds in [Real-time fraud detection pipeline](../../case-studies/real-time-fraud-detection-pipeline.md).
 - 6 to 9: read the lessons behind the answers you missed. Then calculate the two tables in [When a model gets worse](../../learn/ai-and-machine-learning/model-drift.mdx) and [Releasing a new model safely](../../learn/ai-and-machine-learning/mlops.mdx) again on paper.
 - Under 6: start with [From a business question to a model in use](../../learn/ai-and-machine-learning/ml-lifecycle.mdx) and [Testing a model honestly](../../learn/ai-and-machine-learning/testing-a-model.mdx), and come back to [How neural networks learn](../../learn/ai-and-machine-learning/deep-learning.mdx) after that.

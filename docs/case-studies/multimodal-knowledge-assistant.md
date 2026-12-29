@@ -1,7 +1,6 @@
 ---
-title: "Case study 24: Multimodal knowledge assistant using text, documents, and images"
+title: Multimodal knowledge assistant
 description: "Fenwright Manufacturing gives field technicians a cited assistant over manuals, tables, diagrams, and phone photos, with verbatim safety values, offline packs, and access by product line and contract."
-sidebar_label: "Case study 24: Multimodal knowledge assistant"
 level: advanced
 minutes: 90-120
 checked: 2026-12-05
@@ -14,11 +13,11 @@ checked: 2026-12-05
 > work where there is no signal, and partners may only see the product lines they are certified for.
 
 The case follows the [design method](../learn/system-design/design-method.mdx) and builds on
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx),
-[Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx),
-[Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
-[Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.mdx), and
-[case study 16](./enterprise-document-rag-with-access-control.md), whose access-control design
+[Ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx),
+[Embeddings and vector search](../learn/generative-ai/embeddings-and-vector-indexes.mdx),
+[Retrieval and reranking](../learn/generative-ai/retrieval-and-reranking.mdx),
+[RAG for harder questions](../learn/generative-ai/advanced-rag-patterns.mdx), and
+[Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx), whose access-control design
 it reuses. Every number is a labelled **Fenwright assumption** or arithmetic from one. Image token
 counts are a symbolic assumption because providers compute them differently by model version.
 Cost units (CU) are illustrative, not prices.
@@ -162,7 +161,7 @@ assumption to re-measure whenever the model version changes.
 Option C. The rule in one sentence: **retrieve with every modality, but answer safety-critical
 questions only with text and table cells that a validator can check against the cited region**.
 
-**Figure 1 — System context (C4 level 1).** The assistant connects technicians' devices to
+**Figure 1: System context (C4 level 1).** The assistant connects technicians' devices to
 Fenwright's documents, work orders, and a hosted multimodal model.
 
 ```mermaid title="System context (C4 level 1)"
@@ -185,7 +184,7 @@ flowchart TB
 How to read it: the DMS stays the source of truth; the assistant only reads from it. The gateway
 is the single path to a model, so C-3's display-only rule can be enforced in one place.
 
-**Figure 2 — Containers (C4 level 2).** Ingestion builds three kinds of records; the orchestrator
+**Figure 2: Containers (C4 level 2).** Ingestion builds three kinds of records; the orchestrator
 retrieves across them and routes safety-critical questions through a stricter path.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -225,10 +224,10 @@ validators read the same metadata, so a citation and its checks always refer to 
 ### Ingestion of PDFs with tables and diagrams
 
 The pipeline follows the stages of
-[Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx);
+[Ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx);
 the multimodal parts are what this case adds.
 
-**Figure 3 — Ingestion pipeline.** Each page becomes text blocks, tables, and figures, each with
+**Figure 3: Ingestion pipeline.** Each page becomes text blocks, tables, and figures, each with
 a region and a confidence; nothing below the confidence bar can feed a safety-critical answer.
 
 ```mermaid title="Ingestion pipeline"
@@ -279,11 +278,11 @@ photo's part and the work order's asset disagree, the orchestrator asks before a
 ### Retrieval and citation of a page region
 
 1. **Filter first:** entitlements (product line, contract), then applicability (model, serial,
-   current revision), as in [case study 16](./enterprise-document-rag-with-access-control.md).
+   current revision), as in [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx).
 2. **Search three ways:** hybrid text search (keyword plus dense) over text and table rows; caption
    search over figures; image-vector search with the photo, if any.
 3. **Fuse and rerank** with reciprocal rank fusion and a cross-encoder over text and captions (see
-   [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx)).
+   [Retrieval and reranking](../learn/generative-ai/retrieval-and-reranking.mdx)).
 4. **Compose:** text and table rows go into the prompt as text with their region ids; at most two
    figure crops go in as images when the question is about a diagram; the answer must cite region
    ids, which the app renders as highlighted boxes on page images.
@@ -324,7 +323,7 @@ never trusted as a specification without a deterministic check against the sourc
 - **Low bandwidth.** Answers stream as text first; region crops (tens of kilobytes) load before
   full pages; photos upload downscaled.
 
-**Figure 4 — Deployment.** One cloud region for services and stores; packs delivered through a
+**Figure 4: Deployment.** One cloud region for services and stores; packs delivered through a
 content delivery network with short-lived signed links.
 
 ```mermaid title="Deployment"
@@ -370,7 +369,7 @@ cited regions and an escalation offer.
 
 ### Happy path: a photo and a torque question
 
-**Figure 5 — A technician photographs a pump and asks for the impeller nut torque.** The photo
+**Figure 5: A technician photographs a pump and asks for the impeller nut torque.** The photo
 narrows the manual; the value comes from a table cell, not from the model.
 
 ```mermaid title="A technician photographs a pump and asks for the impeller nut torque"
@@ -402,7 +401,7 @@ orchestrator; the model wrote only the framing. Manual PX-40 revision F applies 
 
 ### Failure path: a scanned manual with bad OCR
 
-**Figure 6 — A 1998 compressor manual whose clearance table cannot be read reliably.** The page
+**Figure 6: A 1998 compressor manual whose clearance table cannot be read reliably.** The page
 is still found and shown; its numbers are never quoted until a person verifies them.
 
 ```mermaid title="A 1998 compressor manual whose clearance table cannot be read reliably"
@@ -433,7 +432,7 @@ checked up front.
 
 ### Failure path: a photo of the wrong part
 
-**Figure 7 — The photo shows a seal kit from a different pump model than the work order.** The
+**Figure 7: The photo shows a seal kit from a different pump model than the work order.** The
 assistant asks rather than guessing which one is wrong.
 
 ```mermaid title="The photo shows a seal kit from a different pump model than the work order"
@@ -464,7 +463,7 @@ service data team, because the asset record may be the thing that is wrong.
 
 ### Failure path: an outdated manual revision
 
-**Figure 8 — Revision G of the PX-40 manual changes a torque value.** The new revision must win
+**Figure 8: Revision G of the PX-40 manual changes a torque value.** The new revision must win
 online, offline, and in answers already given.
 
 ```mermaid title="Revision G of the PX-40 manual changes a torque value"
@@ -518,7 +517,7 @@ Index rebuilds write a new index version and swap an alias, so a half-built inde
   `ai_processing`. Employees are entitled by role and region; partners by certification per product
   line (C-4); customer-specific documents only while the user holds an active work order under that
   contract, plus 7 days (assumption). Filters apply **before** ranking; canary documents per label
-  combination test NFR-2 continuously. Patterns: [case study 16](./enterprise-document-rag-with-access-control.md).
+  combination test NFR-2 continuously. Patterns: [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx).
 - **Display-only content (C-3).** Regions with `ai_processing = false` are returned as citations
   and images but stripped from the prompt by the orchestrator, and the gateway rejects prompts that
   carry their region ids (a second check).
@@ -689,9 +688,9 @@ quote checkable values; Fenwright uses it only as a fallback for unverified page
 
 ## Related topics
 
-- **Before:** [Document ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx); [Embeddings and vector indexes](../learn/generative-ai/embeddings-and-vector-indexes.mdx); [RAG fundamentals](../learn/generative-ai/rag-fundamentals.mdx); [LLM fundamentals](../learn/generative-ai/llm-fundamentals.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
-- **Alongside:** [Advanced RAG patterns](../learn/generative-ai/advanced-rag-patterns.mdx); [Retrieval, hybrid search, and reranking](../learn/generative-ai/retrieval-and-reranking.mdx); [RAG platform components](../learn/generative-ai/rag-platform-components.mdx); [Case study 16: enterprise document RAG with access control](./enterprise-document-rag-with-access-control.md); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Case study 22: model-serving platform on Kubernetes](./model-serving-platform-on-kubernetes.md); [Case study 23: LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Exercise: enterprise RAG](../practice/design-exercises/enterprise-rag.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
-- **Next:** [Advanced AI architectures](../learn/generative-ai/reasoning-models.mdx):
+- **Before:** [Ingestion and chunking](../learn/generative-ai/document-ingestion-and-chunking.mdx); [Embeddings and vector search](../learn/generative-ai/embeddings-and-vector-indexes.mdx); [Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx); [How a language model works](../learn/generative-ai/llm-fundamentals.mdx); [Identity and access management](../learn/networking-and-security/identity-and-access-management.mdx).
+- **Alongside:** [RAG for harder questions](../learn/generative-ai/advanced-rag-patterns.mdx); [Retrieval and reranking](../learn/generative-ai/retrieval-and-reranking.mdx); [Access rights and cost in a RAG system](../learn/generative-ai/rag-platform-components.mdx); [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx); [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [GPU inference platform](./model-serving-platform-on-kubernetes.mdx); [LLM evaluation and observability platform](./llm-evaluation-and-observability-platform.md); [Exercise: enterprise RAG](../practice/design-exercises/enterprise-rag.md); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx).
+- **Next:** [Reasoning models and thinking longer](../learn/generative-ai/reasoning-models.mdx):
   on-device and small models for offline use.
 
 ## References

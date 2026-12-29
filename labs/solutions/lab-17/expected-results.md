@@ -31,8 +31,8 @@ Answers:
    embedding model's dimension is fixed by the model and does not depend on your documents.
 3. Each vector has 49.7 non-zero values on average out of 810 positions, about 6%: that is what
    sparse means, and why the index stores `{feature: weight}` dictionaries instead of 810 numbers.
-4. Dense size by hand: `28 × 810 × 4 = 90,720` bytes. The topic page's AtlasMart estimate is the
-   same formula at real scale: `34,000 × 1,024 × 4 ≈ 139 MB`.
+4. Dense size by hand: `28 × 810 × 4 = 90,720` bytes. The same formula at
+   a more realistic size, 34,000 chunks with 1,024 numbers each: `34,000 × 1,024 × 4 ≈ 139 MB`.
 
 ## Step 2 — The demo questions
 

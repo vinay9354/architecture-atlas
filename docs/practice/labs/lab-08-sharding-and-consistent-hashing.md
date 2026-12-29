@@ -21,13 +21,13 @@ a single hot key.
 
 ## Concepts practiced
 
-- Hash partitioning and why `hash mod N` makes resizing expensive
-  ([Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx)).
-- Consistent hashing, virtual nodes, and rendezvous (highest random weight) hashing, the placement
-  choices behind the [distributed cache exercise](../design-exercises/distributed-cache.md).
+- Why `hash mod N` makes resizing expensive, and what consistent hashing, virtual nodes, and
+  rendezvous (highest random weight) hashing do about it
+  ([Consistent hashing](../../learn/system-design/consistent-hashing.mdx)).
+- The placement choice in the [distributed cache exercise](../design-exercises/distributed-cache.md).
 - Measuring load spread with max/mean and the coefficient of variation.
 - Hot keys: why even placement of keys is not even placement of load
-  ([Caching architecture](../../learn/data/caching.mdx) covers the cache-side fixes).
+  ([Cache tiers and hot keys](../../learn/system-design/cache-tiers-and-hot-keys.mdx) shows the ways out).
 
 ## Prerequisites
 
@@ -58,12 +58,12 @@ Free, and safe to run: only this machine, no network, no account. Files are writ
    `measure.py` (about 200 lines) generates the shipment IDs, runs the three experiments, and prints
    one table per experiment.
 
-The AtlasMart framing, as a lab assumption: AtlasMart's Status Cache is one Redis node today with a
+A story for the numbers: AtlasMart's Status Cache is one Redis node today with a
 working set of about 1.8 GB for 300,000 shipments in transit. Suppose it outgrew one node and was
 split across 10 cache nodes. The lab answers what happens to cached entries when an eleventh node is
 added, and whether shipments and reads spread evenly across the 10.
 
-**Figure 1 — Three answers to "which node owns this shipment?"** All three schemes start from the
+**Figure 1: Three answers to "which node owns this shipment?"** All three schemes start from the
 same stable hash; they differ in what else they look at.
 
 ```mermaid title="Three answers to 'which node owns this shipment?'"
@@ -83,7 +83,7 @@ an answer only where the new node's point or score wins.
 
 ## Exercise
 
-### Step 1 — Try the three schemes by hand
+### Step 1: Try the three schemes by hand
 
 From the lab folder:
 
@@ -100,7 +100,7 @@ Each scheme names an owner for each ID. Run the command twice: the answers do no
 `bisect` over the sorted list of points, with a wrap-around to the first point at the top of the
 circle.
 
-### Step 2 — Measure how many keys move
+### Step 2: Measure how many keys move
 
 ```bash
 python3 measure.py --keys 100000 --nodes 10 --seed 8
@@ -113,7 +113,7 @@ Look at table A. Questions to answer in writing:
 3. Removing node-9 from the ring moved more than 10% of keys. Which node's property explains the
    exact number?
 
-### Step 3 — Shrink the cluster and the virtual nodes
+### Step 3: Shrink the cluster and the virtual nodes
 
 ```bash
 python3 measure.py --nodes 4 --vnodes 10
@@ -123,13 +123,13 @@ Predict first: with 4 nodes, what should a join move under each scheme? Then com
 with the theory. A ring with few points per node is still minimal (only the new node gains keys),
 but the new node can land on small arcs and take much less than its fair share, or much more.
 
-### Step 4 — Measure spread against virtual nodes
+### Step 4: Measure spread against virtual nodes
 
 Return to table B from Step 2. For the ring, compare the measured `cv` with the `~1/sqrt(vnodes)`
 column. Then answer: going from 100 to 200 virtual nodes, how much did the spread improve, and what
 did it cost? (Hint: the ring now has 2,000 points to search instead of 1,000.)
 
-**Figure 2 — Spread of keys per node on the ring.** Measured coefficient of variation (bars) and
+**Figure 2: Spread of keys per node on the ring.** Measured coefficient of variation (bars) and
 the 1/√v approximation (line) from the sample run, 100,000 keys on 10 nodes.
 
 ```mermaid title="Spread of keys per node on the ring"
@@ -144,7 +144,7 @@ xychart-beta
 How to read it: each tenfold increase in virtual nodes cuts the spread by about √10 ≈ 3.2; the
 last doubling buys much less than the first steps.
 
-### Step 5 — Add hot keys
+### Step 5: Add hot keys
 
 Table C uses the 200-vnode ring, the most even one. It compares the busiest node's share of keys
 with its share of reads in three scenarios: uniform reads, 1% of keys taking 30% of reads evenly,
@@ -157,7 +157,7 @@ python3 measure.py --zipf 1.2
 Questions: why does the even hot set barely change the busiest node, while the Zipf hot set does?
 What fraction of an average node's read load does the single hottest key carry?
 
-### Step 6 — See why the hash must be stable
+### Step 6: See why the hash must be stable
 
 ```bash
 python3 -c 'print(hash("SHP-0000000042"))'
@@ -315,4 +315,3 @@ node to 1.3× the mean read load while its key count stays at 1.08×.
 | [Python `hashlib` documentation](https://docs.python.org/3/library/hashlib.html) and [`bisect` documentation](https://docs.python.org/3/library/bisect.html) | Official documentation | 2026-11-20 |
 | [Python command line and environment: `PYTHONHASHSEED`](https://docs.python.org/3/using/cmdline.html) | Official documentation (hash randomization) | 2026-11-20 |
 | Martin Kleppmann, *Designing Data-Intensive Applications*, O'Reilly, 2017, chapter 6 (Partitioning) | Book | 2026-11-20 |
-| [Scaling, partitioning, and replication](../../learn/distributed-systems/partitioning-and-replication.mdx) — this site | Topic page | 2026-11-20 |

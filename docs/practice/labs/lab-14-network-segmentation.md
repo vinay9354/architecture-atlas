@@ -12,7 +12,7 @@ checked: 2026-11-21
 ## Goal and expected result
 
 You will run a small simulator of one availability zone of AtlasMart's production network, using the
-zone-a subnets from the [address plan](../../learn/networking-and-security/cloud-network-plan.mdx):
+zone-a subnets of its address plan ([Planning a cloud network](../../learn/networking-and-security/cloud-network-plan.mdx)):
 public `10.10.0.0/22`, private-app `10.10.16.0/20`, and private-data `10.10.32.0/22`. Hosts in those
 subnets try to open TCP connections; the simulator evaluates each packet against **security groups**
 (stateful, attached to interfaces) and **network ACLs** (stateless, attached to subnets) and prints a
@@ -25,17 +25,19 @@ and why rules that reference security groups survive scaling where rules by CIDR
 ## Concepts practiced
 
 - Segmentation, security groups, network ACLs, ephemeral ports, and control placement
-  ([Network security architecture](../../learn/networking-and-security/network-security.mdx)).
-- Trust boundaries, least privilege, and defense in depth, and STRIDE finding T6 (a compromised
-  Webhook Ingestor must not reach the database) from
-  [Security principles and threat modeling](../../learn/networking-and-security/threat-modeling.mdx).
-- CIDR containment and subnet planning from
-  [Networking fundamentals](../../learn/networking-and-security/ip-routing-and-dns.mdx).
+  ([Firewalls and segmentation](../../learn/networking-and-security/network-security.mdx)).
+- Least privilege and defense in depth
+  ([Principles of secure design](../../learn/networking-and-security/secure-design-principles.mdx)). The lab
+  enforces one result of [Threat modeling](../../learn/networking-and-security/threat-modeling.mdx): a program
+  that receives messages from outside, here the Webhook Ingestor, has no way to the database.
+- Which addresses belong to a range, from
+  [IP addresses, subnets and routes](../../learn/networking-and-security/ip-routing-and-dns.mdx).
 
 ## Prerequisites
 
-- Knowledge: CIDR notation; what a TCP connection, a port, and a client's source port are
-  ([Transport and application protocols](../../learn/networking-and-security/protocols.mdx)).
+- Knowledge: CIDR notation; how a TCP connection is opened
+  ([How TCP works](../../learn/networking-and-security/how-tcp-works.mdx)). A connection has a port on each side:
+  the server's is fixed, such as 5432, and the client picks a free high one, its source port.
 - Completed labs: none required.
 
 ## Tools and versions
@@ -80,7 +82,7 @@ The simulated zone, all of it lab assumptions built on the AtlasMart address pla
 In AtlasMart's real design the public subnets hold only load balancer nodes and the services run in
 Kubernetes; the lab uses virtual-machine-style hosts so each tier has one interface to reason about.
 
-**Figure 1 — The order in which the simulator checks each connection.** The request crosses four
+**Figure 1: The order in which the simulator checks each connection.** The request crosses four
 checks; the response crosses two NACL checks and two automatic security-group passes.
 
 ```mermaid title="The order in which the simulator checks each connection"
@@ -100,7 +102,7 @@ remember the connection; NACLs appear twice each and remember nothing, so E and 
 
 ## Exercise
 
-### Step 1 — Experiment a: the flat network
+### Step 1: Experiment a: the flat network
 
 ```bash
 python3 segmentation_sim.py flat --rules
@@ -112,7 +114,7 @@ flow-log lines: the interface that logged it, source and destination with ports,
 and `by=` the checks the packet passed or the rule that rejected it. Note that `web-1`, the host an
 attacker would compromise first because it faces the internet, reaches the database.
 
-### Step 2 — Experiment b: segmented with security groups
+### Step 2: Experiment b: segmented with security groups
 
 ```bash
 python3 segmentation_sim.py segmented --rules
@@ -125,7 +127,7 @@ Now `sg-web` accepts 443 from anywhere, `sg-app` and `sg-ingest` accept 8080 onl
 2. Why is `ingest-1 -> db-1:5432` rejected even though `ingest-1` is in the same subnet as `app-1`?
 3. The response lines say `sg-db tracked`. Why does `sg-db` need no outbound rule for the reply?
 
-### Step 3 — Experiment c: a NACL that forgets the ephemeral ports
+### Step 3: Experiment c: a NACL that forgets the ephemeral ports
 
 ```bash
 python3 segmentation_sim.py nacl --rules
@@ -139,7 +141,7 @@ in the `data-broken` phase: both are on `eni-db-1`. What does the pair tell an o
 the client's error ("connection timed out") does not? Compare with the `data-fixed` phase, where
 outbound rule 100 allows TCP 1024-65535.
 
-### Step 4 — Experiment d: CIDR versus group references when the tier scales
+### Step 4: Experiment d: CIDR versus group references when the tier scales
 
 ```bash
 python3 segmentation_sim.py scale
@@ -151,7 +153,7 @@ subnet), `app-2` (new subnet `10.10.48.0/20`), and `ingest-1` try to reach the d
 3 × 3 table of outcomes and explain the two different ways the CIDR rule is wrong, and why the third
 phase still fails for `app-2`.
 
-### Step 5 — Change the seed
+### Step 5: Change the seed
 
 ```bash
 python3 segmentation_sim.py all --seed 1
@@ -228,8 +230,7 @@ Nothing to stop. Delete `results.json` if you created it. If you ran the optiona
 2. Add egress rules to `sg-db` that allow nothing (replace the default allow-all). Do any flows break?
    Why not, and what would an egress rule on the database protect against?
 3. Fix the third phase of Step 4 two ways: add a NACL rule for `10.10.48.0/20`, or change the address
-   plan so both app subnets fall under one summary. Which is better, given the plan in the networking
-   page?
+   plan so both app subnets fall under one summary. Which is better, given the address plan?
 4. Add a `ping` (ICMP) flow type and show the AWS flow-log example's pattern for ICMP.
 
 ## Solution and hints
@@ -274,9 +275,8 @@ a shared network can reach any port.
 
 :::note[Not executed]
 
-Docker Engine was installed but not running when this lab was written, so none of the commands
-below were run by the author. The expected results are predictions from the Compose
-documentation; the smoke test only parses the file. Please report the actual results.
+The commands below were not run for this lab. The expected results are predictions from the
+Compose documentation; the smoke test only parses the file.
 
 :::
 
@@ -303,16 +303,16 @@ an internet address from `db` should fail because the data network is internal.
   record traffic at each interface it passes, aggregate packets over an interval, and do not say
   which rule decided.
 - Hosts are virtual-machine style. In Kubernetes, pods usually share their node's security group,
-  so workload-level separation needs NetworkPolicy or per-pod groups (see the network security page).
+  so workload-level separation needs NetworkPolicy or per-pod groups.
 
 ## References
 
 | Source | Type | Checked |
 |---|---|---|
-| [Control subnet traffic with network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html) — AWS | Official documentation (rule order, statelessness, evaluated only at subnet boundaries) | 2026-11-21 |
-| [Custom network ACLs, including ephemeral ports](https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html) — AWS | Official documentation (1024-65535 recommendation) | 2026-11-21 |
-| [Security groups](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html) — AWS | Official documentation | 2026-11-21 |
-| [Flow log record examples](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html) — AWS | Official documentation (ACCEPT then REJECT for a NACL without a return rule) | 2026-11-21 |
-| [IP sysctl: `ip_local_port_range`](https://docs.kernel.org/networking/ip-sysctl.html) — Linux kernel documentation | Official documentation (default 32768-60999) | 2026-11-21 |
-| [Compose file reference: networks](https://docs.docker.com/reference/compose-file/networks/) — Docker | Official documentation (`internal`) | 2026-11-21 |
-| [`ipaddress` module](https://docs.python.org/3/library/ipaddress.html) — Python documentation | Official documentation | 2026-11-21 |
+| [Control subnet traffic with network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html), AWS | Official documentation (rule order, statelessness, evaluated only at subnet boundaries) | 2026-11-21 |
+| [Custom network ACLs, including ephemeral ports](https://docs.aws.amazon.com/vpc/latest/userguide/custom-network-acl.html), AWS | Official documentation (1024-65535 recommendation) | 2026-11-21 |
+| [Security groups](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html), AWS | Official documentation | 2026-11-21 |
+| [Flow log record examples](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-records-examples.html), AWS | Official documentation (ACCEPT then REJECT for a NACL without a return rule) | 2026-11-21 |
+| [IP sysctl: `ip_local_port_range`](https://docs.kernel.org/networking/ip-sysctl.html), Linux kernel documentation | Official documentation (default 32768-60999) | 2026-11-21 |
+| [Compose file reference: networks](https://docs.docker.com/reference/compose-file/networks/), Docker | Official documentation (`internal`) | 2026-11-21 |
+| [`ipaddress` module](https://docs.python.org/3/library/ipaddress.html), Python documentation | Official documentation | 2026-11-21 |

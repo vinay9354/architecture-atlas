@@ -5,7 +5,7 @@ different counts on different models, languages, and identifiers. Here one token
 characters, rounded up, so the lab needs no model and gives the same numbers everywhere. Use the
 target model's own token counter, or the usage figures the provider returns, in a real system.
 
-Cost is in cost units (CU) at the course's ILLUSTRATIVE rates, not real prices:
+Cost is in cost units (CU) at ILLUSTRATIVE rates, not real prices:
 p_in = 0.5 CU and p_out = 2 CU per million tokens.
 """
 import math
@@ -16,7 +16,7 @@ CHARS_PER_TOKEN = 4
 P_IN_CU_PER_MILLION = 0.5               # illustrative, not a price
 P_OUT_CU_PER_MILLION = 2.0              # illustrative, not a price
 
-# Per-task limits from the AtlasMart agent assumptions
+# Per-task limits (lab assumptions)
 MAX_MODEL_CALLS = 8
 MAX_TOOL_CALLS = 12
 MAX_TOTAL_TOKENS = 30_000

@@ -1,5 +1,5 @@
 ---
-title: "Case study 23: LLM evaluation and observability platform"
+title: LLM evaluation and observability platform
 description: "Quillmark Software builds one platform to evaluate its in-product AI features before release and to monitor them in production, with judge calibration, release gates, and tenant-safe prompt logging."
 level: advanced
 minutes: 90-120
@@ -17,8 +17,8 @@ checked: 2026-12-05
 
 The case applies [AI evaluation](../learn/generative-ai/ai-evaluation.mdx),
 [AI observability](../learn/generative-ai/ai-observability.mdx),
-[AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx),
-[RAG platform components](../learn/generative-ai/rag-platform-components.mdx), and
+[AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx),
+[Access rights and cost in a RAG system](../learn/generative-ai/rag-platform-components.mdx), and
 [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx), following the
 [design method](../learn/system-design/design-method.mdx). Every number is a labelled
 **Quillmark assumption** (Q-n) or arithmetic from one; token rates and cost units are illustrative,
@@ -160,7 +160,7 @@ Option C. The rule in one sentence: **operational telemetry is for everyone and 
 content; content lives in one restricted store; every quality number carries the versions that
 produced it.**
 
-**Figure 1 — System context (C4 level 1).** The platform sits between Quillmark's AI features,
+**Figure 1: System context (C4 level 1).** The platform sits between Quillmark's AI features,
 their users, and the people who judge quality.
 
 ```mermaid title="System context (C4 level 1)"
@@ -186,7 +186,7 @@ flowchart TB
 How to read it: the judge is just another gateway client, so its tokens, region, and no-retention
 terms are the same as production's, and its cost shows up under the feature `evaluation`.
 
-**Figure 2 — Containers (C4 level 2).** Two halves, offline and online, share datasets, scorers, and
+**Figure 2: Containers (C4 level 2).** Two halves, offline and online, share datasets, scorers, and
 the quality store.
 
 ```mermaid title="Containers (C4 level 2)"
@@ -232,7 +232,7 @@ metrics to the existing backends (not drawn).
   30-day expiry, reads only by named roles with a ticket, every read audited.
 - **Sampler and review queue:** picks traces for judging and review (FR-6) and creates cases (FR-7).
 
-**Figure 3 — Deployment.** One stack per region; nothing customer-related crosses regions.
+**Figure 3: Deployment.** One stack per region; nothing customer-related crosses regions.
 
 ```mermaid title="Deployment"
 flowchart TB
@@ -262,7 +262,7 @@ tenant's region; only aggregates (counts, means per feature and version) cross t
 
 ### Happy path: a prompt change through the release gate
 
-**Figure 4 — A Q&A prompt change from pull request to release decision.**
+**Figure 4: A Q&A prompt change from pull request to release decision.**
 
 ```mermaid title="A Q&A prompt change from pull request to release decision"
 sequenceDiagram
@@ -300,7 +300,7 @@ caught the non-English citation regression.
 
 ### Happy path: closing the loop from a production trace to an eval case
 
-**Figure 5 — A user flags a bad answer, and it becomes a regression test.**
+**Figure 5: A user flags a bad answer, and it becomes a regression test.**
 
 ```mermaid title="A user flags a bad answer, and it becomes a regression test"
 sequenceDiagram
@@ -337,7 +337,7 @@ from scratch.
 A provider retires the judge model version. An engineer points the judge workers at the provider's
 "current" alias to unblock the nightly run. The new model is more lenient on partial citations.
 
-**Figure 6 — The calibration canary catches judge drift before a gate trusts it.**
+**Figure 6: The calibration canary catches judge drift before a gate trusts it.**
 
 ```mermaid title="The calibration canary catches judge drift before a gate trusts it"
 sequenceDiagram
@@ -369,7 +369,7 @@ calibration set is reviewed quarterly.
 A Draft assist engineer, chasing a parsing bug, sets the GenAI content-capture option to record
 content on spans and events in one deployment, and adds the full prompt to an error log line.
 
-**Figure 7 — Two layers stop content reaching operational stores, and a canary finds what slips.**
+**Figure 7: Two layers stop content reaching operational stores, and a canary finds what slips.**
 
 ```mermaid title="Two layers stop content reaching operational stores, and a canary finds what slips"
 sequenceDiagram
@@ -635,8 +635,8 @@ sparse, delayed, and partly unavailable for opted-out tenants, and Draft assist 
 ## Related topics
 
 - **Before:** [AI evaluation](../learn/generative-ai/ai-evaluation.mdx); [AI observability](../learn/generative-ai/ai-observability.mdx); [Observability fundamentals](../learn/reliability-and-operations/logs-metrics-and-traces.mdx); [Data security and privacy](../learn/networking-and-security/data-security-and-privacy.mdx); [MLOps](../learn/ai-and-machine-learning/mlops.mdx).
-- **Alongside:** [AI platform and LLMOps](../learn/generative-ai/ai-platform-and-llmops.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Lab 23](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Lab 25](../practice/labs/lab-25-versioned-evaluation-dataset.md); [Case study 16: enterprise document RAG](./enterprise-document-rag-with-access-control.md); [Case study 18: multi-model AI gateway](./multi-model-ai-gateway.md); [Case study 25: production AI platform with governance](./production-ai-platform-with-governance.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx).
-- **Next:** [NIST AI RMF and OWASP GenAI guidance](../learn/generative-ai/ai-risk-frameworks.mdx);
+- **Alongside:** [AI platforms and releasing changes](../learn/generative-ai/ai-platform-and-llmops.mdx); [AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx); [Lab 23](../practice/labs/lab-23-agent-traces-tokens-and-cost.md); [Lab 25](../practice/labs/lab-25-versioned-evaluation-dataset.md); [Enterprise RAG platform](./enterprise-document-rag-with-access-control.mdx); [Multi-model AI gateway](./multi-model-ai-gateway.md); [Production AI platform with governance](./production-ai-platform-with-governance.md); [CI/CD pipeline design](../learn/cloud-and-platforms/delivery-pipelines.mdx).
+- **Next:** [Managing AI risk](../learn/generative-ai/ai-risk-frameworks.mdx);
   [AI platform exercises, including the LLM evaluation platform](../practice/design-exercises/ai-platform-exercises.md).
 
 ## References

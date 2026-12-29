@@ -1,5 +1,5 @@
 # Checks that the root example reproduces, prefix for prefix, the AtlasMart prod plan in
-# docs/learn/networking-and-security/ip-routing-and-dns.md (Step 3 table and Figure 3).
+# docs/learn/networking-and-security/cloud-network-plan.mdx (table in Step 2).
 
 run "prod_plan_matches_the_networking_page" {
   command = plan

@@ -1,7 +1,7 @@
 # Lab 23 — sample results
 
 Runs on a laptop (macOS, Python 3.14.7; the same trace file, byte for byte, was produced with Python
-3.9.6). Every block below is copied from a real run of the commands on the lab page, from inside
+3.9.6). Every block below is copied from a real run of the lab's commands, from inside
 `labs/local/lab-23-agent-traces-tokens-and-cost/`. Nothing is random except the simulated latency
 and the span ids, and both come from generators seeded with `--seed` (default 23), so the same command
 prints the same numbers on any machine. The trace file goes to a new temporary directory on each run;
@@ -42,7 +42,7 @@ The arithmetic for cost, for checking: T5 is 31,322 × 0.5 / 1,000,000 + 312 × 
 0.015661 + 0.000624 = 0.016285 CU, and 0.016285 / 0.027321 = 60% of the run.
 
 The extrapolation line uses only T1 to T4: an average of 5,026 input and 123 output tokens is
-0.002759 CU per task, or 8.28 CU per day at 3,000 tasks. The AtlasMart planning assumption (3 calls
+0.002759 CU per task, or 8.28 CU per day at 3,000 tasks. The planning assumption (3 calls
 of 3,000 in and 200 out) gives 17.10 CU per day; the lab's prompts are smaller than production ones.
 If one task in five behaved like T5, the daily figure would be dominated by those tasks, which is the
 case for a per-task budget.
@@ -73,7 +73,7 @@ matters for agents.
 
 Answer: the hash covers only the arguments (`{"order_id": "AM-1002"}`), and both tools received the
 same arguments, so the same hash is correct. The same hash on two consecutive spans of the same tool
-means the agent repeated an identical call, the signal the AtlasMart loop-detection rule counts
+means the agent repeated an identical call, the signal that a loop-detection rule counts
 (three in a row stops the task). The hash lets you detect that without storing order ids or query
 text in telemetry.
 

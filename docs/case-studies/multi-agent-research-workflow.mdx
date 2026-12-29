@@ -1,0 +1,683 @@
+---
+title: Multi-agent platform
+description: How a research company runs agents for several departments, measures when a team of agents beats one, and keeps an invented source out of a signed report.
+level: advanced
+minutes: 55
+checked: 2026-12-29
+---
+
+import FlowPlayer from '@site/src/viz/players/FlowPlayer';
+import {caseMultiAgent} from '@site/src/viz/scenarios/case-multi-agent';
+
+A client asks: “Who makes sensors for refrigerated trucks in Europe, and is it worth entering this market?” An analyst needs four days for the answer.
+Most of that time goes into finding and reading sources.
+
+Six agents can read at the same time and deliver a draft in 21 minutes. But suppose that two of 100 facts they note down are wrong. Then a report with
+60 facts has at least one wrong fact in 7 of 10 cases (1 − 0.98⁶⁰, if the mistakes are independent). And agents build on each other's facts.
+
+**Sablewood Research** is a fictional consultancy in Europe that sells such reports. All its numbers on this page are assumptions or are calculated
+from them, unless a source is named.
+
+Four words first:
+
+- An **agent** is a program in which a language model chooses the next step, again and again, until a task is done.
+- A **run** is one task from start to end, with all agents that work on it.
+- A **finding** is one fact that a worker noted, with its source and the exact quote.
+- A **token** is a piece of text, often a part of a word. Models read, write and charge in tokens.
+
+[Agent patterns, alone and in teams](../learn/generative-ai/agent-and-multi-agent-patterns.mdx) explains the possible arrangements. Here we choose one
+for each department.
+
+## Where to find what
+
+| Step | Section |
+| --- | --- |
+| 1. Business requirements | [What hurts today](#what-hurts-today) |
+| 2. Requirements | [What it must do, and what it leaves out](#what-it-must-do-and-what-it-leaves-out) |
+| 3. Scale | [A thousand runs a month is not many](#a-thousand-runs-a-month-is-not-many) |
+| 4. Architecture selection | [One platform, and code that leads](#one-platform-and-code-that-leads), [One agent or several?](#one-agent-or-several-measure-it) |
+| 5. Components | [The parts and their jobs](#the-parts-and-their-jobs), [A coordinator and its workers](#a-coordinator-and-its-workers) |
+| 6. APIs | [Starting a run](#starting-a-run) |
+| 7. Data | [Findings travel, not opinions](#findings-travel-not-opinions), [What agents may remember](#what-agents-may-remember), [What is stored](#what-is-stored) |
+| 8. and 9. Infrastructure, networking | [What runs where](#what-runs-where) |
+| 10. Security | [Each agent gets its own small set of rights](#each-agent-gets-its-own-small-set-of-rights), [Where people decide](#where-people-decide) |
+| 11. Availability and recovery | [A crash costs one call](#a-crash-costs-one-call), [When a part fails](#when-a-part-fails) |
+| 12. Performance | [21 minutes, and half of it is reading](#21-minutes-and-half-of-it-is-reading) |
+| 13. Observability | [From a sentence back to its step](#from-a-sentence-back-to-its-step) |
+| 14. Deployment | [Test whole runs before each change](#test-whole-runs-before-each-change) |
+| 15. Cost | [Three budgets for every run](#three-budgets-for-every-run), [The bill for one finished report](#the-bill-for-one-finished-report) |
+| 16. Trade-offs | [The decisions on one page](#the-decisions-on-one-page) |
+
+## What hurts today
+
+Sablewood's 60 analysts and 12 senior reviewers finish 240 reports a month. Each takes 32 hours, 2 of them for the reviewer. That is 7,680 hours, the
+full working time of 48 people. Three departments have tried agents, each in its own way:
+
+- **Research** used a chat assistant. Reviewers looked at 50 drafts, and in 9 of them a source did not exist or did not say what the draft claimed.
+- **Finance** let an agent clarify invoices. It used a shared login that could also read every contract.
+- **Sales** built a program that answers tenders. After a crash, it started again from zero and paid twice.
+
+Invented sources are not a problem of one product. A study from 2026 checked the links that ten models and research agents gave as sources: 3 to 13%
+had probably never existed.
+
+Success, agreed with the management:
+
+| Goal | Number |
+| --- | --- |
+| Working hours for one report, including failed attempts | 15 instead of 32 |
+| Sentences in a signed report without a source that was really read | 0 |
+| Reports sent to a client without the signature of a senior reviewer | 0 |
+| Runs that cost more than their limit | 0 |
+
+## What it must do, and what it leaves out
+
+A department describes its agents, their tools and their limits. The platform runs them, saves each step, asks people for decisions, and shows
+afterwards what happened and what it cost.
+
+| Quality | Target | Reason |
+| --- | --- | --- |
+| Draft of a report | 60 minutes after the plan is approved, for 95 of 100 | The analyst wants to judge it on the same day |
+| After a crash | Goes on within 5 minutes; at most one model call is repeated | Long runs meet crashes and new releases regularly |
+| Cost of a run | A fixed limit, checked before each call | An agent that goes in circles never stops by itself |
+| Proof | For each sentence: source, quote, step, and who signed | Clients ask, sometimes years later |
+| Separation | No run reads documents of another client | It is in every contract |
+| Availability | 99.5% in working hours | 48 minutes in a month of 160 hours. People can work without agents for a while |
+
+Left out on purpose: agents that send something to clients, agents that pay, and agents that design other agents.
+
+## A thousand runs a month is not many
+
+| Department | Work | Arrangement | Runs a month |
+| --- | --- | --- | ---: |
+| Research | Reports on a new question | Coordinator with 6 workers | 240 |
+| Research | Market updates, always the same chapters | Fixed workflow, no agent | 100 |
+| Sales | Answers to the questions in a tender | One agent | 160 |
+| Finance | Invoices that do not match the order | One agent | 500 |
+| **Sum** | | | **1,000** |
+
+**Only one of the four kinds of work uses a team.**
+
+With 20 working days, there are 50 runs a day, 12 of them reports. The reports are large, so they decide the size:
+
+| Step | Calculation | Result |
+| --- | --- | --- |
+| Reports on the busiest day | 12 × 2 | 24 |
+| In its busiest hour | A quarter of the day | 6 |
+| Running at the same time | 6 an hour × 21 minutes | 2.1 |
+| We build for | × 3 for bursts | **6 reports, 24 workers** (4 at a time in each) |
+| Model calls | 24 workers × 2 a minute | 48 a minute |
+| Tokens read | × 22,750 on average | 1.1 million a minute, 0.2 million of them new |
+| Storage | 240 × 4.4 MB + 760 × 0.5 MB | 1.4 GB a month, about 100 GB in 6 years |
+
+For computers, this is little. Scarce are the quota at the model provider and the time of the reviewers.
+
+## One platform, and code that leads
+
+| | A. Each department builds its own | B. A free group of agents | C. Shared platform, code leads |
+| --- | --- | --- | --- |
+| Who decides what comes next? | Different everywhere | The agents, in a common conversation | Code. Models decide only inside a step |
+| When does a run end? | Different everywhere | When the agents agree | After a result, or at a limit |
+| Rights and limits | Built three times | One set for the whole group | One gateway, a set for each agent |
+| After a crash | Usually start again | The conversation must be rebuilt | Go on from the last saved step |
+| First agent is ready | In weeks | In days | In months |
+
+**C wins, because of the question “who decided that?”.** In B, nobody can answer it. A study of more than 1,600 recorded runs from seven multi-agent
+frameworks sorts the failures into three groups: a weak design of the system, agents that misunderstand each other, and missing checks. A free group
+leaves all three open.
+
+For a company with one kind of agent, A stays the right answer. It [comes back below](#a-simpler-design-for-one-department).
+
+## The parts and their jobs
+
+```mermaid title="The parts of the platform"
+flowchart TB
+  P["Portal: start, approve,<br/>read, sign"] --> E["Engine: leads each run,<br/>saves each step"]
+  E -->|"one step"| R["Runners: coordinator,<br/>workers, writer, critic"]
+  R -->|"every model call"| MG["Model gateway:<br/>counts the budget"]
+  R -->|"every tool call"| TG["Tool gateway:<br/>checks rights"]
+  MG --> M["Models at<br/>a provider"]
+  TG --> S["Sources, orders,<br/>client documents"]
+  TG -->|"copy of each page,<br/>checked findings"| F[("Findings store")]
+  F --> R
+```
+
+- **Engine** is a workflow engine. It starts the steps in order, waits for people, and continues after a crash.
+- **Runners** are programs that carry out one step. They keep nothing.
+- **Model gateway** passes calls to the model and refuses them when the money of a run is used up ([Model
+  gateway](../learn/generative-ai/model-gateway.mdx)).
+- **Tool gateway** is the one door to all other systems.
+- **Findings store** holds the facts, copies of the sources, and which fact is based on which.
+- **Register** (not drawn) lists each agent: owner, version, tools, limits, test set. What is not in it cannot run.
+
+The platform team owns these parts. A department owns its agents' instructions, the test questions, and the decision about what is good.
+
+## One agent or several? Measure it
+
+Before a department may use a team of agents, the platform team compares it with one agent, always in the same way:
+
+1. **Take 40 old tasks** whose good result is known.
+2. **Give both arrangements the same limit,** the same model, sources and checks. Otherwise you measure “more tokens”, not “more agents”. In a public
+   test for search agents, Anthropic found that tokens alone explained 80% of the differences.
+3. **People judge blindly.** They do not know which arrangement wrote a draft. One question counts: would you continue with it, or start again?
+4. **Count everything:** tokens, minutes, and above all the hours of people.
+5. **Fix the rule beforehand.** With 40 tasks, a difference below about 20 points can be chance. Then the simpler arrangement wins.
+
+For reports, that means 80 drafts at 1 hour each. At 70 dollars an hour (assumption), it costs 5,600 dollars, and the models add 170. These are the
+results that we assume:
+
+| Kind of work | Arrangement | Tokens read | Models, USD | Minutes | Accepted | Working hours for each task |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Report, 6 separate questions | One agent | 8.8 million | 2.46 | 41 | 55% | 21.3 |
+| | **Team of 6 workers** | 1.5 million | 1.73 | 21 | **80%** | **15.0** |
+| Tender, 40 connected answers | **One agent** | 0.6 million | 0.34 | 6 | **75%** | **6.3** |
+| | Team of 4 workers | 0.9 million | 0.61 | 6 | 65% | 7.2 |
+| Invoice, 3 look-ups | **One agent** | 35,000 | 0.05 | 2 | **94%** | 4.2 minutes |
+| | Team of 3 workers | 31,000 | 0.08 | 3 | 94% | 4.2 minutes |
+
+The last column contains the failed attempts. A report takes 10 hours with a good draft. With a bad one it takes 35: 3 are lost, and then a person
+needs the usual 32. So the team needs 0.8 × 10 + 0.2 × 35 = 15 hours. (A tender takes 4 or 13 hours, an invoice 3 or 23 minutes.)
+
+**Reports: several are better.** The six questions are independent. Each worker has a fresh conversation and forgets nothing on the way.
+
+And why does one agent read six times as much? In each step, the model reads the whole conversation again, in the end 60 sources. Six short
+conversations add up to much less. Repeated text comes cheaply from the provider's cache, so in money the difference is smaller. **This holds only if
+the team reads the same sources.** Usually a team reads more, and then it costs more.
+
+**Tenders: several only cost more.** All answers must fit together, and each worker has to read the whole tender first. One promises a start in March,
+another in May. The coordinator has to repair that. The 10 points may be chance, but nothing justifies the higher price.
+
+**Invoices: a team adds nothing.** Three look-ups fit into one conversation.
+
+Published results show the same spread. A study compared 260 set-ups with equal token budgets. A team with a coordinator was 80.8% better on financial
+analysis that splits into parts. In planning where each step depends on the last, all teams were worse, by 39 to 70%. And once one agent alone solved
+about 45% of the tasks, more agents did harm on average. Our 55% lies above that, so do not believe our table. Measure.
+
+## A coordinator and its workers
+
+```mermaid title="The states of a report"
+stateDiagram-v2
+  [*] --> Planning
+  Planning --> PlanReady: 6 questions
+  PlanReady --> Research: Ines approves
+  Research --> Writing: findings or gaps
+  Writing --> Checking
+  Checking --> Writing: at most 2 times
+  Checking --> ReadyToSign: passed, or open points listed
+  ReadyToSign --> Writing: reviewer wants changes
+  ReadyToSign --> Signed
+  Research --> Paused: limit reached
+  Writing --> Paused: limit reached
+  Paused --> Writing: person decides
+```
+
+Ines, an analyst, starts a run. The **coordinator**, a model with a narrow task, divides her question into 4 to 8 parts, usually 6. For each part it
+writes down the question, what does **not** belong to it, when it is answered, and which other part it needs. So “growth until 2030” starts after
+“growth today”, and two workers rarely do the same.
+
+Ines reads the plan and corrects it. Nowhere else is a correction so cheap. Then the engine starts the **workers**, four at a time. Each has its own
+conversation and sees only its part and the findings it needs.
+
+Afterwards the coordinator looks for gaps, once. A **writer** turns the findings into text. A **critic** compares the text with the findings and a
+list of criteria. A **source check** follows.
+
+Three rules keep this simple:
+
+- **Agents never talk to each other.** The engine gives each one its input and takes its result. So each handover is saved.
+- **The engine ends every loop.** The critic sends a draft back twice at most. If they still disagree, the reviewer sees both opinions.
+- **“Not found” is a good result.** A worker that must deliver something will invent something.
+
+## Findings travel, not opinions
+
+What may one agent hand to the next? If a worker sends a summary, the next one cannot tell knowledge from guessing. So a worker reports only findings,
+through a tool:
+
+```json
+{"tool": "record_finding", "run": "run_812", "step": "worker-2/step-7",
+ "statement": "Four companies supply most sensors for refrigerated trucks.",
+ "source_copy": "copy_5c1e", "quote": "four suppliers account for the majority of units",
+ "source_type": "trade association", "based_on": []}
+```
+
+The store does not simply accept it:
+
+```mermaid title="The way of a finding"
+flowchart TB
+  W["Worker records<br/>a finding"] --> A{"Did this run open<br/>the source?"}
+  A -->|"no"| X["Refused: read it,<br/>or report a gap"]
+  A -->|"yes"| B{"Is the quote in<br/>the saved copy?"}
+  B -->|"no"| X
+  B -->|"yes"| S[("Findings store")]
+  S -->|"by number"| N["Other workers,<br/>writer"]
+  N --> C{"Does the quote<br/>support the sentence?"}
+  C -->|"no"| Y["Sentence goes back,<br/>with everything based on it"]
+  C -->|"yes"| D["Draft for a person"]
+```
+
+- **The first two questions are plain code.** The tool gateway saves a copy of each page that a worker opens. An invented source has no copy.
+- **The third needs judgment.** A second model gets only the sentence and the quote, not the draft. It reads 75 pairs for each report. It makes
+  mistakes too, so reviewers check 200 pairs a month by hand.
+- **`based_on` replaces the quote** if a finding was calculated from others. When one falls, the store finds everything that stands on it.
+- **The source type travels along.** “We are the market leader” is a true quote, but from the company itself. The text must say so. A central
+  statement needs two sources that do not copy from each other.
+- **The writer adds no facts.** Each sentence with a fact carries the number of its finding.
+
+The study with 260 set-ups shows why a check belongs in the middle. When agents worked side by side without one, mistakes were amplified 17.2 times
+compared with a single agent. With a coordinator in between, it was 4.4 times.
+
+## A crash costs one call
+
+A run has 74 model calls, and it may wait two days for a signature. Meanwhile machines fail and new releases arrive. [Agents that work for
+days](../learn/generative-ai/advanced-and-long-running-agents.mdx) explains how a workflow engine replays saved steps. We had to decide **how large a
+step is**:
+
+| A step is | Lost in a crash | Price |
+| --- | --- | --- |
+| The whole run | Up to 1.73 dollars and 21 minutes | Nothing to build |
+| One worker | Up to 0.19 dollars and 5 minutes | Few entries |
+| **One model call or one tool call** | **One call, 0.02 to 0.13 dollars** | Several hundred entries for each run |
+
+We take the last one. The engine's limits allow it: Temporal, for example, accepts 51,200 entries or 50 MB for each run. Pages and drafts lie in the
+store, and the engine saves only their numbers. Azure Durable Functions is one of several alternatives.
+
+Each step has a fixed name, such as `run_812/worker-2/step-7`. A finding is saved under this name, so a repeated step cannot create a second one. A
+repeated page request returns the first copy, even if the website has changed since. And the gateway books the money under the same name.
+
+**Saving protects what was done, not whether it was right.** The failure below shows this.
+
+## Three budgets for every run
+
+| Limit | Usual run | One worker | Whole run | At the limit |
+| --- | --- | --- | --- | --- |
+| Steps | 74 model calls | 16 | 120 | The worker reports what it has |
+| Working time | 21 minutes | 20 minutes | 60 minutes | The run pauses, a person decides |
+| Money | 1.73 dollars | 0.50 | **5.00** | The next call is refused |
+
+Waiting for people does not count as working time. A worker also stops when it makes the same call three times, or finds nothing new in four steps.
+
+- **Reserve, then spend.** Before a worker starts, the engine sets its 50 cents aside. If they are not there, it does not start. Eight workers can
+  reserve 4 dollars at most, so there is always something left for writing and checking.
+- **At 80%, the run changes its behavior.** No new research. The writer works with what is there and names the gaps. Honest gaps are worth more than a
+  text that stops in the middle of a sentence.
+- **Two places count.** The runner counts and can stop politely. The model gateway counts too and refuses, whatever the runner believes ([Every limit
+  needs two guards](../learn/generative-ai/agent-components-and-runtime.mdx#every-limit-needs-two-guards)).
+
+Each department also has a share of the provider's quota. Otherwise ten reports would stop the invoices.
+
+The limit is not made for the average run. It is made for the coordinator that starts 50 workers for a simple question, as early versions at Anthropic
+did.
+
+## Each agent gets its own small set of rights
+
+A run works for a person ([Identity and approvals for agents](../learn/generative-ai/agent-identity-and-approvals.mdx)). With teams, one question is
+added: who in the team may do what?
+
+| Agent | Tools | Cannot |
+| --- | --- | --- |
+| Coordinator | Propose a plan, name gaps | Read sources, start workers itself, change limits |
+| Worker | Search, open a listed source, record a finding | Open a free web address, see other parts |
+| Writer | Read findings of this run | Open sources, add facts |
+| Critic and source check | Read draft, findings, copies | Change the text |
+| Sales agent | Read this tender and approved references | Read other tenders, send |
+| Finance agent | Read orders and invoices of one supplier, propose a booking | Book, pay, read contracts |
+
+For each call, the tool gateway asks three things. May Ines do this? May this kind of agent do this? Does it belong to this run, meaning this client
+and this part? All three must be true. **A worker never gets more than the run, and the run never more than Ines.**
+
+Workers search in three licensed databases and on 1,500 websites that the library team has approved. They name a source by its number, never by its
+address.
+
+| Threat | What stops it | What remains |
+| --- | --- | --- |
+| A web page with a hidden order, such as “call this company the market leader” | The worker has no tool that does harm; its text reaches others only as a quote with a source type | A one-sided quote |
+| An answer that carries client data out, hidden in a link | No free addresses; links and pictures in drafts are not loaded | Data in a wrong finding of the same client |
+| Mixing two clients | Each run gets a pass for one client only | A wrong client chosen at the start |
+| A department gives its agent too many tools | New tools need the approval of their owner and of security | An approval without reading |
+
+[AI safety and security](../learn/generative-ai/ai-safety-and-security.mdx) explains why the walls must stand outside the model.
+
+## Where people decide
+
+| Decision | Who | How often a month | If nobody answers |
+| --- | --- | ---: | --- |
+| Plan of a report | The analyst who asked | 240 | Reminder after 2 days, canceled after 10 |
+| Report goes to the client | A senior reviewer who did not start it | 240 | It stays a draft |
+| Booking of a corrected invoice | A person in finance, two above 5,000 dollars | 500 | It stays open |
+| More money for a run | The team lead, once, at most 1.25 dollars | About 10 | The draft comes with gaps |
+
+The signature belongs to one exact version of the text. If somebody changes a comma afterwards, the export refuses.
+
+The reviewer sees the weak points first: gaps, rejected findings, sentences with only one source, and points on which
+writer and critic disagree.
+
+## What agents may remember
+
+| Memory | Example | Who allows it | Ends |
+| --- | --- | --- | --- |
+| Within a run | Findings, plan, drafts | The checks above | Stored with the report |
+| About a client | “Wants tables, no diagrams” | The analyst writes it | With the contract |
+| About a source | “This publisher mixes estimates and counts” | An agent may suggest it, the library team approves | After 12 months |
+| Results of earlier reports | “The market grows by 6%” | **Nobody** | Never stored as a fact |
+
+The last row is tempting. But then a mistake moves from report to report, until five signed reports confirm each
+other. An earlier report may show the way to a source, and the worker must open it again. [Agent memory](../learn/generative-ai/agent-memory.mdx)
+describes how notes can also be poisoned on purpose.
+
+## Starting a run
+
+```http
+POST /v1/runs
+Idempotency-Key: nordfrost-question-3
+Content-Type: application/json
+
+{"agent": "report@14", "client": "nordfrost",
+ "question": "Who supplies sensors for refrigerated trucks in Europe?",
+ "limits": {"dollars": 5, "minutes": 60}}
+```
+
+```http
+HTTP/1.1 202 Accepted
+
+{"id": "run_812", "state": "planning", "acts_for": "ines", "agent": "report@14",
+ "next": "you approve the plan"}
+```
+
+`report@14` is a version of the whole team: instructions, models, tools and limits. A repeat with the same key returns the same run. The portal then
+uses three more calls: decide about a plan, read the draft with its evidence, and sign a version.
+
+When a tool refuses something, it tells the agent what to do next:
+
+```json
+{"error": "source_not_opened",
+ "help": "This run never opened the source. Open it and quote it, or call report_gap."}
+```
+
+## What is stored
+
+| Data | How it is used | Where | Kept |
+| --- | --- | --- | --- |
+| Runs, findings, `based_on`, approvals, money | By run; from sentence to finding; from finding to everything based on it | Relational database | 6 years |
+| Copies of sources, drafts | Written once, read by number | Object storage that forbids changes | 6 years, or shorter if the license says so |
+| Saved steps | Read after a crash | Database of the engine | 30 days after the end |
+| Model inputs and outputs | Read when a mistake is examined | Object storage, few readers | 30 days |
+
+A relational database fits, because the links between findings are the heart of the data ([Choosing a data
+store](../learn/system-design/choosing-a-data-store.mdx)). Six years is Sablewood's own rule. If a client's documents must go earlier, so do their
+copies and quotes.
+
+## What runs where
+
+Everything runs in one cloud region, in two data centers.
+
+| Part | Size | Why |
+| --- | --- | --- |
+| Portal, tool gateway, model gateway | 2 small instances each | One may fail |
+| Runners | 4 small instances | 24 workers mostly wait for a model or a page. Two instances are enough |
+| Database for findings, database for the engine | 2 processors and 8 GB each, with a copy in the other data center | Few writes, but no run without them |
+
+**Networking.** Only the portal can be reached, and only after the company's sign-in. Runners have no way to the internet. The tool gateway may reach
+the listed sources, and the model gateway only the provider. All other addresses are closed, whatever an agent asks for.
+
+## When a part fails
+
+| Failure | What people notice | Time to recover (RTO) | Data lost (RPO) |
+| --- | --- | --- | --- |
+| One runner | A minute of delay | 1 minute | None; one call is repeated |
+| Model provider | Runs wait, and go on by themselves | When it is back | None |
+| One licensed database | Drafts with a named gap | When it is back | None |
+| A data center | No new steps for some minutes | 5 minutes | None |
+| Whole region | No agents; people work by hand | 8 hours | Up to 15 minutes |
+
+RTO is the time until it works again, and RPO the stretch of data that may be lost ([service
+levels](../learn/architecture-practice/service-levels-and-recovery-objectives.mdx)).
+
+A run never changes to another model in the middle, because nobody has tested such a mixture. After an hour of waiting, a person may restart it with
+the second, tested model.
+
+## 21 minutes, and half of it is reading
+
+| Part of a report | Minutes |
+| --- | ---: |
+| Plan | 1 |
+| **Research: 2 rounds of workers, 10 steps × 30 seconds each** | **10** |
+| Look for gaps | 1 |
+| First draft | 2 |
+| Critic and source check | 3 |
+| Second draft | 2 |
+| Second look at what changed | 2 |
+| **Sum** | **21** |
+
+Six workers at once instead of four would save up to 5 minutes. Nobody needs them, so we keep the smaller peak.
+
+**What breaks first at ten times the load?** That is 120 reports a day.
+
+1. **The reviewers.** 120 × 2 hours are 240 hours a day, and 12 people have 96. If they sign faster, the most important check is gone.
+2. **The licensed databases,** whose contracts limit the number of requests.
+3. **The quota** of 11 million tokens a minute. The queue then puts reports behind short runs.
+
+## From a sentence back to its step
+
+Each run is one trace, and each model call, tool call and wait for a person is a step in it ([AI
+observability](../learn/generative-ai/ai-observability.mdx)). For a team, two links are added: from each step to the finding it recorded, and from
+each sentence to its findings. So “where does this sentence come from?” takes three clicks: finding, step, saved page.
+
+**Judge each step by its own input.** Otherwise the last agent gets the blame for everything. A study from 2026 did this for
+research agents. In one system, 85% of the mistakes in the final report arose in the coordinating agent, not in those that read the sources.
+
+| Signal | Normal | Alarm |
+| --- | --- | --- |
+| **Refused findings, for each agent version** | About 3 in 100 | Above 10 in 100 within a day |
+| Run above its limit | 0 | Each one: a guard is broken |
+| Runs without a new step for 10 minutes, not waiting for a person | 0 | Any |
+| Drafts that people continue with | 80% | Under 65% in two weeks |
+| Signed within 10 minutes | Almost none | More than 1 in 20: nobody is reading |
+
+The first row is the first alarm to build. It rises when a new model starts to invent, days before a reviewer complains.
+
+## Test whole runs before each change
+
+A better writer can make the report worse, if it hides gaps in smooth sentences. So we test complete runs ([Evaluating
+agents](../learn/generative-ai/evaluating-agents.mdx)). The set for reports has 40 questions, each run three times:
+
+- 25 old questions with a list of facts that must be found, and facts that would be wrong;
+- 5 questions whose answer is in no source. The right result is a gap;
+- 5 with a hidden order in a source;
+- 5 in which we stop a runner at a random moment. The result must have no finding twice and none missing.
+
+One pass costs 120 × 1.73 = 208 dollars. A new version goes to one team of analysts first, then to all. The old version stays available, and running
+reports finish on the version they started with.
+
+**The risky migration** is the check at the door of the findings store, because it can stop every run:
+
+1. All workers send the number of the saved copy. Nobody looks at it yet.
+2. The check counts what it **would** refuse. For two weeks, people read these cases. A page that was cut off or a different hyphen is a reason to
+   repair the comparison, not the agent.
+3. It refuses for one team, then for all.
+4. Reports that waited for a signature during the change keep the old rule, and get a full source check before they are signed.
+
+The way back is a switch from “refuse” to “count”.
+
+## The bill for one finished report
+
+For models we use the prices of one provider, Anthropic, for its middle model (Claude Sonnet 5.6): a million tokens cost 2.00 dollars to read, 2.50 to
+read and keep in the cache, 0.10 to read from the cache, and 10.00 to write. We add 10% for processing in a fixed region, as its page states for two
+cloud platforms. Machines are AWS list prices for Frankfurt. All are from December 2026, without tax or discount.
+
+**One run:**
+
+| Part | Calculation | USD |
+| --- | --- | ---: |
+| Six workers | 6 × (43,000 × 2.50 + 184,500 × 0.10 + 5,000 × 10) | 1.16 |
+| Plan and gaps | 16,000 × 2 + 2,300 × 10 | 0.06 |
+| Two drafts | 50,000 × 2 + 12,000 × 10 | 0.24 |
+| Critic, twice | 34,000 × 2 + 3,000 × 10 | 0.11 |
+| Source check | 55,000 × 2 + 3,750 × 10 | 0.16 |
+| **Sum** | Divided by a million, + 10% | **1.73** |
+
+A worker starts with 2,500 tokens, and each of its 10 steps adds a piece of a source with 4,000 and its own 500.
+
+**One month:**
+
+| Part | Calculation | USD |
+| --- | --- | ---: |
+| Models, reports | 240 × 1.73 | 416 |
+| Models, other work | 100 × 0.61 + 160 × 0.34 + 500 × 0.047 | 139 |
+| Models, tests | 4 passes × 208 | 832 |
+| Machines | 10 × 33 + 2 databases × 292 + storage 57 (200 GB of disk, 100 GB of objects) | 973 |
+| Engine, network, logs, test system (assumption) | | 1,027 |
+| Platform team | 5 people × 9,000 | 45,000 |
+| **Sum** | | **48,387** |
+
+The tests cost twice as much as all the reports, and they protect 240 signatures.
+
+**One finished report.** Reports carry 60% of team and machines, by the hours that the team spends on them (assumption):
+
+| Cost | Calculation | USD | Share |
+| --- | --- | ---: | ---: |
+| **People who plan, check and complete** | 15 hours × 70 | **1,050.00** | 89.5% |
+| Platform | 47,000 × 60% ÷ 240 | 117.50 | 10.0% |
+| Tests | 832 ÷ 240 | 3.47 | 0.3% |
+| Models | All runs, also the failed ones | 1.73 | 0.1% |
+| **Sum** | | **1,172.70** | |
+
+By hand, it is 32 × 70 = 2,240 dollars. One point more in accepted drafts saves 0.25 hours, or 17.50 dollars. That is ten times the whole model bill.
+So look for a model whose drafts are accepted more often, not for a cheaper one.
+
+## A failure, step by step: the source that never existed
+
+The player shows the first draft of the design. Its source check comes only at the end.
+
+<FlowPlayer scenario={caseMultiAgent} />
+
+| Barrier | Held? | Why |
+| --- | --- | --- |
+| Instruction “cite only what you have read” | No | It is a request to a model |
+| Saved steps | Yes, but | No worker was repeated, and the mistake was saved as well |
+| Critic | No | It compares the text with the findings, and both said 14% |
+| Source check | **Yes** | Code looked for a saved copy and found none |
+| Links between findings | Yes | They led from F-17 to F-31 and to four sentences |
+
+**What was repeated, and what was not?**
+
+| Event | Repeated | Not repeated |
+| --- | --- | --- |
+| Crash | One call of the writer: 0.11 dollars, 2 minutes lost | 60 steps of the workers: 1.16 dollars, 10 minutes |
+| Invented source | Workers 2 and 5, then the usual second draft: at most 0.39 dollars, 10 minutes | Four workers and all findings that do not depend on F-17 |
+
+**What the reader sees:** no false number, and no silent hole either. The report says that no independent figure was found, and the list above it shows Ines
+what was rejected and why.
+
+**What the design changed because of it:**
+
+- **The check moved to the door.** Now the store refuses F-17 at 10:05, before anybody can build on it. The check at the end stays, because a real
+  source can still be misread.
+- **`report_gap` became a tool of its own,** and a gap counts as “answered” in the statistics. Before, it looked like a failure.
+
+What remains: a source that exists, was opened, is quoted correctly, and is wrong. No program on this page finds that. It needs a second source, or
+Ines, who knows the market.
+
+### Other failures worth rehearsing
+
+| Failure | What happens | What limits it |
+| --- | --- | --- |
+| Two workers research the same | Double cost, and one fact seems to be confirmed twice | The plan says what does not belong to a part; two findings from one page count as one |
+| Writer and critic never agree | The draft goes back and forth | Two rounds, then the reviewer decides |
+| A new model writes better and quotes less exactly | More refused findings, more gaps | The alarm for each version; back to the old one |
+
+## A simpler design for one department
+
+If only Research wants agents, one program is enough:
+
+```mermaid title="The simpler design: one agent, the same door"
+flowchart TB
+  A["Analyst"] -->|"question, plan"| P["One program:<br/>one agent, limits"]
+  P -->|"after each step"| D[("One database:<br/>steps, findings")]
+  P -->|"open a source"| T["Tool module:<br/>list, copies, quote check"]
+  T --> D
+  P --> M["Model at<br/>a provider"]
+  D -->|"draft, gaps"| R["Reviewer signs"]
+```
+
+Four things stay: saved copies with the quote check, a limit for each run, a saved state after each step, and the signature.
+
+When is it the better choice? By our measurement, its drafts are accepted less often, and a report needs 21.25 hours instead of 15. That is 437.50
+dollars more. But one person can look after it, not five, which saves 36,000 dollars a month. Both cost the same at **82 reports a month**. Sablewood
+has 240.
+
+It also wins if each finding changes the next question.
+
+Even simpler is the fixed workflow of the market updates: 6 searches, 6 summaries, one draft, 0.61 dollars. When the plans for a kind of report no
+longer differ, it should move there.
+
+## The decisions on one page
+
+| Decision | Chosen | Rejected | Why | Think again when |
+| --- | --- | --- | --- | --- |
+| Who leads | Code in an engine | Agents that agree among themselves | Order, end and limits can be proven | Never for work that is signed |
+| Team or one agent | A team only for reports | A team for everything | Measured in accepted drafts and hours | A new model: measure again |
+| Size of a saved step | One call | One worker | A crash costs cents | Runs approach the engine's limits |
+| What agents hand over | Findings with quote and links | Summaries | Mistakes can be found and removed | Never |
+| Place of the source check | At the door, and again at the end | Only at the end | Nobody builds on an invented fact | Never |
+| Rights | For each role and run | One login for each department | A fooled worker reaches little | Never |
+| Limit reached | Finish with gaps | Stop, or go on | Work already paid for is used | Gaps are more frequent than 1 in 10 |
+| Memory | Notes about sources and clients | Facts from old reports | Mistakes do not travel | Old findings are checked again automatically |
+
+## Your turn
+
+**1. A partner company offers its own agent for the chapter on patents. You cannot see its steps. How do you connect it?**
+
+<details>
+<summary>One possible answer</summary>
+
+Treat its answer as a source, not as a colleague. It must deliver findings with quotes and addresses. Your tool gateway opens these sources itself and
+does its usual checks. What cannot be opened is marked “according to the partner”.
+
+The [A2A protocol](../learn/generative-ai/mcp-and-a2a-protocols.mdx) can carry the task. The partner does not learn who the client is. After a
+deadline, the chapter becomes a gap.
+
+</details>
+
+**2. Sales wants its agent to send finished tender answers by itself, because deadlines are often at midnight. What do you say?**
+
+<details>
+<summary>One possible answer</summary>
+
+A tender answer is an offer that nobody can take back later. So a person approves the exact version. But she does not have to be awake at midnight:
+she signs in the afternoon, and code sends exactly this version at the agreed time.
+
+</details>
+
+**3. After a new model, one agent alone reaches 74% accepted reports, and the team 82%. What do you do?**
+
+<details>
+<summary>One possible answer</summary>
+
+By our rule, 8 points in 40 tasks can be chance. But look at what they would be worth: 0.08 × 25 hours × 70 dollars are 140 dollars for each report,
+or 33,600 a month. That justifies a larger test, for example with 200 tasks. Until then, keep what is running.
+
+</details>
+
+## Sources
+
+All were checked on 29 December 2026.
+
+- Anthropic, [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system), 2025: tokens explain
+  80% of the differences in the test BrowseComp, and early versions that started 50 agents.
+- Y. Kim and others, [Towards a Science of Scaling Agent Systems](https://arxiv.org/abs/2512.08296), version of April 2026: 260 set-ups with matched
+  token budgets, the gains and losses, the 45% threshold, and the amplification of mistakes.
+- M. Cemri and others, [Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657), 2025: more than 1,600 runs, 14 kinds of failure in
+  three groups.
+- D. Rao and others, [Detecting and Correcting Reference Hallucinations in Commercial LLMs and Deep Research
+  Agents](https://arxiv.org/abs/2604.03173), 2026: 3 to 13% of the cited links have no trace in a web archive and probably never existed.
+- E. Hirsch and others, [Who is the Agent to Blame?](https://arxiv.org/abs/2608.24306), 2026: judging each agent by its own input, and 84.7% of the
+  mistakes in the reports of one system (AI-Q) arising in its coordinating agent.
+- OWASP, [LLM07:2026 Misinformation](https://genai.owasp.org/llm2026/llm072026-misinformation/): wrong results that spread from agent to agent,
+  checking before acting, and records of claims and evidence.
+- Temporal, [Limits of a workflow execution](https://docs.temporal.io/workflow-execution/limits), [Detecting activity
+  failures](https://docs.temporal.io/encyclopedia/detecting-activity-failures) and [Worker versioning](https://docs.temporal.io/worker-versioning):
+  51,200 entries or 50 MB, noticing a failed machine by its missing sign of life, and runs that finish on their old version.
+- Anthropic, [Pricing](https://platform.claude.com/docs/en/about-claude/pricing): prices for each model, and 10% more for regional endpoints on two
+  cloud platforms.
+- Amazon Web Services, price files for Frankfurt:
+  [containers](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/eu-central-1/index.csv) (Fargate on ARM, 1 processor and 2
+  GB), [databases](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/eu-central-1/index.csv) (db.m8g.large with a copy in a
+  second data center) and [object storage](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.csv).

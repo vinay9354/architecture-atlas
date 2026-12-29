@@ -18,17 +18,18 @@ ASCII ruler, so you can see a sentence cut in half, then turns every chunk into 
 **local stand-in for an embedding model** and prints an ASCII similarity heatmap. Finally it asks one
 question whose answer sentence is split by fixed-size chunking and checks, for each chunker, whether
 the top-ranked chunk contains the whole answer sentence. By the end you should be able to show from
-your own output that overlap does not protect text longer than the overlap, that heading-aware chunks
+your own output that a small overlap does not protect a long sentence, that heading-aware chunks
 never cross a heading, that access labels flow from each document into every chunk, and that a
 policy edit re-embeds one heading-aware chunk but almost every fixed-size chunk.
 
 ## Concepts practiced
 
-- Chunking strategies, chunk-count arithmetic, metadata and access labels, incremental indexing,
-  and versioned replacement from
-  [Document ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
+- Ways to cut a text, the number of chunks, and the labels that each chunk carries from
+  [Ingestion and chunking](../../learn/generative-ai/document-ingestion-and-chunking.mdx).
+- Processing only the chunks that changed from
+  [Keeping a RAG index fresh](../../learn/generative-ai/keeping-an-index-fresh.mdx).
 - Vectors and cosine similarity from
-  [Embeddings and vector indexes](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) (the
+  [Embeddings and vector search](../../learn/generative-ai/embeddings-and-vector-indexes.mdx) (the
   stand-in here only imitates the interface of an embedding model).
 - Filtering by access label before ranking, as in
   [Lab 20](./lab-20-citations-and-access-filters.md).
@@ -36,7 +37,7 @@ policy edit re-embeds one heading-aware chunk but almost every fixed-size chunk.
 ## Prerequisites
 
 - Knowledge: reading a short Python program; what a vector and a dot product are
-  ([Math for machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)).
+  ([The mathematics behind machine learning](../../learn/ai-and-machine-learning/math-for-machine-learning.mdx)).
 - Completed labs: none required. [Lab 17](./lab-17-basic-rag-pipeline.md) builds a whole RAG pipeline
   and [Lab 18](./lab-18-keyword-vector-and-hybrid-retrieval.md) compares retrieval methods; this lab
   zooms in on the chunking step they both depend on.
@@ -77,10 +78,10 @@ no personal data. The lab writes no files.
 
 Lab assumptions, chosen for the exercise: **words stand in for tokens** (a real tokenizer usually
 produces more tokens than words); fixed-size chunks of 40 words with a 5-word overlap, the same 8:1
-ratio as AtlasMart's 400-token chunks with 50 overlap; heading-aware chunks of at most 60 words; the
+ratio as chunks of 400 tokens with an overlap of 50; heading-aware chunks of at most 60 words; the
 asking agent belongs only to the `all-support` group.
 
-**Figure 1 — What the lab computes.** Each step reads the same parsed corpus.
+**Figure 1: What the lab computes.** Each step reads the same parsed corpus.
 
 ```mermaid title="What the lab computes"
 flowchart TB
@@ -99,7 +100,7 @@ boundaries alone.
 
 ## Exercise
 
-### Step 1 — Read the corpus and its metadata
+### Step 1: Read the corpus and its metadata
 
 ```bash
 head -9 corpus/refund-policy.md
@@ -109,7 +110,7 @@ grep -h "^access:" corpus/*.md
 Which document would a support agent outside the supervisors group never see? Which field would a
 deletion job key on?
 
-### Step 2 — See the chunk boundaries
+### Step 2: See the chunk boundaries
 
 ```bash
 python3 lab19_visualize.py --step ruler
@@ -122,7 +123,7 @@ lines underneath print the words on either side of the cut. Find the cut that sp
 damaged-item sentence. How far apart do the overlapping bars start, and why? Where do the
 heading-aware bars start?
 
-### Step 3 — Count the chunks
+### Step 3: Count the chunks
 
 ```bash
 python3 lab19_visualize.py --step counts
@@ -131,7 +132,7 @@ python3 lab19_visualize.py --step counts
 Check two rows by hand with `ceil(words / size)` and `1 + ceil((words − size) / (size − overlap))`.
 Why is the "stream estimate" (total words divided by the stride) lower than the actual count?
 
-### Step 4 — Draw the similarity heatmap
+### Step 4: Draw the similarity heatmap
 
 ```bash
 python3 lab19_visualize.py --step heatmap
@@ -141,7 +142,7 @@ Every heading-aware chunk is compared with every other; darker characters mean h
 similarity (`' .:-=+*#%@'` from 0 to 1). Which cross-document pair is most similar, and why does this
 stand-in find it? Would a real embedding model find pairs that this one misses?
 
-### Step 5 — Ask the question
+### Step 5: Ask the question
 
 ```bash
 python3 lab19_visualize.py --step question
@@ -153,7 +154,7 @@ ranked by cosine similarity, and the top three are printed with how many of the 
 38 words each holds. Which chunkers put the whole answer in the top-1 chunk? What would an answer
 built from the fixed-size top-1 chunk miss?
 
-### Step 6 — Change the sizes
+### Step 6: Change the sizes
 
 ```bash
 python3 lab19_visualize.py --step question --size 60 --overlap 15
@@ -163,7 +164,7 @@ python3 lab19_visualize.py --step question --max-words 30
 Does the overlapping chunker now keep the answer intact? Is that a property of the design or of
 where the sentence happens to fall? Why does the heading-aware chunker fail with a 30-word maximum?
 
-### Step 7 — Revise the policy
+### Step 7: Revise the policy
 
 ```bash
 python3 lab19_visualize.py --step revision
@@ -175,7 +176,7 @@ chunks both versions and compares chunk content hashes: unchanged chunks keep th
 hashes must be embedded, and missing hashes must be deleted from the index. How many chunks does each
 chunker re-embed, and why? Which metadata does every v4 chunk carry?
 
-### Step 8 — Scale it up to AtlasMart
+### Step 8: Scale it up
 
 ```bash
 python3 lab19_visualize.py --step estimate
@@ -225,7 +226,7 @@ Summary of a correct default run:
 | Answer words in the top-1 chunk | 23 of 38 | 30 of 38 | 38 of 38 |
 | Chunks re-embedded after the v4 revision | 5 of 6 | 6 of 7 | 1 of 6 |
 
-The estimate step prints 34,286 chunks (about 34,000) for AtlasMart, 6 chunks for one 2,000-token
+The estimate step prints 34,286 chunks (about 34,000) for 6,000 documents, 6 chunks for one 2,000-token
 document, and about 13.7 million tokens to embed per full pass.
 
 ## Validation
@@ -275,8 +276,8 @@ directory, you can delete it.
 <summary>Hint 1: why doesn't overlap save the answer?</summary>
 
 The answer sentence is 38 words long and the overlap is 5. Overlap copies the last 5 words of
-one chunk into the next, so only a sentence of at most 5 words that straddles a boundary is
-guaranteed to appear whole in one of the two chunks.
+one chunk into the next, so only a sentence of at most 6 words, one more than the overlap, is
+certain to be whole in one of the two chunks, wherever the cut falls.
 
 </details>
 
@@ -298,7 +299,7 @@ in the repository. Summary: fixed-size chunks cut 3 of the refund policy's sente
 overlapping chunker 5; heading-aware chunks cut none and never cross a heading; the top fixed-size
 chunk holds 23 of the answer's 38 words, the top overlapping chunk 30, the top heading-aware
 chunk all 38; supervisor and team chunks are removed before ranking; the v4 revision re-embeds 1
-heading-aware chunk against 5 of 6 fixed-size chunks; the AtlasMart estimate is about 34,000
+heading-aware chunk against 5 of 6 fixed-size chunks; the estimate for 6,000 documents is about 34,000
 chunks.
 
 </details>
@@ -308,7 +309,7 @@ chunks.
 The lab never calls a model. To compare its heatmap with a real embedding model, replace
 `HashedNgramTfidf.vector()` with a call to an embedding endpoint you are allowed to use, reading its
 address and credentials from environment variables you set yourself, never from the code. The
-sketch below was **not run** for this page; request and response shapes differ between providers,
+sketch below was **not run**; request and response shapes differ between providers,
 so adapt it to your provider's documentation.
 
 ```python
@@ -341,8 +342,9 @@ before using `cosine()`.
 - The stand-in embedding matches spelling, not meaning. Its idf is fitted on the chunks being
   searched, so scores from different strategies are not comparable with each other, only rankings
   within one strategy.
-- The revision step compares content hashes but does not write to an index; the switch-over on the
-  effective date and the deletion fan-out are described on the topic page.
+- The revision step compares content hashes but does not write to an index.
+  [Keeping a RAG index fresh](../../learn/generative-ai/keeping-an-index-fresh.mdx) shows how to switch to the
+  new version on its effective date, and how a deletion reaches every copy.
 
 ## References
 

@@ -167,8 +167,7 @@ Show readers the version and the date of the source next to the answer.
 | Withdrawn access, safety notices             | A list of blocked documents, checked by every search    | One more lookup per question                |
 | Order status, stock, prices                  | Do not index. Ask the system that knows, when asked     | The source must answer quickly              |
 
-The last row saves the most work. A value that changes every minute does not belong in an index. [Advanced RAG
-patterns](./advanced-rag-patterns.mdx) shows how an assistant asks a database.
+The last row saves the most work. A value that changes every minute does not belong in an index. [RAG for harder questions](./advanced-rag-patterns.mdx) shows how an assistant asks a database.
 
 Managed services take over parts of this, but not the decision when to run. A knowledge base in Amazon Bedrock, for example, works out by itself what was
 added, changed or deleted since the last run. The run itself has to be started after each change, by you or by a program.

@@ -12,7 +12,7 @@ programs of AtlasMart, our invented shop, and the move of its warehouse program 
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** Some people think that an enterprise architect approves designs. Others think that it is a solutions
 architect for very large systems. What is the work really, and why is each idea wrong?
@@ -83,7 +83,7 @@ enough. Remember the copies: logs, backups and the help desk count too.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** The warehouse may stand still for two hours. The plan: stop 5 minutes, copy the last changes and
 compare 20, point programs to the new place 10, test 25, keep 15 free for the way back. In a rehearsal,
@@ -158,7 +158,7 @@ nobody what the company can do now. Each step also names somebody who switches s
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** Eight teams at AtlasMart want to work fast. The company still wants few technologies and no surprises.
 Design the rules and say who does the work.
@@ -236,7 +236,7 @@ question again.
 
 ## Scoring yourself
 
-- 10 to 12 explained without opening the answers: follow the move of the warehouse in every detail in [Case study 09: Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md).
+- 10 to 12 explained without opening the answers: follow the move of the warehouse in every detail in [Hybrid migration with private connectivity](../../case-studies/hybrid-migration-with-private-connectivity.md).
 - 6 to 9: read the lessons of the answers you missed again. Then take five programs that you know and sort
   them into the four boxes of [Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx).
 - Under 6: start with [Know what the company runs](../../learn/enterprise-and-industry/enterprise-architecture-practice.mdx) and [What to do with an old system](../../learn/enterprise-and-industry/legacy-modernization.mdx), then read [Move many systems in waves](../../learn/enterprise-and-industry/migration-waves-and-cutover.mdx).

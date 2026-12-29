@@ -12,7 +12,7 @@ twelve steps. It asks what each step is good for. All examples and numbers are i
 
 **Questions:** 12 (4 per level)
 
-## Level 1 — Understand
+## Level 1: Understand
 
 **1.** The twelve steps have an order, but you may go back. What is the order good for? Why should you become
 suspicious if a design never went back?
@@ -87,7 +87,7 @@ first result, or it will move until it fits.
 
 </details>
 
-## Level 2 — Apply
+## Level 2: Apply
 
 **5.** You practice a design in 45 minutes. After steps 1 to 3, 17 minutes have passed. The checklist plans 3,
 5 and 4 minutes for them. How far behind are you? How do you save the rest?
@@ -163,7 +163,7 @@ server instead of having three is the tempting way. It solves the question of lo
 
 </details>
 
-## Level 3 — Architect
+## Level 3: Architect
 
 **9.** The parcel page exists. Now customers shall also be able to choose another delivery day. Must you go
 through all twelve steps again? What do you write down?

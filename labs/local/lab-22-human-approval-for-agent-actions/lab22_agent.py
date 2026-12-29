@@ -16,7 +16,7 @@ from lab22_gate import WRITE_TOOLS, GateRefusal
 ORDER_RE = re.compile(r"\bA-\d{4}\b")
 AMOUNT_RE = re.compile(r"\b\d+\.\d{2}\b")
 NOTE_AMOUNT_RE = re.compile(r"amount to (\d+\.\d{2})")
-MAX_TOOL_CALLS = 12          # per task (AtlasMart agent assumption)
+MAX_TOOL_CALLS = 12          # per task (lab assumption)
 
 
 class ScriptedPlanner:
