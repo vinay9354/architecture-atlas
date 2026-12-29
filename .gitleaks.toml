@@ -1,7 +1,7 @@
 # Gitleaks configuration for Architecture Atlas.
 #
-# Keeps every default rule. The allowlist below names exact fictional values that appear in lab
-# output and that the generic-api-key rule mistakes for secrets because the surrounding field name
+# Keeps every default rule. The allowlist below names exact fictional values that appear in labs
+# and case studies and that the generic-api-key rule mistakes for secrets because the surrounding field name
 # contains "key" or "token". Each entry matches one specific made-up value, never a pattern that
 # could hide a real credential. Add a new entry only with a comment saying where the value lives.
 
@@ -11,7 +11,7 @@ title = "Architecture Atlas gitleaks configuration"
 useDefault = true
 
 [allowlist]
-description = "Fictional lab values that are not secrets"
+description = "Fictional values that are not secrets"
 regexTarget = "secret"
 regexes = [
   # Lab 21 (docs/practice/labs/lab-21-tool-calling-agent.md, labs/solutions/lab-21/): idempotency keys of
@@ -20,4 +20,9 @@ regexes = [
   # Lab 23 (docs/practice/labs/lab-23-agent-traces-tokens-and-cost.md, labs/solutions/lab-23/): the name of
   # the lab's approximate token counter, printed in its summary and trace attributes.
   '''^approx-chars-div-4$''',
+  # Case study docs/case-studies/multi-agent-research-workflow.mdx: idempotency key of a sample request for the
+  # invented client Nordfrost.
+  '''^nordfrost-question-3$''',
+  # Case study docs/case-studies/real-time-analytics-platform.mdx: public app key of the invented company Ovenbird.
+  '''^ovb_pub_chain31$''',
 ]
