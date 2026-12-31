@@ -1,6 +1,6 @@
 ---
 title: "Glossary: AI platforms, evaluation, and safety"
-description: "61 terms, each with one short definition."
+description: "62 terms, each with one short definition."
 sidebar_label: "AI platforms, evaluation, and safety"
 sidebar_position: 34
 ---
@@ -139,7 +139,7 @@ An evaluation case, usually safety-related, whose single failure blocks a releas
 
 ## Data contamination (evaluation)
 
-Evaluation cases, or near copies, that leaked into training data or prompts, so scores overstate quality.
+Evaluation cases, or near copies, that leaked into training data or prompts, so scores overstate quality. See [What belongs in training data](../learn/generative-ai/what-belongs-in-training-data.mdx).
 
 ## Paired bootstrap
 
@@ -231,7 +231,7 @@ A cheaper, faster model aimed at narrow tasks, often run alongside a larger mode
 
 ## Knowledge distillation
 
-Training a small student model to imitate the outputs of a larger teacher model.
+Training a small student model to imitate the outputs of a larger teacher model. See [Adapting a model to your task](../learn/generative-ai/adapting-a-model.mdx).
 
 ## Catastrophic forgetting
 
@@ -248,3 +248,7 @@ Document parsing that detects page blocks, their positions, and reading order, n
 ## Region citation
 
 A citation to a bounding box on a specific page and revision of a document.
+
+## Benchmark (AI)
+
+A public set of tasks with a fixed way of scoring, used to compare models on those tasks. See [AI evaluation](../learn/generative-ai/ai-evaluation.mdx).

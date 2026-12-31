@@ -2,7 +2,7 @@
 title: Measuring retrieval
 description: How to build a small set of test questions, calculate recall at k and other measures by hand, and tell a real improvement from luck.
 level: intermediate
-minutes: 15
+minutes: 19
 checked: 2026-12-28
 ---
 
@@ -16,6 +16,7 @@ After this lesson you can:
 
 - build a set of questions with the right passages marked;
 - calculate and read recall at k, reciprocal rank and nDCG;
+- find the stage at which a passage was lost;
 - judge whether a difference between two settings means anything.
 
 You should know the two stages of retrieval ([Retrieval and reranking](./retrieval-and-reranking.mdx)).
@@ -86,12 +87,47 @@ flowchart TB
     C -->|"judge the answer"| D["Language model"]
 ```
 
-| You see                                | It means                                       | Work on                                       |
-| -------------------------------------- | ---------------------------------------------- | --------------------------------------------- |
-| Recall at 50 is low                    | The passage is never found                     | Chunks, hybrid search, rewriting the question |
-| Recall at 50 is high, recall at 5 low  | It is found and then lost                      | Reranker, minimum score, number of passages   |
-| Both are high, answers are wrong       | The model has the passage and does not use it  | Prompt, model                                 |
-| Unanswerable questions get passages    | The minimum score is too low                   | Minimum score                                 |
+### Follow one lost passage
+
+A customer writes: “machine stops in the middle and beeps”. The answer is in the manual, and the assistant did not give it. The system takes the
+first 50 results of the search, lets the reranker sort them, and puts the best 5 into the prompt. The right passage was at **place 51**.
+
+**Predict first:** a colleague wants to buy a better reranker. Does that help this customer?
+
+<details>
+<summary>Trace the passage from stage to stage</summary>
+
+| Stage                                | Where is the passage?                 |
+| ------------------------------------ | ------------------------------------- |
+| Documents                            | It is there                           |
+| Search                               | Found, at place 51                    |
+| Cut after 50                         | **Lost here**                         |
+| Reranker                             | Never sees it                         |
+| Prompt and answer                    | Cannot use it                         |
+
+No reranker can help, however good it is. It only sorts what it gets. Recall at 50 counts this passage as missing, although the search did find
+it. So “low recall at 50” does not mean “never found”.
+
+</details>
+
+Look at the lost passages one by one, and note the first stage at which each of them is gone. Suppose you have 20 of them (invented):
+
+| Lost at this stage                          | Cases | How you check                                               | Work on                                                 |
+| ------------------------------------------- | ----: | ----------------------------------------------------------- | ------------------------------------------------------- |
+| It is not in the index                      |     4 | Look for the document itself                                | Ingestion, access rights, a missing document            |
+| It is in the index, but after the cut at 50 |     9 | Ask the search for 500 results, and note the place          | Chunks, search by words and meaning together, a longer list |
+| It was among the 50, but not in the best 5  |     5 | Compare the order before and after the reranker             | Reranker, number of passages                            |
+| It was in the best 5, but not in the prompt |     2 | Read the prompt that was really sent                        | Limit on tokens, minimum score, removal of duplicates   |
+
+A better reranker can repair 5 of the 20 at most. If 6 of the 9 in the second row are between places 51 and 100, then sorting 100 candidates instead of 50
+gives those 6 a **chance**. They still have to reach the best 5, and the reranker takes about twice as long.
+
+Two more cases are not losses of this kind:
+
+- **The passage is in the prompt, and the answer is wrong.** Then retrieval did its work. Look at the instructions and the model.
+- **A question without an answer gets passages anyway.** A search by meaning always returns its nearest neighbors, however far away they are. A minimum
+  score can help. But the score that separates good from bad differs between kinds of question, so test it with such questions, and allow the model to say “I
+  don't know”.
 
 **Precision at k** is the share of the k results that are right. If each question has only one right passage, it can never be more than 1/5 for k = 5. It is
 useful when many passages are right.

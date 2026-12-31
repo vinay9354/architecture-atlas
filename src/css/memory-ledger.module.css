@@ -1,0 +1,58 @@
+.ledger {
+  margin: 1.5rem 0;
+}
+.ledger figcaption {
+  font-weight: 700;
+}
+.row {
+  margin-top: 0.9rem;
+}
+.name {
+  margin-bottom: 0.25rem;
+}
+.track {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 2.1rem;
+  background: var(--atlas-surface);
+}
+.track > span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.weights {
+  color: var(--atlas-on-brand);
+  background: var(--atlas-brand);
+}
+.slopes,
+.averages {
+  border: 2px solid var(--atlas-brand);
+  color: var(--atlas-ink);
+  background: var(--atlas-brand-soft);
+}
+.copy {
+  border: 2px solid var(--atlas-line-strong);
+  color: var(--atlas-ink);
+  background: var(--atlas-bg);
+}
+.results {
+  border: 2px solid var(--atlas-wait);
+  color: var(--atlas-ink);
+  background: var(--atlas-wait-soft);
+}
+.track > .limit {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 3px;
+  background: var(--atlas-stop);
+}
+.note {
+  margin: 0.6rem 0 0;
+  color: var(--atlas-muted);
+}

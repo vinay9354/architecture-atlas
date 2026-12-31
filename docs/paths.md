@@ -241,6 +241,8 @@ You want to build systems around models. You need some experience with software.
 - [Attention and transformers](./learn/generative-ai/attention-and-transformers.mdx)
 - [Prompt and context engineering](./learn/generative-ai/prompt-and-context-engineering.mdx)
 - [Choosing a language model and where it runs](./learn/generative-ai/llm-architecture-decisions.mdx)
+- [Adapting a model to your task](./learn/generative-ai/adapting-a-model.mdx)
+- [What belongs in training data](./learn/generative-ai/what-belongs-in-training-data.mdx)
 - [Model serving](./learn/generative-ai/model-serving.mdx)
 - [The model gateway](./learn/generative-ai/model-gateway.mdx)
 - [Quiz: Generative AI, LLMs, prompt engineering, and context engineering](./practice/quizzes/generative-ai-and-llms.md)

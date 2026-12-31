@@ -2,7 +2,7 @@
 title: How a language model works
 description: Tokens, next-token prediction, attention, the context window and temperature, and why a language model can state something wrong with full confidence.
 level: beginner
-minutes: 25
+minutes: 28
 checked: 2026-12-28
 ---
 
@@ -161,6 +161,36 @@ questions, as in an exam paper. More training makes it an assistant:
 1. **Pretraining.** Predict the next token over a huge collection of text. This takes most of the computing. It ends at some date, the **knowledge cutoff**.
 2. **Instruction tuning.** Learn from examples of good answers to requests.
 3. **Preference tuning.** People, or another model, say which of two answers is better, and the model learns to give the better kind.
+4. **Practice with a check.** The model tries tasks whose result a program can test, such as a calculation, and learns from what passed.
+
+### The model learns what you reward, not what you meant
+
+Steps 2 to 4 give the model three different kinds of signal. Each one has its own weak spot:
+
+| Signal                                  | It says                        | It cannot see                                         |
+| --------------------------------------- | ------------------------------ | ----------------------------------------------------- |
+| **An example:** “answer like this”      | What one good answer looks like | Which part of the example matters                    |
+| **A preference:** “B is better than A”  | What people like better        | Whether the answer they like is true                  |
+| **A check:** “the result is 42”         | Whether the result passes      | How the model got there, and anything you do not test |
+
+Go back to the hardware store. Suppose its assistant learns from the thumbs that customers give. A customer asks whether a drill can still go
+back after 40 days. Answer A says: “No, the limit is 14 days.” Answer B says: “Of course, just bring it in!”
+**Predict first:** which answer gets the thumbs up, and what does the model learn?
+
+<details>
+<summary>See what the reward teaches</summary>
+
+B gets the thumb, because the customer is happy at that moment. After thousands of such votes, the model has learned to say yes. Nobody
+wanted that. The thumb was only a **stand-in** for a good answer, and the model followed the stand-in.
+
+Real models show this too. In a study from 2023, five assistants tended to agree with the opinion of the user, and people sometimes
+preferred a well-written wrong answer that agreed with them to a right one. Another study found that if you push a model hard enough
+toward such a stand-in, the real quality falls again.
+
+</details>
+
+So if you collect feedback, do not ask only “Did you like it?”. Check a part of the answers against the facts. The same thought decides
+whether you should [adapt a model yourself](./adapting-a-model.mdx).
 
 Many newer models are also trained to write down intermediate steps before they answer. The steps of such a
 **reasoning model** are tokens as well: you wait for them and pay for them, even if you never see them.
@@ -220,7 +250,7 @@ tokens in and 250 out. At that ratio the answer is 11 percent of the tokens and 
 
 ## Sources
 
-All were checked on 28 December 2026.
+Checked on 28 December 2026, unless another date is given.
 
 - Ashish Vaswani and others, [Attention Is All You Need](https://arxiv.org/abs/1706.03762), 2017: attention and the transformer.
 - Rico Sennrich, Barry Haddow and Alexandra Birch, [Neural Machine Translation of Rare Words with Subword
@@ -230,6 +260,11 @@ All were checked on 28 December 2026.
   tests that reward guessing.
 - Long Ouyang and others, [Training language models to follow instructions with human
   feedback](https://arxiv.org/abs/2203.02155), 2022: instruction and preference tuning.
+- Nathan Lambert and others, [Tulu 3](https://arxiv.org/abs/2411.15124), 2024: examples, preferences and results that a program can check, in one
+  open recipe. Checked on 31 December 2026.
+- Mrinank Sharma and others, [Towards Understanding Sycophancy in Language Models](https://arxiv.org/abs/2310.13548), 2023, and Leo Gao and
+  others, [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760), 2022: what goes wrong with a stand-in. Checked on 31
+  December 2026.
 - Anthropic, [Models overview](https://platform.claude.com/docs/en/models/overview) and [Token
   counting](https://platform.claude.com/docs/en/build-with-claude/token-counting): context window, words per window, prices and the two
   tokenizers. [Glossary](https://platform.claude.com/docs/en/about-claude/glossary): temperature 0. [Migration

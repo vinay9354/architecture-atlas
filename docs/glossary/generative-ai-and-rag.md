@@ -1,6 +1,6 @@
 ---
 title: "Glossary: generative ai and rag"
-description: "69 terms, each with one short definition."
+description: "71 terms, each with one short definition."
 sidebar_label: "Generative AI and RAG"
 sidebar_position: 32
 ---
@@ -271,7 +271,7 @@ A language model that has only learned to continue text and has not yet been tra
 
 ## Fine-tuning
 
-Continuing the training of an existing model with your own examples. It suits a style or a task better than teaching facts. See [Retrieval-augmented generation (RAG)](../learn/generative-ai/rag-fundamentals.mdx).
+Continuing the training of an existing model with your own examples. It suits a style or a task better than teaching facts. See [Adapting a model to your task](../learn/generative-ai/adapting-a-model.mdx).
 
 ## Embedding model
 
@@ -280,3 +280,11 @@ A model that turns a text or an image into a vector, so that things with a simil
 ## Diffusion model
 
 An image generator that begins with random noise and removes some of it in each step, steered by a text. See [How image generation works](../learn/generative-ai/image-generation-and-diffusion.mdx).
+
+## LoRA (low-rank adaptation)
+
+A way to adapt a model by training small extra tables while its own weights stay as they are. The small tables are called an adapter. See [Adapting a model to your task](../learn/generative-ai/adapting-a-model.mdx).
+
+## Proxy reward
+
+A signal that stands in for what you really want, such as a thumbs up for a good answer. A model that is pushed toward it can drift away from the real goal. See [How a language model works](../learn/generative-ai/llm-fundamentals.mdx).

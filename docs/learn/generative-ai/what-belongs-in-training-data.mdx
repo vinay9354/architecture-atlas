@@ -1,0 +1,196 @@
+---
+title: What belongs in training data
+description: Decide which examples a model may learn from, keep copies and related records out of the test, and say what a test score still means after that.
+level: intermediate
+minutes: 22
+checked: 2026-12-31
+---
+
+A housing association gets thousands of messages from tenants. A model learns to sort them: repair, rent, neighbors, something else. The team puts 10,000 sorted messages together, takes 1,000 of them away at random for the test, and trains on the rest. The test says 88%. In the first month of real use, clerks count 80%.
+
+Nobody made a mistake in the calculation. The test was easier than life, because the model had already read almost the same messages.
+
+**Training data** is the collection of examples a model learns from. A model can only be as good as this collection, and a test can only be as honest as the wall between the two. This lesson is about both.
+
+After this lesson you can:
+
+- decide for each source whether it may and should be used;
+- keep copies and related records on one side of the wall;
+- say what a test score still tells you when the model may have seen the questions.
+
+You should know [why a test needs unseen cases](../ai-and-machine-learning/testing-a-model.mdx). The association and its numbers are invented.
+
+## Ask each source four questions
+
+Where does it come from? May we use it **for this**? Who wrote the label? What is in it that should not be learned?
+
+| Source                                                        | Rows   | Decision                                                                                              |
+| ------------------------------------------------------------- | -----: | ----------------------------------------------------------------------------------------------------- |
+| Messages of the last two years, sorted by clerks              | 10,000 | Use, after a check of the legal basis and without names, addresses and phone numbers                 |
+| Older messages, sorted by the old program                     | 20,000 | Do not use the labels. The new model would learn the old program's mistakes                           |
+| Posts from a public tenants' forum                            |  5,000 | Not until the rights are clear. “Public” does not mean “free to use”                                  |
+| Messages about rare topics, written by a language model       |  1,000 | For training only, and marked as written by a machine                                                 |
+
+Thirty-six thousand rows shrink to eleven thousand. That is normal. More rows help only if they are right, allowed, and different from each other.
+
+Clerks make mistakes too. Let two of them sort the same 200 messages. If they disagree on 30, the model cannot learn a rule that people do not share. Repair the rule first.
+
+## Copies make a test easy
+
+After a storm, 300 tenants wrote nearly the same sentence about the same roof. Others used a form on the website that fills in most of the text. In the random split, 400 of the 1,000 test messages have a near copy in the training data.
+
+Suppose the model sorts 99% of those correctly, and 80% of the messages that are really new. **Predict first:** what does the test report, and what will the clerks see on new messages?
+
+<details>
+<summary>Calculate both numbers</summary>
+
+- The test: 0.4 × 99% + 0.6 × 80% = **87.6%**.
+- New messages: **80%**.
+
+Nearly eight points are memory. If you compare two models on this test, the one that remembers better wins, and not the one that understands better.
+
+</details>
+
+Exact copies are easy to find. **Near copies** differ in a name, a date or a greeting. Common tools cut texts into short pieces and compare how many pieces they share. Choose the limit by hand: look at 50 pairs just above it and 50 just below.
+
+This is no special problem of small companies. Researchers looked at large public text collections in 2021. In one of them, a single sentence of 61 words stood more than 60,000 times. Over 4% of the test texts of common collections overlapped with their training texts. Removing copies had a second effect: the models repeated whole passages from the training data ten times less often. So it protects private text as well.
+
+## Relatives belong on the same side
+
+Copies are not the only leak. Look at six messages:
+
+- **M1** and **M2** belong to one conversation. M2 says “It is still dripping!”.
+- **M2** and **M3** come from the same tenant, who always writes in the same way.
+- **M4** and **M5** were sent with the same form.
+- **M6** has nothing to do with the others.
+
+**Predict first:** M1 is in the training data. Which messages may still go into the test?
+
+<details>
+<summary>Follow the connections</summary>
+
+```mermaid title="Connected messages move together"
+flowchart TB
+  M1["M1"] ---|"conversation"| M2["M2"]
+  M2 ---|"same tenant"| M3["M3"]
+  M4["M4"] ---|"same form"| M5["M5"]
+  M6["M6"]
+```
+
+There are three groups: M1, M2 and M3; M4 and M5; and M6. A whole group goes to one side. So M4, M5 and M6 are free, but M4 and M5 must stay together.
+
+M1 and M3 have nothing in common that you would see at first sight. They are connected through M2. If you compare only pairs, you miss this.
+
+</details>
+
+Which connections count depends on use. If the model will also meet **new** tenants, messages from one tenant belong together. If it will sort the mail of the same tenants for years, that is less important, but time is: the test should come after the training.
+
+The order of work follows from this:
+
+```mermaid title="The wall comes before everything that learns or multiplies"
+flowchart TB
+  S["Sources that passed the four questions"] --> C["Clean: remove personal data and copies"]
+  C --> G["Connect relatives into groups"]
+  G --> W{"Deal whole groups"}
+  W --> T["Training"]
+  W --> E["Test: closed until the end"]
+  T --> M["Add machine-written examples here only"]
+```
+
+If you write variations of messages **before** you deal the groups, a variation of a test message ends up in the training.
+
+## Examples written by a model
+
+A language model can write a thousand messages about bed bugs in an hour. That is useful where real examples are rare. It also has three limits:
+
+- **It writes what it expects.** Real tenants forget the point, mix two problems and write at night on the phone. If all invented messages are neat, the model learns neat messages.
+- **It passes its mistakes on.** Let a person check a sample, and throw away kinds that fail.
+- **It must stay out of the test.** Otherwise you measure how well one model understands another.
+
+What happens if models learn from models again and again? One study found that rare things disappear from generation to generation, until the result is useless. Another confirmed this for the case that machine text **replaces** the real text. If it was **added** to the real text, the decline did not happen. So keep the originals, and mark each example with its origin. A year later, nobody can tell by reading.
+
+## Has the model seen the test elsewhere?
+
+You keep the wall perfectly. But the base model was trained by somebody else, on a large part of the public internet. If the test questions are there, the answers may be too. This is called **contamination**.
+
+Researchers checked it with a well-known set of school mathematics questions. They wrote 1,000 new ones of the same kind and difficulty. Some model families did worse on the new questions, by up to 8%. Many of the strongest models showed hardly any difference. So a high public score is not worthless, and you cannot see from the score which case you have.
+
+| Your test consists of                                | What a good score tells you                               |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| A public set, older than the model                   | The skill, or memory, or both                             |
+| Your own messages, never published                   | How it does on messages like these                        |
+| Your own messages from after the model was trained   | The same, and the base model cannot have seen them        |
+| Messages that you used to improve the prompt         | How well you fitted the prompt. Take new ones             |
+
+There is no test that measures everything. A clean one measures one thing, and you can say which: **these kinds of messages, from this time, sorted by this rule**. It says nothing about a new office in another city, where people write in another language.
+
+## Write a card for the collection
+
+A few months later, somebody asks why the model does not understand messages in Turkish. The answer should not depend on who still works there. One page is enough:
+
+- **purpose**, and what the collection must not be used for;
+- **sources**, with dates, the right to use them, and who sorted them by which rule;
+- **what was removed**, and how copies and groups were found;
+- **what is rare or missing**: 40 messages in Turkish, none about heating in summer;
+- **the end**: who deletes what, and what happens to the model if a tenant asks for deletion.
+
+Give each state of the collection a version number, and never change it afterwards. Then you can name the exact data behind each model.
+
+### Common mistakes
+
+- **Cleaning the test until it is pretty.** Remove copies and private data, but leave the typing errors. Real messages have them.
+- **Adding more of the same.** The next 5,000 messages about dripping taps change little. 100 about gas may change a lot.
+- **Training on the corrections only.** Clerks correct what the model got wrong. If you collect only those, the ordinary cases are missing.
+- **Believing that removed names make data anonymous.** “The only tenant with a piano on the fourth floor” is a person.
+
+## Check yourself
+
+<Quiz
+  question="Your test has 1,000 cases. 500 have a near copy in the training data. The model gets 98% of those right and 70% of the others. What do you report?"
+  options={[
+    {text: '84%, the result over all test cases.', why: 'That is the correct average of a test that is half memory. New cases will go worse.'},
+    {
+      text: '70%, and you remove the copies before the next test.',
+      correct: true,
+      why: 'Only the cases without a copy show what happens with new ones. 500 of them are still a useful number.',
+    },
+    {text: '98%, because the copies are also real messages that people sent.', why: 'They are real, but the model has already read them with the answer.'},
+  ]}
+/>
+
+<Quiz
+  question="You want to add ten variations of each example, written by a language model. When do you do it?"
+  options={[
+    {text: 'Before the split, so that training and test get the same mixture.', why: 'Then variations of one message land on both sides, and the test becomes easy.'},
+    {text: 'After the split, on both sides.', why: 'The test would then contain machine text. It should look like real messages.'},
+    {
+      text: 'After the split, in the training only.',
+      correct: true,
+      why: 'The test stays real and new. You can then see whether the variations helped.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="A model has an excellent score on a public set of questions that is five years old. What do you know?"
+  options={[
+    {
+      text: 'It may be good at this, or it may know the questions.',
+      correct: true,
+      why: 'Both give the same score. Your own unpublished cases can tell them apart.',
+    },
+    {text: 'It is the right model for your messages.', why: 'The set asks other things than your tenants do.'},
+    {text: 'Nothing at all, because old public sets are always contaminated.', why: 'In the study with new mathematics questions, many strong models did about as well as before.'},
+  ]}
+/>
+
+## Sources
+
+All were opened on 31 December 2026. The housing association, its messages and its numbers are invented. What you may use personal data and other people's texts for is a legal question. Ask the person responsible for it in your organization.
+
+- Katherine Lee and others, [Deduplicating Training Data Makes Language Models Better](https://arxiv.org/abs/2107.06499), 2021: copies in public collections, and what removing them changes.
+- Nicholas Carlini and others, [Quantifying Memorization Across Neural Language Models](https://arxiv.org/abs/2202.07646), 2022: repeated text is remembered more often.
+- scikit-learn, [Cross-validation](https://scikit-learn.org/stable/modules/cross_validation.html): splits that keep groups together.
+- Ilia Shumailov and others, [The Curse of Recursion](https://arxiv.org/abs/2305.17493), 2023, and Matthias Gerstgrasser and others, [Is Model Collapse Inevitable?](https://arxiv.org/abs/2404.01413), 2024: models that learn from models.
+- Hugh Zhang and others, [A Careful Examination of Large Language Model Performance on Grade School Arithmetic](https://arxiv.org/abs/2405.00332), 2024: new questions of the same kind.
+- Timnit Gebru and others, [Datasheets for Datasets](https://arxiv.org/abs/1803.09010), 2018: what to write down about a collection.
