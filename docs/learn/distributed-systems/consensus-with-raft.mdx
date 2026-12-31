@@ -35,8 +35,7 @@ what the earlier majority decided, so a later majority cannot miss it.
 **Time is counted in terms.** A term is a number that goes up with each election. There is at most one leader per term.
 When two servers disagree about who leads, the higher term wins. No clock is needed.
 
-**Changes live in a log.** The leader adds each change to the end of its log and copies it to the others. An entry is
-**committed** once a majority has saved it. A committed entry is never lost or changed, as long as servers fail by
+**Changes live in a log.** The leader adds each change to the end of its log and copies it to the others. The leader can mark an entry from **its own term** as committed once a majority has saved it. This also commits every earlier entry in its log. For an older entry, counting copies alone is not enough. A committed entry is never lost or changed, as long as servers fail by
 stopping and not by lying.
 
 The first idea decides how many servers you need:
@@ -89,11 +88,11 @@ disk on that majority.
 
 ### What if the leader crashes halfway?
 
-The answer depends on how far the entry had spread.
+Take a new write made in this leader’s term, before another leader takes over. The answer depends on how far this write spread.
 
 | The entry was saved on     | What happens to it                                      | What the client saw       |
 | -------------------------- | ------------------------------------------------------- | ------------------------- |
-| Only the old leader        | Usually replaced when that server returns               | No answer                 |
+| Only the old leader        | May survive if a later leader has it; may be replaced               | No answer                 |
 | Some servers, no majority  | May survive or not; it depends on who wins the election | No answer                 |
 | A majority                 | It survives                                             | Success, or no answer yet |
 

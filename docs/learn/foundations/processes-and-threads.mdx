@@ -78,11 +78,11 @@ is not a larger machine. It is four processes on the machine you have.
 A typical web request waits most of the time. Suppose it takes 50 ms, of which 5 ms are calculating and 45 ms are waiting for a
 database. At 300 requests per second (assumptions):
 
-- 300 × 0.050 s = **15 requests** are in progress at any moment. This is [Little's
+- 300 × 0.050 s = **15 requests** are in progress on average. This is [Little's
   law](../reliability-and-operations/scaling-laws-and-queues.mdx).
-- 300 × 0.005 s = **1.5 cores** are busy.
+- 300 × 0.005 s = **1.5 cores** are busy on average.
 
-You could use 15 threads, one per request. Or you use an **event loop**: a single thread that starts a request, and whenever this
+With one thread per active request, 15 threads would be busy on average. A burst can need more; size the pool from the waiting time you can accept. Another option is an **event loop**: a single thread that starts a request, and whenever this
 one has to wait, goes on with another. It works like one waiter with 15 tables, who does not stand next to a table until the food
 is ready.
 

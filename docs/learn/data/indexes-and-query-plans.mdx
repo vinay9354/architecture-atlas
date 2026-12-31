@@ -121,24 +121,31 @@ This plan is shortened, and its numbers are made up. The query lists the open bo
 guests:
 
 ```text
-Nested Loop                       (expected rows=1)  (actual rows=50000 loops=1)
-  -> Seq Scan on booking          (expected rows=1)  (actual rows=50000 loops=1)
+Nested Loop                       (expected rows=1)  (actual rows=900 loops=1)
+  -> Seq Scan on booking          (expected rows=1)  (actual rows=900 loops=1)
        Filter: chain_id = 9 AND status = 'open'
-       Rows Removed by Filter: 9950000
-  -> Index Scan on guest          (expected rows=1)  (actual rows=1 loops=50000)
+       Rows Removed by Filter: 9999100
+  -> Index Scan on guest          (expected rows=1)  (actual rows=1 loops=900)
 ```
 
 Read it from the inside to the outside, and ask four questions:
 
-1. **Does expected match actual?** Here it is 1 against 50,000. That is the real fault. The planner chose a nested loop because
+1. **Does expected match actual?** Here it is 1 against 900. That is the real fault. The planner chose a nested loop because
    it believed in one row.
-2. **How often does a step run?** `loops=50000` means that the last line ran 50,000 times. The time shown is for one run. At
-   0.05 ms each, that is 2.5 seconds.
-3. **How much is read and thrown away?** 9,950,000 rows were read for nothing. An index on `(chain_id, status)` would avoid it.
+2. **How often does a step run?** `loops=900` means that the last line ran 900 times. The time shown is for one run. At
+   0.05 ms each, that is 45 ms.
+3. **How much is read and thrown away?** 9,999,100 rows were read for nothing. An index on `(chain_id, status)` would avoid it.
 4. **Is there a sort on disk?** That happens when it does not fit in the memory it may use, and it is slow.
 
 Why was the estimate so wrong? The planner treats conditions as independent. If 1 in 1,000 bookings belongs to chain 9, and 1 in
-10,000 is open, it expects 10,000,000 ÷ 1,000 ÷ 10,000 = 1 row. But here nearly all open bookings belong to this one chain.
+10,000 is open, it expects 10,000,000 ÷ 1,000 ÷ 10,000 = 1 row. That leaves 10,000 bookings in the chain and 1,000 open in the whole table. In our example 900 of those 1,000 are in chain 9. The rows fit together like this:
+
+| Bookings | Open | Not open | Total |
+| --- | ---: | ---: | ---: |
+| Chain 9 | 900 | 9,100 | 10,000 |
+| Other chains | 100 | 9,989,900 | 9,990,000 |
+| All chains | 1,000 | 9,999,000 | 10,000,000 |
+
 PostgreSQL can learn such a connection if you ask for it with `CREATE STATISTICS`.
 
 ### Often it is not the query, but how many

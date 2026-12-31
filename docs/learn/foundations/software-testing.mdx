@@ -95,11 +95,13 @@ For services of other teams, there is a better way than starting them all: [cont
 
 A test that sometimes fails although nothing is broken is called **flaky**. A little seems harmless. Calculate it.
 
-Suppose you have 40 end-to-end tests, and each fails for no reason in 1 of 100 runs. All 40 are green with a probability of 0.99 multiplied
+Suppose you have 40 end-to-end tests, and each fails for no reason in 1 of 100 runs. Suppose these failures are independent. All 40 are green with a probability of 0.99 multiplied
 by itself 40 times, which is 0.67. **Every third run is red, and nothing is broken.** After two weeks, everybody presses “run again” without
 looking. When a real mistake comes, they press it too.
 
-With 8 such tests, 92% of the runs are clean. This is one more reason to have few of them.
+If instead the only fault is a shared test database that is down in 1% of runs, the whole suite fails in just 1% of runs. Counting tests alone cannot tell the two cases apart.
+
+With 8 independently flaky tests, 92% of the runs are clean. This is one more reason to have few of them.
 
 Take a flaky test out of the suite on the day you notice it, and repair or delete it. Typical reasons are fixed waiting times (“wait 2
 seconds, then look”), tests that leave data behind for the next one, the current date, and real [race
@@ -173,7 +175,7 @@ proves the repair, and the mistake cannot come back unnoticed.
 />
 
 <Quiz
-  question="You have 100 end-to-end tests, and each fails without reason in 1 of 100 runs. How often is a run red although all is well?"
+  question="You have 100 independent end-to-end tests, and each fails without reason in 1 of 100 runs. How often is a run red although all is well?"
   options={[
     {text: 'In about 1% of the runs.', why: 'That is the chance for one test. All 100 must be green at once.'},
     {text: 'In about 10% of the runs.', why: 'It is far more: 0.99 multiplied by itself 100 times is only 0.37.'},

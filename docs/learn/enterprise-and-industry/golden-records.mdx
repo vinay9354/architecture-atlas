@@ -34,11 +34,11 @@ Here are six records from three programs. All are invented.
 | 5   | Shop       | `li.chen@example.com`   | Li Chen  | 555-0102  | Rue Haute 3   | 10 Nov. |
 | 6   | Service    | `lchen@example.com`     | Li Chen  | 555 0102  | Rue Haute 3   | 11 Nov. |
 
-First, **clean**: small letters in the mail address, only digits in the telephone number. Otherwise, a computer sees differences where there are none.
+Keep the original fields. For comparison you can ignore case in an email domain. Keep the part before `@` as supplied: the receiving mail system decides which spellings name the same mailbox. Even an exact match is only a lead. Two people can share an inbox.
 
 Then two kinds of rules:
 
-- **Certain: merge.** Records 1 to 4 have the same mail address. The computer merges them.
+- **Verified link: merge.** Suppose the three programs also carry a customer number issued by the shop. It identifies one person there, is never reused, and each program verified the link when the person connected the account. Records 1 to 4 all link to shop customer 1001. Use that link, not the spelling of the email address. A number from a different issuer is not the same key.
 - **Probable: ask.** Records 5 and 6 have the same name, telephone and address, but different mail addresses. One person with two addresses? Or a father and a daughter with the same name? A person decides.
 
 Why not merge the second case as well? Because the two mistakes do not cost the same. If you **miss** a match, somebody gets two letters. If you merge **two people** by mistake, one sees the orders of the other. That is a data protection
@@ -100,7 +100,7 @@ Our fictional shop AtlasMart has 1.2 million contacts in its service program. A 
 
 ```text
 1,200,000 × 0.06                 = 72,000 duplicates
-of these, certain (assume 95%)   = 68,400 merged by the computer
+with a verified link (assume 95%)   = 68,400 merged by the computer
 left for people                  =  3,600
 at 2 minutes each                =    120 hours, or 15 working days
 ```
@@ -156,5 +156,7 @@ error](../software-and-apis/integration.mdx#what-never-arrived-raises-no-error).
 />
 
 ## Sources
+
+- IETF, [RFC 5321, section 2.4](https://www.rfc-editor.org/rfc/rfc5321#section-2.4): case in mailbox local parts and domains. Checked on 31 December 2026.
 
 - Gregor Hohpe and Bobby Woolf, [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/): ways to exchange data between programs. Checked on 12 December 2026.
