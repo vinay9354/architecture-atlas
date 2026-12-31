@@ -44,8 +44,7 @@ match, then walk on in order. A hash table fails here, because it scatters neigh
 the first one is always at the top, and the rest need not be sorted. (d) A graph of the calls: follow the
 arrows backward.
 
-Start from the question, not from the product. A key-value store is a hash table, so it cannot answer (b)
-cheaply.
+Start from the question, not from the product. A key-value interface does not tell you how the store indexes its data. A hash table alone will not find a time range cheaply. A store with [ordered sort keys](../../learn/data/modeling-by-access-pattern.mdx) can, if the query supplies the right partition and range.
 
 ([Trees, heaps and graphs](../../learn/foundations/trees-heaps-and-graphs.mdx) and [How cost grows with your data](../../learn/foundations/data-structures-and-algorithms.mdx))
 
@@ -140,7 +139,7 @@ would wait. A lock fits when conflicts are frequent and the transaction is short
 
 </details>
 
-**8.** A team has 60 end-to-end tests. Each fails in 1 of 100 runs although nothing is broken. How many runs
+**8.** A team has 60 end-to-end tests. Each fails independently in 1 of 100 runs although nothing is broken. How many runs
 are completely green? What happens to the team, and what do you suggest?
 
 <details>

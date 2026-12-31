@@ -59,25 +59,29 @@ that this was not our mistake?**
 
 ## Is the target possible at all?
 
-A purchase needs your app, the database and the payment company. If one of them fails, the purchase fails. So the budgets of all three add up:
+A purchase needs the app, database and payment company. Suppose that in a month of 43,200 minutes they were down for 21.6, 21.6 and 43.2 minutes respectively. That gives individual **time** availabilities of 99.95%, 99.95% and 99.9%. How much time was at least one part down?
 
-| Part                | Available | Uses up in 30 days |
-| ------------------- | --------: | -----------------: |
-| Our app             |    99.95% |       21.6 minutes |
-| Database            |    99.95% |       21.6 minutes |
-| Payment company     |     99.9% |       43.2 minutes |
-| **Together**        | **99.8%** |   **86.4 minutes** |
+Each column below lasts 21.6 minutes. A name in a column means that part was down. Read down a column before adding time across columns.
 
-The target of 99.9% allows 43.2 minutes. The payment company alone uses all of them. The target is impossible, before you have made a single mistake.
+| Outages | First interval | Second | Third | Fourth | Total time affected |
+| --- | --- | --- | --- | --- | ---: |
+| Overlap | App, database, payment | Payment | None | None | 43.2 min |
+| No overlap | App | Database | Payment | Payment | 86.4 min |
 
-You have three honest ways out:
+The individual numbers fit both timelines. The combined time availability is 99.9% in the first and 99.8% in the second. Adding the minutes gives an upper bound on downtime, not a measurement.
+
+**For planning, ask what you can guarantee without counting on overlap.** A 99.9% **time** target allows 43.2 minutes down in 30 days. If outages do not overlap, their minutes add up. A required supplier allowed 43.2 minutes can use the whole allowance, leaving nothing for an outage of your own. You might meet the target in a particular month, as in the overlap row. You cannot promise it from those allowances alone.
+
+Now count **purchases**. Suppose there were 1,200,000 eligible attempts that month. At 99.9% success the budget is 1,200 failed attempts. If all 100 attempts during an outage fail, it costs 100 of the budget. The same outage at rush hour could fail 2,000 attempts and spend more than the whole budget. Count each failed purchase once, even when two parts were down. A supplier's uptime promise alone neither guarantees our purchase target nor proves we will miss it.
+
+If measured failures spend too much of the budget, consider three changes:
 
 1. **Need it less.** Can the purchase go on without the payment company, for example with a ticket now and the payment a few minutes later? For regular
    customers, that is a small risk.
 2. **Replace it.** A second payment company takes over when the first one fails.
 3. **Change the target** to 99.7%, and say so.
 
-A target that everybody knows to be impossible is worse than none, because people get used to ignoring it. The calculation with parts in a chain is explained in [High
+For more about parts in a chain and the assumptions behind their availability, see [High
 availability in numbers](../reliability-and-operations/high-availability.mdx).
 
 ## What happens when the budget is gone?
@@ -120,7 +124,7 @@ Now the discussion about “more servers” is short. Servers are not on the lis
 than anything else.
 
 You can save budget in two ways: fail **less often**, or recover **sooner**. Suppose there is one outage every 60 days, and it takes 45 minutes. That is 22.5 minutes in 30 days on
-average. If you halve the number of outages, 11.25 are left. If you halve their length, it is also 11.25. The second is often easier: a better alarm, and a way back that takes one
+average. This is time down; the failed-purchase count depends on when it happens. If you halve the number of outages, 11.25 are left. If you halve their length, it is also 11.25. The second is often easier: a better alarm, and a way back that takes one
 command. The average length is called **mean time to recovery (MTTR)**, and the part until somebody notices is the **mean time to detect (MTTD)**.
 
 How an alarm can warn you while the budget is still burning is shown in [Monitoring and alerting](../reliability-and-operations/monitoring-and-alerting.mdx).

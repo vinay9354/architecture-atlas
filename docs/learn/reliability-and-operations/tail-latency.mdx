@@ -31,9 +31,7 @@ Take 1,000 requests. 980 of them take 50 ms, and 20 take 2,000 ms.
 
 The average hides the 20 slow requests. The percentiles show both sides: what most people see, and how bad it gets.
 
-You may think that one in a hundred is rare. But if a visit to your site makes 20 requests one after another, the chance
-of meeting at least one slow request is 18%. Nearly every regular customer meets one. And often they are not random
-customers. At Amazon, the slowest requests belonged to customers with a long history, because more data had to be read for
+In the example, 2% of requests were slow. With 20 independent requests, the chance of at least one slow answer is 1 − 0.98²⁰, about 33%. Now consider a different service where just 1% are slow. For 20 independent requests the chance is 1 − 0.99²⁰, about 18%. Real waits can cluster by customer. At Amazon, the slowest requests belonged to customers with a long history, because more data had to be read for
 them. Those are customers you want to keep. For this reason, Amazon set its internal targets at the 99.9th percentile.
 
 ## One page, many servers
@@ -53,7 +51,7 @@ flowchart TB
   D -->|1,000 ms| R
 ```
 
-Suppose each server answers in 10 ms, but one time in 100 it takes a full second. The page is fast only if all 100 are
+Suppose each server answers in 10 ms, but one time in 100 it takes a full second. Suppose the slow calls are independent. The page is fast only if all 100 are
 fast:
 
 ```text
@@ -61,7 +59,7 @@ chance that all are fast = 0.99 × 0.99 × … (100 times) = 0.37
 chance that the page is slow = 1 − 0.37 = 63%
 ```
 
-What was a rare event for one server is the normal case for the page.
+If instead the only slowdown is a shared pause that hits all 100 servers together in 1% of requests, only 1% of pages are slow. The same per-server rate can give a different page rate.
 
 | Servers asked at once | Slow pages, if 1 in 100 answers is slow | If 1 in 10,000 is slow |
 | --------------------: | --------------------------------------: | ---------------------: |
@@ -188,7 +186,7 @@ decided that the gain was not worth the price. Choose a target that users can no
 ## Check yourself
 
 <Quiz
-  question="A page asks 20 services at the same time. Each is slow for 1 in 100 requests. About how many pages are slow?"
+  question="A page asks 20 services at the same time. Each is independently slow for 1 in 100 requests. The page waits for all 20. About how many pages are slow?"
   options={[
     {text: '1 in 100, as for each service.', why: 'The page waits for all 20, so it has 20 chances of meeting a slow answer.'},
     {text: '1 in 2,000, because 20 slow answers at once are rare.', why: 'One slow answer is enough to make the page slow.'},

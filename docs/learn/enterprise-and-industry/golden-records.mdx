@@ -25,21 +25,23 @@ You should know why [each field needs one owner](./enterprise-applications.mdx).
 
 Here are six records from three programs. All are invented.
 
-| No. | From       | Mail                    | Name     | Telephone | Address       | Changed |
-| --- | ---------- | ----------------------- | -------- | --------- | ------------- | ------- |
-| 1   | Shop       | `ana.ruiz@example.com`  | Ana Ruiz | 555-0101  | Calle Sol 9   | 21 Nov. |
-| 2   | Service    | `Ana.Ruiz@Example.com`  | A. Ruiz  | 5550101   | Calle Mayor 1 | 15 Oct. |
-| 3   | Service    | `ana.ruiz@example.com`  | Ana Ruiz |           | Calle Luna 5  | 20 Nov. |
-| 4   | Accounting | `ana.ruiz@example.com`  | ANA RUIZ |           | Calle Mayor 1 | 1 Sept. |
-| 5   | Shop       | `li.chen@example.com`   | Li Chen  | 555-0102  | Rue Haute 3   | 10 Nov. |
-| 6   | Service    | `lchen@example.com`     | Li Chen  | 555 0102  | Rue Haute 3   | 11 Nov. |
+| No. | From       | Verified shop customer no. | Mail                   | Name     | Telephone | Address       | Changed |
+| --- | ---------- | -------------------------- | ---------------------- | -------- | --------- | ------------- | ------- |
+| 1   | Shop       | 1001                       | `ana.ruiz@example.com` | Ana Ruiz | 555-0101  | Calle Sol 9   | 21 Nov. |
+| 2   | Service    | 1001                       | `Ana.Ruiz@Example.com` | A. Ruiz  | 5550101   | Calle Mayor 1 | 15 Oct. |
+| 3   | Service    | 1001                       | `ana.ruiz@example.com` | Ana Ruiz |           | Calle Luna 5  | 20 Nov. |
+| 4   | Accounting | 1001                       | `ana.ruiz@example.com` | ANA RUIZ |           | Calle Mayor 1 | 1 Sept. |
+| 5   | Shop       | 1002                       | `li.chen@example.com`  | Li Chen  | 555-0102  | Rue Haute 3   | 10 Nov. |
+| 6   | Service    | Not verified               | `lchen@example.com`    | Li Chen  | 555 0102  | Rue Haute 3   | 11 Nov. |
 
-First, **clean**: small letters in the mail address, only digits in the telephone number. Otherwise, a computer sees differences where there are none.
+Keep the original fields. For comparison you can ignore case in an email domain. Keep the part before `@` as supplied: the receiving mail system decides which spellings name the same mailbox. Even an exact match is only a lead. Two people can share an inbox.
+
+Compare telephone numbers in the same dialing region without spaces or hyphens. In records 5 and 6, `555-0102` and `555 0102` both become `5550102`. That finds a possible match; it does not prove who owns the number.
 
 Then two kinds of rules:
 
-- **Certain: merge.** Records 1 to 4 have the same mail address. The computer merges them.
-- **Probable: ask.** Records 5 and 6 have the same name, telephone and address, but different mail addresses. One person with two addresses? Or a father and a daughter with the same name? A person decides.
+- **Verified link: merge.** The first four rows carry the same customer number issued by the shop. In this example it identifies one person there, is never reused, and each program verified the link when the person connected the account. Use the verified link to 1001, not the spelling of the email address. A number from a different issuer is not the same key.
+- **Probable: ask.** Records 5 and 6 have the same name, telephone and address, but different mail addresses. Record 6 has no verified link to customer 1002. One person with two addresses? Or a father and a daughter with the same name? A person decides.
 
 Why not merge the second case as well? Because the two mistakes do not cost the same. If you **miss** a match, somebody gets two letters. If you merge **two people** by mistake, one sees the orders of the other. That is a data protection
 incident, and it is hard to take apart again.
@@ -99,10 +101,10 @@ Do not begin with the fourth way for everything. Each new record then has to pas
 Our fictional shop AtlasMart has 1.2 million contacts in its service program. A test with a part of them shows that about 6 in 100 are duplicates (both numbers are assumptions):
 
 ```text
-1,200,000 × 0.06                 = 72,000 duplicates
-of these, certain (assume 95%)   = 68,400 merged by the computer
-left for people                  =  3,600
-at 2 minutes each                =    120 hours, or 15 working days
+1,200,000 × 0.06       = 72,000 duplicates
+72,000 × 0.95          = 68,400 with a verified link (assume 95%)
+72,000 − 68,400        =  3,600 left for people
+3,600 × 2 min ÷ 60     =    120 hours, or 15 working days
 ```
 
 Fifteen days is bearable. If the rules could decide only half of the cases, 36,000 would remain, or 150 days, and nobody would do it. So the quality of the rules decides whether the project succeeds. Try them on 1,000 records
@@ -156,5 +158,7 @@ error](../software-and-apis/integration.mdx#what-never-arrived-raises-no-error).
 />
 
 ## Sources
+
+- IETF, [RFC 5321, section 2.4](https://www.rfc-editor.org/rfc/rfc5321#section-2.4): case in mailbox local parts and domains. Checked on 31 December 2026.
 
 - Gregor Hohpe and Bobby Woolf, [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/): ways to exchange data between programs. Checked on 12 December 2026.

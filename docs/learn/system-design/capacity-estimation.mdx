@@ -123,8 +123,7 @@ queues](../reliability-and-operations/scaling-laws-and-queues.mdx) shows the cur
 
 ## Step 7: does it make sense?
 
-Check with **Little's law**: requests inside the system = requests per second × seconds that each one takes. If an answer takes 50 ms,
-210 × 0.05 = 10.5 requests are being worked on at the same moment, on all servers together. A normal server handles dozens at once. No problem.
+Check with **Little's law** over a steady period: mean requests in the system = completed requests per second × mean time in the system. At 210 per second and 50 ms each on average, that is 210 × 0.05 = 10.5 requests across all servers on average. During a burst there may be many more. Measure peak concurrency and waiting time before choosing a worker limit.
 
 The same formula finds limits. A server with 50 workers, each busy for 200 ms with a request, can finish at most 50 ÷ 0.2 = 250 requests per second. If
 your peak is 400, you know today what would break.
