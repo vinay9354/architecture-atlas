@@ -1,0 +1,205 @@
+---
+title: Adapting a model to your task
+description: When training a language model further is worth it, what adapters and smaller student models change, and how to compare the result with a good prompt.
+level: intermediate
+minutes: 24
+checked: 2026-12-31
+---
+
+A company repairs heating systems. After each visit, the technician speaks a note into the phone. A language model turns it into a record: one of 60 house codes, the part, and how urgent it is. The model is good at German and English. It is bad at house codes. It writes `P-14` where the company means `P-41`, and it calls everything urgent.
+
+“Let us train our own model”, says someone. That may be right. It may also cost months and make one dangerous kind of note worse.
+
+**Adapting a model** means continuing its training with examples of your own task. It changes how the model behaves. It is a poor way to give it facts, because [facts belong in a search](./rag-fundamentals.mdx).
+
+After this lesson you can:
+
+- tell from the failures whether adapting can help at all;
+- explain what an adapter and a student model are, and what each leaves you to run;
+- compare an adapted model with a good prompt, including the cases that must not go wrong.
+
+You should know [how a language model works](./llm-fundamentals.mdx). The company and its numbers are invented.
+
+## Read the failures first
+
+Take a pile of notes that you may look at as often as you like, and collect 100 that the present system gets wrong. Then ask of each one: what was missing?
+
+| What was missing                                               | Notes | What helps                                       |
+| -------------------------------------------------------------- | ----: | ------------------------------------------------ |
+| A fact: the code is new since last month                       |    22 | Put the current list of codes into the prompt    |
+| A rule: two experts disagree about the right code              |    18 | Decide, and write the rule down                  |
+| Information: the note does not say which part                  |    15 | Ask the technician                               |
+| Consistency: rule and examples are in the prompt, still wrong  |    45 | A better prompt, a stronger model, or adapting   |
+
+**Predict first:** how many of the 100 could adapting repair at best?
+
+<details>
+<summary>Count the rows it can reach</summary>
+
+At best **45**. A model trained last week does not know next week's codes. If your experts disagree, the training examples disagree too. And no training puts a part into a note that does not name one.
+
+</details>
+
+So work from cheap to expensive. Write clear instructions. Add a few examples to the prompt. Look up what changes. Try a stronger model. Each of these can be changed in an afternoon and undone in a minute. Google's guide to tuning gives the same order: begin with prompts, and tune when they are not enough and you have the examples, about 100 or more.
+
+## What adapting changes
+
+A model is a set of large tables of numbers, its weights. There are three common ways to go on from there.
+
+**Full training** changes all of them. You get a new model as large as the old one. It needs [a lot of memory](./gpus-and-distributed-training.mdx), and it can forget: skills that your examples do not use get worse.
+
+**An adapter** leaves the large tables as they are and learns small ones beside them. The best-known method is **LoRA** (low-rank adaptation).
+
+```mermaid title="An adapter adds a small correction to a table that stays as it is"
+flowchart TB
+  I["Numbers in"] --> F["Large table<br/>frozen"]
+  I --> A["Small table A<br/>learned"]
+  A --> B["Small table B<br/>learned"]
+  F --> S["Add both results"]
+  B --> S
+  S --> O["Numbers out"]
+```
+
+Take one table with 4,096 rows and 4,096 columns. The adapter squeezes everything through 8 numbers in the middle. So table A has 4,096 × 8 entries, and table B has 8 × 4,096. **Guess before you open the box:** what share of the large table is that?
+
+<details>
+<summary>Compare the sizes</summary>
+
+- Large table: 4,096 × 4,096 = 16,777,216 numbers.
+- Both small tables: 2 × 4,096 × 8 = 65,536 numbers.
+
+That is one number for every 256, or **0.4%**. It is why an adapter is quick to train and small to store. Several adapters can share one base model, for example one for each language.
+
+</details>
+
+The narrow middle is also its limit. In a comparison from 2024, adapters learned less than full training on programming and mathematics. They also kept more of the abilities that the training was not about.
+
+**A student model** is a small model that learns from the answers of a large one, its teacher. This is called **distillation**. You use it when the large model is good enough but too slow or too expensive. The student copies the teacher's mistakes as well, so people must check a part of the answers. And read the teacher's terms first: some suppliers restrict what you may train with its output.
+
+|                       | Full training          | Adapter                        | Student model                |
+| --------------------- | ---------------------- | ------------------------------ | ---------------------------- |
+| What you need         | Examples, much memory  | Examples, less memory          | A good teacher, many inputs  |
+| What you run          | A whole model          | The base model and the adapter | A small model                |
+| Typical reason        | The task is far away from what the model knows | Same model, steadier behavior | Lower cost and waiting time  |
+
+The rows can be combined. A student is often a small model with an adapter that was trained on the teacher's answers.
+
+## The same notes for every candidate
+
+Put 400 notes aside **before** you write the first training example. Nobody trains on them, takes examples from them or reads them while working. [What belongs in training data](./what-belongs-in-training-data.mdx) shows how to keep copies of them out as well.
+
+Then every candidate gets the same 400. The most important one is not the old system. It is the **best prompt you can write**, because that is the real alternative.
+
+| Candidate                                                | Right, of 400 | Share |
+| -------------------------------------------------------- | ------------: | ----: |
+| Large model, prompt with rules, code list and 8 examples |           352 |   88% |
+| Small model with an adapter, trained on 2,000 notes      |           368 |   92% |
+
+The adapted model repairs 34 notes that the prompt gets wrong, and breaks 18 that it gets right. That is a real gain. **Predict first:** would you release it? What else do you want to see?
+
+<details>
+<summary>Split the result by kind of note</summary>
+
+| Kind of note             | Notes | Large model with prompt | Small model with adapter |
+| ------------------------ | ----: | ----------------------: | -----------------------: |
+| Technician smelled gas   |    40 |                      39 |                   **31** |
+| All others               |   360 |                     313 |                      337 |
+| **Together**             |   400 |                     352 |                      368 |
+
+The average went up while the dangerous kind got worse. Among the 2,000 training notes, only 6 were about gas. The model learned what it saw most.
+
+So do not release it for all notes. Send notes about gas to the large model, with a rule in ordinary code. Add gas notes to the training, train again, and test on **fresh** gas notes. You have now read the old ones, so they are no longer a fair test.
+
+</details>
+
+Look at one more thing: does the model still do what it did before? If the same model also answers customers, run those cases too. How to read small differences, and which cases must never fail, is the subject of [AI evaluation](./ai-evaluation.mdx).
+
+## Does it pay?
+
+Assume 200,000 notes a month and these prices:
+
+| | Large model with prompt | Small model with adapter |
+| --- | ---: | ---: |
+| Tokens in and out for each note | 2,600 and 80 | 400 and 80 |
+| Price for a million tokens, in and out | €3 and €15 | €0.50 and €2.50 |
+| Tokens for each month | €1,800 | €80 |
+| Reserved machine for the adapter | none | €600 |
+| **Each month** | **€1,800** | **€680** |
+
+The adapted model needs a shorter prompt, because the rules are now in its weights. It saves €1,120 a month. But first somebody checks 2,400 notes (2,000 for training and 400 for the test), one minute each at €50 an hour, which is €2,000. Preparing and testing takes 80 hours at €80, which is €6,400.
+
+€8,400 ÷ €1,120 = **7.5 months** until it has paid for itself. If the base model is replaced after a year, a part of this work comes back.
+
+**Now try 20,000 notes a month.** The large model costs €180. The small one costs €8 for tokens and still €600 for the machine. It never pays.
+
+## What you own afterwards
+
+- **An adapter fits exactly one base model.** If the base model is retired, you train and test again. Keep the examples, the settings and the test. They are worth more than the adapter.
+- **The supplier can end the service.** OpenAI's guide says that its self-serve service for training models further closed on 15 December 2026. Existing models work only until their base models are switched off. Ask before you begin: can I take the result with me?
+- **Private data is now inside the model.** You cannot delete one customer from it, and it does not know who may see what. Remove names before training, and never train one model on the secrets of several customers.
+- **It has to be released like a program.** Record which base model, examples, settings and test belong together. See [AI platforms and releasing changes](./ai-platform-and-llmops.mdx).
+
+### Common mistakes
+
+- **Comparing with a weak prompt.** Against one careless sentence, everything looks like progress.
+- **Teaching facts.** In an experiment from 2024, models learned new facts only slowly through further training. Once they had learned them, they made up more wrong answers to other questions.
+- **Making examples for the easy cases only.** The rare case needs more examples than its share of the traffic would give it.
+- **Changing two things at once.** With a new base model and new examples in one step, you do not know which one broke the gas notes.
+
+## Check yourself
+
+<Quiz
+  question="An assistant writes good answers, but it quotes the prices of last year. Somebody suggests training it on the new price list. What do you say?"
+  options={[
+    {
+      text: 'Look the price up when the question comes.',
+      correct: true,
+      why: 'A price is a fact that changes. In a list it can be corrected in a minute and shown with its source.',
+    },
+    {
+      text: 'Train it, but with an adapter, because that is cheaper to repeat each time the prices change.',
+      why: 'It would still be a slow and unreliable way to store facts, and you would need a new test after each change.',
+    },
+    {
+      text: 'Lower the temperature, so that it stays with the prices it knows.',
+      why: 'Then it quotes the old prices more regularly.',
+    },
+  ]}
+/>
+
+<Quiz
+  question="An adapted model scores 92% on your test, the best prompt 88%. Among 40 cases that must not go wrong, the adapted model fails 9 and the prompt 1. What next?"
+  options={[
+    {text: 'Release it. Four points more on 400 cases is a clear gain.', why: 'The gain is in the harmless cases. The average hides the damage in the dangerous ones.'},
+    {
+      text: 'Keep the dangerous cases on the prompt, and train again with more examples of them.',
+      correct: true,
+      why: 'You use the gain where it is safe. The new version must then prove itself on fresh cases of the dangerous kind.',
+    },
+    {text: 'Put the 40 cases into the training and test on the same 400 again.', why: 'The model would have seen the answers. The test would then measure memory.'},
+  ]}
+/>
+
+<Quiz
+  question="What do you have to run in production if you trained an adapter?"
+  options={[
+    {text: 'Only the adapter, because it contains the new skill.', why: 'The adapter holds small corrections. Without the large tables it can do nothing.'},
+    {text: 'A new model that is twice as large.', why: 'The adapter adds less than one percent in the example.'},
+    {
+      text: 'The base model it was trained on, and the adapter.',
+      correct: true,
+      why: 'You can also add the corrections into the tables once and run the result as one model of the old size.',
+    },
+  ]}
+/>
+
+## Sources
+
+All were opened on 31 December 2026. The heating company, its results and its prices are invented.
+
+- Edward Hu and others, [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685), 2021: frozen tables with small learned ones beside them. Hugging Face, [LoRA](https://huggingface.co/docs/peft/main/en/conceptual_guides/lora): several adapters on one base model, and merging.
+- Dan Biderman and others, [LoRA Learns Less and Forgets Less](https://arxiv.org/abs/2405.09673), 2024: adapters compared with full training.
+- Geoffrey Hinton and others, [Distilling the Knowledge in a Neural Network](https://arxiv.org/abs/1503.02531), 2015. Amazon Web Services, [Customize your model](https://docs.aws.amazon.com/bedrock/latest/userguide/custom-models.html): teacher and student in a service.
+- Zorik Gekhman and others, [Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?](https://arxiv.org/abs/2405.05904), 2024.
+- Google Cloud, [Introduction to tuning](https://docs.cloud.google.com/gemini/platform/models/capabilities/tuning): prompts first, and how many examples.
+- OpenAI, [Model optimization](https://developers.openai.com/api/docs/guides/model-optimization): the end of the self-serve service.

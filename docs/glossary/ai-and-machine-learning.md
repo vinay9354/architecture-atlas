@@ -1,6 +1,6 @@
 ---
 title: "Glossary: AI and machine learning"
-description: "65 terms, each with one short definition."
+description: "68 terms, each with one short definition."
 sidebar_label: "AI and machine learning"
 sidebar_position: 31
 ---
@@ -264,3 +264,15 @@ A calculation that turns a list of scores into positive shares that add up to 1,
 ## Checkpoint (training)
 
 A saved state of a training job, with its parameters and its position in the data, from which the job continues after a failure. See [Training on many GPUs](../learn/generative-ai/training-on-many-gpus.mdx).
+
+## Near-duplicate
+
+A record that differs from another only in a name, a date or a few words. If one is used for training and the other for the test, the test becomes too easy. See [What belongs in training data](../learn/generative-ai/what-belongs-in-training-data.mdx).
+
+## Group split
+
+Dividing data so that connected records, such as one conversation, always stay on the same side. See [What belongs in training data](../learn/generative-ai/what-belongs-in-training-data.mdx).
+
+## Selective labels
+
+Outcomes that are known only for some cases because a decision hid the others, such as orders that were blocked. See [Testing a model honestly](../learn/ai-and-machine-learning/testing-a-model.mdx).

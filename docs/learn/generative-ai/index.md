@@ -13,6 +13,8 @@ it the right information, how to let it act, and how to find out whether the res
 - [How image generation works](./image-generation-and-diffusion.mdx): how a diffusion model turns noise into a picture in a few dozen steps, what that costs, and what an architect must plan around it.
 - [Prompt and context engineering](./prompt-and-context-engineering.mdx): how to write clear instructions for a language model, decide what else it sees within a token budget, and check what comes back before anyone uses it.
 - [Choosing a language model and where it runs](./llm-architecture-decisions.mdx): hosted, reserved or self-hosted, open weights or not, how to pick a model with your own test, where your data is processed, and how to survive a model's retirement.
+- [Adapting a model to your task](./adapting-a-model.mdx): when training a language model further is worth it, what adapters and smaller student models change, and how to compare the result with a good prompt.
+- [What belongs in training data](./what-belongs-in-training-data.mdx): which examples a model may learn from, how to keep copies and related records out of the test, and what a test score still means after that.
 - [The model gateway](./model-gateway.mdx): one door for all calls to language models, with limits in tokens, a plan for outages, and a cheap model that hands difficult requests to a strong one.
 - [Reasoning models and thinking longer](./reasoning-models.mdx): what a model gains when it works longer on an answer, what that costs in time and money, and how to spend the effort only on the requests that need it.
 

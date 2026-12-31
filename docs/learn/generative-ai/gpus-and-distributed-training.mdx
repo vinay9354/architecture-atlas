@@ -2,9 +2,11 @@
 title: GPUs for language models
 description: Why graphics processors run neural networks, how to tell whether a model fits, how several teams share one GPU, and why 100 percent use can mean very little.
 level: intermediate
-minutes: 15
+minutes: 18
 checked: 2026-12-29
 ---
+
+import MemoryLedger from '@site/src/components/MemoryLedger';
 
 A monitoring page shows “GPU use: 100 %”. The team asks for a second GPU, a five-digit sum. Then a colleague looks closer: the calculating units are busy for a fifth of the time. The GPU is
 waiting for its own memory, and one setting in the serving program would make it five times as useful.
@@ -63,15 +65,41 @@ again and again must be **in the memory of the GPU**. If a model does not fit, i
 
 ### For training a model
 
-Training needs far more, because each parameter brings company. With the usual method (Adam, with numbers of 2 and 4 bytes mixed):
+The weights of a model with 8 billion parameters take 16 GB. The H200 has 141 GB, almost nine times as much. **Predict first:** can you train the whole model on it, with
+the usual method and two texts of 2,048 tokens at a time?
 
-- 2 bytes for the parameter and 2 for its slope,
-- 12 bytes for an exact copy and two running averages.
+<details>
+<summary>Add up the memory</summary>
 
-Together **16 bytes for each parameter**, plus the intermediate results. For 8 billion parameters that is 128 GB, and 1,120 GB for 70 billion. The second needs at least eight H200, and in practice more.
+<MemoryLedger />
 
-There is a cheaper way if you only want to adapt a model. **LoRA** leaves all weights as they are and trains small extra tables. With 20 million extra parameters, for example, you need 16 GB for the
-fixed model and 20 million × 16 bytes = 0.3 GB for the new part, plus the intermediate results. That is possible on one GPU. Whether adapting is a good idea at all is a question for [Choosing a language model](./llm-architecture-decisions.mdx).
+| Part                                              | Bytes for each parameter | 8 billion parameters |
+| ------------------------------------------------- | -----------------------: | -------------------: |
+| **A** Weights                                     |                        2 |                16 GB |
+| **B** Slopes: which way to change each weight     |                        2 |                16 GB |
+| **C** An exact copy of the weights                |                        4 |                32 GB |
+| **D** Two running averages of the slopes          |                    4 + 4 |                64 GB |
+| Together, before the first text                   |                   **16** |           **128 GB** |
+| **E** Intermediate results for one text           |                          |           about 9 GB |
+
+That leaves 141 − 128 = 13 GB. One text fits, and two need 18 GB. **No.** Even with one text, only 4 GB remain for the program itself, less than the 10 percent
+you should keep free. “The weights fit eight times” says nothing about training.
+
+</details>
+
+The 16 bytes for each parameter are for Adam, the usual method, with numbers of 2 and 4 bytes mixed. The **intermediate results** are different: they grow with the length of the texts and with how many
+you process at once. The program has to keep what each layer calculated until it has worked out the slopes. Researchers at NVIDIA count about 34 bytes for each token, each layer and each number in its width. Assume 32
+layers and a width of 4,096. Then one token takes 34 × 32 × 4,096 = 4.5 MB, and 2,048 tokens take 9 GB. (This leaves out the attention tables, which a program can calculate again.)
+
+Four ways to make it fit:
+
+- **Calculate again instead of storing.** Keep only a few of the intermediate results, and repeat the rest when needed. This saves much of their memory and costs time.
+- **Process fewer texts at once,** and add up the slopes of several rounds before you change the weights.
+- **Spread the job over several GPUs.** See [Training on many GPUs](./training-on-many-gpus.mdx). With 70 billion parameters, the 16 bytes alone make 1,120 GB, at least eight H200.
+- **Train only an adapter.** **LoRA** leaves all weights as they are and trains small extra tables. With 20 million extra parameters, for example, you need 16 GB for the fixed model, 20 million ×
+  16 bytes = 0.3 GB for the new part, and the intermediate results. That is about 25 GB for one text.
+
+Whether you should adapt a model at all is another question: [Adapting a model to your task](./adapting-a-model.mdx).
 
 ## Share a GPU between teams
 
@@ -155,7 +183,7 @@ for a million. If it is only used for a tenth of the time, the same million cost
 
 ## Sources
 
-All were checked on 28 and 29 December 2026.
+Checked on 28 and 29 December 2026, unless another date is given.
 
 - NVIDIA, [H200](https://www.nvidia.com/en-us/data-center/h200/): memory, speed and number of parts.
 - NVIDIA, [Multi-Instance GPU](https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/introduction.html) and [time
@@ -165,3 +193,5 @@ All were checked on 28 and 29 December 2026.
   allocation](https://kubernetes.io/docs/concepts/resource-management/dynamic-resource-allocation/).
 - Samyam Rajbhandari and others, [ZeRO](https://arxiv.org/abs/1910.02054), 2019: the 16 bytes for each parameter.
 - Edward Hu and others, [LoRA](https://arxiv.org/abs/2106.09685), 2021: training small extra tables.
+- Vijay Korthikanti and others, [Reducing Activation Recomputation in Large Transformer Models](https://arxiv.org/abs/2205.05198), 2022: the size of the intermediate results,
+  and calculating them again. Checked on 31 December 2026.

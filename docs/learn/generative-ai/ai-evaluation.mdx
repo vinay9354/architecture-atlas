@@ -2,7 +2,7 @@
 title: AI evaluation
 description: How to measure whether an AI feature is good enough to release, with a fixed set of test cases, scorers you can trust, and an honest reading of small differences.
 level: intermediate
-minutes: 25
+minutes: 29
 checked: 2026-12-28
 ---
 
@@ -46,8 +46,8 @@ Run the offline test for every change to the model, the prompt, the search or th
 
 ## A golden set: cases with known good results
 
-A **golden set** is a collection of cases, each with what a good result must contain. Public benchmarks help you make a
-shortlist of models. Your golden set decides, because it contains your questions.
+A **golden set** is a collection of cases, each with what a good result must contain. It contains your questions, so it
+decides. Public scores only help to choose who may take part.
 
 - **Start from real questions.** Take them from logs, and remove personal data.
 - **Add what logs rarely show.** Rare but expensive topics, questions the documents cannot answer, and attempts at misuse.
@@ -69,7 +69,45 @@ Give each version a number and store a fingerprint (a hash) of its content. Reco
 scorers, the model, the prompt and the settings. Two scores can only be compared if the set and the scorers are the same. When
 you add cases, make a new version and score the old system on it too.
 
-Keep the cases out of prompts and training data. Otherwise the system has seen the test.
+Keep the cases out of prompts and training data. Otherwise the system has seen the test. If you [adapt a model](./adapting-a-model.mdx), give the
+adapted one and the best prompt the same cases.
+
+## What a public score can tell you
+
+A **benchmark** is a public set of tasks with a fixed way of scoring. It is evidence about those tasks. Here are two models for the parcel shop. The
+public numbers are what the makers might publish, the others come from the shop's own test (all invented):
+
+|                                          | Model P  | Model Q  |
+| ---------------------------------------- | -------: | -------: |
+| Public set: exam questions from many subjects | **91%** | 87%  |
+| Own set: 240 real questions to the shop  | 202 (84%) | **211 (88%)** |
+| Of these, must-pass: privacy and money, 30 cases | 28 | **30**   |
+| Price for 1,000 answers                  | €9       | €4       |
+
+**Predict first:** which model leads if you read only the first line? Which would you put in front of customers?
+
+<details>
+<summary>Compare what was measured</summary>
+
+P leads on exam questions, and nobody asks the shop exam questions. On the shop's own cases Q is ahead by 9 answers. That alone could be chance. But P fails two
+of the cases that must pass, and Q costs less than half. **Q goes on to the next step**, and P does not until both failures are explained.
+
+The public score was still useful. It was a reason to put both on the list, and to leave out a model with 40%.
+
+</details>
+
+Before you use a public score, ask five questions:
+
+1. **Which tasks, in which language?** English exam questions say little about short German complaints.
+2. **Under which conditions?** With how many tries, which tools, how much time to think? Your product may not allow the same.
+3. **At what price?** A score without cost and waiting time compares a truck with a bicycle.
+4. **Could the model have read the questions?** Then it may be memory. [What belongs in training data](./what-belongs-in-training-data.mdx) explains
+   how to tell.
+5. **How big is the difference?** Half a point between two models on a few hundred tasks is nothing.
+
+A group at Stanford compared 30 models on the same tasks and measured seven things for each, among them accuracy, fairness and efficiency. Before that,
+a model had been tested on 18% of these tasks on average, and some models had not one task in common. If two makers publish numbers from different conditions, you
+cannot compare them at all.
 
 ## Choose the cheapest scorer that measures the property
 
@@ -203,11 +241,13 @@ model](./ai-safety-and-security.mdx).
 
 ## Sources
 
-All were checked on 28 December 2026.
+Checked on 28 December 2026, unless another date is given. The shop and all its numbers are invented.
 
 - Lianmin Zheng and others, [Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena](https://arxiv.org/abs/2306.05685), 2023:
   agreement between judge and people, the weaknesses of judges, and asking with the order reversed.
 - Shahul Es and others, [Ragas: Automated Evaluation of Retrieval Augmented Generation](https://arxiv.org/abs/2309.15217),
   2023: scoring answers from documents without a prepared answer.
+- Percy Liang and others, [Holistic Evaluation of Language Models](https://arxiv.org/abs/2211.09110), 2022: many models on the same tasks, and more
+  than one measure. Checked on 31 December 2026.
 - NIST/SEMATECH, [e-Handbook of Statistical Methods, section
   7.2.4.1](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm): Wilson's interval for a share.

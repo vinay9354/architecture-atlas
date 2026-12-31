@@ -487,6 +487,8 @@ const sidebars: SidebarsConfig = {
             'learn/generative-ai/image-generation-and-diffusion',
             'learn/generative-ai/prompt-and-context-engineering',
             'learn/generative-ai/llm-architecture-decisions',
+            'learn/generative-ai/adapting-a-model',
+            'learn/generative-ai/what-belongs-in-training-data',
             'learn/generative-ai/model-gateway',
             'learn/generative-ai/reasoning-models',
           ],

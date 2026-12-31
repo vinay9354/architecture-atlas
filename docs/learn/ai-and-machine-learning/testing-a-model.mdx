@@ -2,7 +2,7 @@
 title: Testing a model honestly
 description: How to find out whether a model will work on new cases, and the four mistakes that make a useless model look excellent.
 level: beginner
-minutes: 20
+minutes: 25
 checked: 2026-11-29
 ---
 
@@ -92,6 +92,9 @@ piles. If it will work next month, the test comes after the training.
 | Preparation on all data       | An average for scaling that includes the test month          | Calculate it from the training pile only              |
 | The same case twice           | One customer's orders in training and in the test            | Split by customer                                     |
 
+For texts, the last row is the hardest. [What belongs in training data](../generative-ai/what-belongs-in-training-data.mdx) shows how to find copies and
+relatives.
+
 The sign is nearly always the same: the result is too good. If one new column cuts the error from 9 hours to 1.5, look for
 the leak before you celebrate.
 
@@ -132,6 +135,55 @@ total. The customers of K do not disappear.
 The reason was that K had opened a new depot in month 11, after the training data ended. You can still use the model: keep
 the promise for K, use the model for the others, and train again when there is enough new data for K. But you can only do that
 if you looked. Always split the result by the groups that matter: carrier, region, language, new and old customers.
+
+## Some answers never arrive
+
+So far we knew the truth for each parcel, because every parcel arrives in the end. Often a decision destroys the evidence. A shop has a model
+that blocks orders it takes for fraud. A blocked order is never delivered, so nobody finds out whether the customer was honest. The label is
+not “no fraud”. It is **unknown**.
+
+Here is one month, split by group (invented):
+
+| Customers | Orders | Blocked | Let through | Fraud among those let through |
+| --------- | -----: | ------: | ----------: | ----------------------------: |
+| New       |  1,000 |     200 |         800 |                            40 |
+| Returning |  4,000 |     100 |       3,900 |                            39 |
+
+The dashboard shows the last two columns, and everybody works on the 5% of fraud among new customers. **Predict first:** how many honest new
+customers were turned away? Can you tell from this table?
+
+<details>
+<summary>Find out what the table does not say</summary>
+
+You cannot tell. It may be none of the 200, or all of them.
+
+To learn it, the shop lets a small **random** share of the blocked orders through, up to an amount it can afford to lose. In this example it takes 20 from
+each group:
+
+| Customers | Let through as a sample | Were honest | Estimate for all blocked |
+| --------- | ----------------------: | ----------: | -----------------------: |
+| New       |                      20 |          15 |               150 of 200 |
+| Returning |                      20 |           4 |                20 of 100 |
+
+Now compare the honest people. Of 760 + 150 = 910 honest new customers, about 150 were blocked: **16%**. Of 3,861 + 20 = 3,881 honest returning
+customers, about 20 were: **0.5%**. The same model treats honest people in the two groups very differently.
+
+A sample of 20 is small. The true share of honest people among the blocked new customers may be anywhere between about 53% and 89%. Even at the lower end, about 12%
+of the honest new customers would be turned away. So the direction is clear, and the exact number is not.
+
+</details>
+
+Three rules follow:
+
+- **Count unknown as unknown.** Do not fill the gap with “no”. Show how many cases have no answer, for each group.
+- **Compare the mistakes, not only the averages.** For each group ask: of the people who did nothing wrong, how many did we stop? Of the
+  real cases, how many did we miss?
+- **Do not train on the rest as if it were everything.** The orders that were let through are not a fair picture of all orders. The model chose
+  them.
+
+If the groups are people, more than arithmetic is at stake. There are several sensible ideas of what “fair” means, and researchers have
+proved that some of them cannot all be met at once, except in special cases. Which one counts is a decision for the people responsible, with legal
+advice. Your part is to show the numbers for each group, and to say which ones nobody knows.
 
 ## A test on the past is not the end
 
@@ -189,7 +241,7 @@ first without showing the result, then for a small share of cases. [Releasing a 
 
 ## Sources
 
-All were checked on 29 November 2026. The experiment with the tree was calculated for this lesson.
+Checked on 29 November 2026, unless another date is given. The experiment with the tree was calculated for this lesson.
 
 - scikit-learn, [Cross-validation](https://scikit-learn.org/stable/modules/cross_validation.html), with splits by time and by
   group, and [Tuning](https://scikit-learn.org/stable/modules/grid_search.html).
@@ -197,3 +249,7 @@ All were checked on 29 November 2026. The experiment with the tree was calculate
   accuracy](https://otexts.com/fpp3/accuracy.html) and [testing over time](https://otexts.com/fpp3/tscv.html).
 - Google for Developers, [Rules of Machine Learning](https://developers.google.com/machine-learning/guides/rules-of-ml):
   begin with a simple comparison.
+- Himabindu Lakkaraju and others, [The Selective Labels Problem](https://cs.stanford.edu/~jure/pubs/contraction-kdd17.pdf), 2017: decisions that hide
+  their own result. Checked on 31 December 2026.
+- Jon Kleinberg and others, [Inherent Trade-Offs in the Fair Determination of Risk Scores](https://arxiv.org/abs/1609.05807), 2016: ideas of fairness
+  that exclude each other. Checked on 31 December 2026.

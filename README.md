@@ -5,7 +5,7 @@ enterprise and AI systems.
 
 **Read it here: <https://vinay9354.github.io/architecture-atlas/>**
 
-- **278 short lessons** in 12 areas, from how a computer runs a program to multi-region systems and AI platforms. Each has
+- **280 short lessons** in 12 areas, from how a computer runs a program to multi-region systems and AI platforms. Each has
   a worked example, questions with explanations, and dated sources.
 - **18 large case studies**, from a URL shortener to a multi-agent platform. Each one goes from the business problem to the
   bill and walks through a failure step by step.
