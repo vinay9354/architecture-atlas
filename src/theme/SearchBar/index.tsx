@@ -1,22 +1,26 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './styles.module.css';
+import {enableShorterSearch} from './shorter-search';
 
 interface SearchDialog extends HTMLElement {
   open(): void;
 }
 
+let dialog: Promise<SearchDialog> | undefined;
+
 /** Pagefind's own search dialog. Nothing is downloaded until the reader opens it. */
 export default function SearchBar() {
   const base = useBaseUrl('/');
-  const dialog = useRef<SearchDialog | null>(null);
   const [failed, setFailed] = useState(false);
 
   const open = async (): Promise<void> => {
     try {
-      dialog.current ??= await loadDialog(base);
-      dialog.current.open();
+      dialog ??= loadDialog(base);
+      (await dialog).open();
+      setFailed(false);
     } catch {
+      dialog = undefined;
       setFailed(true); // the index exists only after `pnpm build`
     }
   };
@@ -62,5 +66,6 @@ async function loadDialog(base: string): Promise<SearchDialog> {
   const modal = document.createElement('pagefind-modal') as SearchDialog;
   document.body.append(config, modal);
   await customElements.whenDefined('pagefind-modal');
+  enableShorterSearch(modal, `${base}pagefind/`);
   return modal;
 }
