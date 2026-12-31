@@ -83,8 +83,7 @@ piles. If it will work next month, the test comes after the training.
 
 ## When the answer leaks into the question
 
-The story at the start is called **leakage**: the model gets information in training that it will not have in real use. It
-has several forms.
+**How do I spot data leakage?** Take one prediction and ask when each input became available. In the parcel example, the last scan was recorded after the prediction was due. That is **data leakage**: training gets information the model will not have in real use. The same question catches several kinds:
 
 | Form                          | Example                                                      | Way out                                               |
 | ----------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |

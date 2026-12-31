@@ -17,7 +17,7 @@ Do the labs and quizzes where they stand in the list. They show you what you onl
 
 ## Beginner to solutions architect
 
-You have used computers and perhaps written some code, but you have never designed a system. Start here, and take the stages in order.
+You have used computers and perhaps written some code, but you have never designed a system. Start here, and take the stages in order. The quizzes cover more than one path. At each checkpoint, do the numbered questions listed here; you do not need a score on the whole quiz to continue.
 
 **1. How a computer and a network work.** You can follow a request from the browser to a disk and back.
 
@@ -30,7 +30,7 @@ You have used computers and perhaps written some code, but you have never design
 - [Choosing a protocol](./learn/networking-and-security/protocols.mdx)
 - [Relational databases: tables, keys and joins](./learn/data/relational-databases.mdx)
 - [Lab 01: Measure latency and throughput for a simple HTTP service](./practice/labs/lab-01-latency-and-throughput.md)
-- [Quiz: Computer science and software engineering foundations](./practice/quizzes/foundations.md)
+- [Foundations checkpoint](./practice/quizzes/foundations.md): questions **1, 4, 5 and 6** on threads, saving to disk, requests in flight and the cost of scanning a list. Leave the other questions for stage 3.
 
 **2. Think like an architect.** You turn a vague wish into requirements, and you can explain a decision.
 
@@ -41,7 +41,7 @@ You have used computers and perhaps written some code, but you have never design
 - [Constraints, risks and scope](./learn/architecture-practice/constraints-risks-and-scope.mdx)
 - [Draw a system with the C4 model](./learn/architecture-practice/c4-model.mdx)
 - [Record and review decisions](./learn/architecture-practice/decisions-and-governance.mdx)
-- [Quiz: Architecture thinking, requirements, and design fundamentals](./practice/quizzes/architecture-fundamentals.md)
+- [Architecture checkpoint](./practice/quizzes/architecture-fundamentals.md): questions **1, 2, 4, 5, 8, 9 and 10** on requirements, diagrams, assumptions, measures and decisions. Save the recovery questions for stage 4.
 
 **3. Build one application well.** You know the parts of a normal web application and when to split it.
 
@@ -54,7 +54,9 @@ You have used computers and perhaps written some code, but you have never design
 - [Microservices](./learn/software-and-apis/microservices.mdx)
 - [Lab 02: Add a cache and compare hit/miss behavior](./practice/labs/lab-02-cache-hit-and-miss.md)
 - [Lab 03: Simulate a queue with multiple consumers, retries, and a dead-letter queue](./practice/labs/lab-03-queue-retries-and-dead-letter.md)
-- [Quiz: Application, API, and integration architecture](./practice/quizzes/application-and-api-architecture.md)
+- [Application and API checkpoint](./practice/quizzes/application-and-api-architecture.md): questions **2 and 3** on repeating a request and changing a public API.
+- Return to the [Foundations quiz](./practice/quizzes/foundations.md) for **8 and 10** on flaky tests and caches. Before **2 and 3**, read [Trees, heaps and graphs](./learn/foundations/trees-heaps-and-graphs.mdx) and [Coupling and cohesion](./learn/foundations/software-design-principles.mdx).
+- To finish the Foundations quiz, read [Race conditions, locks and deadlocks](./learn/foundations/programming-paradigms-and-concurrency.mdx) before **7, 9 and 11**, and [Contract tests](./learn/foundations/contract-tests.mdx) before **12**.
 
 **4. Run it safely.** You can say what happens when a part fails, and who can get in.
 
@@ -69,7 +71,7 @@ You have used computers and perhaps written some code, but you have never design
 - [Identity and access management](./learn/networking-and-security/identity-and-access-management.mdx)
 - [Threat modeling](./learn/networking-and-security/threat-modeling.mdx)
 - [Lab 10: Build a small REST API with authentication and request validation](./practice/labs/lab-10-rest-api-auth-and-validation.md)
-- [Quiz: Cloud and infrastructure architecture](./practice/quizzes/cloud-architecture.md)
+- [Cloud checkpoint](./practice/quizzes/cloud-architecture.md): questions **1 and 2** on who operates a service and what switching providers costs. Return to the [architecture quiz](./practice/quizzes/architecture-fundamentals.md) for **3 and 7** on service targets and recovery.
 
 **5. Design whole systems.** You design a system from an empty page and defend the result.
 
@@ -87,6 +89,7 @@ You have used computers and perhaps written some code, but you have never design
 
 - Exercise: [Exercise: design a URL shortener](./practice/design-exercises/url-shortener.md)
 - Exercise: [Exercise: design a rate limiter](./practice/design-exercises/rate-limiter.md)
+- Third design: **save a student's answers during an exam**. Assume 12,000 students save once every 30 seconds. Estimate writes per second, draw what happens if a reply is lost, and decide when the screen may say “saved” if one zone fails. Make your own design before comparing it with the three-tier case below.
 - Case study: [URL shortener](./case-studies/url-shortener.mdx)
 - Case study: [Highly available three-tier web application](./case-studies/highly-available-three-tier-web-application.md)
 - Case study: [Payment processing platform](./case-studies/payment-processing-platform.mdx)

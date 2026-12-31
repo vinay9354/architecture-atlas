@@ -74,6 +74,12 @@
   --ifm-color-primary-lightest: #d7f0f5;
 }
 
+/* On narrow phones the full site name fits beside Search without its decorative logo. */
+@media (max-width: 24rem) {
+  .navbar__inner .navbar__logo {
+    display: none;
+  }
+}
 /* Page furniture */
 .markdown {
   max-width: 44rem;

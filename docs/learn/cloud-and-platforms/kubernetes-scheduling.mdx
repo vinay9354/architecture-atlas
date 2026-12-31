@@ -167,7 +167,7 @@ Two details matter in practice:
 
 ## Finding out why a pod is pending
 
-Ask Kubernetes instead of guessing. The command `kubectl describe pod <name>` ends with a list of events. An event named
+**Why is my pod pending when the cluster has spare CPU?** Check the scheduling event before adding a node. The command `kubectl describe pod <name>` ends with a list of events. An event named
 `FailedScheduling` says how many nodes were tried and what was missing.
 
 | The reason mentions            | Look at                                                      |

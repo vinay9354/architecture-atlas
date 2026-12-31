@@ -77,7 +77,7 @@ watch the share of slow requests.
 
 ### Where the slow ones come from
 
-Often there is nothing special about a slow request. It was sent at a bad moment:
+**Why is my p99 slow when the median looks fine?** A small group of requests can hit a delay that the others avoid. Look for what they waited for:
 
 - it waited behind other requests, or behind one very large one;
 - the server was cleaning up its memory (garbage collection), making a backup or rotating a log;
