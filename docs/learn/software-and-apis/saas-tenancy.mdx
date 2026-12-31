@@ -2,7 +2,7 @@
 title: Many customers, one system
 description: How software sold to many companies keeps their data apart, which parts they can share, and how to stop one customer from slowing down the others.
 level: intermediate
-minutes: 22
+minutes: 26
 checked: 2026-12-28
 ---
 
@@ -133,6 +133,46 @@ neighbor**: one tenant takes so much of the shared machines that the others noti
 - **Move the large ones.** If one is too big for the shared system, it gets its own. Therefore you should be able to move a tenant
   from the beginning, even if only by hand.
 
+### Taking turns is not yet fair
+
+Counting jobs works when all jobs are about equally long. Here they are not. At nine o'clock, one worker finds this work
+from three workshops, in this order:
+
+- Workshop A: 3 imports of 60 seconds.
+- Workshop B: 60 invoices of 1 second.
+- Workshop C: 10 invoices of 1 second.
+
+That is 180 + 60 + 10 = 250 seconds of work. No order makes it less.
+
+**Predict first:** the worker now takes one job from each workshop in turn. Does C, with its 10 seconds of work, finish
+soon?
+
+<details>
+<summary>Compare three ways to choose the next job</summary>
+
+| The worker takes                                  | A's last job is done | B's last | C's last |
+| ------------------------------------------------- | -------------------: | -------: | -------: |
+| The oldest job                                    |                180 s |    240 s |    250 s |
+| One job from each workshop in turn                |                184 s |    250 s |    200 s |
+| A job of the workshop with the least time so far  |                250 s |    130 s |     80 s |
+
+In turns, C still waits for three long imports, because each of them counts as one turn. In the last row, the worker adds up
+the **seconds** each workshop has used. After A's first import, B and C go first until they have caught up.
+
+</details>
+
+Whatever the order, the work ends after 250 seconds, so a chart of the total throughput looks the same. Only the waiting
+time **for each tenant** shows the difference. That is the number to watch.
+
+So share out time, not jobs. Two limits remain. During the first import, nobody else gets anything for 60 seconds, because
+it has already started. Cut long jobs into pieces, or keep a worker free for short ones. And you rarely know in advance how long a job
+will take. So charge the time after it was used, and stop jobs that run far too long.
+
+To design such a line with priorities and lost workers, try the [job scheduler
+exercise](../../practice/design-exercises/job-scheduler.md).
+
+### When everyone comes at once
+
 Limits do not help if many tenants all have their peak at nine o'clock. Then nobody is to blame, and you need more machines or several
 [separate groups of tenants](../system-design/cell-based-architecture.mdx).
 
@@ -206,7 +246,7 @@ three models in detail, with costs and moves between them.
 
 ## Sources
 
-All were opened on 28 December 2026. The planning software and its prices are invented.
+Opened on 28 December 2026, unless another date is given. The planning software, its prices and the jobs are invented.
 
 - Amazon Web Services, SaaS Lens: [Silo, Pool, and Bridge
   Models](https://docs.aws.amazon.com/wellarchitected/latest/saas-lens/silo-pool-and-bridge-models.html), and what a silo still shares.
@@ -214,6 +254,9 @@ All were opened on 28 December 2026. The planning software and its prices are in
   is a tenant, benefits and risks of each model, and hosting for single customers.
 - Microsoft, [Noisy Neighbor antipattern](https://learn.microsoft.com/en-us/azure/architecture/antipatterns/noisy-neighbor/noisy-neighbor):
   causes and remedies.
+- David Yanacek, Amazon Builders' Library, [Fairness in multi-tenant
+  systems](https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/): limits and quotas for each tenant.
+  Opened on 31 December 2026.
 - PostgreSQL 19, [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html): who is not filtered, and unique
   checks. [System administration functions](https://www.postgresql.org/docs/current/functions-admin.html): `set_config` and
   `current_setting`.

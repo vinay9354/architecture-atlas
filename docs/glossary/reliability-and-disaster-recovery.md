@@ -1,6 +1,6 @@
 ---
 title: "Glossary: reliability and disaster recovery"
-description: "32 terms, each with one short definition."
+description: "33 terms, each with one short definition."
 sidebar_label: "Reliability and disaster recovery"
 sidebar_position: 23
 ---
@@ -32,6 +32,10 @@ One cause that fails several redundant copies at once.
 ## Fault injection
 
 Deliberately introducing errors, latency, crashes, or partitions to observe how a system responds.
+
+## Gray failure
+
+A fault that users feel while the health checks report nothing, because the two look at different things. See [Walk a design through its failures](../learn/system-design/failure-analysis.mdx).
 
 ## Metastable failure
 

@@ -2,7 +2,7 @@
 title: Agents that work for days
 description: How an agent survives restarts and long waits, why a workflow should lead and the model only decide, and whose rights it uses when nobody is signed in.
 level: advanced
-minutes: 25
+minutes: 22
 checked: 2026-12-29
 ---
 
@@ -61,17 +61,14 @@ Waiting is free when a timer does it. (The 3,000 tokens and the two messages are
 Some long tasks cannot be written down like this, for example research over a whole day. Then let the agent plan, but
 save after each step, and give the whole task one budget.
 
-## How a program survives a crash
+## What a crash must not change
 
-A workflow engine keeps a **history** for each running workflow: a list to which entries are only added. Two kinds of
-code work with it:
+A workflow engine saves the result of every finished step in a **history**. After a crash, another machine runs the
+workflow code again from the beginning and takes the saved results from there, until it is back where it stopped. This is
+called **replay**. [Workflows that survive a crash](../distributed-systems/workflows-that-survive-a-crash.mdx) explains it
+with a small example, and says what to do with a step whose result was lost.
 
-- The **workflow code** decides what comes next. It does nothing else.
-- **Activities** do the real work: call the carrier, ask the model, send the photo. Their results go into the history.
-
-If the machine stops, another one starts the workflow code **from the beginning**. This is called **replay**. Whenever
-the code asks for a step that is already in the history, it gets the saved result at once. So within moments it is back
-where it stopped, with the same values in its variables. Then it goes on.
+For an agent, the question is what replay does with the model's answer and with a person's approval.
 
 ```mermaid title="A crash at the worst moment"
 sequenceDiagram
@@ -92,36 +89,21 @@ sequenceDiagram
   B->>H: saved: photo sent
 ```
 
-Two lessons are in this picture.
-
-**An activity can run twice.** Between “the carrier has it” and “it is saved” there is always a gap. So each activity
-that changes something carries a key, made from the claim number and the step. A random key would be a new one after the
-crash, and the carrier would get two photos.
-
 **The model is not asked again.** Its answer was saved like any other result. That matters, because on a second try it
 might say something else, after a person has already approved the first answer.
 
-### The rule that follows
+**The photo is sent twice, but counts once.** The carrier recognizes the key, which is made from the claim number and the
+step. Give every tool that changes something such a key. A key that the model invents would be a new one each time.
 
-Replay works only if the workflow code asks for the same steps in the same order each time. So the code must be
-**deterministic**: the same history always leads to the same next step. These things may not stand in workflow code:
+Three rules follow for the part with the model:
 
-| Not allowed in workflow code      | Do this                                               |
-| --------------------------------- | ----------------------------------------------------- |
-| Asking a model                    | Make it an activity                                   |
-| Reading the clock, random numbers | Use the functions of the engine, which save the value |
-| Calling another system            | Make it an activity                                   |
-| Sleeping in the program           | Use a timer of the engine                             |
+- **A model call is a step of its own,** never a line in the workflow code. The same question may bring a different answer,
+  and the code must take the same way at each replay. Temporal, a widely used engine, says the same in its documentation.
+- **Check the answer before you save it.** Once an unusable answer is in the history, each replay brings it back.
+- **Save what the person saw.** An approval belongs to one draft. If the draft changes, ask again.
 
-The model is the clearest case, because the same question may bring a different answer. Temporal, a widely used engine,
-names model calls in its documentation as work for activities. It compares each replay with the history and stops with
-an error if they do not match.
-
-**Check the model's answer before it is saved.** Once an unusable answer is in the history, each replay brings it back.
-
-**A new release is a danger too.** If you change the order of the steps while 600 claims are open, their histories no
-longer fit the code. Let open workflows finish on the old version and start new ones on the new version. Engines have
-functions for this.
+A new prompt or a new model is a change too. Claims that are open keep the answers they have. Decide whether their next
+question goes to the old version or to the new one, and write the version into the history.
 
 ## Waiting for time and for people
 
@@ -208,17 +190,20 @@ You can practice the part with approvals and expiry in
 />
 
 <Quiz
-  question="A colleague writes in the workflow code: if the time is after 18:00, wait until tomorrow. Why does this break?"
+  question="On Tuesday, Ana approved the draft that the model wrote. On Wednesday all machines restart. What should be sent to the carrier?"
   options={[
-    {text: 'Workflow code cannot compare times.', why: 'It can. The question is where the time comes from.'},
     {
-      text: 'The wait would block the machine overnight.',
-      why: 'With a timer of the engine, it would not. The trouble starts before the wait.',
+      text: 'A new draft, because the model may write a better one today.',
+      why: 'Ana has not seen that one. Her approval would then cover a text that she does not know.',
     },
     {
-      text: 'At replay the clock shows another time, so the code may take another way.',
+      text: 'The saved draft from Tuesday, with the same key.',
       correct: true,
-      why: 'The history then no longer fits the code. The engine offers a clock whose value is saved.',
+      why: 'Replay returns the saved draft and the saved approval. The key prevents a second message if the first one had already gone out.',
+    },
+    {
+      text: 'Nothing, until Ana has approved it once more.',
+      why: 'The approval is in the history, and the draft is unchanged. Asking again teaches people to click without reading.',
     },
   ]}
 />
@@ -247,7 +232,7 @@ You can practice the part with approvals and expiry in
   [Activities](https://docs.temporal.io/activity-definition) and
   [limits](https://docs.temporal.io/workflow-execution/limits). Checked on 28 and 29 December 2026.
 - Microsoft,
-  [Orchestrator code constraints](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints):
+  [Orchestrator code constraints](https://learn.microsoft.com/en-us/azure/durable-task/common/durable-task-code-constraints):
   the same rules in another engine. Checked on 28 December 2026.
 - IETF, [RFC 8693: OAuth 2.0 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693): short-lived passes for a program
   that acts for somebody. Checked on 4 December 2026.

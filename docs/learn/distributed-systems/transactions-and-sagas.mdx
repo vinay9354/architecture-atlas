@@ -136,7 +136,8 @@ ever releases. Ask again with the same key until the answer is clear, and only t
 
 An orchestrator must survive its own crash. It writes each step to its database **before** it sends the next request. After a
 restart, it reads the table and repeats the current request with the same key. To store the step and send the message
-reliably, use an [outbox](./outbox-and-inbox.mdx).
+reliably, use an [outbox](./outbox-and-inbox.mdx). [Workflows that survive a crash](./workflows-that-survive-a-crash.mdx) follows
+such a restart step by step.
 
 ## What others see in the meantime
 

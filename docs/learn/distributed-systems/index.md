@@ -24,6 +24,7 @@ another](../networking-and-security/opening-a-web-page.mdx).
 - [Idempotency and delivery guarantees](./idempotency-and-delivery.mdx): how to make a repeated request or message harmless, where to store the key that recognizes a repeat, and what "exactly once" can honestly mean.
 - [Transactions across services](./transactions-and-sagas.mdx): what to do when one business step touches several databases, why asking everyone to commit together can block them all, and how a saga cleans up after itself.
 - [Outbox and inbox](./outbox-and-inbox.mdx): how a service saves a change and tells others about it without losing or inventing messages, using one extra table on each side.
+- [Workflows that survive a crash](./workflows-that-survive-a-crash.mdx): what a restarted worker may take from its records, what it must ask again, and how to avoid paying twice when an answer gets lost.
 
 ## Survive a slow or broken neighbor
 

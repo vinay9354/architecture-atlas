@@ -1,0 +1,118 @@
+---
+title: Workflows that survive a crash
+description: Decide what a restarted worker can safely replay, what it must ask an outside service again, and how to avoid paying twice when an answer gets lost.
+level: intermediate
+minutes: 20
+checked: 2026-12-31
+---
+
+A repair shop promises a customer a prepaid return label. The carrier issues the label. Before the shop can save its number, the worker restarts. Should the next worker buy another label, tell the customer the first one failed, or do something else?
+
+A **durable workflow** is a business process whose progress is stored outside the worker running it. It can wait for a person, timer or service and continue on another machine. What survives is a record of decisions and results. The record cannot tell you about an outside effect that nobody managed to record.
+
+After this lesson you can:
+
+- separate the code that chooses the next step from the code that does outside work;
+- distinguish replay of a recorded result from retry of an unfinished step;
+- choose between a small state table and a workflow engine, and plan a safe change to either.
+
+You should know [why a lost reply is ambiguous](./time-and-coordination.mdx) and [how a receiver recognizes a repeat](./idempotency-and-delivery.mdx). The shop, carrier contract and all numbers below are invented.
+
+## Write down what the next worker will know
+
+The shop needs three things: confirm that the repair is covered, wait for a supervisor if the item is expensive, and issue the label. The customer should be able to close the browser after starting the return. The service gives the return a stable ID, `return-42`. Reopening the page looks up that return rather than beginning a second process.
+
+In a replay-based engine, **workflow code** decides which step comes next. It asks the engine for work; it does not call the carrier itself. An **activity** is the piece that contacts the carrier or does other work outside the engine. The engine keeps an **event history**, an ordered, durable record for this run. In the example it records the coverage result, the approval, the request to schedule the label activity and eventually that activity's result.
+
+Why keep the results as well as the instructions? On Monday the repair is covered. On Tuesday the coverage period ends. If a restarted worker simply calls the coverage service again, the customer who was already approved might suddenly owe money. The original “covered” decision is an input to this return. Reading it is not the same as asking today's question again. Where a check *must* be fresh, such as permission for a payment, make the fresh check an explicit step before authorizing that action.
+
+## Two records can disagree without either being wrong
+
+The engine has recorded `label requested`. The carrier's book says `label issued`. Those are two different facts in two different places. **Predict first:** if the worker dies now, which earlier steps must run again? Which service can actually say whether the shop bought a label?
+
+<details>
+<summary>Follow the evidence across the crash</summary>
+
+```mermaid title="A repeated request retrieves the first label instead of buying a second"
+sequenceDiagram
+  participant W as Worker
+  participant C as Carrier
+  W->>C: Issue label for return-42/label
+  Note over C: Save label L7 for that request
+  C-->>W: L7
+  Note over W: Crash before recording L7
+  W->>C: Same request, same operation ID
+  C-->>W: Existing label L7
+  Note over W: Record L7 in workflow history
+```
+
+The replacement worker reconstructs the coverage and approval from recorded events. It has no completed label result to return. The carrier, not the workflow history, knows that the label exists. In this invented contract, the carrier keeps one label per operation ID and returns its number on a repeat. If the history had already contained `label completed: L7`, the replacement would use L7 without contacting the carrier at all.
+
+</details>
+
+That is the difference between **replay** and **retry**. Replay rebuilds the workflow's decisions from the history. Retry is another attempt at outside work whose result is still missing. The name `issueLabel` may appear in the workflow code on both passes. Whether the carrier sees a request depends on what was recorded, not on how many times the workflow function was entered.
+
+| Where the worker stopped | What the next worker can rely on | Next action |
+|---|---|---|
+| Before the activity was scheduled | The earlier decisions are recorded | Schedule the label activity |
+| After scheduling, before recording completion | The carrier might or might not have issued a label | Retry under the same operation ID if the contract permits |
+| After completion was recorded | The history contains the carrier's label number | Continue to the next step; do not buy a label |
+
+Use the same operation ID for the **same intent and parameters**. Changing the weight, address or service level is not a retry of the old purchase. In the model, a repeated ID with different parameters is refused. Link the ID to the return and the step, not to the machine or attempt number. Check how long the carrier retains it: a retry after that period might be a new sale. If the carrier cannot deduplicate or look up the transaction, stop automatic retries for an ambiguous purchase. Put the case in a queue for reconciliation. “Unknown” is a useful state when the alternative is a guess about money.
+
+## Work out what a crash costs
+
+Assume 500 approved returns, one label each, at €4 per label. For 20 returns the worker loses the reply **after** the carrier issues a label but **before** the engine records completion. All 20 retries reach the carrier once and get an answer. How many requests reach the carrier, how many labels exist and how much should the shop pay?
+
+| Contract | Issue attempts | Labels issued | Label bill |
+|---|---:|---:|---:|
+| Every attempt buys a fresh label | 500 + 20 = 520 | 520 | €2,080 |
+| Same operation ID returns the first label | 520 | 500 | €2,000 |
+
+A monitor that counts only calls would see 520 in either case. Reconcile **label IDs per return**, not request volume. The difference is €80 of business effects, not 20 failures of the replay mechanism. Now move the crash to just *after* the result is saved. Those 20 workflow functions may still replay, but the carrier now receives only the original 500 calls.
+
+## Put the clock on the correct side
+
+Replay needs the same history to lead to the same next command. Code that asks the machine's clock “is it Friday?” can schedule a reminder on the first run and skip it on the second. Use time supplied by the engine for workflow decisions and a durable timer for a wait. Capture a random choice or a service response in a recorded result; do not draw a different one each time the workflow replays.
+
+A timer does not need a worker to sleep beside it. Record a deadline and what to do if approval has not arrived by then. At the deadline, the system can queue the next action for an available worker; it does not promise that a worker will run at that exact instant. Decide how an approval that arrives after expiry is handled. In the shop, an expired return cannot purchase a label until a supervisor opens a new approval. This avoids two valid-looking paths when the timeout and reply arrive close together.
+
+Changing the code creates a similar problem. Suppose the old sequence was coverage, approval, label. A release inserts a new check before approval while 600 returns are open. A worker replaying an old history may now ask the engine for a command at a point where it previously requested something different. Keep a version compatible with those histories, or start new returns on the new definition while old ones finish on the old version. Before releasing, replay representative old histories in a test environment without issuing live purchases.
+
+## Decide how much machinery the job needs
+
+| Situation | A reasonable design | What the team must still own |
+|---|---|---|
+| One local change in one database | One transaction | The invariant and its constraints |
+| One approval followed by one action | A row with a state, a durable operation ID and a worker that claims ready rows | Atomic state transitions, timeouts and recovery of an interrupted claim |
+| Many steps with waits, branches and a long lifetime | A workflow engine with recorded activities and timers | External repeat safety, versioning, limits and a way to inspect stuck runs |
+
+Persisting a state row and dispatching work are themselves two actions unless you tie them together. A worker can poll committed ready rows, or a service can use the [outbox pattern](./outbox-and-inbox.mdx). If the business needs to undo a completed step, design a [compensation](./transactions-and-sagas.mdx); replay alone will not cancel a real shipping label. When a step asks a model for advice, [agents that work for days](../generative-ai/advanced-and-long-running-agents.mdx) covers what to save and whose approval still counts.
+
+### Common mistakes
+
+- **Retrying forever because the process is durable.** Give a step a deadline, an attempt budget and a person or queue to own the unresolved case.
+- **Saving more than you need.** A full customer document in every history event makes retention and access harder. Keep the reference and the decision where that is sufficient.
+- **Calling history a backup.** If the only store of completed steps is lost, surviving worker processes cannot reconstruct the promises. Test recovery of the store as well as recovery of workers.
+
+## Check yourself
+
+<Quiz question="Coverage was recorded. The carrier charged for a label, but the worker stopped before saving the label number. Which work might repeat?" options={[
+  {text:'Coverage and label purchase both start over.',why:'The coverage result is already durable. Asking again may even give a different answer.'},
+  {text:'Only the label activity needs another attempt.',correct:true,why:'Reuse the operation ID. The carrier can return the existing label; the missing history entry does not prove the first purchase failed.'},
+  {text:'Neither; the engine can recover the label number locally.',why:'The carrier knows the number. No completed result containing it reached the engine.'},
+]} />
+
+<Quiz question="A return has been waiting for approval since Monday. A new release inserts another activity before the approval step. What should the team check?" options={[
+  {text:'Whether the new code can replay histories already in progress.',correct:true,why:'Existing runs have recorded commands in the old order. Test compatibility or keep them on a compatible version.'},
+  {text:'Whether a longer retry interval will make the old history match.',why:'Time does not change the recorded order.'},
+  {text:'Whether deleting the approval and asking again is cheaper.',why:'That discards an earlier business decision and can repeat work the customer already authorized.'},
+]} />
+
+## Sources
+
+Checked on 31 December 2026.
+
+- Temporal, [Event history](https://docs.temporal.io/encyclopedia/event-history) and [workflow definitions](https://docs.temporal.io/workflow-definition): commands, replay, determinism and compatible changes.
+- Temporal, [Activity definitions](https://docs.temporal.io/activity-definition): effect-before-completion failures, retries and idempotency at the receiver.
+- Microsoft, [Orchestrator code constraints](https://learn.microsoft.com/en-us/azure/durable-task/common/durable-task-code-constraints): replay-safe time and external work in another durable execution system.

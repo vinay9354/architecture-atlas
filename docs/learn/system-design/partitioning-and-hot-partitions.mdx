@@ -118,7 +118,8 @@ flowchart TB
 
 **Split the partition.** If many normal keys happen to share a partition, cut it in the middle and move one half. Several
 databases do this alone. CockroachDB considers a split when a range gets more than 2,500 queries per second, by default.
-It does not split if the load would stay on one side, as with one hot key.
+It does not split if the load would stay on one side, as with one hot key. If you have to do it yourself, read [how to move
+a partition while people are writing to it](./moving-a-live-partition.mdx).
 
 **Reduce the reads.** Discord describes a big announcement: thousands of people open the same channel at once. It put a
 service in front of the database. If many users ask for the same row at the same moment, the service asks the database

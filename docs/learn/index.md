@@ -1,14 +1,14 @@
 ---
 title: "Learn"
-description: "12 areas and 276 lessons, from computer basics to AI platforms."
+description: "12 areas and 278 lessons, from computer basics to AI platforms."
 ---
 
-276 lessons in 12 areas. Read an area from top to bottom, or follow a [learning path](../paths.md) that picks lessons for a goal.
+278 lessons in 12 areas. Read an area from top to bottom, or follow a [learning path](../paths.md) that picks lessons for a goal.
 
 - [Foundations](./foundations/index.md) (8 lessons): what a computer, a program and a test do, seen from the point of view of someone who designs systems.
 - [Architecture practice](./architecture-practice/index.md) (15 lessons): how an architect works: requirements, quality attributes, trade-offs, diagrams and decisions.
-- [System design](./system-design/index.md) (31 lessons): a repeatable way to go from a vague problem to a design you can defend, and the arithmetic behind it.
-- [Distributed systems](./distributed-systems/index.md) (14 lessons): what changes when a system runs on more than one machine: time, consistency, failure and scale.
+- [System design](./system-design/index.md) (32 lessons): a repeatable way to go from a vague problem to a design you can defend, and the arithmetic behind it.
+- [Distributed systems](./distributed-systems/index.md) (15 lessons): what changes when a system runs on more than one machine: time, consistency, failure and scale.
 - [Data](./data/index.md) (23 lessons): where data lives, how it is found again, and how it moves from daily operations to analysis.
 - [Software and APIs](./software-and-apis/index.md) (22 lessons): how to divide software into parts, and how those parts talk to each other.
 - [Networking and security](./networking-and-security/index.md) (29 lessons): how traffic reaches a system, and how to keep out the traffic that should not.

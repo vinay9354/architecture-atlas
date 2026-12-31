@@ -37,6 +37,7 @@ The code is in `labs/local/` in the repository, and the solutions with real outp
 | 23 | [Record agent traces, token use, latency, and estimated cost](./lab-23-agent-traces-tokens-and-cost.md) | Python | 60 to 75 |
 | 24 | [Test prompt injection and demonstrate layered defenses in a safe toy application](./lab-24-prompt-injection-defenses.md) | Python | 60 to 75 |
 | 25 | [Compare model outputs using a small, versioned evaluation dataset](./lab-25-versioned-evaluation-dataset.md) | Python | 60 to 75 |
+| 26 | [Move a live partition without losing a confirmed write](./lab-26-partition-cutover.md) | Python | 45 to 60 |
 
 ## Exercises inside lessons
 

@@ -19,7 +19,7 @@ Every lesson uses these terms in the same way. Pick a theme, or search for a wor
 - [Testing](./testing.md): 10 terms
 - [Consistency and transactions](./consistency-and-transactions.md): 17 terms
 - [Resilience mechanics](./resilience-mechanics.md): 13 terms
-- [Partitioning and replication](./partitioning-and-replication.md): 10 terms
+- [Partitioning and replication](./partitioning-and-replication.md): 11 terms
 - [Design exercises and AI decisions](./design-exercises-and-ai-decisions.md): 10 terms
 - [Cloud foundations](./cloud-foundations.md): 34 terms
 - [Containers and Kubernetes](./containers-and-kubernetes.md): 35 terms
@@ -27,7 +27,7 @@ Every lesson uses these terms in the same way. Pick a theme, or search for a wor
 - [Security principles, identity, and data protection](./security-principles-identity-and-data-protection.md): 48 terms
 - [Security operations, supply chain, and compliance](./security-operations-supply-chain-and-compliance.md): 25 terms
 - [Deployment and data recovery](./deployment-and-data-recovery.md): 6 terms
-- [Reliability and disaster recovery](./reliability-and-disaster-recovery.md): 32 terms
+- [Reliability and disaster recovery](./reliability-and-disaster-recovery.md): 33 terms
 - [Observability and operations](./observability-and-operations.md): 26 terms
 - [Delivery and platforms](./delivery-and-platforms.md): 39 terms
 - [Cost and sustainability](./cost-and-sustainability.md): 17 terms

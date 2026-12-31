@@ -16,8 +16,8 @@ compare options and explain your choice, also in an interview. Once people can t
 does, when to use it, and how it fails.
 
 **Last, see what growth does.** [Growing a design](./growing-a-design.mdx) follows one service from 1,000 to 100 million
-users. The lessons after it explain each step, from [partitioning](./partitioning-and-hot-partitions.mdx) to
-[several regions](./multi-region-reads-and-writes.mdx).
+users. The lessons after it explain each step, from [partitioning](./partitioning-and-hot-partitions.mdx) and
+[moving a partition while people use it](./moving-a-live-partition.mdx) to [several regions](./multi-region-reads-and-writes.mdx).
 
 Two areas go deeper: [distributed systems](../distributed-systems/index.md) and [data](../data/index.md).
 

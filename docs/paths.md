@@ -107,6 +107,7 @@ You write software for a living and want to design systems that many people use 
 - [Idempotency and delivery guarantees](./learn/distributed-systems/idempotency-and-delivery.mdx)
 - [Outbox and inbox](./learn/distributed-systems/outbox-and-inbox.mdx)
 - [Transactions across services](./learn/distributed-systems/transactions-and-sagas.mdx)
+- [Workflows that survive a crash](./learn/distributed-systems/workflows-that-survive-a-crash.mdx)
 - [Consensus with Raft](./learn/distributed-systems/consensus-with-raft.mdx)
 - [Lab 04: Demonstrate idempotency and duplicate message handling](./practice/labs/lab-04-idempotency-and-duplicates.md)
 - [Lab 09: Eventual consistency and replication lag](./practice/labs/lab-09-replication-lag.md)
@@ -120,8 +121,10 @@ You write software for a living and want to design systems that many people use 
 - [Choosing a data store](./learn/system-design/choosing-a-data-store.mdx)
 - [Partitioning and hot partitions](./learn/system-design/partitioning-and-hot-partitions.mdx)
 - [Consistent hashing](./learn/system-design/consistent-hashing.mdx)
+- [Moving a partition while people are writing to it](./learn/system-design/moving-a-live-partition.mdx)
 - [Cache tiers and hot keys](./learn/system-design/cache-tiers-and-hot-keys.mdx)
 - [Lab 08: Sharding and consistent hashing](./practice/labs/lab-08-sharding-and-consistent-hashing.md)
+- [Lab 26: Move a live partition without losing a confirmed write](./practice/labs/lab-26-partition-cutover.md)
 - [Quiz: Database, storage, and caching architecture](./practice/quizzes/databases-and-storage.md)
 
 **3. The building blocks.** You know what each block does, and what it costs you.
