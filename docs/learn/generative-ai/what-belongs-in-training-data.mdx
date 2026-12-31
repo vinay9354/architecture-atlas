@@ -74,7 +74,7 @@ flowchart TB
   M1["M1"] ---|"conversation"| M2["M2"]
   M2 ---|"same tenant"| M3["M3"]
   M4["M4"] ---|"same form"| M5["M5"]
-  M6["M6"]
+  M5 ~~~ M6["M6"]
 ```
 
 There are three groups: M1, M2 and M3; M4 and M5; and M6. A whole group goes to one side. So M4, M5 and M6 are free, but M4 and M5 must stay together.

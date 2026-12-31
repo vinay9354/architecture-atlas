@@ -52,12 +52,12 @@ A model is a set of large tables of numbers, its weights. There are three common
 
 ```mermaid title="An adapter adds a small correction to a table that stays as it is"
 flowchart TB
-  I["Numbers coming in"] --> F["Large table, frozen"]
-  I --> A["Small table A, learned"]
-  A --> B["Small table B, learned"]
+  I["Numbers in"] --> F["Large table<br/>frozen"]
+  I --> A["Small table A<br/>learned"]
+  A --> B["Small table B<br/>learned"]
   F --> S["Add both results"]
   B --> S
-  S --> O["Numbers going out"]
+  S --> O["Numbers out"]
 ```
 
 Take one table with 4,096 rows and 4,096 columns. The adapter squeezes everything through 8 numbers in the middle. So table A has 4,096 × 8 entries, and table B has 8 × 4,096. **Guess before you open the box:** what share of the large table is that?
