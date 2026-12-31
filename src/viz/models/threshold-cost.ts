@@ -4,20 +4,24 @@ export type Cutoff = (typeof cutoffs)[number];
 export type FalseAlarmCost = 1 | 5;
 
 // One fixed, invented cohort. Change the decision rule, never the underlying parcels.
-const bands = [
+export const scoreBands = [
   {score: 10, late: 10, onTime: 740},
   {score: 30, late: 20, onTime: 110},
   {score: 50, late: 30, onTime: 40},
   {score: 70, late: 40, onTime: 10},
-];
+] as const;
+
+export function getsWarning(score: number, cutoff: Cutoff) {
+  return score >= cutoff;
+}
 
 export function classifyParcels(cutoff: Cutoff, falseAlarmCost: FalseAlarmCost) {
   let caught = 0,
     missed = 0,
     falseAlarms = 0,
     quietOnTime = 0;
-  for (const {score, late, onTime} of bands) {
-    if (score >= cutoff) {
+  for (const {score, late, onTime} of scoreBands) {
+    if (getsWarning(score, cutoff)) {
       caught += late;
       falseAlarms += onTime;
     } else {

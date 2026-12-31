@@ -1,30 +1,34 @@
-.matrix {
+.key,
+.equation {
+  margin: 0.75rem 0;
+}
+.plot {
+  display: block;
   width: 100%;
-  display: table;
-  margin-block: 1rem;
-  table-layout: fixed;
+  max-width: 23rem;
+  margin: 0.75rem auto 1rem;
 }
-.matrix caption {
-  text-align: left;
-  font-weight: 700;
+.plot text {
+  fill: var(--atlas-ink);
+  font-family: inherit;
+  font-size: 16px;
+  text-anchor: middle;
 }
-.matrix :is(th, td) {
-  padding: 0.4rem;
-  overflow-wrap: anywhere;
+.warnZone {
+  fill: var(--atlas-brand-soft);
 }
-.comparison {
-  list-style: none;
-  padding: 0;
+.late {
+  fill: var(--atlas-ink);
 }
-.comparison li {
-  margin-block: 0.6rem;
+.onTime {
+  fill: none;
+  stroke: var(--atlas-ink);
+  stroke-width: 1.4;
 }
-.track {
-  width: 100%;
-  background: var(--atlas-surface);
-  border: 1px solid var(--atlas-line-strong);
+.axis {
+  stroke: var(--atlas-line-strong);
 }
-.bar {
-  height: 0.75rem;
-  background: var(--atlas-brand);
+.boundary {
+  stroke: var(--atlas-brand);
+  stroke-width: 3;
 }

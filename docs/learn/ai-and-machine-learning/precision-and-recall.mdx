@@ -61,25 +61,30 @@ euros, because the customer calls. Then compare two ways to use the warning:
 - **It sends an automatic message.** A false alarm annoys somebody a little: 1 euro.
 - **It makes a person call the carrier.** A false alarm wastes time: 5 euros.
 
-**Predict first.** Which threshold would you use for an automatic message? Would you keep it if a member of staff had to make each call? Change the action below without changing the parcels.
+**Predict first.** Where would you put the warning line for an automatic message? Move it and watch which late parcels you miss and which on-time parcels you warn. Choose a threshold before comparing costs. Then change the action to a staff call and predict again.
 
 <ThresholdCost>
 
-In this invented set, 100 parcels are late and 900 are on time. At 0.3, warn for 90 late and 160 on-time parcels: 250 warnings, 10 missed and 740 correctly left alone. At 0.5 there are 120 warnings, 30 misses and 850 correctly left alone. At 0.7 the corresponding numbers are 50, 60 and 890. The score table above gives the full split.
+Imagine four groups laid out from left to right by score. At 0.1 there are 10 late parcels and 740 on time; at 0.3 there are 20 late and 110 on time; at 0.5 there are 30 late and 40 on time; at 0.7 there are 40 late and 10 on time. The 1,000 parcels stay in place. A warning goes to every group **at or above** the line.
 
-Each miss costs 10 euros. Multiply the false alarms by 1 euro for a message or 5 euros for a call, then add the cost of the misses. Nothing else changes. The lowest total moves from 0.3 for messages to 0.5 for calls, as the comparison below shows.
+At 0.3 that catches 90 late parcels, misses 10 and gives 160 false alarms. Move the line to 0.5: the 0.3 group switches sides. Its 20 late parcels now count as misses, but its 110 on-time parcels no longer receive false alarms. At 0.7 the 0.5 group also goes quiet. Use the counts above to choose your threshold for each action.
+
+<details>
+<summary>I have chosen a threshold: compare costs</summary>
+
+| Threshold | Automatic message             | A person calls               |
+| --------: | ----------------------------: | ---------------------------: |
+|       0.3 | 10 × 10 + 160 × 1 = **260**   | 10 × 10 + 160 × 5 = 900      |
+|       0.5 | 30 × 10 + 50 × 1 = 350        | 30 × 10 + 50 × 5 = **550**   |
+|       0.7 | 60 × 10 + 10 × 1 = 610        | 60 × 10 + 10 × 5 = 650       |
+
+A message makes a false alarm cheap, so catching more late parcels pays at 0.3. At five euros per false alarm a staff call changes the choice to 0.5. Moving on to 0.7 misses too many late parcels for the calls saved.
+
+</details>
 
 </ThresholdCost>
 
-| Threshold | Automatic message        | A person calls             |
-| --------: | -----------------------: | -------------------------: |
-|       0.3 | 10 × 10 + 160 × 1 = **260** | 10 × 10 + 160 × 5 = 900 |
-|       0.5 | 30 × 10 + 50 × 1 = 350   | 30 × 10 + 50 × 5 = **550** |
-|       0.7 | 60 × 10 + 10 × 1 = 610   | 60 × 10 + 10 × 5 = 650     |
-
-It is the same model, and the right threshold changes with what you do with the answer. So the threshold is not a detail for
-the data team. Whoever owns the process sets it, and it belongs in the configuration, where you can change it without
-training again.
+The threshold is a decision about what you do with a warning. Whoever owns the process sets it, and can change it without training the model again.
 
 ```mermaid title="Who decides what"
 flowchart TB

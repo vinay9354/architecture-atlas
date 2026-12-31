@@ -6,7 +6,7 @@ minutes: 18
 checked: 2026-12-31
 ---
 
-import styles from '@site/src/css/experiment-records.module.css';
+import ExperimentRecords from '@site/src/components/ExperimentRecords';
 
 A shop tries a shorter checkout form. The report says 12% of shoppers using the short form paid, against 10% using the old one. The till has not taken any more money. Before rolling out the form, which two counts would you ask to see?
 
@@ -37,15 +37,7 @@ The completion fraction is the **primary metric**: the number used to compare th
 
 ## Follow one shopper across three records
 
-<div className={styles.records}>
-
-```mermaid title="Three records that answer different questions"
-flowchart TB
-  A["Count assigned shoppers"] -->|"check delivery"| E["Count forms shown"]
-  E -->|"keep all assignments"| O["Join orders to assignments"]
-```
-
-</div>
+<ExperimentRecords />
 
 **Assignment** records which version the shopper was offered. **Exposure** records whether the form was actually shown. **Outcome** comes from the order system, not from a success animation in the browser. Keep a way to join the records for this test without copying names, payment details or form contents into the report.
 
