@@ -1,0 +1,106 @@
+---
+title: Moving a partition while people are writing to it
+description: Follow one acknowledged write across a shard move, decide when the new machine can take over, and find the point after which a routing change alone cannot undo the move.
+level: advanced
+minutes: 22
+checked: 2026-12-31
+---
+
+A repair depot records every part it receives. Its data no longer fits comfortably on machine A. You copy the depot to B on Sunday. Both machines report the same number of receipts. On Monday a clerk produces a confirmation for a part that B has never seen. Where did the receipt go?
+
+A **live partition move** changes which machine owns a set of records while clients keep using the service. The long copy can happen during normal work. The difficult part is the short handover: every write that got a success must be present at the next owner, and the old owner must stop giving out successes.
+
+After this lesson you can:
+
+- point to the one machine allowed to accept a write at each stage;
+- decide whether the copy has all the changes needed for handover;
+- explain when you can still cancel and when going back needs another migration.
+
+You should know how a [partition key groups records](./partitioning-and-hot-partitions.mdx). [Consistent hashing](./consistent-hashing.mdx) tells you which keys move; here the choice is already made. The depot and the numbers below are invented.
+
+## Give the copy a starting position
+
+Make a **snapshot**: the records as they stood at one instant. Get a position in the source's ordered change log that corresponds to that same instant. Changes through that position are in the snapshot; later changes must come from the log. This pair is the starting point, not the time on somebody's watch.
+
+Suppose the snapshot contains receipts R1 and R2, through position 2. While B copies them, A confirms R3. If you start following the log only *after* the copy finishes, you may start at position 4. Nothing will tell B about R3. Subscribing early but copying live rows without a common boundary has the opposite risk: the same change may arrive in both the copy and the stream.
+
+Keep A as the only client writer during the copy. On B, apply complete transactions after the snapshot in source order. Save the last **applied position** together with the change it describes. Saving the position first can skip work after a crash. Saving the data first without recognizing a repeat can apply the same change twice. An insert that looks harmless in isolation might also increment stock or emit another event. Replication should reproduce the stored effect, not run the checkout process again.
+
+## Follow a write that reaches A just before the switch
+
+A router still points at A. B has applied position 3 and reports no lag. At that moment another clerk sends R4 to A. **Predict first:** is it safe to make B the writer now? If not, what number must B reach?
+
+<details>
+<summary>Trace R4 across the handover</summary>
+
+```mermaid title="The source closes its write gate before the target opens its own"
+sequenceDiagram
+  participant A as Source A
+  participant B as Target B
+  A-->>B: Copy through 2
+  A-->>B: Apply R3 at 3
+  Note over A: Commit R4 at 4
+  Note over A: Close writes at final position 4
+  A-->>B: Apply R4 at 4
+  Note over B: Verify and open writes
+```
+
+The first lag reading was true only while A had nothing new. A committed R4 before it closed its gate, so B must contain position **4**, not 3. If the request had reached A after the gate closed, A would have refused it without confirming it. There is a short interval with no writer. There must not be one with two.
+
+</details>
+
+**Fence the source.** Stop admitting new writes for this partition at the place that commits them. Finish or abort every write already admitted. Only then record the final position. Updating a router alone does not fence anything: a worker with an old connection can still reach A. Some designs attach a generation number to each routing decision and reject an old generation at the storage layer. What matters is the rejection, not the name of the setting.
+
+**Prove B is ready.** Check that B applied a continuous stream through the final position, not merely that it *received* the last message. Check its contents at the same position. Two lists of 100 receipts can have different IDs; one missing receipt and one duplicate keep the counts equal. For a large range, validate the bulk copy in advance and check the remaining changes at the barrier. If the stream has a gap you cannot recover, take a new snapshot. Waiting longer will not restore a discarded log entry.
+
+**Give B authority.** Publish the new owner only after the fence and verification succeed. A stale client hitting A should refresh its route and retry, not force A to accept the write. Carry the original request ID. If R4 committed on A but its reply was lost, B needs the record that recognizes R4 as well as the part quantity. Otherwise the retry turns one delivery into two.
+
+## Budget the pause, not only the copy
+
+Assume 1,200,000 records and an effective copy rate of 2,000 records per second. The snapshot takes 600 seconds, or ten minutes. For a conservative estimate, suppose B starts applying changes only after that copy. At 80 new changes per second, 48,000 changes are then waiting. B can apply 200 per second while A is still open. How long until it catches up?
+
+```text
+48,000 ÷ (200 − 80) = 400 seconds
+```
+
+The answer is not 240 seconds: new writes keep arriving during catch-up. If the apply rate drops to 80, the backlog stops shrinking. Postpone the move or make room for replication. Check the oldest log position still available as well as free storage on B. A copy that falls off the end of the retained log has to start again.
+
+Suppose you fence A with 40 changes left. With no more incoming work, the replay portion of the pause is 40 ÷ 200 = 0.2 seconds. That is a lower bound, not a promised outage: it excludes draining in-flight writes, checking the final data and publishing the new route. If a critical request cannot wait, arrange for it to receive a retryable response and test the client's behavior. Reads may have a different cutover, depending on whether a reader can tolerate an older value.
+
+## The first target-only write changes the way back
+
+Before B has accepted any writes, you can abandon the copy. Establish that B cannot write, and then let A resume. If the coordinator crashes halfway through the switch, read the durable ownership record and reconcile both write gates. Do not guess the owner from which machine answers a health check.
+
+Now B confirms R5. A still ends at R4. Pointing the router back at A would hide a receipt for which the clerk already has a confirmation. Keep B authoritative while copying its new changes back. To return to A, fence B, wait until A has *applied* the final reverse position, verify the contents and only then hand over. A write that committed but whose reply was lost matters here too. A count of client replies is not a fence.
+
+Sometimes an offline move is the better design. If a depot can pause writes for the whole ten-minute copy and verification, it avoids the change stream and reverse stream altogether. A live move buys a shorter interruption at the cost of two copies, extra work on A and a more demanding recovery procedure. Set a limit on copy load and on how long the handover may block. Decide who can abort before the first target write, not while a queue is growing.
+
+### Common mistakes
+
+- **Calling a green health check a data check.** A healthy B can serve yesterday's receipts very quickly.
+- **Writing to both machines and hoping.** If one write succeeds and the other times out, there is no single agreed history to replay.
+- **Discarding the old copy too soon.** A rollback plan needs enough reverse history and a tested way to apply it. An idle old machine alone supplies neither.
+
+Try [Lab 26: move a live partition](../../practice/labs/lab-26-partition-cutover.md). Its two lists are small enough to audit by receipt ID, including one acknowledged during the copy.
+
+## Check yourself
+
+<Quiz question="B is at position 80 when A starts closing its gate. A transaction already in progress then commits at 81. When can B open for writes?" options={[
+  {text:'As soon as all routers point at B.',why:'An old connection can still reach A, and a fresh routing table does not put transaction 81 on B.'},
+  {text:'After A is fenced and B has applied and verified through 81.',correct:true,why:'The final position includes the write that finished while the gate was closing. The copy must include that write before taking ownership.'},
+  {text:'After B has received message 81.',why:'A message in a buffer can disappear. Check the durable applied position and data, not the last arrival.'},
+]} />
+
+<Quiz question="B confirmed a new receipt after cutover. Why is keeping A online not enough for rollback?" options={[
+  {text:'A may not have the receipt.',correct:true,why:'Keep one writer, transfer the new changes back, and verify A through the final reverse position before routing writes there.'},
+  {text:'The partition key must change again.',why:'The keys can stay the same. What has changed is which machine has the complete history.'},
+  {text:'The old router needs a longer cache lifetime.',why:'Keeping old routes longer only sends more clients to the wrong owner.'},
+]} />
+
+## Sources
+
+Checked on 31 December 2026. The rates and positions in the worked examples are model inputs, not product measurements.
+
+- PostgreSQL, [Logical decoding concepts](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html): matching an exported snapshot to a stream, retaining history and handling redelivery.
+- Vitess, [Resharding guide, version 22](https://vitess.io/docs/archive/22.0/user-guides/configuration-advanced/resharding/): online copying, checking with VDiff and switching traffic.
+- Vitess, [SwitchTraffic reference, version 11](https://vitess.io/docs/archive/11.0/reference/vreplication/switchtraffic/): a documented example of stopping source writes, waiting for a final position and using reverse replication. Consult your installed version before operating it.

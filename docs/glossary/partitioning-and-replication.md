@@ -1,6 +1,6 @@
 ---
 title: "Glossary: partitioning and replication"
-description: "10 terms, each with one short definition."
+description: "11 terms, each with one short definition."
 sidebar_label: "Partitioning and replication"
 sidebar_position: 15
 ---
@@ -36,6 +36,10 @@ Three replication arrangements: one node accepts writes and others copy it; seve
 ## Rebalancing
 
 Moving partitions between nodes when the cluster grows, shrinks, or becomes uneven, ideally without downtime and without moving more data than necessary.
+
+## Live partition move
+
+Giving a partition a new owner while clients keep using it: copy, follow the changes, stop writes at the old owner, check, then open the new one. See [Moving a partition while people are writing to it](../learn/system-design/moving-a-live-partition.mdx).
 
 ## Sloppy quorum
 

@@ -2,7 +2,7 @@
 title: Walk a design through its failures
 description: Take one user action, follow it through your design and ask of each part what happens if it stops, slows down, fills up or gives a wrong answer.
 level: intermediate
-minutes: 20
+minutes: 23
 checked: 2026-12-28
 ---
 
@@ -107,6 +107,46 @@ Three things to notice:
 - **"We notice by" is often empty** in a first version. A failure that nobody notices lasts longest.
 - **The last row is not solved by a second server.** Both servers run the same mistake. The same is true for a wrong
   setting, an expired certificate and an accidental delete. Against these you need small steps, a way back and backups.
+
+## When every light is green and orders still fail
+
+One of the four order servers develops a bad network connection to the payment company. Six out of ten orders on that
+server fail. It still shows menus, and it still answers its health check. The load balancer keeps sending it a quarter of
+the 30 orders per second.
+
+| Who looks                       | What they see                                                     |
+| ------------------------------- | ----------------------------------------------------------------- |
+| The health check                | Four servers answer. All green                                    |
+| The payment company             | A few calls fewer than usual, and no errors                       |
+| The dashboard with the averages | 7.5 × 0.6 = 4.5 failed orders per second, 15% of all              |
+| A customer                      | "It failed, then it worked", because the second try used another server |
+
+Nobody in this table is wrong. They look at different things. Such a fault is called a **gray failure**: the people who
+use the system suffer, while the part that should detect failures reports nothing.
+
+**Predict first:** the dashboard says 15%. Which one number would you look at next, to find out where the fault is?
+
+<details>
+<summary>Compare the servers with each other</summary>
+
+Failed orders **for each server**: 60% on one, almost none on the other three. Equal servers with equal work should give
+equal results, so the odd one out is the suspect.
+
+If all four showed 15%, the cause would be something they share, such as the payment company or the last release. Taking
+out a server would then change nothing.
+
+</details>
+
+Three habits follow for your table:
+
+- **Measure success where the user is.** Count finished orders, not running servers.
+- **Let real work vote.** Many load balancers can set a server aside after [several failed
+  requests](./load-balancing.mdx), whatever its health check says.
+- **Limit how many may be set aside.** Without this server, the other three get 10 orders per second each instead of 7.5.
+  If the rule could remove all four, a fault at the payment company would close the whole shop.
+
+The case study of a [booking system in several regions](../../case-studies/multi-region-application.mdx) builds its first
+alarm on this idea.
 
 ## Follow the failure to its end
 
@@ -241,7 +281,7 @@ one row each for stopped, slow, too much, wrong and others with it.
 
 ## Sources
 
-All were checked on 28 December 2026.
+Checked on 28 December 2026, unless another date is given.
 
 - Microsoft, [Performing failure mode
   analysis](https://learn.microsoft.com/en-us/azure/well-architected/reliability/failure-mode-analysis): following
@@ -249,6 +289,9 @@ All were checked on 28 December 2026.
 - AWS, [Resilience analysis
   framework](https://docs.aws.amazon.com/prescriptive-guidance/latest/resilience-analysis-framework/overview.html): the
   five categories.
+- Microsoft Research, [Gray Failure: The Achilles' Heel of Cloud-Scale
+  Systems](https://www.microsoft.com/en-us/research/publication/gray-failure-achilles-heel-cloud-scale-systems/), 2017:
+  failure detectors that miss what applications suffer from. Checked on 31 December 2026.
 - Google, [Addressing cascading failures](https://sre.google/sre-book/addressing-cascading-failures/), in Site
   Reliability Engineering: how waiting requests use up a server.
 - David Yanacek, [Implementing health checks](https://aws.amazon.com/builders-library/implementing-health-checks/),

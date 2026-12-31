@@ -151,7 +151,7 @@ Planting false facts or instructions in an agent's memory so they influence late
 
 ## Durable execution
 
-Running workflow code so its progress survives crashes, by recording every step in an event history and replaying the code against it.
+Running workflow code so its progress survives crashes, by recording every step in an event history and replaying the code against it. See [Workflows that survive a crash](../learn/distributed-systems/workflows-that-survive-a-crash.mdx).
 
 ## Activity (workflow)
 

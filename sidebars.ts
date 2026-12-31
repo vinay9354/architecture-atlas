@@ -112,6 +112,7 @@ const sidebars: SidebarsConfig = {
             'learn/system-design/growing-a-design',
             'learn/system-design/partitioning-and-hot-partitions',
             'learn/system-design/consistent-hashing',
+            'learn/system-design/moving-a-live-partition',
             'learn/system-design/choosing-replication',
             'learn/system-design/fan-out-on-write-or-read',
             'learn/system-design/precomputing-results',
@@ -197,6 +198,7 @@ const sidebars: SidebarsConfig = {
         'learn/distributed-systems/idempotency-and-delivery',
         'learn/distributed-systems/transactions-and-sagas',
         'learn/distributed-systems/outbox-and-inbox',
+        'learn/distributed-systems/workflows-that-survive-a-crash',
         'learn/distributed-systems/timeouts-retries-and-backpressure',
         'learn/distributed-systems/circuit-breakers-and-bulkheads',
         'learn/distributed-systems/partitioning-and-replication',
@@ -702,6 +704,7 @@ const sidebars: SidebarsConfig = {
         'practice/labs/lab-23-agent-traces-tokens-and-cost',
         'practice/labs/lab-24-prompt-injection-defenses',
         'practice/labs/lab-25-versioned-evaluation-dataset',
+        'practice/labs/lab-26-partition-cutover',
       ],
     },
     {

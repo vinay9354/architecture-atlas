@@ -2,7 +2,7 @@
 title: Load shedding and backpressure
 description: Why an overloaded server can be fully busy and still help nobody, and how refusing some work early or slowing the sender keeps it useful.
 level: intermediate
-minutes: 18
+minutes: 22
 checked: 2026-12-28
 ---
 
@@ -48,6 +48,42 @@ the peak, users still get nothing.
 And if every user who gives up tries once more, 90 requests become 180. That is more than the server can handle, so the
 line never shrinks. The peak is long gone, and the system stays down until somebody cuts the traffic. Researchers call
 this a **metastable failure**: the failure keeps itself alive after its cause is gone.
+
+## Getting out again
+
+Stay with that bad state: 1,200 requests in line, and every user who gives up tries once more. So each user causes two
+requests, and the server still finishes 100 per second. Traffic was harmless at 90 users per second this morning.
+
+**Predict first:** to how many users per second must traffic fall before the line gets shorter by itself?
+
+<details>
+<summary>Do the sum for four levels of traffic</summary>
+
+| Users per second | Requests per second | The line                                                    |
+| ---------------: | ------------------: | ----------------------------------------------------------- |
+|               90 |                 180 | Grows by 80 per second                                      |
+|               60 |                 120 | Grows by 20 per second                                      |
+|               50 |                 100 | Stays as long as it is                                      |
+|               40 |                  80 | Shrinks by 20. After 55 seconds, the wait is back to 1 second |
+
+It has to fall **below 50**, although the same server handled 90 before. Once the wait is under a second, nobody repeats
+anything, and 90 is fine again.
+
+</details>
+
+The same traffic can go with two states, a good one and a bad one. That is why repairing the cause is not enough: the
+peak is over, the faulty release is gone, and still nobody is served. Something has to push the system back. There are
+three handles:
+
+- **Throw away the old line.** Nobody waits for those 1,200 requests any more. With an empty line the next users get
+  their answers in time, so they do not repeat them.
+- **Stop the repeats.** Without them, 90 users are 90 requests, and the line is short enough after 110 seconds. You need a
+  limit in the clients for this, [before the bad day](../distributed-systems/timeouts-retries-and-backpressure.mdx).
+- **Let in less, then more.** Admit 40 users per second and refuse the others. Raise the number in steps, and only while
+  answers arrive in time. Do not go back to full traffic in one step: caches may be empty, and the server is slower than usual.
+
+Write down beforehand who may do this and with which switch. During the incident, watch the goodput. A busy processor
+looks the same in both states.
 
 ## Refuse early, and keep the rest fast
 
@@ -232,7 +268,7 @@ You see all the parts of this lesson: a limit on work in progress, priorities, s
 
 ## Sources
 
-All were checked on 28 December 2026.
+All were checked on 28 December 2026. The traffic in the examples is invented.
 
 - David Yanacek, Amazon Builders' Library, [Using load shedding to avoid
   overload](https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/): goodput, cheap refusals,
@@ -244,7 +280,7 @@ All were checked on 28 December 2026.
   on the remaining time.
 - Nathan Bronson and others, [Metastable Failures in Distributed
   Systems](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf), 2021: failures that keep
-  themselves alive.
+  themselves alive, retries as a cause, and the strong push it takes to leave them. Read again on 31 December 2026.
 - Kubernetes, [API Priority and
   Fairness](https://kubernetes.io/docs/concepts/cluster-administration/flow-control/): priority levels, queues and status
   429.
