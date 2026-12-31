@@ -1,0 +1,29 @@
+.records {
+  margin: 1.5rem 0;
+}
+.records figcaption {
+  font-weight: 700;
+}
+.records svg {
+  display: block;
+  width: 100%;
+  max-width: 23rem;
+  margin: 0.75rem auto;
+}
+.nodes {
+  stroke: var(--atlas-line-strong);
+  fill: var(--atlas-surface);
+}
+.arrows {
+  stroke: var(--atlas-ink);
+  stroke-width: 1.8;
+}
+.records marker path,
+.records text {
+  fill: var(--atlas-ink);
+}
+.records text {
+  font-size: 16px;
+  font-family: inherit;
+  text-anchor: middle;
+}

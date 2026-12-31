@@ -1,0 +1,34 @@
+.key,
+.equation {
+  margin: 0.75rem 0;
+}
+.plot {
+  display: block;
+  width: 100%;
+  max-width: 23rem;
+  margin: 0.75rem auto 1rem;
+}
+.plot text {
+  fill: var(--atlas-ink);
+  font-family: inherit;
+  font-size: 16px;
+  text-anchor: middle;
+}
+.warnZone {
+  fill: var(--atlas-brand-soft);
+}
+.late {
+  fill: var(--atlas-ink);
+}
+.onTime {
+  fill: none;
+  stroke: var(--atlas-ink);
+  stroke-width: 1.4;
+}
+.axis {
+  stroke: var(--atlas-line-strong);
+}
+.boundary {
+  stroke: var(--atlas-brand);
+  stroke-width: 3;
+}

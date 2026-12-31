@@ -266,6 +266,7 @@ You want to build systems around models. You need some experience with software.
 **5. Quality, safety and law.** You can show that the system is good enough, and prove it later.
 
 - [AI evaluation](./learn/generative-ai/ai-evaluation.mdx)
+- [Can you trust the result of an A/B test?](./learn/system-design/trustworthy-experiments.mdx)
 - [Evaluating agents](./learn/generative-ai/evaluating-agents.mdx)
 - [AI observability](./learn/generative-ai/ai-observability.mdx)
 - [AI safety and security](./learn/generative-ai/ai-safety-and-security.mdx)

@@ -1,0 +1,117 @@
+---
+title: Can you trust the result of an A/B test?
+description: Follow a checkout experiment from assignment to outcome, spot a missing denominator, and decide whether the result justifies releasing the change.
+level: intermediate
+minutes: 18
+checked: 2026-12-31
+---
+
+import ExperimentRecords from '@site/src/components/ExperimentRecords';
+
+A shop tries a shorter checkout form. The report says 12% of shoppers using the short form paid, against 10% using the old one. The till has not taken any more money. Before rolling out the form, which two counts would you ask to see?
+
+An **A/B test** assigns eligible participants at random to two versions and compares their outcomes. Random assignment helps separate the effect of the change from differences between the people who try it. That benefit is lost if the report quietly drops some of those people.
+
+After this lesson you can:
+
+- choose who gets assigned and who goes in the denominator;
+- tell a fault in the measurement from a change in customer behavior;
+- decide when to release, when to keep the old version, and when the comparison gives no answer.
+
+You should know what a [feature flag](../cloud-and-platforms/feature-flags.mdx) does. The shop, its decision rules and all numbers below are invented.
+
+## Make the decision before reading the results
+
+The shop can keep either form. It wants more people to complete a purchase, not more taps on the payment button. A broken button can collect plenty of taps.
+
+The team writes down four things before the test:
+
+| Question | The shop’s answer |
+| --- | --- |
+| Who enters? | A signed-in shopper opening checkout for the first time during enrollment. Decide eligibility before choosing a form. |
+| What counts as success? | That shopper has at least one confirmed order within 24 hours of entering. Two orders by the same person still count once. |
+| How much improvement is worth the change? | At least 0.25 percentage points more shoppers completing an order, allowing for sampling uncertainty. |
+| What must not get worse? | The slow end of checkout must stay within its agreed latency budget, and the change must not introduce double charges. |
+
+The completion fraction is the **primary metric**: the number used to compare the options. A **guardrail** measures a cost the team is unwilling to pay for a gain. A faster checkout that charges someone twice fails the guardrail. These choices belong to the people responsible for the service, not to whoever writes the report after the test.
+
+## Follow one shopper across three records
+
+<ExperimentRecords />
+
+**Assignment** records which version the shopper was offered. **Exposure** records whether the form was actually shown. **Outcome** comes from the order system, not from a success animation in the browser. Keep a way to join the records for this test without copying names, payment details or form contents into the report.
+
+Suppose a shopper reloads three times on a slow phone. The assignment unit is the shopper, so all three visits get the same form and contribute one person to the denominator. If each reload got a new assignment, both forms might claim the same order. If each visit counted as another person, the most frustrated shoppers would get the most votes.
+
+There is a second trap. Suppose form B occasionally fails to render. People who never see it are part of the effect of **offering B**. Keep them in their assigned group. Comparing only people who saw a form answers a different question and may erase the very failure you need to find. Exposure records help diagnose it; they should not silently redefine success.
+
+## A higher rate with fewer orders
+
+Here is the report from the opening example. It divides confirmed orders by distinct shoppers with a **form-shown** event. Each shopper has at most one counted order.
+
+| | Old form A | Short form B |
+| --- | ---: | ---: |
+| Assigned shoppers | 50,000 | 50,000 |
+| Shoppers in the form-shown report | 50,000 | 40,000 |
+| Shoppers with an order in that report | 5,000 | 4,800 |
+| Reported completion | 10% | 12% |
+
+The division is right: 4,800 ÷ 40,000 is 12%. The comparison is wrong. Ten thousand B shoppers have vanished after assignment. Perhaps the form did not load. Perhaps it loaded but sent no event. The report cannot distinguish those cases.
+
+Join the **assignment** records directly to orders, wait the full 24 hours for both groups, and count shoppers, not rows from the join. If none of the missing shoppers paid, B completed only 4,800 ÷ 50,000 = **9.6%**, worse than A. If 600 of them paid, B completed 5,400 ÷ 50,000 = **10.8%**, better than A. Both answers fit the first report. An extra decimal place will not tell you which happened.
+
+Check the number assigned, too. A planned 50:50 random split will seldom be exactly equal. A **sample ratio mismatch** is a difference from the intended assignment split too large to explain reasonably by chance. Investigate it before using the result. In the table above, assignment is balanced; the striking discrepancy appears at exposure. Look for the first step where the counts diverge instead of applying a correction factor to the last row.
+
+## A result the team could act on
+
+Consider a fresh, fixed-duration run after repairing the measurement. Both groups finish the observation window. The order records cover everyone assigned: 5,000 of 50,000 in A paid, and 5,400 of 50,000 in B paid. The gain is **0.8 percentage points**, from 10.0% to 10.8%. Relative to the old rate that is an 8% increase, not an eight-point increase.
+
+What about chance? For this example each shopper has one independent yes/no outcome, the groups do not affect each other, and both counts are large. A simple approximate 95% interval for the difference uses these steps:
+
+```text
+standard error = square root of [(0.10 × 0.90 + 0.108 × 0.892) ÷ 50,000]
+               ≈ 0.00193 as a fraction
+interval       ≈ 0.008 ± 1.96 × 0.00193
+               ≈ 0.42 to 1.18 percentage points of improvement
+```
+
+The lower end clears the team's 0.25-point requirement. Suppose the latency check also passed and the payment checks found no new duplicate charges. The evidence supports offering B more widely. If the latency check failed, keep A while fixing B. If the interval crossed the minimum gain, the business case would still be uncertain even with perfect logging.
+
+This calculation does not cover every experiment. If whole offices are assigned together, coworkers are not independent draws. If variants compete for the same scarce inventory, one group can change what the other can buy. Pick a design and analysis that fit those relationships, or use another way to test the idea. Do not treat each order line as a new independent observation just to make an interval narrower.
+
+## Keep the rollout decision separate
+
+A [canary release](../cloud-and-platforms/releasing-safely.mdx) limits how many people encounter a bad version. It answers “Can we run this safely?” Its first users may be staff, volunteers or people on one device. Their conversion rate is not a fair comparison with everyone else's.
+
+A useful rehearsal is to send both groups the **same** form and run the records through the real reporting path. You do not expect a systematic difference. If particular devices disappear from one group, repair that first. A clean rehearsal cannot prove that the new form will be safe; it tests whether you can measure the result at all.
+
+In the [recommendation exercise](../../practice/design-exercises/recommendation-engine.md), the choice is a ranked list rather than a form. Use the same questions: who was assigned, what could they see, what outcome counts, and did the change break a guardrail?
+
+### Common mistakes
+
+- **Stopping on the first good afternoon.** The interval above assumes a planned end, not a daily search for a favorable result. Act on safety alarms immediately; do not call a safety stop proof of benefit.
+- **Dropping shoppers with no matching order.** No order after the full window is a valid outcome if the order records are complete. An incomplete order feed is missing evidence, not a failed purchase.
+- **Switching the goal after the result.** A surprising increase in clicks is worth another test. It does not rescue a checkout that failed its agreed purchase goal.
+
+## Check yourself
+
+<Quiz question="A and B each have 20,000 assignments. Only 16,000 B shoppers appear in the form-shown log. Which comparison should decide release?" options={[
+  {text: 'Compare only shoppers who saw either form.', why: 'If B prevented some shoppers from seeing it, this excludes part of its effect.'},
+  {text: 'Count confirmed buyers per assigned shopper.', correct: true, why: 'First check the independent order feed and the missing exposure records. With complete outcomes at the end of the window, all assigned shoppers belong in the comparison.'},
+  {text: 'Scale B’s recorded purchases up by one quarter.', why: 'That assumes missing shoppers behaved like recorded ones. The fault may affect exactly the shoppers least able to pay.'},
+]} />
+
+<Quiz question="The measured gain clears the agreed minimum, but the new form fails the checkout latency guardrail. What follows from the test?" options={[
+  {text: 'Keep the old form while fixing the delay.', correct: true, why: 'The gain is useful evidence, but the release rule requires both benefit and acceptable cost.'},
+  {text: 'Ship because conversion was the primary metric.', why: 'That ignores a cost the team agreed in advance it would not accept.'},
+  {text: 'Remove slow sessions and recalculate conversion.', why: 'Those sessions are part of the customer experience. Removing them changes the question after the test.'},
+]} />
+
+## Sources
+
+Checked on 31 December 2026.
+
+- Microsoft Experimentation Platform, [Before the experiment](https://www.microsoft.com/en-us/research/articles/patterns-of-trustworthy-experimentation-pre-experiment-stage/): assignment units, hypotheses and guardrails.
+- Microsoft Experimentation Platform, [Diagnosing sample ratio mismatch](https://www.microsoft.com/en-us/research/group/experimentation-platform-exp/articles/diagnosing-sample-ratio-mismatch-in-a-b-testing/): checking allocation and tracing missing observations.
+- Microsoft Experimentation Platform, [After the experiment](https://www.microsoft.com/en-us/research/articles/patterns-of-trustworthy-experimentation-post-experiment-stage/): interpreting movement and data quality before making a launch decision.
+- statsmodels, [Comparing two independent proportions](https://www.statsmodels.org/stable/generated/statsmodels.stats.proportion.confint_proportions_2indep.html): assumptions and interval methods. The worked example uses the large-sample Wald approximation, not the library default.

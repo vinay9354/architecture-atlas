@@ -79,6 +79,7 @@ const sidebars: SidebarsConfig = {
             'learn/system-design/capacity-estimation',
             'learn/system-design/failure-analysis',
             'learn/system-design/presenting-a-design',
+            'learn/system-design/trustworthy-experiments',
           ],
         },
         {
