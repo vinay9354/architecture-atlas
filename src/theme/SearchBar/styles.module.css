@@ -1,3 +1,10 @@
 .button {
   min-width: 5.5rem;
 }
+
+/* Leave a gap between the restored logo/wordmark and the search button at 22rem. */
+@media (22rem <= width < 24rem) {
+  .button {
+    min-width: 5rem;
+  }
+}
