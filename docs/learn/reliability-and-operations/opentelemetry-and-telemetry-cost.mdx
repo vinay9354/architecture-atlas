@@ -48,6 +48,8 @@ flowchart TB
 | **Collector**        | A separate program that receives, changes and forwards data                                        |
 | **Conventions**      | Agreed names, so that a “route” is called the same in every service                                |
 
+If you cannot change the application, [monitoring with eBPF](../cloud-and-platforms/ebpf.mdx#monitoring-seeing-without-changing-the-application) shows what you can observe from the Linux kernel instead.
+
 You can send data directly from the service to a store. With a collector in between, passwords for the store, rules for
 removing private data and the choice of traces live in **one** place, not in forty services. The price is one more system to
 run. A single small service does not need it.

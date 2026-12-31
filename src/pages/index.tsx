@@ -20,10 +20,11 @@ export default function Home() {
           Architecture Atlas explains how real systems are built, and why. Follow a request step by step, change
           something, break it, and see what happens.
         </p>
-        <p>
-          <Link className={styles.start} to="/learn/distributed-systems/consensus-with-raft/">
-            Try a lesson: consensus with Raft
+        <p className={styles.starts}>
+          <Link className={styles.start} to="/paths/#beginner-to-solutions-architect">
+            Start the beginner path
           </Link>
+          <Link to="/learn/distributed-systems/consensus-with-raft/">Try a lesson: consensus with Raft</Link>
         </p>
         <h2>Where to go</h2>
         <ul className={styles.links}>

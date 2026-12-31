@@ -64,7 +64,7 @@ again, and then the same work runs twice. Two things help:
 ## Ask again, but only when it can help
 
 Some failures are gone a moment later: a lost connection, or a server that is just restarting. Asking again hides them from the user.
-Before you retry, answer two questions.
+**When is a retry safe?** A lost reply does not tell you whether the first request changed anything. Check what a second attempt would do and whether the failure is likely to pass:
 
 | Question                         | Retry                                                    | Do not retry                                           |
 | -------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |

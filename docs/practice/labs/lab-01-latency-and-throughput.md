@@ -14,8 +14,7 @@ checked: 2026-11-15
 You will run a small HTTP service whose capacity you control (a fixed number of workers, each taking a
 fixed service time per request) and load it with 1 to 32 closed-loop clients. You should see
 throughput grow linearly with clients until it hits a plateau equal to workers ÷ service time, after
-which adding clients only increases latency. In every row of the results, throughput × mean latency
-will equal the number of clients: Little's Law, measured rather than quoted.
+which adding clients only increases latency. Multiply completed requests per second by mean latency in seconds. In this closed-loop run, expect the result to be within 10% of the client count, not exactly equal to it.
 
 ## Concepts practiced
 
@@ -93,7 +92,7 @@ Watch the per-level lines as they appear, then the summary table. Questions to a
 1. Up to which client count does throughput grow in proportion to clients?
 2. At what throughput does it plateau, and how does that compare to workers ÷ measured service time?
 3. What happens to p50, p95, and p99 beyond the plateau? Which grows fastest?
-4. Check the last column against the first: does throughput × mean latency equal the client count?
+4. Check the last column against the first: how close is throughput × mean latency (in seconds) to the client count?
 
 ### Step 4: Change the capacity
 
@@ -196,9 +195,7 @@ latency (not the configured 20 ms) as the time per request, because overhead cou
 <details>
 <summary>Hint 2: reading the Little's Law column</summary>
 
-With closed-loop clients, requests in flight are exactly the client count, so L is known and
-throughput × latency must reproduce it. If it does not, your measurement window or timing is
-wrong, not the law.
+Each client waits for one response before sending the next request. The timer starts before all the client threads are running and stops after the last thread finishes. Those edges and the gaps between requests lower the measured average number in flight. A result of 7.9 with 8 clients is well within the lab’s 10% tolerance. If the gap is larger, check errors and try a longer run.
 
 </details>
 
@@ -209,7 +206,7 @@ Sample results with commentary are in
 [`labs/solutions/lab-01/expected-results.md`](https://github.com/vinay9354/architecture-atlas/blob/main/labs/solutions/lab-01/expected-results.md)
 in the repository. Summary: latency is flat and throughput linear until clients = workers; the
 plateau equals workers ÷ measured service time; beyond it, latency grows in proportion to clients,
-the tail grows faster than the median, and throughput × mean latency equals clients on every row.
+the tail grows faster than the median, and throughput × mean latency should come within 10% of the client count.
 
 </details>
 
