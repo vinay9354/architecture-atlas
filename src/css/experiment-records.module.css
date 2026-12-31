@@ -1,0 +1,4 @@
+/* This single-column diagram fits a phone without the wide canvas used by large diagrams. */
+.records figure svg {
+  min-width: min(100%, 14rem);
+}

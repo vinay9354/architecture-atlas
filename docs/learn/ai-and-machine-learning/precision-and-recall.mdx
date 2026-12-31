@@ -6,6 +6,8 @@ minutes: 15
 checked: 2026-11-29
 ---
 
+import ThresholdCost from '@site/src/viz/ThresholdCostOnDemand';
+
 A model warns when a parcel will be late. You test it on 1,000 parcels and it is right in 92% of the cases. Is that good?
 
 In the same 1,000 parcels, 100 were late. So a program that always says “on time” is right in 90% of the cases. It never
@@ -36,7 +38,7 @@ From here on, two questions matter.
 - **Precision**: of the warnings, how many were right? 70 ÷ 120 = 58%.
 - **Recall**: of the late parcels, how many did we catch? 70 ÷ 100 = 70%.
 
-Precision is what the people see who receive the warnings. Recall is what the people feel who were not warned. The 92% is the
+Precision starts with the 120 warnings. Recall starts with the 100 late parcels, including the ones the model missed. Asking “of the unwarned parcels, how many were late?” uses a different group: 30 of 880, or about 3.4%. The 92% is the
 **accuracy**: all correct answers, (70 + 850) ÷ 1,000. It is dominated by the 850 easy cases.
 
 Sometimes you need a single number, for example to sort many models. The **F1 score** combines both, and is low if either one
@@ -59,6 +61,16 @@ euros, because the customer calls. Then compare two ways to use the warning:
 - **It sends an automatic message.** A false alarm annoys somebody a little: 1 euro.
 - **It makes a person call the carrier.** A false alarm wastes time: 5 euros.
 
+**Predict first.** Which threshold would you use for an automatic message? Would you keep it if a member of staff had to make each call? Change the action below without changing the parcels.
+
+<ThresholdCost>
+
+In this invented set, 100 parcels are late and 900 are on time. At 0.3, warn for 90 late and 160 on-time parcels: 250 warnings, 10 missed and 740 correctly left alone. At 0.5 there are 120 warnings, 30 misses and 850 correctly left alone. At 0.7 the corresponding numbers are 50, 60 and 890. The score table above gives the full split.
+
+Each miss costs 10 euros. Multiply the false alarms by 1 euro for a message or 5 euros for a call, then add the cost of the misses. Nothing else changes. The lowest total moves from 0.3 for messages to 0.5 for calls, as the comparison below shows.
+
+</ThresholdCost>
+
 | Threshold | Automatic message        | A person calls             |
 | --------: | -----------------------: | -------------------------: |
 |       0.3 | 10 × 10 + 160 × 1 = **260** | 10 × 10 + 160 × 5 = 900 |
@@ -73,7 +85,7 @@ training again.
 flowchart TB
   P["Parcel data"] -->|"goes into"| M["Model, owned by the data team"]
   M -->|"score 0.62"| T{"Threshold, owned by the process"}
-  T -->|"above"| W["Warn or call"]
+  T -->|"at or above"| W["Warn or call"]
   T -->|"below"| N["Do nothing"]
 ```
 

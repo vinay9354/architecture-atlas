@@ -45,6 +45,7 @@ systems, use the [labs](../practice/labs/index.md).
 
 | Simulator | The question it answers |
 |---|---|
+| [The price of a parcel warning](../learn/ai-and-machine-learning/precision-and-recall.mdx) | When does a staff call justify a different threshold from an automatic message? |
 | [RAG pipeline](./rag-pipeline-explorer.mdx) | How do cutting and ranking documents change what the model sees? |
 | [Agent trace viewer](./agent-trace-viewer.mdx) | What happened inside an agent run, and where did time and cost go? |
 

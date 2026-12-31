@@ -7,6 +7,7 @@ const BUDGET: Record<string, number> = {document: 45, script: 280, stylesheet: 2
 for (const path of [
   '',
   'learn/distributed-systems/consensus-with-raft/',
+  'learn/ai-and-machine-learning/precision-and-recall/',
   // The page with the most diagrams, and the visual with the most data.
   'case-studies/zero-trust-application-architecture/',
   'visuals/rag-pipeline-explorer/',

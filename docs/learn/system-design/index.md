@@ -9,7 +9,7 @@ This area teaches a way of working, and the parts that most designs are made of.
 **Start with the method.** [The design method](./design-method.mdx) takes you from the problem to a design, and
 [capacity estimation](./capacity-estimation.mdx) tells you how big it has to be. [Failure
 analysis](./failure-analysis.mdx) finds the weak points, and [presenting a design](./presenting-a-design.mdx) helps you
-compare options and explain your choice, also in an interview.
+compare options and explain your choice, also in an interview. Once people can try a change, [test whether it actually helped](./trustworthy-experiments.mdx).
 
 **Then learn the building blocks**, in any order. Each lesson covers one part, such as a
 [load balancer](./load-balancing.mdx), a [queue](./queues-and-logs.mdx) or a [search index](./search-index.mdx): what it

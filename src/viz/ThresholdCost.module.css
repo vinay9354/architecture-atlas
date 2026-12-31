@@ -1,0 +1,30 @@
+.matrix {
+  width: 100%;
+  display: table;
+  margin-block: 1rem;
+  table-layout: fixed;
+}
+.matrix caption {
+  text-align: left;
+  font-weight: 700;
+}
+.matrix :is(th, td) {
+  padding: 0.4rem;
+  overflow-wrap: anywhere;
+}
+.comparison {
+  list-style: none;
+  padding: 0;
+}
+.comparison li {
+  margin-block: 0.6rem;
+}
+.track {
+  width: 100%;
+  background: var(--atlas-surface);
+  border: 1px solid var(--atlas-line-strong);
+}
+.bar {
+  height: 0.75rem;
+  background: var(--atlas-brand);
+}

@@ -35,7 +35,7 @@ Every lesson uses these terms in the same way. Pick a theme, or search for a wor
 - [Databases and storage](./databases-and-storage.md): 32 terms
 - [Data engineering and analytics](./data-engineering-and-analytics.md): 46 terms
 - [Event-driven systems and streaming](./event-driven-systems-and-streaming.md): 26 terms
-- [AI and machine learning](./ai-and-machine-learning.md): 61 terms
+- [AI and machine learning](./ai-and-machine-learning.md): 65 terms
 - [Generative AI and RAG](./generative-ai-and-rag.md): 69 terms
 - [Agentic AI, MCP, and A2A](./agentic-ai-mcp-and-a2a.md): 57 terms
 - [AI platforms, evaluation, and safety](./ai-platforms-evaluation-and-safety.md): 61 terms

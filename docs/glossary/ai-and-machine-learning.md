@@ -1,6 +1,6 @@
 ---
 title: "Glossary: AI and machine learning"
-description: "61 terms, each with one short definition."
+description: "65 terms, each with one short definition."
 sidebar_label: "AI and machine learning"
 sidebar_position: 31
 ---
@@ -203,7 +203,23 @@ Recommendations shape the behaviour later used to train them.
 
 ## A/B test
 
-Randomly splitting users between variants to measure a change's effect.
+Randomly splitting users between variants to measure a change's effect. See [Can you trust the result of an A/B test?](../learn/system-design/trustworthy-experiments.mdx).
+
+## Assignment unit
+
+The person, account or other unit that gets one version for the duration of an experiment.
+
+## Exposure (experiment)
+
+A record that the assigned unit actually encountered the version it was offered.
+
+## Sample ratio mismatch
+
+An observed split between experiment groups that is too far from the planned split to be reasonably explained by random assignment alone.
+
+## Guardrail metric
+
+A measure of harm or cost that must stay within an agreed limit even if an experiment's primary metric improves.
 
 ## Exploration slot
 
