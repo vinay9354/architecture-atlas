@@ -88,13 +88,13 @@ disk on that majority.
 
 ### What if the leader crashes halfway?
 
-Take a new write made in this leader’s term, before another leader takes over. The answer depends on how far this write spread.
+Take a new write made in this leader’s term, before another leader takes over. Assume no copy of this write is still on its way when the leader crashes.
 
-| The entry was saved on     | What happens to it                                      | What the client saw       |
-| -------------------------- | ------------------------------------------------------- | ------------------------- |
-| Only the old leader        | May survive if a later leader has it; may be replaced               | No answer                 |
-| Some servers, no majority  | May survive or not; it depends on who wins the election | No answer                 |
-| A majority                 | It survives                                             | Success, or no answer yet |
+| The entry was saved on    | What happens to it                                                                                | What the client saw       |
+| ------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------- |
+| Only the old leader       | Usually replaced. It survives only if that server returns and wins an election before losing it. | No answer                 |
+| Some servers, no majority | May survive or not; it depends on who wins the election                                           | No answer                 |
+| A majority                | It survives                                                                                       | Success, or no answer yet |
 
 Look at the last column. **No answer does not mean the write failed.** A client that simply sends the write again might
 apply it twice. The usual fix is to give each request a unique number, so the servers can recognize a repeat.

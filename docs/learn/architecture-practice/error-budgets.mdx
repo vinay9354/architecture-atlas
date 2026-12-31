@@ -70,6 +70,8 @@ Each column below lasts 21.6 minutes. A name in a column means that part was dow
 
 The individual numbers fit both timelines. The combined time availability is 99.9% in the first and 99.8% in the second. Adding the minutes gives an upper bound on downtime, not a measurement.
 
+**For planning, ask what you can guarantee without counting on overlap.** A 99.9% **time** target allows 43.2 minutes down in 30 days. If outages do not overlap, their minutes add up. A required supplier allowed 43.2 minutes can use the whole allowance, leaving nothing for an outage of your own. You might meet the target in a particular month, as in the overlap row. You cannot promise it from those allowances alone.
+
 Now count **purchases**. Suppose there were 1,200,000 eligible attempts that month. At 99.9% success the budget is 1,200 failed attempts. If all 100 attempts during an outage fail, it costs 100 of the budget. The same outage at rush hour could fail 2,000 attempts and spend more than the whole budget. Count each failed purchase once, even when two parts were down. A supplier's uptime promise alone neither guarantees our purchase target nor proves we will miss it.
 
 If measured failures spend too much of the budget, consider three changes:
